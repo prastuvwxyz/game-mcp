@@ -5,7 +5,8 @@
 //!     unity close examples/unity-arena
 
 use game_mcp::{
-    game::{self, Look, OpenOptions, Walk},
+    engine,
+    game::{self, Look, OpenOptions, Walk, Walker},
     script::parse,
 };
 use serde_json::json;
@@ -21,7 +22,7 @@ fn the_unity_arena_matches_the_web_arena_and_can_be_looked_at() {
             seed: 7,
             ..OpenOptions::default()
         };
-        game::open(&target, &options)
+        engine::open(&target, &options)
             .unwrap()
             .play(&parse(RUN).unwrap())
             .unwrap()
@@ -42,7 +43,7 @@ fn the_unity_arena_matches_the_web_arena_and_can_be_looked_at() {
 
     // One test, not two: an Editor plays one game at a time.
     let target = format!("{}/examples/unity-arena", env!("CARGO_MANIFEST_DIR"));
-    let game = game::open(&target, &OpenOptions::default()).unwrap();
+    let game = engine::open(&target, &OpenOptions::default()).unwrap();
     game.play(&parse("press:Enter step:60 size:390x844").unwrap())
         .unwrap();
     let tree = game.inspect(&Look::default()).unwrap();
@@ -65,14 +66,7 @@ fn the_unity_arena_matches_the_web_arena_and_can_be_looked_at() {
     assert!(hidden.contains("NOT SEEN: it is not active"), "{hidden}");
     assert!(game.set("Capsule", "speling", &json!(1)).is_err());
     assert_eq!(game.eval("1 + 1").unwrap(), "2");
-    let path = |from: &str, to: &str| {
-        let walk = Walk {
-            from: from.into(),
-            to: to.into(),
-            ..Walk::default()
-        };
-        game::path(game.as_ref(), &walk)
-    };
+    let path = |from: &str, to: &str| game.path(&Walk::new(from, to, Walker::default()).unwrap());
     let error = format!("{:#}", path("Capsule", "Cube").unwrap_err());
     assert!(error.contains("needs a floor with a collider"), "{error}");
     game.eval(
@@ -86,16 +80,11 @@ fn the_unity_arena_matches_the_web_arena_and_can_be_looked_at() {
     )
     .unwrap();
     let found = path("Walker", "Gem").unwrap();
-    assert_eq!(found["count"], "1 of 2 reached", "{found}");
-    assert!(
-        found["reached"][0]["to"]
-            .as_str()
-            .unwrap()
-            .ends_with("Gem behind")
-    );
+    assert_eq!(found.count, "1 of 2 reached", "{found:?}");
+    assert!(found.reached[0].to.ends_with("Gem behind"));
     // Around the end of the fence at z = 10, not through it: straight on it is 8.
-    let length = found["reached"][0]["length"].as_f64().unwrap();
-    assert!((18.0..26.0).contains(&length), "{found}");
+    let length = found.reached[0].length;
+    assert!((18.0..26.0).contains(&length), "{found:?}");
     let measured = game::measure(game.as_ref(), 30).unwrap();
     assert_eq!(measured["steps"], 30, "{measured}");
 }

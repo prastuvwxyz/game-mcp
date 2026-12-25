@@ -26,12 +26,12 @@ export function machine(states, first) {
   };
 }
 
-/** Picks the action with the highest score from 0 to 1. Staying gets a small bonus, or an enemy dithers between two. */
+/** Picks the action with the highest score from 0 to 1; 0 means impossible. Staying gets a small bonus, or an enemy dithers between two. */
 export function choose(actions, me, current = null, stay = 0.1) {
   let best = null, top = 0;
   for (const action of actions) {
-    const score = action.score(me) + (action === current ? stay : 0);
-    if (score > top) [best, top] = [action, score];
+    const own = action.score(me), score = own + (action === current ? stay : 0);
+    if (own > 0 && score > top) [best, top] = [action, score];
   }
   return best;
 }
@@ -71,6 +71,7 @@ export function separate(me, others, room = 1, speed = 1) {
 export function lead(me, target, speed) {
   const dx = target.x - me.x, dy = target.y - me.y, { vx, vy } = target;
   const a = vx * vx + vy * vy - speed * speed, b = 2 * (dx * vx + dy * vy), c = dx * dx + dy * dy;
+  if (c === 0) return { x: target.x, y: target.y, time: 0 };
   let time;
   if (Math.abs(a) < 1e-9) time = Math.abs(b) < 1e-9 ? -1 : -c / b;
   else {

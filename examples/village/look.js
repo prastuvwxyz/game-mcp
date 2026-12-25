@@ -22,7 +22,7 @@ export function rain(THREE, { count = 4000, area = 30, height = 16, speed = 18, 
         p.y += end * fall.y;
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
-    fragmentShader: 'uniform vec3 color; uniform float opacity; void main() { gl_FragColor = vec4(color, opacity); }',
+    fragmentShader: 'uniform vec3 color; uniform float opacity; void main() { gl_FragColor = vec4(color, opacity);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
   });
   const object = new THREE.LineSegments(geometry, material);
   object.name = 'rain';

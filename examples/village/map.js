@@ -22,7 +22,9 @@ export function readMap(rows, signs, floor) {
 /** From Tiled's JSON export. Tile layers are laid over each other; one called `solid` blocks. Object layers give the objects. */
 export function readTiled(file) {
   const { width, height } = file, tiles = Array(width * height).fill(0), solid = Array(width * height).fill(false), objects = [];
-  for (const layer of file.layers) {
+  if (file.infinite) throw new Error('turn off Infinite in the map properties, then export again');
+  const all = layers => layers.flatMap(layer => (layer.type === 'group' ? all(layer.layers) : [layer]));
+  for (const layer of all(file.layers)) {
     if (layer.type === 'tilelayer') {
       if (typeof layer.data === 'string') throw new Error('export with Tile Layer Format: CSV');
       layer.data.forEach((raw, i) => {
@@ -31,8 +33,8 @@ export function readTiled(file) {
         if (layer.name === 'solid') solid[i] = true; else tiles[i] = tile;
       });
     } else if (layer.type === 'objectgroup') {
-      for (const { name, type, x, y, properties = [] } of layer.objects) {
-        objects.push({ name: name || type, x: x / file.tilewidth, y: y / file.tileheight, ...Object.fromEntries(properties.map(p => [p.name, p.value])) });
+      for (const { name, type, gid, x, y, height: tall = 0, properties = [] } of layer.objects) {
+        objects.push({ name: name || type, x: x / file.tilewidth, y: (gid ? y - tall : y) / file.tileheight, /* a picture is placed by its lower edge */ ...Object.fromEntries(properties.map(p => [p.name, p.value])) });
       }
     }
   }

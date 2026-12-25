@@ -11,13 +11,11 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::{
-    game::{self, OpenOptions, Report},
+    game::{Game, OpenOptions, Report},
     script::Action,
 };
 
 pub const MAX_SEEDS: u32 = 200;
-/// Each web game is a browser drawing in software: more at once are not faster.
-const AT_ONCE: usize = 4;
 /// Runs listed in full; the rest are only counted.
 const MAX_LISTED: usize = 10;
 const MAX_VALUES: usize = 40;
@@ -45,13 +43,19 @@ pub struct Spread {
     pub max: f64,
 }
 
-/// Plays `actions` once for every seed from `options.seed` on, each in a new game.
-pub fn run(target: &str, actions: &[Action], options: &OpenOptions, seeds: u32) -> Result<Sweep> {
+/// Plays `actions` once for every seed from `options.seed` on, each in a new game from `open`,
+/// `at_once` of them side by side.
+pub fn run(
+    open: impl Fn(&OpenOptions) -> Result<Box<dyn Game>> + Sync,
+    at_once: usize,
+    actions: &[Action],
+    options: &OpenOptions,
+    seeds: u32,
+) -> Result<Sweep> {
     ensure!(
         (1..=MAX_SEEDS).contains(&seeds),
         "seeds must be 1 to {MAX_SEEDS}"
     );
-    let workers = if game::is_unity(target) { 1 } else { AT_ONCE };
     let next = AtomicU32::new(0);
     let work = || {
         let mut results = Vec::new();
@@ -64,14 +68,14 @@ pub fn run(target: &str, actions: &[Action], options: &OpenOptions, seeds: u32) 
                 seed: options.seed.wrapping_add(i),
                 ..options.clone()
             };
-            let result = game::open(target, &options)
+            let result = open(&options)
                 .and_then(|game| game.play(actions))
                 .map(|(report, _)| report);
             results.push((options.seed, result));
         }
     };
     let mut results: Vec<(u32, Result<Report>)> = thread::scope(|scope| {
-        let threads: Vec<_> = (0..workers).map(|_| scope.spawn(work)).collect();
+        let threads: Vec<_> = (0..at_once.max(1)).map(|_| scope.spawn(work)).collect();
         threads
             .into_iter()
             .flat_map(|thread| thread.join().expect("a sweep thread does not panic"))

@@ -4,6 +4,7 @@
 export class Predict {
   #waiting = [];
   #seq = 0;
+  #ack = 0;
   constructor(state, apply) { Object.assign(this, { state, apply }); }
   /** Returns the message for the server. */
   input(input) {
@@ -14,6 +15,8 @@ export class Predict {
   }
   /** The server's state, and the last seq it had seen: start from there, and do again what it has not seen. */
   correct(state, ack) {
+    if (ack < this.#ack) return; // an old message that came late
+    this.#ack = ack;
     this.#waiting = this.#waiting.filter(message => message.seq > ack);
     this.state = this.#waiting.reduce((now, message) => this.apply(now, message.input), state);
   }
@@ -52,7 +55,7 @@ export function changed(before, after) {
 export function limit(rate, reserve = rate) {
   let have = reserve, last = 0;
   return now => {
-    have = Math.min(reserve, have + (now - last) * rate);
+    have = Math.min(reserve, have + Math.max(0, now - last) * rate);
     last = now;
     if (have < 1) return false;
     have--;

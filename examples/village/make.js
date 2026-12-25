@@ -57,6 +57,7 @@ export function hills(seed, { size = 20, rounds = 4 } = {}) {
 
 /** Rooms joined by corridors. Every room can be reached, because each is joined to the one before. */
 export function dungeon(rng, { width = 48, height = 32, rooms = 9, smallest = 4, largest = 9 } = {}) {
+  if (largest > Math.min(width, height) - 2) throw new Error('the largest room does not fit in the map');
   const floor = new Set(), made = [], dig = (x, y) => floor.add(`${x},${y}`);
   for (let tries = 0; made.length < rooms && tries < rooms * 40; tries++) {
     const w = rng.whole(smallest, largest), h = rng.whole(smallest, largest);

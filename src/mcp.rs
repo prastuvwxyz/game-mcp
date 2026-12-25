@@ -13,7 +13,8 @@ use rmcp::{
 use serde::Deserialize;
 
 use crate::{
-    game::{self, Game, Look, OpenOptions, Report, Shot, Walk},
+    engine,
+    game::{self, Game, Look, OpenOptions, Report, Shot, Walk, Walker},
     guide, script, sweep,
 };
 
@@ -139,7 +140,7 @@ impl GameServer {
                 ..default
             };
             *slot = None;
-            let game = game::open(&params.target, &options)?;
+            let game = engine::open(&params.target, &options)?;
             let result = game.play(&[])?;
             *slot = Some(game);
             played(result)
@@ -188,15 +189,14 @@ impl GameServer {
         Parameters(params): Parameters<PathParams>,
     ) -> Result<CallToolResult, ErrorData> {
         self.run(move |slot| {
-            let default = Walk::default();
-            let walk = Walk {
-                from: params.from,
-                to: params.to,
+            let default = Walker::default();
+            let walker = Walker {
                 radius: params.radius.unwrap_or(default.radius),
                 height: params.height.unwrap_or(default.height),
                 step: params.step.unwrap_or(default.step),
             };
-            said(game::path(opened(slot)?, &walk)?.to_string())
+            let walk = Walk::new(&params.from, &params.to, walker)?;
+            said(serde_json::to_string(&opened(slot)?.path(&walk)?)?)
         })
         .await
     }
@@ -258,7 +258,8 @@ impl GameServer {
             };
             *slot = None;
             let sweep = sweep::run(
-                &params.target,
+                |options| engine::open(&params.target, options),
+                engine::at_once(&params.target),
                 &actions,
                 &options,
                 params.seeds.unwrap_or(10),

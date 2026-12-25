@@ -6,7 +6,7 @@ use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
 use crate::{
-    game::{Game, Look, OpenOptions, REAL_TIME_LIMIT, Report, Shot, Walk, real_time},
+    game::{Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot, Walk, real_time},
     script::Action,
     web::WebGame,
 };
@@ -146,7 +146,7 @@ impl Game for Party {
         self.current().inspect(look)
     }
 
-    fn path(&self, walk: &Walk) -> Result<Value> {
+    fn path(&self, walk: &Walk) -> Result<Paths> {
         self.current().path(walk)
     }
 

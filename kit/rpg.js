@@ -14,6 +14,7 @@ export const needed = (level, { first = 100, grow = 1.5 } = {}) => Math.round(fi
 
 export function gain(hero, xp, curve) {
   let { level, xp: have } = hero;
+  if (!Number.isFinite(xp) || xp < 0) throw new Error(`cannot gain ${xp} xp`);
   have += xp;
   while (have >= needed(level, curve)) { have -= needed(level, curve); level++; }
   return { ...hero, level, xp: have };
@@ -22,12 +23,15 @@ export function gain(hero, xp, curve) {
 /** Poison, burning, healing. Each effect: { id, left, every, tick(me) }. The same id starts again instead of piling up. */
 export class Effects {
   #all = new Map();
-  add(effect) { this.#all.set(effect.id, { wait: effect.every, ...effect }); }
+  add(effect) {
+    if (!(effect.every > 0)) throw new Error(`effect ${effect.id} needs \`every\` above 0`);
+    this.#all.set(effect.id, { wait: effect.every, ...effect });
+  }
   has(id) { return this.#all.has(id); }
   update(me, dt) {
     for (const [id, effect] of this.#all) {
+      effect.wait -= Math.min(dt, effect.left); // after a long frame, no more ticks than it had left
       effect.left -= dt;
-      effect.wait -= dt;
       while (effect.wait <= 1e-9) { effect.tick(me); effect.wait += effect.every; }
       if (effect.left <= 1e-9) this.#all.delete(id);
     }
@@ -44,9 +48,10 @@ export function advance(quest, progress, event) {
 
 /**
  * Saves with a version. `upgrades[n]` turns a save of version n into n + 1, so old players keep their game.
- * The last good save stays until the new one is written.
+ * The last good save stays until the new one is written, and one that cannot be read is kept as `<name>.unread`.
  */
 export function saves(store, name, version, upgrades = {}) {
+  for (let v = 1; v < version; v++) if (!upgrades[v]) throw new Error(`no upgrade from version ${v}`);
   const read = key => {
     try {
       const save = JSON.parse(store.getItem(key));
@@ -59,7 +64,7 @@ export function saves(store, name, version, upgrades = {}) {
   return {
     save(data) {
       const old = store.getItem(name);
-      if (old && read(name) !== null) store.setItem(`${name}.last`, old);
+      if (old) store.setItem(read(name) !== null ? `${name}.last` : `${name}.unread`, old);
       store.setItem(name, JSON.stringify({ version, data }));
     },
     load: () => read(name) ?? read(`${name}.last`),
