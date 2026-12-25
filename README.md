@@ -4,7 +4,7 @@ Lets an AI agent play your game: open it, press keys, move time forward, read th
 
 ![The example arena](docs/arena.png)
 
-**Status: 0.2, early.** Web games work. **Unity is experimental:** the adapter is tested against a stand-in for Unity's command line, not yet in a real Editor.
+**Status: 0.2, early.** Web games work. Unity works too, so far run only with Unity 6000.6 on macOS in batch mode, on the example and on one larger game.
 
 ## Why
 

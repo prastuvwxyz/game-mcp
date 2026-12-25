@@ -20,8 +20,12 @@ use crate::{
     script::Action,
 };
 
-/// Entering Play Mode reloads the project's code, which takes a while in a big project.
-const PLAY_MODE_TIMEOUT: Duration = Duration::from_secs(120);
+/// Compiling and entering Play Mode reload the project's code, which takes a while in a big project.
+const RELOAD_TIMEOUT: Duration = Duration::from_secs(120);
+/// The largest side of a picture Unity writes.
+const MAX_SIDE: i64 = 4096;
+/// How long a game that logged an error may still take to install its hook.
+const CRASH_GRACE: Duration = Duration::from_secs(3);
 const POLL: Duration = Duration::from_millis(250);
 
 pub struct UnityGame {
@@ -57,6 +61,7 @@ impl UnityGame {
             status["playMode"] == "stopped",
             "the Editor is already in Play Mode; stop it first"
         );
+        editor.recompile(options.call_timeout)?;
         let console = editor.run(&["console", "status"], &[], options.call_timeout)?;
         editor
             .eval(
@@ -78,26 +83,40 @@ impl UnityGame {
         // An Editor without focus stops updating; this keeps it going.
         game.command(&["editor", "set_auto_tick"], &["--enabled", "true"])?;
         game.editor
-            .run(&["editor.playmode", "start"], &[], PLAY_MODE_TIMEOUT)?;
+            .run(&["editor.playmode", "start"], &[], RELOAD_TIMEOUT)?;
         game.wait_for_hook()?;
         Ok(game)
     }
 
     fn wait_for_hook(&self) -> Result<()> {
         let started = Instant::now();
+        let mut answered: Option<Instant> = None;
         let mut last = String::from("no game called GameHook.Install");
-        while started.elapsed() < PLAY_MODE_TIMEOUT {
+        while started.elapsed() < RELOAD_TIMEOUT {
             match self.eval("return GameMcp.GameHook.Manual && GameMcp.GameHook.Current != null;") {
                 Ok(Value::Bool(true)) => return Ok(()),
-                Ok(_) => {}
+                // Play Mode runs without the game. It may still be loading, unless it broke on the way.
+                Ok(_) => {
+                    if answered.get_or_insert_with(Instant::now).elapsed() > CRASH_GRACE {
+                        let errors = self.errors()?;
+                        ensure!(
+                            errors.is_empty(),
+                            "the game failed before it called GameHook.Install: {}",
+                            errors.join("\n")
+                        );
+                    }
+                }
                 // Expected while the code reloads; kept in case it never stops.
                 Err(error) => last = format!("{error:#}"),
             }
             std::thread::sleep(POLL);
         }
+        if answered.is_some() {
+            last = String::from("no game called GameHook.Install");
+        }
         bail!(
             "the game was not ready within {} s: {last}",
-            PLAY_MODE_TIMEOUT.as_secs()
+            RELOAD_TIMEOUT.as_secs()
         )
     }
 
@@ -111,14 +130,18 @@ impl UnityGame {
 
     fn screenshot(&self) -> Result<Vec<u8>> {
         // The rules have moved but the picture has not: let two frames begin, so one is complete.
-        let frame = self
-            .eval("return UnityEngine.Time.frameCount;")?
-            .as_i64()
-            .context("no frame count")?;
+        let view = self.eval(
+            "UnityEditor.PlayModeWindow.GetRenderingResolution(out uint width, out uint height); return new { frame = UnityEngine.Time.frameCount, width, height };",
+        )?;
+        let number = |name: &str| view[name].as_i64().with_context(|| format!("no {name}"));
+        // Unity stretches the picture to the size asked for, and caps each side at MAX_SIDE.
+        let (width, height) = (number("width")?, number("height")?);
+        let longest = width.max(height).max(MAX_SIDE);
+        let side = |length: i64| (length * MAX_SIDE / longest).max(1).to_string();
         let condition = json!({
             "member": "UnityEngine.Time.frameCount",
             "op": "greaterThan",
-            "value": frame + 1,
+            "value": number("frame")? + 1,
         });
         let wait = self.command(
             &["job", "wait"],
@@ -134,7 +157,16 @@ impl UnityGame {
         let path = file.to_str().context("the temp folder is not UTF-8")?;
         self.command(
             &["capture", "game_view"],
-            &["--source", "screen", "--output-path", path],
+            &[
+                "--source",
+                "screen",
+                "--width",
+                &side(width),
+                "--height",
+                &side(height),
+                "--output-path",
+                path,
+            ],
         )?;
         fs::read(&file).context("Unity saved no screenshot")
     }
@@ -142,6 +174,12 @@ impl UnityGame {
     fn report(&self) -> Result<Report> {
         let text = self.eval("return GameMcp.GameHook.Report();")?;
         let mut report = Report::parse(text.as_str().context("the game returned no report")?)?;
+        report.errors = self.errors()?;
+        Ok(report)
+    }
+
+    /// Errors in the Editor's console since the game was opened.
+    fn errors(&self) -> Result<Vec<String>> {
         let (cursor, session) = &self.console;
         let logs = self.command(
             &["console", "get"],
@@ -154,15 +192,14 @@ impl UnityGame {
                 session,
             ],
         )?;
-        report.errors = clip_all(
+        Ok(clip_all(
             logs["entries"]
                 .as_array()
                 .into_iter()
                 .flatten()
                 .filter_map(|entry| entry["message"].as_str().map(str::to_owned))
                 .collect(),
-        );
-        Ok(report)
+        ))
     }
 }
 
@@ -192,6 +229,8 @@ impl Drop for UnityGame {
     fn drop(&mut self) {
         // Nobody is left to report to; each step is worth trying even if the one before failed.
         let _ = self.command(&["editor.playmode", "stop"], &[]);
+        // If Play Mode never began, the next person to press Play would get a frozen game.
+        let _ = self.eval("GameMcp.GameHook.Disarm();");
         if !self.ticked_before {
             let _ = self.command(&["editor", "set_auto_tick"], &["--enabled", "false"]);
         }
@@ -250,6 +289,38 @@ impl Editor {
         }
         serde_json::from_str(text.trim())
             .with_context(|| format!("unity {} did not answer in JSON", name.join(" ")))
+    }
+
+    /// Loads changed scripts. An Editor without focus does not notice them by itself.
+    fn recompile(&self, timeout: Duration) -> Result<()> {
+        let mut state = self
+            .run(&["script", "recompile"], &[], RELOAD_TIMEOUT)
+            .context("the project does not compile")?;
+        let id = state["operation"]["id"].as_str().map(str::to_owned);
+        let started = Instant::now();
+        loop {
+            ensure!(
+                state["failed"] != true && state["status"] != "failed",
+                "the project does not compile: {}",
+                clip(&state["errors"].to_string())
+            );
+            if matches!(
+                state["status"].as_str(),
+                Some("completed" | "up_to_date" | "superseded")
+            ) {
+                return Ok(());
+            }
+            ensure!(
+                started.elapsed() < RELOAD_TIMEOUT,
+                "Unity did not finish compiling within {} s",
+                RELOAD_TIMEOUT.as_secs()
+            );
+            std::thread::sleep(POLL);
+            let id = id
+                .as_deref()
+                .context("Unity named no compile to wait for")?;
+            state = self.run(&["script", "recompile_status"], &["--id", id], timeout)?;
+        }
     }
 
     fn eval(&self, code: &str, timeout: Duration) -> Result<Value> {

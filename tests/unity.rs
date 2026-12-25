@@ -35,7 +35,9 @@ case "$name $flags" in
 "console get"*) echo '{{"entries":[{{"message":"NullReferenceException: hero"}}]}}' ;;
 *"Report()"*) echo '"{{\"scene\":\"play\",\"state\":{{\"hp\":3}},\"nonfinite\":[\"hero.x\"]}}"' ;;
 *"Current != null"*) echo true ;;
-*"return UnityEngine.Time.frameCount"*) echo 100 ;;
+*"GetRenderingResolution"*) echo '{{"frame":100,"width":642,"height":8192}}' ;;
+"script recompile "*) echo '{{"status":"compiling","operation":{{"id":"c1"}}}}' ;;
+"script recompile_status --id c1"*) echo '{{"status":"completed","failed":false}}' ;;
 "job wait"*) echo '{{"met":true}}' ;;
 "capture game_view"*) for last; do :; done; printf 'PNG' > "$last" ;;
 *) echo null ;;
@@ -87,6 +89,8 @@ fn a_session_sends_the_right_commands_and_cleans_up() {
     let eval = |code: &str| format!("script eval | --code {code}");
     let expected = [
         "editor status".to_owned(),
+        "script recompile".to_owned(),
+        "script recompile_status | --id c1".to_owned(),
         "console status".to_owned(),
         eval("GameMcp.GameHook.Arm(unchecked((int)7u));"),
         "editor set_auto_tick | --enabled true".to_owned(),
@@ -95,11 +99,13 @@ fn a_session_sends_the_right_commands_and_cleans_up() {
         eval(
             "var game = GameMcp.GameHook.Current; game.Press(\"Enter\"); game.Hold(\"ArrowRight\", true); game.Step(60); game.Tap(1f, 2.5f);",
         ),
-        eval("return UnityEngine.Time.frameCount;"),
+        eval("UnityEditor.PlayModeWindow.GetRenderingResolution(out uint width, out uint height); return new { frame = UnityEngine.Time.frameCount, width, height };"),
         "job wait | --condition {\"member\":\"UnityEngine.Time.frameCount\",\"op\":\"greaterThan\",\"value\":101} --timeout 10".to_owned(),
     ];
     assert_eq!(log[..expected.len()], expected);
-    assert!(log[expected.len()].starts_with("capture game_view | --source screen --output-path /"));
+    assert!(log[expected.len()].starts_with(
+        "capture game_view | --source screen --width 321 --height 4096 --output-path /"
+    ));
     assert_eq!(
         log[expected.len() + 1..],
         [
@@ -107,6 +113,7 @@ fn a_session_sends_the_right_commands_and_cleans_up() {
             eval("return GameMcp.GameHook.Report();"),
             "console get | --level error --since 41 --since-session s1".to_owned(),
             "editor.playmode stop".to_owned(),
+            eval("GameMcp.GameHook.Disarm();"),
             "editor set_auto_tick | --enabled false".to_owned(),
         ]
     );
@@ -128,12 +135,30 @@ fn a_failed_start_puts_the_editor_back() {
     assert!(error.contains("compile errors"), "{error}");
     let log = unity.log();
     assert_eq!(
-        log[log.len() - 2..],
+        log[log.len() - 3..],
         [
             "editor.playmode stop",
+            "script eval | --code GameMcp.GameHook.Disarm();",
             "editor set_auto_tick | --enabled false"
         ]
     );
+}
+
+#[test]
+fn code_that_does_not_compile_is_reported_before_play_mode() {
+    let unity = FakeUnity::new(
+        r#""script recompile_status"*) echo '{"status":"completed","failed":true,"errors":["CS1002 ; expected"]}' ;;"#,
+    );
+    let error = format!("{:#}", unity.open().err().unwrap());
+    assert!(error.contains("CS1002"), "{error}");
+    assert!(!unity.log().iter().any(|line| line.contains("playmode")));
+}
+
+#[test]
+fn a_game_that_breaks_while_starting_reports_its_own_error() {
+    let unity = FakeUnity::new(r#"*"Current != null"*) echo false ;;"#);
+    let error = format!("{:#}", unity.open().err().unwrap());
+    assert!(error.contains("NullReferenceException: hero"), "{error}");
 }
 
 #[test]

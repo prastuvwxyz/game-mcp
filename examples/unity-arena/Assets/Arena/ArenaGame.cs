@@ -34,7 +34,7 @@ namespace Arena
         void Awake()
         {
             foreach (Camera other in FindObjectsByType<Camera>()) Destroy(other.gameObject);
-            var cam = new GameObject("Camera").AddComponent<Camera>();
+            var cam = new GameObject("Camera") { tag = "MainCamera" }.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Colour("#1c2430");
             cam.fieldOfView = 45;
@@ -87,6 +87,8 @@ namespace Arena
 
         void Draw()
         {
+            // The whole floor stays in view in a narrow window too.
+            Camera.main.fieldOfView = Mathf.Max(45, Camera.HorizontalToVerticalFieldOfView(60, Camera.main.aspect));
             _hero.SetActive(_scene != "title");
             _hero.transform.position = At(_state.hero.x, _state.hero.z, 0.85f);
             Fill(_enemies, _state.enemies.Count, PrimitiveType.Cube, "#e2553d", Vector3.one * 0.9f);

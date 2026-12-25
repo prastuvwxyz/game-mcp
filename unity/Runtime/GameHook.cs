@@ -60,6 +60,9 @@ namespace GameMcp
             UnityEditor.SessionState.SetInt(SeedKey, seed);
         }
 
+        /// <summary>Takes Arm back, for when Play Mode did not start.</summary>
+        public static void Disarm() => UnityEditor.SessionState.EraseBool(ArmedKey);
+
         // Before any scene loads, and also when the project turns domain reload off and statics outlive a session.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Begin()
@@ -67,7 +70,7 @@ namespace GameMcp
             Current = null;
             Manual = UnityEditor.SessionState.GetBool(ArmedKey, false);
             _seed = UnityEditor.SessionState.GetInt(SeedKey, 0);
-            UnityEditor.SessionState.EraseBool(ArmedKey);
+            Disarm();
         }
 
         /// <summary>Scene, state and the paths that hold NaN or Infinity, as JSON.</summary>
