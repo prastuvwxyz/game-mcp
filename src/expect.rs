@@ -42,7 +42,11 @@ impl Expect {
             .iter()
             .find_map(|(sign, operator)| Some((*operator, rest.strip_prefix(sign)?)))
             .context(usage)?;
-        ensure!(!path.is_empty() && !value.is_empty(), usage);
+        // `!==` would otherwise compare with the text "=7", and always pass.
+        ensure!(
+            !path.is_empty() && !value.is_empty() && !value.starts_with('='),
+            usage
+        );
         let value = literal(value);
         ensure!(
             value.is_number() || matches!(operator, Operator::Equals | Operator::Differs),
@@ -168,7 +172,16 @@ mod tests {
 
     #[test]
     fn a_broken_check_is_refused_before_play() {
-        for text in ["", "score", "score>=", ">=1", "score!7", "name>ann"] {
+        for text in [
+            "",
+            "score",
+            "score>=",
+            ">=1",
+            "score!7",
+            "name>ann",
+            "score===7",
+            "score!==7",
+        ] {
             assert!(Expect::parse(text).is_err(), "{text}");
         }
     }

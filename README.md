@@ -25,7 +25,7 @@ git clone https://github.com/prastuvwxyz/game-mcp && cd game-mcp
 game-mcp play examples/arena --seed 7 press:Enter step:240 hold:ArrowRight step:40 shot:play
 ```
 
-It prints `scene`, `state`, `errors`, `nonfinite` (state values that are NaN or Infinity) `failed` (every `expect` that did not hold) and the screenshot paths as JSON. Exit code 0 means clean, 1 means the run failed, 3 means the game ran but something is wrong.
+It prints `scene`, `state`, `errors`, `nonfinite` (state values that are NaN or Infinity), `failed` (every `expect` that did not hold) and the screenshot paths as JSON. Exit code 0 means clean, 1 means the run failed, 3 means the game ran but something is wrong.
 
 | Action | Meaning |
 |---|---|
