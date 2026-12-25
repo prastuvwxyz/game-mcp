@@ -11,7 +11,7 @@ use anyhow::Result;
 use game_mcp::{
     game::{Game, Look, OpenOptions},
     script::parse,
-    unity::UnityGame,
+    unity::{UnityGame, build_app_with},
 };
 use serde_json::json;
 use tempfile::TempDir;
@@ -103,6 +103,42 @@ fn a_bot_is_called_until_it_is_done() {
     let stuck = FakeUnity::new(r#"*"Bot.Play("*) echo '{"played":0,"done":false}' ;;"#);
     let error = stuck.open().unwrap().play(&bot("bot:60")).unwrap_err();
     assert!(format!("{error:#}").contains("does not get any further"));
+}
+
+#[test]
+fn an_app_is_made_by_unitys_own_build() {
+    let project = |package: &str| {
+        let unity = FakeUnity::new(
+            r#""--project-path "*) echo '{"data":{"count":0}}' ;;
+*" --target"*) echo "$all" > "${0%/*}/built"; mkdir -p "$6" ;;"#,
+        );
+        let put = |file: &str, text: &str| {
+            let path = unity.folder.path().join(file);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        put("Packages/manifest.json", package);
+        put(
+            "ProjectSettings/ProjectSettings.asset",
+            "PlayerSettings:\n  productName: Pulau Wortel\n",
+        );
+        unity
+    };
+    let build = |unity: &FakeUnity| {
+        let folder = unity.folder.path();
+        let made = build_app_with(folder.join("unity"), folder, &folder.join("Build")).unwrap();
+        assert!(made.ends_with("Build/Pulau Wortel.app"));
+        fs::read_to_string(folder.join("built")).unwrap()
+    };
+    let with = build(&project("com.prastuvwxyz.game-mcp"));
+    assert!(with.contains("--target StandaloneOSX --output "));
+    assert!(with.contains("--execute-method GameMcp.AppBuild.Run"));
+    assert!(!build(&project("{}")).contains("--execute-method"));
+
+    let open = FakeUnity::new(r#""--project-path "*) echo '{"data":{"count":1}}' ;;"#);
+    let folder = open.folder.path();
+    let error = build_app_with(folder.join("unity"), folder, folder).unwrap_err();
+    assert!(format!("{error}").contains("close the Editor"));
 }
 
 #[test]

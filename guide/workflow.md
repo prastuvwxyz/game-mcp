@@ -12,7 +12,7 @@ Do one step at a time. A step is done when it was played and looked at, not when
 8. **Art, light, terrain** (guides: 2d, look, light, terrain). After each asset: `shot`, and `inspect` for NOT SEEN. Then judge the picture with the list below. Working is not the same as good to look at.
 9. **Measure** after every large addition, not at the end (guide: optimise).
 10. **Other screens.** `size:390x844 shot:phone` and `size:1280x720 shot:wide`.
-11. **By hand.** `play` moves time itself, so the real loop, keyboard and sound are not tested. Run `game-mcp serve <folder>`, open the address, and play a minute.
+11. **By hand.** `play` moves time itself, so the real loop, keyboard and sound are not tested. Run `game-mcp app <folder>` (a Mac app; Unity too) or `game-mcp serve <folder>` (a browser), and play a minute.
 12. **Online**, if at all (guide: online): decide it before step 2. It changes who runs the rules.
 
 ## Is it good to look at?

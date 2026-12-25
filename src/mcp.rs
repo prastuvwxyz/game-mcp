@@ -16,7 +16,7 @@ use rmcp::{
 use serde::Deserialize;
 
 use crate::{
-    engine,
+    app, engine,
     game::{self, Game, Look, OpenOptions, Report, Shot, Walk, Walker},
     guide, script, sweep,
 };
@@ -124,6 +124,15 @@ struct GuideParams {
     topic: Option<String>,
     /// For kit/ files: copies the file into this folder instead of returning it. Never overwrites.
     copy_to: Option<PathBuf>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+struct AppParams {
+    /// Folder of a web game or a Unity project.
+    folder: String,
+    /// Also start it, on the person's screen. Default true.
+    open: Option<bool>,
 }
 
 #[derive(Clone, Default)]
@@ -292,6 +301,24 @@ impl GameServer {
                 Some(folder) => guide::copy(&topic, &folder)?,
                 None => guide::read(&topic)?,
             })
+        })
+        .await
+    }
+
+    #[tool(
+        description = "For a person to play: make the game a Mac app in its Build folder and start it. Do it again after a change. Unity takes up to a few minutes. Closes the open game. Returns the path."
+    )]
+    async fn app(
+        &self,
+        Parameters(params): Parameters<AppParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run(move |slot| {
+            *slot = None;
+            let made = engine::app(&params.folder, None)?;
+            if params.open.unwrap_or(true) {
+                app::launch(&made)?;
+            }
+            said(made.display().to_string())
         })
         .await
     }

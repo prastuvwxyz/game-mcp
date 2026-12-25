@@ -68,6 +68,7 @@ game-mcp measure examples/arena press:Enter --steps 300          # time, draw ca
 game-mcp play examples/arena press:Enter step:900 --seeds 20     # 20 seeds: who fails, how numbers spread
 game-mcp path examples/arena press:Enter step:60 --from hero --to enemies   # can it walk there?
 game-mcp serve examples/village                                  # play it yourself in a browser
+game-mcp app examples/village                                    # make it a Mac app, and open it
 game-mcp guide techniques                                        # short how-tos, and code to copy
 ```
 
@@ -85,7 +86,19 @@ game-mcp play examples/arena press:Enter step:1 bot:7200 --bot examples/bots/are
 
 `set` (over MCP) tries a value in the running game. What the game itself writes every frame is overwritten at once; change its source value instead.
 
-### Online games
+### Play it yourself
+
+```sh
+game-mcp app my-game
+```
+
+This makes `my-game/Build/<name>.app` and opens it: a window of its own, started with a double click, without a terminal, browser or Unity Editor. Run it again after a change. It works for a web game's folder and for a Unity project, on a Mac.
+
+- A web game takes a moment. The app holds a copy of the folder, without hidden files and `node_modules`.
+- A Unity game takes from 20 seconds to a few minutes. Close the project's Editor first. A project without scenes in its build list works too, if it has the game-mcp package.
+- The app is signed for your own Mac only. To give it to others, sign it with an Apple developer account.
+
+## Online games
 
 ```sh
 game-mcp play http://localhost:3000 --players 2 "until:players=2 player:2 hold:KeyD wait:1000 player:1 net:200 expect:others.0.x>0"

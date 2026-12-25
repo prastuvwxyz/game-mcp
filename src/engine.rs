@@ -1,13 +1,14 @@
 //! Which engine plays a target. The only place that knows them all.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Result, ensure};
 
 use crate::{
+    app,
     game::{Game, OpenOptions},
     party::Party,
-    unity::UnityGame,
+    unity::{self, UnityGame},
     web::WebGame,
 };
 
@@ -35,6 +36,21 @@ pub fn at_once(target: &str) -> usize {
         1
     } else {
         BROWSERS_AT_ONCE
+    }
+}
+
+/// Makes the game an app that a person starts with a double click, and returns its path.
+/// Without `out` it goes to `Build` in the game's folder.
+pub fn app(target: &str, out: Option<&Path>) -> Result<PathBuf> {
+    ensure!(cfg!(target_os = "macos"), "apps are made on a Mac only");
+    let game = Path::new(target);
+    ensure!(game.is_dir(), "{target} is not a folder with a game");
+    let inside = game.join(app::FOLDER);
+    let out = out.unwrap_or(&inside);
+    if is_unity(target) {
+        unity::build_app(game, out)
+    } else {
+        app::pack(game, out)
     }
 }
 
