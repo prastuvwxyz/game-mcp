@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arena</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1c2430; }
+  canvas { display: block; }
+  #words { position: fixed; inset: 0; pointer-events: none; color: #fff; font: 600 20px system-ui, sans-serif; }
+  #hud { position: absolute; top: 16px; left: 20px; }
+  #card { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; white-space: pre-line; font-size: 32px; }
+</style>
+<div id="words"><div id="hud"></div><div id="card"></div></div>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<script type="module" src="./main.js"></script>
+</html>

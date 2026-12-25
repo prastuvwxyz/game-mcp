@@ -1,0 +1,114 @@
+//! Drives real games in a real Chrome. Each test owns its browser, so they run in parallel.
+
+use std::{fs, path::Path};
+
+use game_mcp::{
+    script::parse,
+    web::{OpenOptions, Report, WebGame},
+};
+use tempfile::TempDir;
+
+const ARENA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/arena");
+const RUN: &str = "press:Enter step:1 hold:ArrowRight step:60 release:ArrowRight step:600";
+
+fn play(target: &str, seed: u32, script: &str) -> (Report, Vec<game_mcp::web::Shot>) {
+    let options = OpenOptions {
+        seed,
+        ..OpenOptions::default()
+    };
+    WebGame::open(target, &options)
+        .unwrap()
+        .play(&parse(script).unwrap())
+        .unwrap()
+}
+
+/// A page with a working hook and `body` as its script.
+fn page(body: &str) -> TempDir {
+    let folder = tempfile::tempdir().unwrap();
+    let html = format!(
+        "<!doctype html><link rel=icon href='data:,'><script>window.game = {{ scene: 'play', state: {{ n: 0 }}, press() {{}}, hold() {{}}, step(n) {{ this.state.n += n }} }};{body}</script>"
+    );
+    fs::write(folder.path().join("index.html"), html).unwrap();
+    folder
+}
+
+fn path(folder: &TempDir) -> &str {
+    Path::to_str(folder.path()).unwrap()
+}
+
+#[test]
+fn the_same_seed_and_script_replay_exactly() {
+    let (first, _) = play(ARENA, 7, RUN);
+    let (second, _) = play(ARENA, 7, RUN);
+    let (other, _) = play(ARENA, 8, RUN);
+    assert_eq!(first, second);
+    assert_ne!(first.state, other.state);
+    assert_eq!(first.scene, "play");
+    assert_eq!(first.errors, [""; 0]);
+    let x = first.state["hero"]["x"].as_f64().unwrap();
+    assert!((x - 6.0).abs() < 1e-6, "one second at speed 6, got {x}");
+    assert!(first.state["score"].as_u64().unwrap() > 0);
+}
+
+#[test]
+fn time_stands_still_between_scripts() {
+    let game = WebGame::open(ARENA, &OpenOptions::default()).unwrap();
+    let (before, _) = game.play(&parse("press:Enter step:30").unwrap()).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert_eq!(game.play(&[]).unwrap().0, before);
+}
+
+#[test]
+fn a_tap_is_a_real_pointer_event() {
+    let (report, _) = play(ARENA, 1, "tap:640,360 step:1");
+    assert_eq!(report.scene, "play");
+}
+
+#[test]
+fn screenshots_show_the_step_they_were_taken_at() {
+    let (_, shots) = play(ARENA, 1, "shot:title press:Enter step:200 shot:play");
+    assert_eq!(shots.len(), 2);
+    assert!(shots.iter().all(|s| s.png.starts_with(b"\x89PNG")));
+    assert_ne!(shots[0].png, shots[1].png);
+}
+
+#[test]
+fn page_problems_are_reported() {
+    let folder = page(
+        "console.error('low', 'hp'); game.state.hero = { x: NaN }; setTimeout(() => { throw new Error('late') });
+         addEventListener('load', () => document.body.append(Object.assign(new Image(), { src: 'gone.png' })));",
+    );
+    let game = WebGame::open(path(&folder), &OpenOptions::default()).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let (report, _) = game.play(&[]).unwrap();
+    assert_eq!(report.nonfinite, ["hero.x"]);
+    let errors = report.errors.join("\n");
+    for expected in ["low hp", "late", "gone.png"] {
+        assert!(
+            errors.contains(expected),
+            "{expected} missing from: {errors}"
+        );
+    }
+}
+
+#[test]
+fn a_throwing_step_is_an_error_and_an_endless_one_ends() {
+    let folder = page("game.step = n => { if (n === 1) throw new Error('boom'); for (;;); };");
+    let options = OpenOptions {
+        call_timeout: std::time::Duration::from_secs(1),
+        ..OpenOptions::default()
+    };
+    let game = WebGame::open(path(&folder), &options).unwrap();
+    let error = format!("{:#}", game.play(&parse("step:1").unwrap()).unwrap_err());
+    assert!(error.contains("boom"), "{error}");
+    assert!(game.play(&parse("step:2").unwrap()).is_err());
+    assert!(game.play(&[]).is_ok(), "the game is still usable");
+}
+
+#[test]
+fn the_arena_can_be_lost_and_started_again() {
+    let (report, _) = play(ARENA, 7, "press:Enter step:7200");
+    assert_eq!(report.scene, "over");
+    let (report, _) = play(ARENA, 7, "press:Enter step:7200 press:Enter step:1");
+    assert_eq!(report.scene, "play");
+}
