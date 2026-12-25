@@ -2,7 +2,10 @@
 //! order, and what it does with the answers. `unity_editor.rs` runs the same path in a real Editor.
 #![cfg(unix)]
 
-use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf};
+use std::{
+    fs, io::ErrorKind, os::unix::fs::PermissionsExt, path::PathBuf, process::Command, thread,
+    time::Duration,
+};
 
 use anyhow::Result;
 use game_mcp::{
@@ -24,6 +27,7 @@ impl FakeUnity {
         let log = folder.path().join("log");
         let script = format!(
             r#"#!/bin/sh
+[ "$1" = ready ] && exit
 all="$*"
 name="$2 $3"
 flags="${{all#* -- }}"
@@ -49,6 +53,15 @@ esac
         let cli = folder.path().join("unity");
         fs::write(&cli, script).unwrap();
         fs::set_permissions(&cli, fs::Permissions::from_mode(0o755)).unwrap();
+        // Linux refuses to run a file while anyone has it open for writing, and a process another test
+        // starts at this moment may still hold it. Once it runs, nobody does.
+        while Command::new(&cli)
+            .arg("ready")
+            .status()
+            .is_err_and(|error| error.kind() == ErrorKind::ExecutableFileBusy)
+        {
+            thread::sleep(Duration::from_millis(5));
+        }
         Self { folder }
     }
 
