@@ -40,6 +40,10 @@ const COLLECT_ERRORS: &str = r"(() => {
   console.error = (...args) => { add(args.join(' ')); original.apply(console, args); };
 })()";
 
+/// Goes before every expression, so the check and the read happen in the same document. A page cannot
+/// redefine `location`, and a bare `throw 0` uses nothing it could replace.
+const ONLY_LOCAL: &str = "if (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1' && location.hostname !== '[::1]') throw 0; ";
+
 /// Reads the hook. JSON turns NaN and Infinity into null, so their paths are listed on their own.
 const READ_REPORT: &str = r"(() => {
   const nonfinite = [], seen = new Set();
@@ -201,8 +205,8 @@ impl WebGame {
         let url = self.tab.get_target_info()?.url;
         ensure!(
             Url::parse(&url).is_ok_and(|url| is_local(&url)),
-            "the game left localhost for {}; open it again",
-            clip(&url)
+            // Without the address: another site chose its text.
+            "the game left localhost; open it again"
         );
         Ok(())
     }
@@ -270,7 +274,7 @@ impl WebGame {
 
     fn evaluate(&self, expression: &str) -> Result<Value> {
         let reply = self.tab.call_method(Runtime::Evaluate {
-            expression: expression.to_owned(),
+            expression: format!("{ONLY_LOCAL}{expression}"),
             return_by_value: Some(true),
             generate_preview: None,
             silent: None,

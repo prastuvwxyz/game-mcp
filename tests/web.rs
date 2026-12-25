@@ -121,6 +121,7 @@ fn a_game_that_leaves_localhost_is_refused() {
     std::thread::sleep(std::time::Duration::from_millis(500));
     let error = format!("{:#}", game.play(&parse("shot:a").unwrap()).unwrap_err());
     assert!(error.contains("left localhost"), "{error}");
+    assert!(!error.contains("about:"), "{error}");
 }
 
 #[test]
