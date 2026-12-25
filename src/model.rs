@@ -20,7 +20,9 @@ const SMALL_HOLE: f32 = 0.1;
 const SHEET: f32 = 0.25;
 /// How far a joint may sit from the same joint in another part, as a share of the model.
 const JOINT_DRIFT: f32 = 0.01;
-/// Vertices, triangle corners and joints, counted again for each node that shows the mesh.
+/// The attributes of a vertex that are read.
+const READ: [&str; 3] = ["POSITION", "JOINTS_0", "WEIGHTS_0"];
+/// Elements of all data that is read, counted again for each node that shows the mesh.
 const MAX_NUMBERS: usize = 20_000_000;
 /// How many names or places a finding lists.
 const EXAMPLES: usize = 3;
@@ -608,23 +610,26 @@ fn ensure_not_huge(gltf: &Gltf, placed: &[(usize, Matrix)]) -> Result<()> {
     for &(node, _) in placed {
         let node = gltf.node(node)?;
         let Some(mesh) = node.mesh else { continue };
+        let mut read = Vec::new();
         if let Some(skin) = node.skin {
-            numbers = numbers.saturating_add(gltf.skin(skin)?.joints.len());
+            let skin = gltf.skin(skin)?;
+            numbers = numbers.saturating_add(skin.joints.len());
+            read.extend(skin.inverse_bind_matrices);
         }
         for primitive in &gltf.mesh(mesh)?.primitives {
-            for &accessor in primitive
-                .attributes
-                .get("POSITION")
-                .into_iter()
-                .chain(&primitive.indices)
-            {
-                numbers = numbers.saturating_add(gltf.count(accessor)?);
-            }
+            read.extend(
+                READ.iter()
+                    .filter_map(|name| primitive.attributes.get(*name)),
+            );
+            read.extend(primitive.indices);
+        }
+        for accessor in read {
+            numbers = numbers.saturating_add(gltf.count(accessor)?);
         }
     }
     ensure!(
         numbers <= MAX_NUMBERS,
-        "the model is too large to check: {numbers} vertices, corners and joints, at most {MAX_NUMBERS}"
+        "the model is too large to check: {numbers} numbers, at most {MAX_NUMBERS}"
     );
     Ok(())
 }

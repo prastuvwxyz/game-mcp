@@ -456,6 +456,17 @@ fn a_small_file_cannot_ask_for_much_memory() {
     });
     assert!(error.contains("too large to check"), "{error}");
     let error = refused(|json| {
+        // One joint, but a long list of matrices, read again for each of 10,000 nodes.
+        json["accessors"][0]["count"] = json!(3);
+        json["accessors"][1]["count"] = json!(3);
+        json["nodes"] = (0..10_000)
+            .map(|_| json!({ "mesh": 0, "skin": 0 }))
+            .collect();
+        json["scenes"][0]["nodes"] = (0..10_000).collect();
+        json["skins"] = json!([{ "joints": [0], "inverseBindMatrices": 3 }]);
+    });
+    assert!(error.contains("too large to check"), "{error}");
+    let error = refused(|json| {
         let buffer = json["buffers"][0].clone();
         json["buffers"].as_array_mut().unwrap().push(buffer);
     });
