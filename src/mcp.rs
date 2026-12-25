@@ -33,7 +33,9 @@ struct OpenParams {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 struct PlayParams {
-    /// Actions separated by spaces: press:Enter hold:ArrowRight step:60 release:ArrowRight tap:640,360 shot:name.
+    /// Actions separated by spaces: press:Enter hold:ArrowRight step:60 release:ArrowRight tap:640,360 shot:name
+    /// expect:score>=10. An expect names a field of the state (hero.hp, enemies.0.x, enemies.length) or scene,
+    /// with = != > >= < or <=. It does not stop the script; what did not hold is listed in `failed`.
     /// Keys are KeyboardEvent.code values. Time moves only on step (usually 60 steps a second).
     /// Empty reads the state only.
     script: String,
@@ -71,7 +73,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Drive the open game with a script, then return scene, state, errors and any screenshots taken."
+        description = "Drive the open game with a script, then return scene, state, errors, failed expectations and any screenshots taken."
     )]
     async fn play(
         &self,

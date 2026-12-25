@@ -2,6 +2,8 @@
 
 use anyhow::{Context, Result, bail, ensure};
 
+use crate::expect::Expect;
+
 /// Ten minutes of play at 60 steps a second. A bigger number is almost always a typo.
 pub const MAX_STEPS: u32 = 36_000;
 
@@ -18,6 +20,8 @@ pub enum Action {
     Step(u32),
     /// Take a screenshot under this name.
     Shot(String),
+    /// Compare the game with what it should be now.
+    Expect(Expect),
 }
 
 /// Parses a whole script, so a typo at the end is reported before anything runs.
@@ -63,7 +67,8 @@ fn parse_action(word: &str) -> Result<Action> {
             );
             Action::Shot(value.to_owned())
         }
-        _ => bail!("unknown action; use press, hold, release, tap, step or shot"),
+        "expect" => Action::Expect(Expect::parse(value)?),
+        _ => bail!("unknown action; use press, hold, release, tap, step, shot or expect"),
     })
 }
 
@@ -111,6 +116,7 @@ mod tests {
             "shot",
             "shot:../x",
             "shot:a/b",
+            "expect:score",
         ] {
             assert!(parse(bad).is_err(), "{bad} should be rejected");
         }

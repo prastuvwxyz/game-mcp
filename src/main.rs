@@ -20,7 +20,8 @@ struct Cli {
 enum Command {
     /// Open a game, run a script, and print scene, state and errors as JSON.
     ///
-    /// Exits 0 when the game is clean, 1 when the run failed, 3 when it ran but reported errors.
+    /// Exits 0 when the game is clean, 1 when the run failed, 3 when it ran but something is
+    /// wrong: errors, broken numbers, or a failed expect.
     Play {
         /// Folder of a web game or a Unity project, or a localhost URL.
         target: String,
@@ -87,7 +88,6 @@ fn run() -> Result<ExitCode> {
             .with_context(|| format!("could not write {}", path.display()))?;
         files.push(path);
     }
-    let clean = report.errors.is_empty() && report.nonfinite.is_empty();
     println!(
         "{}",
         serde_json::to_string_pretty(&json!({
@@ -95,8 +95,9 @@ fn run() -> Result<ExitCode> {
             "state": report.state,
             "nonfinite": report.nonfinite,
             "errors": report.errors,
+            "failed": report.failed,
             "shots": files,
         }))?
     );
-    Ok(ExitCode::from(if clean { 0 } else { 3 }))
+    Ok(ExitCode::from(if report.is_clean() { 0 } else { 3 }))
 }

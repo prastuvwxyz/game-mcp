@@ -3,6 +3,7 @@
 //! The core is [`game::Game`], with an adapter per engine: [`web`] and [`unity`]. `main.rs` (CLI) and
 //! [`mcp`] (MCP server) only translate to it.
 
+pub mod expect;
 pub mod game;
 pub mod mcp;
 pub mod script;

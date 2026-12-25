@@ -4,7 +4,7 @@ Lets an AI agent play your game: open it, press keys, move time forward, read th
 
 ![The example arena](docs/arena.png)
 
-**Status: 0.2, early.** Web games work. Unity works too, so far run only with Unity 6000.6 on macOS in batch mode, on the example and on one larger game.
+**Status: 0.3, early.** Web games work. Unity works too, so far run only with Unity 6000.6 on macOS in batch mode, on the example and on one larger game.
 
 ## Why
 
@@ -25,17 +25,32 @@ git clone https://github.com/prastuvwxyz/game-mcp && cd game-mcp
 game-mcp play examples/arena --seed 7 press:Enter step:240 hold:ArrowRight step:40 shot:play
 ```
 
-It prints `scene`, `state`, `errors`, `nonfinite` (state values that are NaN or Infinity) and the screenshot paths as JSON. Exit code 0 means clean, 1 means the run failed, 3 means the game ran but reported errors.
+It prints `scene`, `state`, `errors`, `nonfinite` (state values that are NaN or Infinity), `failed` (every `expect` that did not hold) and the screenshot paths as JSON. Exit code 0 means clean, 1 means the run failed, 3 means the game ran but something is wrong.
 
 | Action | Meaning |
 |---|---|
-| `press:Enter` | Key down for one step. Keys are `KeyboardEvent.code` values |
+| `press:Enter` | Key down for the next step. Keys are `KeyboardEvent.code` values |
 | `hold:ArrowRight`, `release:ArrowRight` | Key held until released |
 | `tap:640,360` | A real pointer press and release |
 | `step:60` | Move the game 60 steps, usually one second |
 | `shot:name` | Screenshot |
+| `expect:score>=10` | Check the game at this point |
 
 The target is a web game's folder (with an `index.html`), a localhost URL such as your dev server, or a Unity project's folder.
+
+### Turn a script into a test
+
+```sh
+game-mcp play examples/arena --seed 7 "press:Enter step:1 expect:scene=play step:900 expect:score>=10 expect:hero.hp>0"
+```
+
+The exit code says whether it passed, so this line works as a test in CI. A failed check says what it found: `score>=10: score is 7`.
+
+- The left side is `scene`, or a path in the state: `hero.hp`, `enemies.0.x`, `enemies.length`.
+- The operators are `=`, `!=`, `>`, `>=`, `<` and `<=`. The value has no spaces.
+- A field that does not exist always fails, so a typo cannot pass.
+- The script keeps going after a failed check, so one run shows everything that is wrong.
+- In a shell, keep the quotes: without them `>` writes to a file.
 
 ## Use it over MCP
 
