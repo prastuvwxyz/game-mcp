@@ -86,7 +86,7 @@ impl GameServer {
         .await
     }
 
-    #[tool(description = "Close the open game and its browser.")]
+    #[tool(description = "Close the open game: its browser, or Play Mode in Unity.")]
     async fn close(&self) -> Result<CallToolResult, ErrorData> {
         *self.game.lock().unwrap_or_else(PoisonError::into_inner) = None;
         Ok(CallToolResult::success(vec![ContentBlock::text("closed")]))
@@ -94,7 +94,7 @@ impl GameServer {
 }
 
 impl GameServer {
-    /// Runs blocking browser work off the protocol thread. A failure is a tool result the agent can
+    /// Runs blocking work off the protocol thread. A failure is a tool result the agent can
     /// read and act on, not a protocol error.
     async fn run(
         &self,

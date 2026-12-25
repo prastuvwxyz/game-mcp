@@ -86,7 +86,9 @@ fn a_session_sends_the_right_commands_and_cleans_up() {
     assert_eq!(shots[0].png, b"PNG");
 
     let log = unity.log();
-    let eval = |code: &str| format!("script eval | --code {code}");
+    let eval_for =
+        |seconds: u32, code: &str| format!("script eval | --timeout {seconds} --code {code}");
+    let eval = |code: &str| eval_for(20, code);
     let expected = [
         "editor status".to_owned(),
         "script recompile".to_owned(),
@@ -96,7 +98,8 @@ fn a_session_sends_the_right_commands_and_cleans_up() {
         "editor set_auto_tick | --enabled true".to_owned(),
         "editor.playmode start".to_owned(),
         eval("return GameMcp.GameHook.Manual && GameMcp.GameHook.Current != null;"),
-        eval(
+        eval_for(
+            100,
             "var game = GameMcp.GameHook.Current; game.Press(\"Enter\"); game.Hold(\"ArrowRight\", true); game.Step(60); game.Tap(1f, 2.5f);",
         ),
         eval("UnityEditor.PlayModeWindow.GetRenderingResolution(out uint width, out uint height); return new { frame = UnityEngine.Time.frameCount, width, height };"),
@@ -138,7 +141,7 @@ fn a_failed_start_puts_the_editor_back() {
         log[log.len() - 3..],
         [
             "editor.playmode stop",
-            "script eval | --code GameMcp.GameHook.Disarm();",
+            "script eval | --timeout 20 --code GameMcp.GameHook.Disarm();",
             "editor set_auto_tick | --enabled false"
         ]
     );

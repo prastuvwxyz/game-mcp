@@ -59,7 +59,8 @@ impl UnityGame {
         // Someone may be testing by hand; taking over would lose what they were doing.
         ensure!(
             status["playMode"] == "stopped",
-            "the Editor is already in Play Mode; stop it first"
+            "the Editor is already in Play Mode. If nobody is using it, run `unity command editor.playmode stop --project-path {}`",
+            editor.project.display()
         );
         editor.recompile(options.call_timeout)?;
         let console = editor.run(&["console", "status"], &[], options.call_timeout)?;
@@ -211,7 +212,13 @@ impl Game for UnityGame {
         for part in actions.split_inclusive(|action| matches!(action, Action::Shot(_))) {
             let calls: String = part.iter().filter_map(call).collect();
             if !calls.is_empty() {
-                self.eval(&format!("var game = GameMcp.GameHook.Current; {calls}"))
+                // The limit is per action, as on the web.
+                let timeout = self.call_timeout * u32::try_from(part.len())?;
+                self.editor
+                    .eval(
+                        &format!("var game = GameMcp.GameHook.Current; {calls}"),
+                        timeout,
+                    )
                     .context("the game failed while playing")?;
             }
             if let Some(Action::Shot(name)) = part.last() {
@@ -324,7 +331,13 @@ impl Editor {
     }
 
     fn eval(&self, code: &str, timeout: Duration) -> Result<Value> {
-        self.run(&["script", "eval"], &["--code", code], timeout)
+        // Unity has a limit of its own, 30 s unless told otherwise.
+        let limit = timeout.as_secs().max(1).to_string();
+        self.run(
+            &["script", "eval"],
+            &["--timeout", &limit, "--code", code],
+            timeout,
+        )
     }
 }
 

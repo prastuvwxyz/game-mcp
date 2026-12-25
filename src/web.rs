@@ -26,6 +26,7 @@ use crate::{
 const HOOK_TIMEOUT: Duration = Duration::from_secs(15);
 /// An MCP session may sit idle while the agent edits code; after this the browser is dropped.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(60 * 60);
+
 /// Collects what the page complains about, from before its first script runs.
 const COLLECT_ERRORS: &str = r"(() => {
   const errors = window.__gameMcpErrors = [];
