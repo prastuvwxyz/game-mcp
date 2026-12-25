@@ -81,6 +81,26 @@ namespace GameMcp
             if (shadows > 2) found.Add($"{shadows} point and spot lights cast shadows: each draws the scene again, a point light six times");
         }
 
+        static void Air(List<string> found)
+        {
+            Camera camera = Camera.main;
+            if (RenderSettings.fog && camera != null)
+            {
+                Plane[] view = GeometryUtility.CalculateFrustumPlanes(camera);
+                float[] far = Drawn().Where(r => GeometryUtility.TestPlanesAABB(view, r.bounds)).Select(r => Vector3.Distance(r.bounds.center, camera.transform.position)).ToArray();
+                int hidden = far.Count(d => (RenderSettings.fogMode switch
+                {
+                    FogMode.Linear => (d - RenderSettings.fogStartDistance) / Mathf.Max(0.001f, RenderSettings.fogEndDistance - RenderSettings.fogStartDistance),
+                    FogMode.Exponential => 1 - Mathf.Exp(-RenderSettings.fogDensity * d),
+                    _ => 1 - Mathf.Exp(-Mathf.Pow(RenderSettings.fogDensity * d, 2)),
+                }) > 0.95f);
+                if (far.Length >= 4 && hidden > far.Length * 0.6f) found.Add($"fog hides {hidden} of the {far.Length} objects in view: move it farther away, or make it thinner");
+            }
+            int drops = Look.Everything().Where(it => it.activeInHierarchy).SelectMany(it => it.GetComponents<Component>()).Where(c => c != null && c.GetType().Name == "ParticleSystem").Sum(c => Change.Read(c, "particleCount", out object n) && n is int count ? count : 0);
+            if (drops > 10000) found.Add($"{drops} particles moved by the CPU: use fewer around the camera, or a VFX Graph");
+            if (QualitySettings.activeColorSpace == ColorSpace.Gamma) found.Add("the project uses Gamma colour: Linear gives right light and blending (Player Settings, Other Settings)");
+        }
+
         static void Terrain(List<string> found)
         {
             foreach (Component land in Look.Everything().Where(it => it.activeInHierarchy).SelectMany(it => it.GetComponents<Component>()).Where(c => c != null && c.GetType().Name == "Terrain"))
@@ -107,6 +127,7 @@ namespace GameMcp
             if (calls > 1000) found.Add($"{calls} draw calls in a picture: aim lower for phones; share materials, or use static batching or GPU instancing");
             if (triangles > 1000000) found.Add($"{triangles} triangles in a picture: aim below 1,000,000 for phones");
             Light(found);
+            Air(found);
             Terrain(found);
             int cameras = Camera.allCamerasCount;
             if (cameras == 0) found.Add("no camera is on");

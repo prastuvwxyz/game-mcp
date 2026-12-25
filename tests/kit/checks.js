@@ -5,6 +5,7 @@ import { Space, Pool } from './space.js';
 import { slide, platformer } from './move.js';
 import { follow, Spring, ease, Shake, HitStop } from './feel.js';
 import { random, loot, fairChance, hills, dungeon } from './make.js';
+import { readMap, readTiled, edges, pieces } from './map.js';
 import { stat, damage, needed, gain, Effects, advance, saves } from './rpg.js';
 import { Predict, Others, changed, limit } from './net.js';
 
@@ -178,6 +179,20 @@ same('too late', others.at(9), { x: 1, y: 50, name: 'a' });
 same('changed', [changed({ a: 1, b: [1] }, { a: 1, b: [2] }), changed({ a: 1 }, { a: 1 })], [{ b: [2] }, null]);
 const chat = limit(2, 3);
 same('limit', [chat(0), chat(0), chat(0), chat(0), chat(0.5), chat(0.5)], [true, true, true, false, true, false]);
+
+// map
+const town = readMap(['####', '#@T#', '#..#', '####'], { '#': { tile: 'wall', solid: true }, '.': {}, '@': { object: 'hero' }, T: { object: 'tree', solid: true } }, 'grass');
+same('map', [town.tile(1, 1), town.tile(0, 0), town.tile(9, 9), town.find('tree')], ['grass', 'wall', null, [{ name: 'tree', x: 2, y: 1 }]]);
+same('walk on the map', findPath(town.free, town.find('hero')[0], { x: 2, y: 2 }).length, 3);
+same('outside is closed', [town.free(-1, 0), town.free(2, 1), town.free(1, 2)], [false, false, true]);
+same('edges', [edges(town, 1, 1), edges(town, 0, 0)], [6, 6]);
+for (const bad of [['##', '#'], ['?']]) { let threw = false; try { readMap(bad, { '#': {} }, 'grass'); } catch { threw = true; } same('a wrong map is refused', threw, true); }
+const tiled = readTiled({ width: 2, height: 1, tilewidth: 16, tileheight: 16, layers: [
+  { type: 'tilelayer', name: 'ground', data: [3, 0x80000004] }, { type: 'tilelayer', name: 'solid', data: [0, 1] },
+  { type: 'objectgroup', objects: [{ name: 'chest', x: 16, y: 0, properties: [{ name: 'gold', value: 5 }] }] }] });
+same('Tiled', [tiled.tile(0, 0), tiled.tile(1, 0), tiled.free(1, 0), tiled.objects], [3, 4, false, [{ name: 'chest', x: 1, y: 0, gold: 5 }]]);
+const cut = pieces({ width: 40, height: 20 }, 16);
+same('pieces', [cut.length, cut.reduce((sum, p) => sum + p.width * p.height, 0)], [6, 800]);
 
 window.failures = failures;
 window.game = { scene: 'done', state: { checks, failures }, press() {}, hold() {}, step() {} };

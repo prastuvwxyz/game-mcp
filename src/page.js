@@ -92,7 +92,7 @@
 
   // ---- three.js announces every scene and renderer to its devtools. That is the way in.
   const scenes = new Set(), renderers = new Set();
-  let views = [], drawn = [], skipping = false, cost = { calls: 0, triangles: 0 };
+  let views = [], drawn = [], skipping = false, cost = { calls: 0, triangles: 0, renders: 0 };
   const bus = (window.__THREE_DEVTOOLS__ ??= new EventTarget());
   bus.addEventListener('observe', ({ detail: it }) => {
     if (it?.isScene) scenes.add(it);
@@ -104,8 +104,8 @@
     renderers.add(renderer);
     const { render } = renderer;
     renderer.render = function (scene, camera, ...rest) {
-      const onScreen = !renderer.getRenderTarget?.();
-      if (onScreen) drawn.push({ renderer, scene, camera, render });
+      const target = renderer.getRenderTarget?.() ?? null, onScreen = !target;
+      drawn.push({ renderer, scene, camera, render, target, face: renderer.getActiveCubeFace?.() ?? 0, level: renderer.getActiveMipmapLevel?.() ?? 0, clear: renderer.autoClear });
       if (skipping && onScreen) {
         // The picture is thrown away anyway. Games read matrices after a render, so keep those right.
         if (scene.matrixWorldAutoUpdate !== false) scene.updateMatrixWorld?.();
@@ -113,6 +113,7 @@
         return undefined;
       }
       const result = render.call(this, scene, camera, ...rest);
+      cost.renders++;
       cost.calls += renderer.info?.render?.calls ?? 0;
       cost.triangles += renderer.info?.render?.triangles ?? 0;
       return result;
@@ -210,7 +211,7 @@
   /** The scene with the most in it: a HUD or a post-processing quad is drawn as a scene too. */
   function main() {
     const seen = drawn.length ? drawn : views;
-    const best = seen.filter(v => v.scene?.traverse).sort((a, b) => size(b.scene) - size(a.scene))[0];
+    const best = seen.filter(v => v.scene?.traverse).sort((a, b) => size(b.scene) - size(a.scene) || Boolean(a.target) - Boolean(b.target) || seen.indexOf(b) - seen.indexOf(a))[0];
     if (best) return best;
     const scene = [...scenes].sort((a, b) => size(b) - size(a))[0];
     if (!scene) throw new Error('no scene found; inspect and set need three.js r118 or later, PixiJS 7.3 or later, or a Phaser game kept in window.game');
@@ -219,9 +220,26 @@
     return { renderer: [...renderers][0], scene, camera };
   }
 
+  /** Before the first step a page may have drawn several times: keep only the last picture. */
+  function settleFrame() {
+    if (!drawn.length || !hasThree()) return;
+    const { scene } = main();
+    views = drawn.slice(drawn.findLastIndex(v => v.scene === scene));
+    drawn = [];
+  }
+
   function redraw() {
+    settleFrame();
     if (isFlat()) { flat().draw(); return; }
-    for (const view of views) view.render.call(view.renderer, view.scene, view.camera);
+    // All of it, in order: with post-processing the scene is drawn into a texture first, and only the last pass is on the screen.
+    for (const { renderer, scene, camera, render, target, face, level, clear } of views) {
+      const before = [renderer.getRenderTarget?.(), renderer.getActiveCubeFace?.(), renderer.getActiveMipmapLevel?.()], auto = renderer.autoClear;
+      renderer.setRenderTarget?.(target, face, level);
+      renderer.autoClear = clear;
+      render.call(renderer, scene, camera);
+      renderer.autoClear = auto;
+      renderer.setRenderTarget?.(...before);
+    }
   }
 
   /** Remembers what this frame drew, for a frame that draws nothing. */
@@ -394,10 +412,52 @@
 
   const alike = o => [o.name, typeOf(o), o.geometry?.uuid, paint(o), o.children.length].join();
 
+  const TONES = ['none', 'Linear', 'Reinhard', 'Cineon', 'ACESFilmic', 'Custom', 'AgX', 'Neutral'];
+  /** What lies over the whole picture: sky, fog, reflections, tone mapping, post-processing. */
+  function air(scene, renderer) {
+    const { fog, background, environment } = scene, passes = views.filter(v => v.scene !== scene && size(v.scene) <= 3).length;
+    return [
+      `background ${background ? JSON.stringify(brief(background)) : 'none'}`,
+      `fog ${!fog ? 'none' : fog.isFogExp2 ? `${brief(fog.color)} density ${fog.density}` : `${brief(fog.color)} from ${fog.near} to ${fog.far}`}`,
+      `environment ${environment ? 'yes' : 'none'}`,
+      `tone mapping ${TONES[renderer?.toneMapping] ?? 'none'} at exposure ${round(renderer?.toneMappingExposure ?? 1)}`,
+      ...(passes ? [`post-processing ${passes} passes`] : []),
+    ].join(', ');
+  }
+
+  /** Textures, fog, particles and passes that make a picture wrong or slow. */
+  function appearance(renders) {
+    const { scene, camera } = main(), out = [], { fog, background } = scene;
+    let seen = 0, hidden = 0, drops = 0;
+    const eye = camera?.getWorldPosition(camera.position.clone()), told = new Set();
+    scene.traverse(o => {
+      for (let up = o; up; up = up.parent) if (!up.visible) return;
+      if (o.isPoints) drops += o.geometry.attributes.position?.count ?? 0;
+      else if (o.isLineSegments) drops += (o.geometry.attributes.position?.count ?? 0) / 2;
+      for (const m of materials(o)) {
+        for (const kind of ['map', 'emissiveMap']) if (m[kind]?.isTexture && m[kind].colorSpace === '' && !m[kind].isRenderTargetTexture && !m[kind].isDataTexture) told.add(`${nameOf(o)}: its ${kind} is a picture of colours without a color space, so it looks pale; set texture.colorSpace = THREE.SRGBColorSpace`);
+        for (const kind of ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[kind]?.colorSpace === 'srgb') told.add(`${nameOf(o)}: its ${kind} holds numbers, not colours, so the light on it is wrong; set texture.colorSpace = THREE.NoColorSpace`);
+      }
+      if (fog && eye && o.isMesh && !o.isInstancedMesh && materials(o).some(m => m.fog !== false) && !place(o, camera)?.outside) {
+        const far = o.getWorldPosition(o.position.clone()).distanceTo(eye);
+        const thick = fog.isFogExp2 ? 1 - Math.exp(-((fog.density * far) ** 2)) : (far - fog.near) / (fog.far - fog.near);
+        seen++;
+        if (thick > 0.95) hidden++;
+      }
+    });
+    out.push(...[...told].slice(0, 5));
+    if (seen >= 4 && hidden / seen > 0.6) out.push(`fog hides ${hidden} of the ${seen} objects in view: move it farther away, or make it thinner`);
+    if (fog && background?.isColor && background.getHex() !== fog.color.getHex()) out.push(`the fog is ${brief(fog.color)} and the background ${brief(background)}: far things end in a visible edge; use one colour`);
+    if (drops > 50000) out.push(`${Math.round(drops)} particles: 2,000 to 10,000 around the camera look the same`);
+    if (renders > 10) out.push(`${renders} render passes a frame: each pass costs the whole screen again; join effects in one pass, blur at a quarter of the size`);
+    return out;
+  }
+
   function tree(depth, limit) {
+    settleFrame();
     const { scene, camera, renderer } = main(), out = [];
     scene.updateMatrixWorld();
-    out.push(`${size(scene)} objects, camera ${camera ? `${nameOf(camera)} ${typeOf(camera)} at ${xyz(camera.position)}` : 'unknown'}, canvas ${renderer?.domElement.width}x${renderer?.domElement.height}`);
+    out.push(`${size(scene)} objects, camera ${camera ? `${nameOf(camera)} ${typeOf(camera)} at ${xyz(camera.position)}` : 'unknown'}, canvas ${renderer?.domElement.width}x${renderer?.domElement.height}`, `look: ${air(scene, renderer)}`);
     let left = limit;
     (function walk(o, level) {
       if (left-- <= 0) return;
@@ -435,7 +495,7 @@
     if (typeof value !== 'object') return String(value);
     if (value.isColor) return `#${value.getHexString()}`;
     if (value.isObject3D) return `[${typeOf(value)} #${value.id} ${nameOf(value)}]`;
-    if (value.isTexture) return `[Texture ${value.name} ${value.image?.width}x${value.image?.height}]`;
+    if (value.isTexture) return `[Texture ${value.name || value.type} ${value.image?.width}x${value.image?.height} ${value.colorSpace || 'no color space'}]`;
     if (typeof value.toArray === 'function') return value.toArray().map(it => (typeof it === 'number' ? round(it) : it));
     if (value._x !== undefined && value._y !== undefined) return [round(value.x), round(value.y)];
     if (depth === 0) return Array.isArray(value) ? `[${value.length} items]` : '[object]';
@@ -492,7 +552,7 @@
       out.push(why.length ? `NOT SEEN: ${why.join('; ')}` : `on screen${where?.screen ? ` at ${where.screen.x},${where.screen.y}, ${where.screen.w}x${where.screen.h} px` : ''} (another object may still cover it)`);
       out.push(`geometry ${o.geometry.type}, ${trianglesOf(o)} triangles; castShadow ${o.castShadow}, receiveShadow ${o.receiveShadow}`);
     }
-    const FIELDS = ['color', 'emissive', 'emissiveIntensity', 'roughness', 'metalness', 'opacity', 'transparent', 'side', 'wireframe', 'depthTest', 'depthWrite', 'map', 'normalMap', 'envMap'];
+    const FIELDS = ['color', 'emissive', 'emissiveIntensity', 'roughness', 'metalness', 'opacity', 'transparent', 'side', 'wireframe', 'depthTest', 'depthWrite', 'flatShading', 'map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap', 'envMap', 'fog'];
     for (const m of materials(o)) out.push(`material ${m.name || m.type}: ${FIELDS.filter(f => m[f] !== undefined && m[f] !== null).map(f => `${f} ${JSON.stringify(brief(m[f]))}`).join(', ')}`);
     if (o.isLight) out.push(`light color ${brief(o.color)}, intensity ${o.intensity}, distance ${o.distance ?? '-'}, castShadow ${o.castShadow}${o.castShadow && o.shadow ? `, shadow map ${o.shadow.mapSize.x}, bias ${o.shadow.bias}, covers ${round((o.shadow.camera.right ?? 0) - (o.shadow.camera.left ?? 0))} wide from ${o.shadow.camera.near} to ${o.shadow.camera.far}` : ''}${o.target ? `, aims at ${xyz(o.target.getWorldPosition(o.position.clone()))}` : ''}`);
     if (o.isMesh) {
@@ -766,7 +826,7 @@
 
   async function measure(steps) {
     const before = counts(), times = [], sent = { ...traffic };
-    cost = { calls: 0, triangles: 0 };
+    cost = { calls: 0, triangles: 0, renders: 0 };
     for (let i = 0; i < steps; i++) {
       const started = real.now();
       await step(1, true);
@@ -778,7 +838,7 @@
     const three = hasThree(), heavy = new Map(), found = [];
     growth(before, after, steps, found);
     online(sent, steps, found);
-    if (three) found.push(...findings(calls, triangles));
+    if (three) found.push(...findings(calls, triangles), ...appearance(Math.round(cost.renders / steps)));
     if (three) main().scene.traverse(o => {
       if (!trianglesOf(o) || !o.visible) return;
       const it = heavy.get(alike(o)) ?? { name: nameOf(o), type: typeOf(o), objects: 0, triangles: 0 };
@@ -788,7 +848,7 @@
     return {
       steps,
       step_ms: { median: round(sorted[steps >> 1]), p95: round(sorted[Math.min(steps - 1, Math.floor(steps * 0.95))]), max: round(sorted[steps - 1]) },
-      ...(three && { draw_calls: calls, triangles }), before, after,
+      ...(three && { draw_calls: calls, triangles, renders: Math.round(cost.renders / steps) }), before, after,
       ...(traffic.requests + traffic.sockets > 0 && { network: { ...sent, open_sockets: sockets.size } }),
       ...(three && { heaviest: [...heavy.values()].sort((a, b) => b.triangles - a.triangles).slice(0, 8) }),
       findings: found,
