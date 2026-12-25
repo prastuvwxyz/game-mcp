@@ -26,7 +26,7 @@ namespace GameMcp
     /// <summary>Where the game meets game-mcp. Works in the Editor only.</summary>
     public static class GameHook
     {
-        const string ArmedKey = "game-mcp.armed", SeedKey = "game-mcp.seed";
+        const string ArmedKey = "game-mcp.armed", SeedKey = "game-mcp.seed", FramesKey = "game-mcp.frames";
 
         /// <summary>The game now installed, or null.</summary>
         public static IGame Current { get; private set; }
@@ -54,8 +54,9 @@ namespace GameMcp
         /// game-mcp calls this right before Play Mode. SessionState survives the domain reload. It counts for one
         /// session only: if game-mcp dies, the next time you press Play the game runs as usual.
         /// </summary>
-        public static void Arm(int seed)
+        public static void Arm(int seed, bool frames = false)
         {
+            UnityEditor.SessionState.SetBool(FramesKey, frames);
             UnityEditor.SessionState.SetBool(ArmedKey, true);
             UnityEditor.SessionState.SetInt(SeedKey, seed);
         }
@@ -71,10 +72,16 @@ namespace GameMcp
             Manual = UnityEditor.SessionState.GetBool(ArmedKey, false);
             _seed = UnityEditor.SessionState.GetInt(SeedKey, 0);
             Disarm();
+            if (!Manual || !UnityEditor.SessionState.GetBool(FramesKey, false)) return;
+            // No hook: time is frames, and the Editor waits between them.
+            Current = new FrameGame();
+            Random.InitState(_seed);
+            UnityEditor.EditorApplication.isPaused = true;
         }
 
         /// <summary>Scene, state and the paths that hold NaN or Infinity, as JSON.</summary>
-        public static string Report() => StateJson.Report(Current.Scene, Current.State);
+        public static string Report() => StateJson.Report(Current.Scene, Current.State, Current is FrameGame
+            ? "no GameHook: scene is the scene's name, state is the text on screen and the objects at the top level" : null);
 #endif
     }
 }

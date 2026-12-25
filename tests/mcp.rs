@@ -83,7 +83,15 @@ fn an_agent_can_open_play_and_look() {
         .map(|t| t["name"].as_str().unwrap())
         .collect();
     names.sort_unstable();
-    assert_eq!(names, ["close", "open", "play"]);
+    assert_eq!(
+        names,
+        [
+            "close", "eval", "guide", "inspect", "measure", "open", "play", "set", "sweep"
+        ]
+    );
+    // Every agent pays for this list in every conversation.
+    let size = tools["tools"].to_string().len();
+    assert!(size < 8_000, "the tool list is {size} bytes");
 
     let early = client.call("play", json!({ "script": "step:1" }));
     assert_eq!(early["isError"], true);
@@ -103,6 +111,12 @@ fn an_agent_can_open_play_and_look() {
         serde_json::from_str(played["content"][0]["text"].as_str().unwrap()).unwrap();
     assert_eq!(report["scene"], "play");
     assert_eq!(played["content"][1]["mimeType"], "image/png");
+
+    let text = |reply: Value| reply["content"][0]["text"].as_str().unwrap().to_owned();
+    assert!(text(client.call("inspect", json!({}))).contains("camera"));
+    assert!(text(client.call("measure", json!({ "steps": 5 }))).contains("draw_calls"));
+    assert_eq!(text(client.call("eval", json!({ "code": "1 + 1" }))), "2");
+    assert!(text(client.call("guide", json!({}))).contains("online:"));
 
     assert_ne!(client.call("close", json!({}))["isError"], true);
     assert_eq!(

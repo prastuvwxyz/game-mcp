@@ -6,10 +6,11 @@ use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf};
 
 use anyhow::Result;
 use game_mcp::{
-    game::{Game, OpenOptions},
+    game::{Game, Look, OpenOptions},
     script::parse,
     unity::UnityGame,
 };
+use serde_json::json;
 use tempfile::TempDir;
 
 struct FakeUnity {
@@ -200,10 +201,112 @@ fn a_frozen_editor_gives_no_screenshot() {
 }
 
 #[test]
-fn a_closed_editor_says_how_to_open_it() {
-    let unity = FakeUnity::new(r#""editor status"*) echo 'no instances' >&2; exit 12 ;;"#);
+fn a_project_without_the_packages_says_what_to_add() {
+    let unity = FakeUnity::new(
+        r#""editor status"*) echo 'no instances' >&2; exit 12 ;;
+"--project-path "*) echo '{"data":{"count":0}}'; exit 12 ;;"#,
+    );
+    fs::create_dir(unity.folder.path().join("Packages")).unwrap();
+    let manifest = unity.folder.path().join("Packages/manifest.json");
+    fs::write(&manifest, "{}").unwrap();
     let error = format!("{:#}", unity.open().err().unwrap());
-    for expected in ["unity pipeline install", "unity open", "no instances"] {
-        assert!(error.contains(expected), "{expected} missing from: {error}");
+    assert!(error.contains("unity pipeline install"), "{error}");
+    fs::write(&manifest, r#"["com.unity.pipeline"]"#).unwrap();
+    let error = format!("{:#}", unity.open().err().unwrap());
+    assert!(error.contains("com.prastuvwxyz.game-mcp"), "{error}");
+}
+
+#[test]
+fn a_game_without_a_hook_is_started_again_frame_by_frame() {
+    // It has no hook until Arm asks for frames; the marker file remembers that.
+    let unity = FakeUnity::new(
+        r#"*"7u, true);"*) touch "$(dirname "$0")/frames"; echo null ;;
+*"Current != null"*) [ -f "$(dirname "$0")/frames" ] && echo true || echo false ;;
+"console get"*) echo '{"entries":[]}' ;;
+*"Look.Inspect"*) echo '"1 objects"' ;;
+*"Change.Set"*) echo '"Hero active: true -> false"' ;;"#,
+    );
+    let game = unity.open().unwrap();
+    game.play(&parse("press:Space step:2").unwrap()).unwrap();
+    assert_eq!(game.inspect(&Look::default()).unwrap(), "1 objects");
+    game.set("Hero", "Light.color", &json!([1, 0.5, 0]))
+        .unwrap();
+    assert!(game.set("Hero", "x", &json!({})).is_err());
+    let log = unity.log().join("\n");
+    for expected in [
+        "game.Step(1);",
+        "game.Press(\"Space\"); game.Step(2);",
+        "GameMcp.Look.Inspect(\"\", 4, 60)",
+        "GameMcp.Change.Set(\"Hero\", \"Light.color\", new double[] { 1d, 0.5d, 0d })",
+    ] {
+        assert!(log.contains(expected), "{expected} missing from: {log}");
     }
+    assert!(
+        !log.contains("job wait"),
+        "a paused Editor draws no frames to wait for"
+    );
+}
+
+#[test]
+fn a_size_is_put_back_on_close() {
+    let unity = FakeUnity::new("");
+    let game = unity.open().unwrap();
+    game.play(&parse("size:390x844 size:800x600").unwrap())
+        .unwrap();
+    drop(game);
+    let sizes: Vec<_> = unity
+        .log()
+        .into_iter()
+        .filter_map(|line| {
+            Some(
+                line.split_once("SetCustomRenderingResolution")?
+                    .1
+                    .to_owned(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        sizes,
+        [
+            "(390, 844, \"game-mcp\");",
+            "(800, 600, \"game-mcp\");",
+            "(642, 8192, \"game-mcp\");"
+        ]
+    );
+}
+
+#[test]
+fn a_closed_project_is_opened_and_closed_again() {
+    let unity = FakeUnity::new(
+        r#""editor status"*) [ -f "$(dirname "$0")/up" ] && echo '{"playMode":"stopped","autoTick":false}' || { echo 'no instances' >&2; exit 12; } ;;
+"--project-path "*) echo '{"data":{"count":0}}'; exit 12 ;;"#,
+    );
+    // `unity open <project> --batchmode ...` puts the project second.
+    let cli = unity.folder.path().join("unity");
+    let script = fs::read_to_string(&cli).unwrap().replacen(
+        "#!/bin/sh\n",
+        "#!/bin/sh\ncase \"$1\" in open) touch \"$(dirname \"$0\")/up\"; exit 0 ;; close) touch \"$(dirname \"$0\")/closed\"; exit 0 ;; esac\n",
+        1,
+    );
+    fs::write(&cli, script).unwrap();
+    fs::create_dir(unity.folder.path().join("Packages")).unwrap();
+    fs::write(
+        unity.folder.path().join("Packages/manifest.json"),
+        r#"["com.unity.pipeline", "com.prastuvwxyz.game-mcp"]"#,
+    )
+    .unwrap();
+    let game = unity.open().unwrap();
+    assert!(!unity.folder.path().join("closed").exists());
+    drop(game);
+    assert!(unity.folder.path().join("closed").exists());
+}
+
+#[test]
+fn web_only_actions_are_refused_before_anything_is_played() {
+    let unity = FakeUnity::new("");
+    let game = unity.open().unwrap();
+    for script in ["step:1 net:200", "step:1 player:2", "step:1 drag:1,2,3,4"] {
+        assert!(game.play(&parse(script).unwrap()).is_err(), "{script}");
+    }
+    assert!(!unity.log().iter().any(|line| line.contains("game.Step")));
 }

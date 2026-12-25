@@ -1,1 +1,24 @@
-{ "name": "GameMcp", "rootNamespace": "GameMcp" }
+{
+    "name": "GameMcp",
+    "rootNamespace": "GameMcp",
+    "versionDefines": [
+        {
+            "name": "com.unity.modules.physics",
+            "expression": "",
+            "define": "GAME_MCP_PHYSICS"
+        },
+        {
+            "name": "com.unity.modules.ui",
+            "expression": "",
+            "define": "GAME_MCP_UI"
+        },
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "",
+            "define": "GAME_MCP_INPUT"
+        }
+    ],
+    "references": [
+        "Unity.InputSystem"
+    ]
+}

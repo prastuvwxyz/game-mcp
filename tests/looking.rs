@@ -1,0 +1,374 @@
+//! Ordinary games that know nothing of game-mcp: no hook, their own loop, their own clock.
+
+use std::{
+    fs,
+    net::TcpListener,
+    path::Path,
+    sync::{Arc, Mutex},
+    thread,
+};
+
+use game_mcp::{
+    game::{self, Game, Look, OpenOptions, Report, measure},
+    script::parse,
+    sweep,
+    web::WebGame,
+};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+/// A three.js game as a tutorial would write it.
+const PLAIN: &str = r"
+import * as THREE from 'three';
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(0, 5, 10);
+camera.lookAt(0, 0, 0);
+const renderer = new THREE.WebGLRenderer();
+renderer.setSize(innerWidth, innerHeight);
+document.body.append(renderer.domElement);
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+const sun = new THREE.DirectionalLight('#fff', 2);
+sun.name = 'sun';
+scene.add(sun);
+const box = (name, color, x, y) => {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ color }));
+  mesh.name = name;
+  mesh.position.set(x, y, 0);
+  scene.add(mesh);
+  return mesh;
+};
+const land = new THREE.Mesh(new THREE.PlaneGeometry(20, 20, 8, 8).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#385' }));
+land.name = 'land';
+scene.add(land);
+const hero = box('hero', '#f80', 0, 0.5);
+const coin = box('coin', '#ff0', Math.random() * 4 - 2, 2.5);
+box('lost', '#f00', 500, 0.5);
+const hud = document.body.appendChild(document.createElement('p'));
+const keys = new Set();
+addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'Space') hud.dataset.jumps = +(hud.dataset.jumps ?? 0) + 1; });
+addEventListener('keyup', e => keys.delete(e.code));
+let seconds = 0;
+setInterval(() => seconds++, 1000);
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  if (keys.has('KeyD')) hero.position.x += 2 * dt;
+  coin.rotation.y += dt;
+  hud.textContent = `time ${seconds} jumps ${hud.dataset.jumps ?? 0}`;
+  EXTRA
+  renderer.render(scene, camera);
+});
+";
+
+fn folder(script: &str) -> TempDir {
+    let folder = tempfile::tempdir().unwrap();
+    let vendor = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/arena/vendor");
+    for file in ["three.module.js", "three.core.js"] {
+        fs::copy(vendor.join(file), folder.path().join(file)).unwrap();
+    }
+    let html = format!(
+        "<!doctype html><link rel=icon href='data:,'><style>body {{ margin: 0 }}</style>
+         <script type=importmap>{{\"imports\":{{\"three\":\"./three.module.js\"}}}}</script>
+         <body><script type=module>{script}</script></body>"
+    );
+    fs::write(folder.path().join("index.html"), html).unwrap();
+    folder
+}
+
+fn plain(extra: &str) -> TempDir {
+    folder(&PLAIN.replace("EXTRA", extra))
+}
+
+fn path(folder: &TempDir) -> &str {
+    folder.path().to_str().unwrap()
+}
+
+fn open(folder: &TempDir) -> WebGame {
+    WebGame::open(path(folder), &OpenOptions::default()).unwrap()
+}
+
+fn play(game: &dyn Game, script: &str) -> Report {
+    game.play(&parse(script).unwrap()).unwrap().0
+}
+
+fn find(game: &dyn Game, name: &str) -> String {
+    let look = Look {
+        find: name.into(),
+        ..Look::default()
+    };
+    game.inspect(&look).unwrap()
+}
+
+#[test]
+fn a_game_without_a_hook_moves_only_on_step_and_replays() {
+    let folder = plain("");
+    let script = "hold:KeyD step:60 release:KeyD press:Space step:60 expect:objects.hero.x>1.9";
+    let game = open(&folder);
+    let first = play(&game, script);
+    thread::sleep(std::time::Duration::from_millis(300));
+    assert_eq!(
+        play(&game, "").state,
+        first.state,
+        "time stands still between scripts"
+    );
+    let x = first.state["objects"]["hero"]["x"].as_f64().unwrap();
+    assert!(
+        (x - 2.0).abs() < 0.05,
+        "a second at speed 2 is 2 units, not {x}"
+    );
+    // The first frame is drawn at open, so 120 steps later two seconds have passed.
+    assert_eq!(first.state["text"], "time 2 jumps 1");
+    assert!(first.is_clean(), "{first:?}");
+    assert!(first.note.is_some());
+    assert_eq!(play(&open(&folder), script), first, "the same seed replays");
+}
+
+#[test]
+fn inspect_says_what_is_there_and_why_it_is_not_seen() {
+    let game = open(&plain(""));
+    let tree = game.inspect(&Look::default()).unwrap();
+    assert!(tree.starts_with("6 objects, camera"), "{tree}");
+    let line = |name: &str| tree.lines().find(|l| l.contains(name)).unwrap();
+    assert!(line("hero").contains("#ff8800 screen 640,"), "{tree}");
+    assert!(
+        line("lost").contains("NOT SEEN: it is right of the view"),
+        "{tree}"
+    );
+    assert!(
+        find(&game, "hero").contains("ground: stands on land"),
+        "{}",
+        find(&game, "hero")
+    );
+    assert!(find(&game, "coin").contains("ground: floats 2 above land"));
+    assert!(find(&game, "sun").contains("intensity 2"));
+    assert_eq!(find(&game, "dragon"), "nothing matches dragon");
+}
+
+#[test]
+fn set_changes_the_running_game_and_the_picture() {
+    let game = open(&plain(""));
+    let shot = |game: &WebGame| {
+        game.play(&parse("shot:a").unwrap()).unwrap().1[0]
+            .png
+            .clone()
+    };
+    let before = shot(&game);
+    let said = game
+        .set("hero", "material.color", &json!("#0000ff"))
+        .unwrap();
+    assert!(
+        said.contains(r##"material.color: "#ff8800" -> "#0000ff""##),
+        "{said}"
+    );
+    assert_ne!(shot(&game), before);
+    game.set("hero", "position", &json!([1, 2, 3])).unwrap();
+    assert!(find(&game, "hero").contains("position 1,2,3"));
+    for (object, property, value) in [
+        ("hero", "colour", json!(1)),
+        ("nobody", "visible", json!(true)),
+        ("hero", "visible", json!("yes")),
+    ] {
+        assert!(
+            game.set(object, property, &value).is_err(),
+            "{object}.{property}"
+        );
+    }
+}
+
+#[test]
+fn measure_finds_leaks_missing_light_and_repeated_meshes() {
+    let healthy = measure(&open(&plain("")), 60).unwrap();
+    assert_eq!(healthy["findings"], json!([]), "{healthy}");
+    assert_eq!(healthy["steps"], 60);
+    // The box far to the right is not drawn.
+    assert_eq!(healthy["draw_calls"], 3, "{healthy}");
+    assert!(healthy["triangles"].as_u64().unwrap() > 100);
+
+    let bad = plain("sun.visible = false; scene.add(hero.clone()); box('bullet', '#fff', 1, 1);");
+    let found = measure(&open(&bad), 60).unwrap()["findings"].to_string();
+    for expected in [
+        "geometries grew",
+        "objects grew",
+        "need light and there is none",
+        "InstancedMesh",
+    ] {
+        assert!(found.contains(expected), "{expected} missing from: {found}");
+    }
+    assert!(measure(&open(&bad), 0).is_err());
+}
+
+#[test]
+fn eval_takes_an_expression_or_statements() {
+    let game = open(&plain(""));
+    assert_eq!(game.eval("scene.children.length").unwrap(), "5");
+    assert_eq!(game.eval("const n = 2; return n * 21").unwrap(), "42");
+    let error = format!("{:#}", game.eval("nothing.here").unwrap_err());
+    assert!(error.contains("nothing is not defined"), "{error}");
+    // A SyntaxError while running is the game's, and must not run the code twice.
+    let thrown = "(window.runs = (window.runs ?? 0) + 1, (() => { throw new SyntaxError('x') })())";
+    assert!(game.eval(thrown).is_err());
+    assert_eq!(game.eval("window.runs").unwrap(), "1");
+}
+
+#[test]
+fn the_screen_can_change_size() {
+    let game = open(&plain(""));
+    let (_, shots) = game.play(&parse("size:390x844 shot:a").unwrap()).unwrap();
+    let side = |at: usize| u32::from_be_bytes(shots[0].png[at..at + 4].try_into().unwrap());
+    assert_eq!((side(16), side(20)), (390, 844));
+    assert_eq!(game.eval("Math.round(camera.aspect * 100)").unwrap(), "46");
+}
+
+#[test]
+fn pointer_actions_reach_the_page() {
+    let folder = folder(
+        "const seen = document.body.appendChild(document.createElement('p')); const log = {};
+         for (const kind of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) addEventListener(kind, e => {
+           log[kind] = [(log[kind]?.[0] ?? 0) + 1, e.clientX, e.deltaY ?? 0]; seen.textContent = JSON.stringify(log); });",
+    );
+    let report = play(&open(&folder), "drag:10,20,110,220 wheel:120 step:1");
+    let log: Value = serde_json::from_str(report.state["text"].as_str().unwrap()).unwrap();
+    assert_eq!(log["pointerdown"], json!([1, 10, 0]));
+    assert_eq!(log["pointermove"], json!([11, 110, 0]));
+    assert_eq!(log["pointerup"], json!([1, 110, 0]));
+    assert_eq!(log["wheel"][2], 120);
+}
+
+#[test]
+fn a_2d_engine_is_read_too() {
+    // PixiJS calls this function when a game starts; the shapes are the ones it hands over.
+    let folder = folder(
+        "const node = (label, x, more) => ({ label, x, y: 5, visible: true, alpha: 1, children: [], getBounds: () => ({ x, y: 5, width: 10, height: 10 }), ...more });
+         const canvas = document.body.appendChild(document.createElement('canvas'));
+         const stage = { label: 'stage', children: [node('hero', 20), node('ghost', 30, { alpha: 0 }), node('far', 5000)] };
+         __PIXI_APP_INIT__({ stage, canvas, render() {} });
+         const loop = () => { stage.children[0].x += 1; requestAnimationFrame(loop); }; loop();",
+    );
+    let game = open(&folder);
+    let tree = game.inspect(&Look::default()).unwrap();
+    for expected in [
+        "PixiJS, 4 objects",
+        "NOT SEEN: its alpha is 0",
+        "NOT SEEN: it is outside the view",
+    ] {
+        assert!(tree.contains(expected), "{expected} missing from: {tree}");
+    }
+    let x = |report: Report| report.state["objects"]["hero"]["x"].as_f64().unwrap();
+    let before = x(play(&game, ""));
+    assert_eq!(x(play(&game, "step:10")), before + 10.0);
+    assert!(
+        game.set("hero", "x", &json!(100))
+            .unwrap()
+            .ends_with("-> 100")
+    );
+}
+
+#[test]
+fn a_sweep_plays_every_seed() {
+    let folder = plain("");
+    let actions = parse("step:1 expect:objects.coin.x>0").unwrap();
+    let sweep = sweep::run(path(&folder), &actions, &OpenOptions::default(), 6).unwrap();
+    assert_eq!(sweep.runs, 6);
+    assert_eq!(sweep.clean + sweep.wrong.len(), 6);
+    let x = &sweep.values["objects.coin.x"];
+    assert!(x.min < x.median && x.median < x.max, "{x:?}");
+}
+
+/// A server that tells everyone each player's position. Runs until the test ends.
+fn server() -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let world: Arc<Mutex<Vec<Value>>> = Arc::default();
+    thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let world = Arc::clone(&world);
+            thread::spawn(move || {
+                let mut socket = tungstenite::accept(stream).unwrap();
+                let mine = {
+                    let mut world = world.lock().unwrap();
+                    world.push(json!(0));
+                    world.len() - 1
+                };
+                // A loop, not a map: it ends when the player leaves.
+                while let Ok(message) = socket.read() {
+                    let Ok(text) = message.into_text() else { break };
+                    if let Ok(x) = serde_json::from_str(&text) {
+                        world.lock().unwrap()[mine] = x;
+                    }
+                    let all = json!(*world.lock().unwrap()).to_string();
+                    if socket.send(all.into()).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    port
+}
+
+fn online() -> TempDir {
+    folder(&format!(
+        "let x = 0, world = [], status = 'connecting';
+         const socket = new WebSocket('ws://127.0.0.1:{}');
+         socket.onopen = () => status = 'online';
+         socket.onclose = e => status = 'lost ' + e.code;
+         socket.onmessage = e => world = JSON.parse(e.data);
+         addEventListener('keydown', e => {{ if (e.code === 'KeyD') x += 5; }});
+         const text = document.body.appendChild(document.createElement('p'));
+         window.view = () => ({{ status, sum: world.reduce((a, b) => a + b, 0), players: world.length }});
+         window.game = {{ get scene() {{ return status; }}, get state() {{ return view(); }},
+           press(code) {{ if (code === 'KeyD') x += 5; }}, hold() {{}},
+           step(n) {{ if (socket.readyState === 1) for (let i = 0; i < n; i++) socket.send(x); }} }};",
+        server()
+    ))
+}
+
+#[test]
+fn two_players_see_each_other() {
+    let folder = online();
+    let options = OpenOptions {
+        players: 2,
+        ..OpenOptions::default()
+    };
+    let game = game::open(path(&folder), &options).unwrap();
+    let report = play(
+        game.as_ref(),
+        "until:players=2 player:2 press:KeyD step:1 player:1 until:sum=5 expect:sum=5 expect:sum=6",
+    );
+    assert_eq!(report.failed, ["player 1: sum=6: sum is 5"], "{report:?}");
+    assert_eq!(report.state["player2"]["state"]["players"], 2);
+    let error = format!("{:#}", game.play(&parse("player:3").unwrap()).unwrap_err());
+    assert!(error.contains("no player 3"), "{error}");
+}
+
+#[test]
+fn a_slow_and_a_lost_network_can_be_played() {
+    let game = open(&online());
+    play(&game, "until:scene=online");
+    let round_trip = |lag: u32| {
+        play(&game, &format!("net:{lag} wait:200 press:KeyD"));
+        let sum = play(&game, "").state["sum"].as_u64().unwrap() + 5;
+        let started = std::time::Instant::now();
+        let report = play(&game, &format!("until:sum={sum}"));
+        assert!(report.is_clean(), "{report:?}");
+        started.elapsed().as_millis()
+    };
+    let (quick, slow) = (round_trip(0), round_trip(250));
+    // There and back, 250 ms each. Only the lower bound: a busy machine adds time to both.
+    assert!(slow >= 500 && quick < slow, "{quick} ms, then {slow} ms");
+    let measured = measure(&game, 60).unwrap();
+    assert_eq!(measured["network"]["sent"], 60, "{measured}");
+    assert!(
+        measured["findings"]
+            .to_string()
+            .contains("60 socket messages sent per second"),
+        "{measured}"
+    );
+    let report = play(&game, "net:0 net:offline until:scene!=online");
+    assert_eq!(report.scene, "lost 1006", "{report:?}");
+}

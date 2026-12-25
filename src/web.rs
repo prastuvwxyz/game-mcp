@@ -1,29 +1,41 @@
 //! One browser game, opened in headless Chrome and driven through its `window.game` hook.
 
 use std::{
+    cell::RefCell,
     ffi::OsStr,
     path::Path,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
-use anyhow::{Context, Result, anyhow, bail, ensure};
+use anyhow::{Context, Result, anyhow, ensure};
 use headless_chrome::{
     Browser, LaunchOptions,
     browser::tab::{Tab, point::Point},
-    protocol::cdp::{Page, Runtime},
+    protocol::cdp::{Emulation, Input, Page, Runtime},
 };
 use serde_json::{Value, json};
-use std::sync::Arc;
 use url::Url;
 
 use crate::{
-    game::{Game, OpenOptions, Report, Shot, clip, clip_all, failed},
-    script::Action,
+    expect::Expect,
+    game::{
+        Game, Look, OpenOptions, REAL_TIME_LIMIT, Report, Shot, clip, clip_all, cut_text, failed,
+        real_time,
+    },
+    keys::{self, Key},
+    script::{Action, Net, check_size},
     serve::StaticServer,
 };
 
-/// How long the page may take to install its hook.
-const HOOK_TIMEOUT: Duration = Duration::from_secs(15);
+use Input::DispatchMouseEventTypeOption as Mouse;
+
+/// How long the page may take to load.
+const LOAD_TIMEOUT: Duration = Duration::from_secs(15);
+/// Steps in one call into a game without a hook, so a long script is not one long call.
+const STEPS_PER_CALL: u32 = 300;
+/// How many steps a drag takes, so the game sees the pointer travel.
+const DRAG_STEPS: u32 = 10;
 /// An MCP session may sit idle while the agent edits code; after this the browser is dropped.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(60 * 60);
 
@@ -37,6 +49,9 @@ const COLLECT_ERRORS: &str = r"(() => {
   const original = console.error;
   console.error = (...args) => { add(args.join(' ')); original.apply(console, args); };
 })()";
+
+/// Finds the scene, reads it, and moves time for a game without a hook.
+const PAGE: &str = include_str!("page.js");
 
 /// Goes before every expression, so the check and the read happen in the same document. A page cannot
 /// redefine `location`, and a bare `throw 0` uses nothing it could replace.
@@ -53,14 +68,19 @@ const READ_REPORT: &str = r"(() => {
       for (const key of Object.keys(value)) walk(value[key], path ? `${path}.${key}` : key);
     }
   };
-  walk(window.game.state, '');
-  return JSON.stringify({ scene: window.game.scene ?? null, state: window.game.state ?? null,
+  const hooked = __gameMcp.hooked();
+  const state = hooked ? window.game.state : __gameMcp.guess();
+  walk(state, '');
+  return JSON.stringify({ scene: hooked ? window.game.scene ?? null : null, state: state ?? null,
+    note: hooked ? null : 'no window.game: state is the text on the page and the named objects',
     nonfinite, errors: window.__gameMcpErrors ?? [] });
 })()";
 
 pub struct WebGame {
     tab: Arc<Tab>,
     call_timeout: Duration,
+    /// Keys to let go after the next step. Only for a game without a hook.
+    pressed: RefCell<Vec<Key>>,
     // Dropping these closes Chrome and the file server.
     _browser: Browser,
     _server: Option<StaticServer>,
@@ -69,10 +89,7 @@ pub struct WebGame {
 impl WebGame {
     /// Opens a folder with an `index.html`, or a loopback URL such as a dev server's.
     pub fn open(target: &str, options: &OpenOptions) -> Result<Self> {
-        ensure!(
-            (64..=4096).contains(&options.width) && (64..=4096).contains(&options.height),
-            "width and height must be 64 to 4096"
-        );
+        check_size(options.width, options.height)?;
         let (server, url) = locate(target)?;
         let url = with_check_options(url, options.seed);
 
@@ -93,41 +110,71 @@ impl WebGame {
         })
         .context("could not start Chrome; install Chrome or Chromium, or set CHROME to its path")?;
         let tab = browser.new_tab()?;
-        tab.call_method(
-            headless_chrome::protocol::cdp::Emulation::SetDeviceMetricsOverride {
-                width: options.width,
-                height: options.height,
-                device_scale_factor: 1.0,
-                mobile: false,
-                scale: None,
-                screen_width: None,
-                screen_height: None,
-                position_x: None,
-                position_y: None,
-                dont_set_visible_size: None,
-                screen_orientation: None,
-                viewport: None,
-                display_feature: None,
-                device_posture: None,
-            },
-        )?;
-        tab.call_method(Page::AddScriptToEvaluateOnNewDocument {
-            source: COLLECT_ERRORS.to_owned(),
-            world_name: None,
-            include_command_line_api: None,
-            run_immediately: None,
-        })?;
-        tab.navigate_to(url.as_str())
-            .with_context(|| format!("could not open {url}"))?;
-
+        // One call is stopped by its own timeout; this is for a page that no longer answers at all.
+        tab.set_default_timeout(options.call_timeout + Duration::from_secs(5));
         let game = Self {
             tab,
             call_timeout: options.call_timeout,
+            pressed: RefCell::default(),
             _browser: browser,
             _server: server,
         };
-        game.wait_for_hook()?;
+        game.resize(options.width, options.height)?;
+        let script = game.before_load(&format!("{COLLECT_ERRORS};{PAGE}"))?;
+        game.navigate(&url)?;
+        if !game.wait_until_loaded()? {
+            // No hook. Load it again with a clock that only moves when told to.
+            game.tab
+                .call_method(Page::RemoveScriptToEvaluateOnNewDocument { identifier: script })?;
+            let seed = options.seed;
+            game.before_load(&format!(
+                "window.__gameMcpDrive = {seed};{COLLECT_ERRORS};{PAGE}"
+            ))?;
+            game.navigate(&url)?;
+            game.wait_until_loaded()?;
+            // The first frame, so there is something to see.
+            game.step(1)?;
+        }
         Ok(game)
+    }
+
+    fn before_load(&self, source: &str) -> Result<String> {
+        Ok(self
+            .tab
+            .call_method(Page::AddScriptToEvaluateOnNewDocument {
+                source: source.to_owned(),
+                world_name: None,
+                include_command_line_api: None,
+                run_immediately: None,
+            })?
+            .identifier)
+    }
+
+    fn navigate(&self, url: &Url) -> Result<()> {
+        self.tab
+            .navigate_to(url.as_str())
+            .with_context(|| format!("could not open {url}"))?;
+        Ok(())
+    }
+
+    fn resize(&self, width: u32, height: u32) -> Result<()> {
+        self.tab.call_method(Emulation::SetDeviceMetricsOverride {
+            width,
+            height,
+            device_scale_factor: 1.0,
+            mobile: false,
+            scale: None,
+            screen_width: None,
+            screen_height: None,
+            position_x: None,
+            position_y: None,
+            dont_set_visible_size: None,
+            screen_orientation: None,
+            viewport: None,
+            display_feature: None,
+            device_posture: None,
+        })?;
+        Ok(())
     }
 
     fn run(&self, actions: &[Action]) -> Result<(Report, Vec<Shot>)> {
@@ -136,23 +183,182 @@ impl WebGame {
         for action in actions {
             self.ensure_local()?;
             match action {
-                Action::Press(code) => self.hook(&format!("press({})", json!(code)))?,
-                Action::Hold(code) => self.hook(&format!("hold({}, true)", json!(code)))?,
-                Action::Release(code) => self.hook(&format!("hold({}, false)", json!(code)))?,
-                Action::Step(count) => self.hook(&format!("step({count})"))?,
+                Action::Press(code) => self.press(code)?,
+                Action::Hold(code) => self.hold(code, true)?,
+                Action::Release(code) => self.hold(code, false)?,
+                Action::Step(count) => self.step(*count)?,
                 Action::Tap(x, y) => {
                     self.tab.click_point(Point { x: *x, y: *y })?;
+                }
+                Action::Move(x, y) => self.pointer(Mouse::MouseMoved, (*x, *y), false, 0.0)?,
+                Action::Drag(from, to) => self.drag(*from, *to)?,
+                Action::Wheel(turn) => {
+                    let middle = self.evaluate("[innerWidth / 2, innerHeight / 2]")?;
+                    let at = |i: usize| middle[i].as_f64().unwrap_or_default();
+                    self.pointer(Mouse::MouseWheel, (at(0), at(1)), false, *turn)?;
+                }
+                Action::Size(width, height) => {
+                    self.resize(*width, *height)?;
+                    self.evaluate("__gameMcp.settle()")?;
+                }
+                Action::Wait(time) => {
+                    real_time(*time, |steps| self.step(steps), || Ok(false))?;
+                }
+                Action::Until(expect) => {
+                    real_time(
+                        REAL_TIME_LIMIT,
+                        |steps| self.step(steps),
+                        || Ok(self.check(expect)?.is_none()),
+                    )?;
+                    wrong.extend(self.check(expect)?);
+                }
+                Action::Player(number) => ensure!(
+                    *number == 1,
+                    "one player is open; open the game with more players"
+                ),
+                Action::Net(net) => {
+                    let (lag, offline) = match net {
+                        Net::Lag(lag) => (*lag, false),
+                        Net::Offline => (0, true),
+                    };
+                    self.evaluate(&format!("__gameMcp.network({lag}, {offline})"))?;
                 }
                 Action::Shot(name) => shots.push(Shot {
                     name: name.clone(),
                     png: self.screenshot()?,
                 }),
-                Action::Expect(expect) => wrong.extend(failed(expect, &self.read()?)?),
+                Action::Expect(expect) => wrong.extend(self.check(expect)?),
             }
         }
         let mut report = Report::parse(&self.read()?)?;
         report.failed = clip_all(wrong);
         Ok((report, shots))
+    }
+
+    fn hooked(&self) -> Result<bool> {
+        Ok(self.evaluate("__gameMcp.hooked()")? == true)
+    }
+
+    fn press(&self, code: &str) -> Result<()> {
+        if self.hooked()? {
+            return self.hook(&format!("press({})", json!(code)));
+        }
+        let key = keys::find(code)?;
+        self.key(&key, true)?;
+        self.pressed.borrow_mut().push(key);
+        Ok(())
+    }
+
+    fn hold(&self, code: &str, down: bool) -> Result<()> {
+        if self.hooked()? {
+            return self.hook(&format!("hold({}, {down})", json!(code)));
+        }
+        self.key(&keys::find(code)?, down)
+    }
+
+    pub(crate) fn check(&self, expect: &Expect) -> Result<Option<String>> {
+        failed(expect, &self.read()?)
+    }
+
+    pub(crate) fn step(&self, count: u32) -> Result<()> {
+        if self.hooked()? {
+            return self.hook(&format!("step({count})"));
+        }
+        let mut left = count;
+        let released = self.pressed.take();
+        if !released.is_empty() {
+            self.evaluate("__gameMcp.step(1)")?;
+            for key in &released {
+                self.key(key, false)?;
+            }
+            left -= 1;
+        }
+        while left > 0 {
+            let now = left.min(STEPS_PER_CALL);
+            self.evaluate(&format!("__gameMcp.step({now})"))
+                .context("the game did not finish its steps")?;
+            left -= now;
+        }
+        Ok(())
+    }
+
+    fn drag(&self, from: (f64, f64), to: (f64, f64)) -> Result<()> {
+        self.pointer(Mouse::MouseMoved, from, false, 0.0)?;
+        self.pointer(Mouse::MousePressed, from, true, 0.0)?;
+        for i in 1..=DRAG_STEPS {
+            let part = f64::from(i) / f64::from(DRAG_STEPS);
+            let at = (
+                from.0 + (to.0 - from.0) * part,
+                from.1 + (to.1 - from.1) * part,
+            );
+            self.pointer(Mouse::MouseMoved, at, true, 0.0)?;
+            self.step(1)?;
+        }
+        self.pointer(Mouse::MouseReleased, to, false, 0.0)
+    }
+
+    fn key(&self, key: &Key, down: bool) -> Result<()> {
+        // A key that writes a character needs its text, or a text field ignores it.
+        let text = (down && key.key.chars().count() == 1).then(|| key.key.clone());
+        self.tab.call_method(Input::DispatchKeyEvent {
+            Type: match (down, &text) {
+                (false, _) => Input::DispatchKeyEventTypeOption::KeyUp,
+                (true, Some(_)) => Input::DispatchKeyEventTypeOption::KeyDown,
+                (true, None) => Input::DispatchKeyEventTypeOption::RawKeyDown,
+            },
+            code: Some(key.code.clone()),
+            key: Some(key.key.clone()),
+            windows_virtual_key_code: Some(key.number),
+            native_virtual_key_code: Some(key.number),
+            unmodified_text: text.clone(),
+            text,
+            modifiers: None,
+            timestamp: None,
+            key_identifier: None,
+            auto_repeat: None,
+            is_keypad: None,
+            is_system_key: None,
+            location: None,
+            commands: None,
+        })?;
+        Ok(())
+    }
+
+    fn pointer(&self, what: Mouse, at: (f64, f64), down: bool, turn: f64) -> Result<()> {
+        let button = match what {
+            Mouse::MousePressed | Mouse::MouseReleased => Input::MouseButton::Left,
+            _ if down => Input::MouseButton::Left,
+            _ => Input::MouseButton::None,
+        };
+        self.tab.call_method(Input::DispatchMouseEvent {
+            Type: what,
+            x: at.0,
+            y: at.1,
+            button: Some(button),
+            buttons: Some(u32::from(down)),
+            click_count: Some(1),
+            delta_x: Some(0.0),
+            delta_y: Some(turn),
+            modifiers: None,
+            timestamp: None,
+            force: None,
+            tangential_pressure: None,
+            tilt_x: None,
+            tilt_y: None,
+            twist: None,
+            pointer_Type: None,
+        })?;
+        Ok(())
+    }
+
+    /// Runs `ask` and returns its text, only while the game is still on this machine.
+    fn text(&self, ask: &str) -> Result<String> {
+        self.ensure_local()?;
+        let answer = self.evaluate(ask);
+        self.ensure_local()?;
+        Ok(cut_text(
+            answer?.as_str().context("the page returned no text")?,
+        ))
     }
 
     /// A redirect or a link can leave the address `open` allowed. Asks the browser, not the page.
@@ -187,29 +393,22 @@ impl WebGame {
             .to_owned())
     }
 
-    fn wait_for_hook(&self) -> Result<()> {
+    /// True when the game has a hook, false when it has loaded without one.
+    fn wait_until_loaded(&self) -> Result<bool> {
         let started = Instant::now();
-        while started.elapsed() < HOOK_TIMEOUT {
-            let ready = self.evaluate(
-                "document.readyState === 'complete' && ['press', 'hold', 'step'].every(name => typeof window.game?.[name] === 'function')",
+        while started.elapsed() < LOAD_TIMEOUT {
+            let state = self.evaluate(
+                "document.readyState === 'complete' && __gameMcp.hooked() ? 'hook' : __gameMcp.ready() ? 'none' : 'loading'",
             );
             // An error here is a page still navigating; the deadline decides.
-            if matches!(ready, Ok(Value::Bool(true))) {
-                return self.ensure_local();
+            match state.as_ref().ok().and_then(Value::as_str) {
+                Some("hook") => return self.ensure_local().map(|()| true),
+                Some("none") => return self.ensure_local().map(|()| false),
+                _ => std::thread::sleep(Duration::from_millis(50)),
             }
-            std::thread::sleep(Duration::from_millis(50));
         }
-        let errors = self
-            .evaluate("(window.__gameMcpErrors ?? []).join('; ')")
-            .ok()
-            .and_then(|v| v.as_str().map(clip))
-            .filter(|text| !text.is_empty())
-            .unwrap_or_else(|| "none".to_owned());
-        self.ensure_local()?;
-        bail!(
-            "the page did not install window.game with press, hold and step within {} s. Page errors: {errors}",
-            HOOK_TIMEOUT.as_secs()
-        )
+        // Still loading something, but perhaps already playable.
+        self.ensure_local().map(|()| false)
     }
 
     fn evaluate(&self, expression: &str) -> Result<Value> {
@@ -218,7 +417,7 @@ impl WebGame {
             return_by_value: Some(true),
             generate_preview: None,
             silent: None,
-            await_promise: Some(false),
+            await_promise: Some(true),
             include_command_line_api: None,
             user_gesture: Some(true),
             object_group: None,
@@ -249,6 +448,52 @@ impl Game for WebGame {
         // a page outside localhost must not get to speak to the agent.
         self.ensure_local()?;
         outcome
+    }
+
+    fn inspect(&self, look: &Look) -> Result<String> {
+        self.text(&format!(
+            "__gameMcp.inspect({}, {}, {})",
+            json!(look.find),
+            look.depth,
+            look.limit
+        ))
+    }
+
+    fn set(&self, object: &str, property: &str, value: &Value) -> Result<String> {
+        self.text(&format!(
+            "__gameMcp.set({}, {}, {value})",
+            json!(object),
+            json!(property)
+        ))
+    }
+
+    fn measure(&self, steps: u32) -> Result<Value> {
+        let text = self.text(&format!("__gameMcp.measure({steps}).then(JSON.stringify)"))?;
+        Ok(serde_json::from_str(&text)?)
+    }
+
+    fn eval(&self, code: &str) -> Result<String> {
+        let run = |body: &str| {
+            self.text(&format!(
+                "(async () => {{ const {{ scene, camera, renderer }} = __gameMcp.parts(), game = window.game; \
+                 const result = await (async () => {{ {body}\n }})(); __gameMcp.redraw(); \
+                 return JSON.stringify(__gameMcp.brief(result, 4)) ?? 'null'; }})()"
+            ))
+        };
+        let expression = format!("return ({code}\n);");
+        // Compiled, not run: a SyntaxError while running must not run the code a second time.
+        self.tab.enable_runtime()?;
+        let compiled = self.tab.call_method(Runtime::CompileScript {
+            expression: format!("(async () => {{ {expression} }})"),
+            source_url: String::new(),
+            persist_script: false,
+            execution_context_id: None,
+        })?;
+        if compiled.exception_details.is_none() {
+            run(&expression)
+        } else {
+            run(code)
+        }
     }
 }
 

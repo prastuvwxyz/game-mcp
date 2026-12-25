@@ -7,6 +7,14 @@ use crate::expect::Expect;
 /// Ten minutes of play at 60 steps a second. A bigger number is almost always a typo.
 pub const MAX_STEPS: u32 = 36_000;
 
+/// How the network behaves for the game.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Net {
+    /// This many milliseconds later in each direction. 0 is normal.
+    Lag(u32),
+    Offline,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
     /// The key goes down for one step.
@@ -16,8 +24,24 @@ pub enum Action {
     Release(String),
     /// A real pointer press and release, in CSS pixels.
     Tap(f64, f64),
+    /// Move the pointer without pressing.
+    Move(f64, f64),
+    /// Press at the first point, move to the second over ten steps, release.
+    Drag((f64, f64), (f64, f64)),
+    /// Turn the wheel; a positive number scrolls down.
+    Wheel(f64),
+    /// Change the size of the screen, in pixels.
+    Size(u32, u32),
     /// Advance the game this many fixed steps.
     Step(u32),
+    /// Let real milliseconds pass while the game runs at normal speed: a server does not wait for steps.
+    Wait(u32),
+    /// Run at normal speed until this holds, for at most ten seconds.
+    Until(Expect),
+    /// The next actions are this player's; time moves for all of them. Counted from 1.
+    Player(usize),
+    /// Make the network slow or cut it.
+    Net(Net),
     /// Take a screenshot under this name.
     Shot(String),
     /// Compare the game with what it should be now.
@@ -39,13 +63,29 @@ fn parse_action(word: &str) -> Result<Action> {
         "hold" => Action::Hold(key(value)?),
         "release" => Action::Release(key(value)?),
         "tap" => {
-            let (x, y) = value.split_once(',').context("use tap:<x>,<y>")?;
-            let (x, y): (f64, f64) = (x.parse()?, y.parse()?);
-            ensure!(
-                x.is_finite() && y.is_finite() && x >= 0.0 && y >= 0.0,
-                "coordinates must be zero or more"
-            );
+            let [x, y] = points(value).context("use tap:<x>,<y>")?;
             Action::Tap(x, y)
+        }
+        "move" => {
+            let [x, y] = points(value).context("use move:<x>,<y>")?;
+            Action::Move(x, y)
+        }
+        "drag" => {
+            let [x1, y1, x2, y2] = points(value).context("use drag:<x1>,<y1>,<x2>,<y2>")?;
+            Action::Drag((x1, y1), (x2, y2))
+        }
+        "wheel" => {
+            let turn: f64 = value.parse().context("use wheel:<pixels>")?;
+            ensure!(turn.is_finite(), "use wheel:<pixels>");
+            Action::Wheel(turn)
+        }
+        "size" => {
+            let sides = value
+                .split_once('x')
+                .and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?)));
+            let (width, height) = sides.context("use size:<width>x<height>")?;
+            check_size(width, height)?;
+            Action::Size(width, height)
         }
         "step" if value.is_empty() => Action::Step(1),
         "step" => {
@@ -56,6 +96,31 @@ fn parse_action(word: &str) -> Result<Action> {
             );
             Action::Step(steps)
         }
+        "wait" => {
+            let time: u32 = value.parse().context("use wait:<milliseconds>")?;
+            ensure!(
+                (1..=60_000).contains(&time),
+                "wait at most 60000 ms at a time"
+            );
+            Action::Wait(time)
+        }
+        "until" => Action::Until(Expect::parse(value)?),
+        "player" => {
+            let number: usize = value.parse().context("use player:<number>")?;
+            ensure!(number >= 1, "players are counted from 1");
+            Action::Player(number)
+        }
+        "net" => Action::Net(match value {
+            "offline" => Net::Offline,
+            "online" => Net::Lag(0),
+            _ => Net::Lag(
+                value
+                    .parse()
+                    .ok()
+                    .filter(|ms| *ms <= 10_000)
+                    .context("use net:<ms of lag, up to 10000>, net:offline or net:online")?,
+            ),
+        }),
         "shot" => {
             // The name becomes a file name, so it must not be able to leave the output folder.
             ensure!(
@@ -68,8 +133,29 @@ fn parse_action(word: &str) -> Result<Action> {
             Action::Shot(value.to_owned())
         }
         "expect" => Action::Expect(Expect::parse(value)?),
-        _ => bail!("unknown action; use press, hold, release, tap, step, shot or expect"),
+        _ => bail!(
+            "unknown action; use press, hold, release, tap, move, drag, wheel, size, step, wait, until, player, net, shot or expect"
+        ),
     })
+}
+
+fn points<const N: usize>(value: &str) -> Result<[f64; N]> {
+    let numbers: Vec<f64> = value.split(',').map(str::parse).collect::<Result<_, _>>()?;
+    ensure!(
+        numbers.iter().all(|n| n.is_finite() && *n >= 0.0),
+        "coordinates must be zero or more"
+    );
+    numbers
+        .try_into()
+        .map_err(|_| anyhow::anyhow!("{N} numbers are needed"))
+}
+
+pub(crate) fn check_size(width: u32, height: u32) -> Result<()> {
+    ensure!(
+        (64..=4096).contains(&width) && (64..=4096).contains(&height),
+        "width and height must be 64 to 4096"
+    );
+    Ok(())
 }
 
 fn key(value: &str) -> Result<String> {
@@ -98,6 +184,25 @@ mod tests {
                 Action::Shot("end-1".into()),
             ]
         );
+        assert_eq!(
+            parse("move:1,2 drag:1,2,3,4 wheel:-120 size:390x844").unwrap(),
+            [
+                Action::Move(1.0, 2.0),
+                Action::Drag((1.0, 2.0), (3.0, 4.0)),
+                Action::Wheel(-120.0),
+                Action::Size(390, 844),
+            ]
+        );
+        assert_eq!(
+            parse("player:2 wait:500 net:200 net:offline net:online").unwrap(),
+            [
+                Action::Player(2),
+                Action::Wait(500),
+                Action::Net(Net::Lag(200)),
+                Action::Net(Net::Offline),
+                Action::Net(Net::Lag(0)),
+            ]
+        );
         assert_eq!(parse("  ").unwrap(), []);
     }
 
@@ -117,6 +222,16 @@ mod tests {
             "shot:../x",
             "shot:a/b",
             "expect:score",
+            "drag:1,2,3",
+            "move:1",
+            "wheel:x",
+            "size:390",
+            "size:10x10",
+            "wait:0",
+            "wait:60001",
+            "until:x",
+            "player:0",
+            "net:slow",
         ] {
             assert!(parse(bad).is_err(), "{bad} should be rejected");
         }

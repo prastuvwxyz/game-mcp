@@ -1,0 +1,48 @@
+# The hook
+
+Optional. With it, the agent sees your real state (hp, wave, quest) and steps cost almost nothing.
+
+## Web
+
+```js
+const params = new URLSearchParams(location.search);
+const manual = params.has('manual');
+const seed = Number(params.get('seed') ?? Date.now());
+
+window.game = {
+  get scene() { return scene; },              // 'title', 'play', 'over'
+  get state() { return { score, hero: { x, hp }, enemies }; }, // plain data
+  press(code) { pressed.add(code); },         // down for the next step; KeyboardEvent.code
+  hold(code, on) { on ? held.add(code) : held.delete(code); },
+  step(n = 1) { for (let i = 0; i < n; i++) update(1 / 60); draw(); },
+};
+if (!manual) {                                // game-mcp moves time itself
+  let last = performance.now(), rest = 0;
+  requestAnimationFrame(function loop(now) {
+    rest += Math.min(0.1, (now - last) / 1000); last = now;
+    for (; rest >= 1 / 60; rest -= 1 / 60) update(1 / 60);
+    draw();
+    requestAnimationFrame(loop);
+  });
+}
+```
+
+Use a seeded random in `update`, never `Math.random()` or `Date.now()`.
+
+## Unity
+
+```csharp
+public sealed class MyGame : MonoBehaviour, GameMcp.IGame
+{
+    public string Scene => _scene;
+    public object State => _state;                 // public fields are reported
+    public void Press(string code) => _pressed.Add(code);
+    public void Hold(string code, bool on) { if (on) _held.Add(code); else _held.Remove(code); }
+    public void Tap(float x, float y) { /* from the top left */ }
+    public void Step(int count) { for (int i = 0; i < count; i++) Tick(1f / 60f); }
+    void Awake() { _random = new System.Random(GameMcp.GameHook.Seed(System.Environment.TickCount)); GameMcp.GameHook.Install(this); }
+    void Update() { if (!GameMcp.GameHook.Manual) { /* run Tick from Time.deltaTime */ } Draw(); }
+}
+```
+
+Without a hook Unity is stepped a whole frame at a time, so physics and scripts run as usual; keys and taps then need the Input System package.

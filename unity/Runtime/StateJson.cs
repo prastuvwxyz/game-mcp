@@ -17,16 +17,25 @@ namespace GameMcp
     {
         const int MaxDepth = 8, MaxNonFinite = 20;
 
-        public static string Report(string scene, object state)
+        public static string Report(string scene, object state, string note = null)
         {
             var nonFinite = new List<string>();
             var text = new StringBuilder("{\"scene\":");
             Write(text, scene, "", 0, nonFinite);
             text.Append(",\"state\":");
             Write(text, state, "", 0, nonFinite);
+            text.Append(",\"note\":");
+            Write(text, note, "", 0, nonFinite);
             text.Append(",\"nonfinite\":");
             Write(text, nonFinite.ToArray(), "", 0, nonFinite);
             return text.Append('}').ToString();
+        }
+
+        internal static string Text(object value)
+        {
+            var text = new StringBuilder();
+            Write(text, value, "", 0, new List<string>());
+            return text.ToString();
         }
 
         static void Write(StringBuilder text, object value, string path, int depth, List<string> nonFinite)
