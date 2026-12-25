@@ -95,11 +95,33 @@ namespace GameMcp
         {
             Camera camera = Camera.main;
             string seen = camera == null ? "no main camera" : $"camera {camera.name} at {Vector(camera.transform.position)}";
-            var text = new StringBuilder($"{Everything().Count()} objects, {seen}, screen {ScreenSize.x}x{ScreenSize.y}");
+            var text = new StringBuilder($"{Everything().Count()} objects, {seen}, screen {ScreenSize.x}x{ScreenSize.y}\nlook: {Air()}");
             int left = limit;
             Walk(text, Roots().ToList(), 0, depth, ref left);
             if (left <= 0) text.Append($"\n... stopped at {limit} objects; give a name to find");
             return text.ToString();
+        }
+
+        /// <summary>What lies over the whole picture.</summary>
+        static string Air()
+        {
+            string fog = !RenderSettings.fog ? "none" : RenderSettings.fogMode == FogMode.Linear
+                ? $"#{ColorUtility.ToHtmlStringRGB(RenderSettings.fogColor)} from {Number(RenderSettings.fogStartDistance)} to {Number(RenderSettings.fogEndDistance)}"
+                : $"#{ColorUtility.ToHtmlStringRGB(RenderSettings.fogColor)} density {Number(RenderSettings.fogDensity)}";
+            string pipeline = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline == null ? "built-in" : UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline.name;
+            int volumes = Everything().Count(it => it.activeInHierarchy && it.GetComponents<Component>().Any(c => c != null && (c.GetType().Name == "Volume" || c.GetType().Name == "PostProcessVolume")));
+            return $"skybox {(RenderSettings.skybox == null ? "none" : RenderSettings.skybox.name)}, fog {fog}, ambient {RenderSettings.ambientMode} {Number(RenderSettings.ambientIntensity)}, {QualitySettings.activeColorSpace} colour, pipeline {pipeline}, post-processing volumes {volumes}";
+        }
+
+        /// <summary>How the surface answers light, by the names of the built-in and URP shaders.</summary>
+        static string Surface(Material m)
+        {
+            var parts = new List<string>();
+            foreach (string name in new[] { "_Metallic", "_Glossiness", "_Smoothness", "_BumpScale", "_Cutoff" })
+                if (m.HasProperty(name)) parts.Add($", {name.Substring(1)} {Number(m.GetFloat(name))}");
+            foreach (string name in new[] { "_MainTex", "_BaseMap", "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap" })
+                if (m.HasProperty(name) && m.GetTexture(name) is Texture t && t != null) parts.Add($", {name.Substring(1)} {t.name} {t.width}x{t.height}");
+            return string.Concat(parts);
         }
 
         static void Walk(StringBuilder text, List<GameObject> siblings, int level, int depth, ref int left)
@@ -207,7 +229,7 @@ namespace GameMcp
             {
                 text.Append($"\nsize in the world {Vector(renderer.bounds.size)}");
                 foreach (Material m in renderer.sharedMaterials.Where(m => m != null))
-                    text.Append($"\nmaterial {m.name}, shader {m.shader.name}{(m.HasProperty("_Color") || m.HasProperty("_BaseColor") ? $", color #{ColorUtility.ToHtmlStringRGBA(m.color)}" : "")}");
+                    text.Append($"\nmaterial {m.name}, shader {m.shader.name}{(m.HasProperty("_Color") || m.HasProperty("_BaseColor") ? $", color #{ColorUtility.ToHtmlStringRGBA(m.color)}" : "")}{Surface(m)}");
             }
             foreach (Component c in it.GetComponents<Component>())
             {

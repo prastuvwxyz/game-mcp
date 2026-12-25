@@ -18,8 +18,8 @@ use serde_json::{Value, json};
 
 use crate::{
     game::{
-        Game, Look, OpenOptions, REAL_TIME_LIMIT, Report, Shot, Walk, clip, clip_all, cut_text,
-        failed, real_time,
+        Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot, Walk, clip, clip_all,
+        cut_text, failed, real_time,
     },
     script::Action,
 };
@@ -269,8 +269,16 @@ impl UnityGame {
     }
 
     fn text(&self, ask: &str) -> Result<String> {
+        Ok(cut_text(&self.whole_text(ask)?))
+    }
+
+    /// Not cut, so JSON in it can still be read. The caller caps it.
+    fn whole_text(&self, ask: &str) -> Result<String> {
         let answer = self.eval(&format!("return {ask};"))?;
-        Ok(cut_text(answer.as_str().context("Unity returned no text")?))
+        Ok(answer
+            .as_str()
+            .context("Unity returned no text")?
+            .to_owned())
     }
 }
 
@@ -342,16 +350,16 @@ impl Game for UnityGame {
         ))
     }
 
-    fn path(&self, walk: &Walk) -> Result<Value> {
-        let text = self.text(&format!(
+    fn path(&self, walk: &Walk) -> Result<Paths> {
+        let walker = walk.walker();
+        Paths::parse(&self.whole_text(&format!(
             "GameMcp.Walk.Path({}, {}, {}d, {}d, {}d)",
-            json!(walk.from),
-            json!(walk.to),
-            walk.radius,
-            walk.height,
-            walk.step
-        ))?;
-        Ok(serde_json::from_str(&text)?)
+            json!(walk.from()),
+            json!(walk.to()),
+            walker.radius,
+            walker.height,
+            walker.step
+        ))?)
     }
 
     fn set(&self, object: &str, property: &str, value: &Value) -> Result<String> {

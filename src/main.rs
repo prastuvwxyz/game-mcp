@@ -6,7 +6,8 @@ use std::{
 use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand};
 use game_mcp::{
-    game::{self, Game, Look, OpenOptions, Walk},
+    engine,
+    game::{self, Game, Look, OpenOptions, Walk, Walker},
     guide, mcp,
     script::{self, Action},
     sweep,
@@ -68,12 +69,13 @@ enum Command {
         /// Where to: an #id, or part of a name for all that match.
         #[arg(long)]
         to: String,
-        #[arg(long, default_value_t = Walk::default().radius)]
+        #[arg(long, default_value_t = Walker::default().radius)]
         radius: f64,
-        #[arg(long, default_value_t = Walk::default().height)]
+        /// How tall the walker is (`--height` is the height of the window).
+        #[arg(long, default_value_t = Walker::default().height)]
         tall: f64,
         /// The highest edge it steps onto.
-        #[arg(long, default_value_t = Walk::default().step)]
+        #[arg(long, default_value_t = Walker::default().step)]
         step: f64,
     },
     /// Print a short how-to; without a topic, the list of topics.
@@ -119,7 +121,7 @@ impl GameArgs {
     }
 
     fn open(&self) -> Result<Box<dyn Game>> {
-        game::open(&self.target, &self.options())
+        engine::open(&self.target, &self.options())
     }
 }
 
@@ -140,7 +142,13 @@ fn run() -> Result<ExitCode> {
             seeds: Some(seeds),
             ..
         } => {
-            let sweep = sweep::run(&game.target, &game.actions()?, &game.options(), seeds)?;
+            let sweep = sweep::run(
+                |options| engine::open(&game.target, options),
+                engine::at_once(&game.target),
+                &game.actions()?,
+                &game.options(),
+                seeds,
+            )?;
             println!("{}", serde_json::to_string_pretty(&sweep)?);
             return Ok(clean(sweep.clean == sweep.runs));
         }
@@ -171,19 +179,18 @@ fn run() -> Result<ExitCode> {
             tall,
             step,
         } => {
-            let actions = game.actions()?;
-            let game = game.open()?;
-            game.play(&actions)?;
-            let walk = Walk {
-                from,
-                to,
+            let walker = Walker {
                 radius,
                 height: tall,
                 step,
             };
-            let found = game::path(game.as_ref(), &walk)?;
+            let walk = Walk::new(&from, &to, walker)?;
+            let actions = game.actions()?;
+            let game = game.open()?;
+            game.play(&actions)?;
+            let found = game.path(&walk)?;
             println!("{}", serde_json::to_string_pretty(&found)?);
-            return Ok(clean(found["not_reached"] == json!([])));
+            return Ok(clean(found.all_reached()));
         }
         Command::Guide { topic } => println!("{}", guide::read(&topic)?),
         Command::Mcp => mcp::serve()?,

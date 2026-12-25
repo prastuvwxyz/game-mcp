@@ -5,6 +5,7 @@ import { Space, Pool } from './space.js';
 import { slide, platformer } from './move.js';
 import { follow, Spring, ease, Shake, HitStop } from './feel.js';
 import { random, loot, fairChance, hills, dungeon } from './make.js';
+import { readMap, readTiled, edges, pieces } from './map.js';
 import { stat, damage, needed, gain, Effects, advance, saves } from './rpg.js';
 import { Predict, Others, changed, limit } from './net.js';
 
@@ -160,6 +161,21 @@ box2.set('game', '{"version":2,"da');
 same('broken save', newer.load(), { coins: 6 });
 same('no save', saves(store, 'other', 1).load(), null);
 
+for (const effect of [{ id: 'fire', left: 3, every: 1, tick: it => it.hp-- }]) { me.hp = 10; effects.add(effect); effects.update(me, 60); }
+same('a long frame does not burn longer', me.hp, 7);
+const refused = (name, run) => { let threw = false; try { run(); } catch { threw = true; } same(name, threw, true); };
+refused('an effect without a rhythm', () => effects.add({ id: 'x', left: 1, every: 0, tick() {} }));
+refused('endless xp', () => gain({ level: 1, xp: 0 }, Infinity));
+refused('a missing upgrade', () => saves(store, 'game', 3, { 1: old => old }));
+const future = '{"version":9,"data":{"coins":99}}';
+box2.set('game', future);
+newer.save({ coins: 1 });
+same('a save from a newer game is kept', [box2.get('game.unread'), newer.load()], [future, { coins: 1 }]);
+refused('a room larger than the map', () => dungeon(random(1), { width: 8, height: 8 }));
+const idle = { score: () => 0.05 }, gone = { score: () => 0 };
+same('an impossible action is dropped', [choose([idle, gone], {}, gone) === idle, choose([gone], {}, gone)], [true, null]);
+same('a target on top of you', lead({ x: 1, y: 1 }, { x: 1, y: 1, vx: 0, vy: 0 }, 5), { x: 1, y: 1, time: 0 });
+
 // net
 const move = (state, input) => ({ x: Math.min(5, state.x + input) }), hero = new Predict({ x: 0 }, move);
 let server = { x: 0 };
@@ -170,6 +186,8 @@ hero.correct(server, 1);
 same('the server agrees', [hero.state, hero.unseen], [{ x: 3 }, 2]);
 hero.correct({ x: 0 }, 2);
 same('the server corrects', hero.state, { x: 1 });
+hero.correct({ x: 9 }, 1);
+same('a late old message is ignored', hero.state, { x: 1 });
 const others = new Others(0.1);
 others.add(0, { x: 0, y: 0, name: 'a' }); others.add(0.1, { x: 1, y: 50, name: 'a' }); others.add(0.05, { x: 9 });
 near('between two', others.at(0.15).x, 0.5);
@@ -178,6 +196,22 @@ same('too late', others.at(9), { x: 1, y: 50, name: 'a' });
 same('changed', [changed({ a: 1, b: [1] }, { a: 1, b: [2] }), changed({ a: 1 }, { a: 1 })], [{ b: [2] }, null]);
 const chat = limit(2, 3);
 same('limit', [chat(0), chat(0), chat(0), chat(0), chat(0.5), chat(0.5)], [true, true, true, false, true, false]);
+
+// map
+const town = readMap(['####', '#@T#', '#..#', '####'], { '#': { tile: 'wall', solid: true }, '.': {}, '@': { object: 'hero' }, T: { object: 'tree', solid: true } }, 'grass');
+same('map', [town.tile(1, 1), town.tile(0, 0), town.tile(9, 9), town.find('tree')], ['grass', 'wall', null, [{ name: 'tree', x: 2, y: 1 }]]);
+same('walk on the map', findPath(town.free, town.find('hero')[0], { x: 2, y: 2 }).length, 3);
+same('outside is closed', [town.free(-1, 0), town.free(2, 1), town.free(1, 2)], [false, false, true]);
+same('edges', [edges(town, 1, 1), edges(town, 0, 0)], [6, 6]);
+for (const bad of [['##', '#'], ['?']]) { let threw = false; try { readMap(bad, { '#': {} }, 'grass'); } catch { threw = true; } same('a wrong map is refused', threw, true); }
+const tiled = readTiled({ width: 2, height: 1, tilewidth: 16, tileheight: 16, layers: [
+  { type: 'tilelayer', name: 'ground', data: [3, 0x80000004] }, { type: 'tilelayer', name: 'solid', data: [0, 1] },
+  { type: 'objectgroup', objects: [{ name: 'chest', x: 16, y: 0, properties: [{ name: 'gold', value: 5 }] }] }] });
+same('Tiled', [tiled.tile(0, 0), tiled.tile(1, 0), tiled.free(1, 0), tiled.objects], [3, 4, false, [{ name: 'chest', x: 1, y: 0, gold: 5 }]]);
+refused('an endless Tiled map', () => readTiled({ infinite: true, layers: [] }));
+same('a picture in a group', readTiled({ width: 1, height: 2, tilewidth: 16, tileheight: 16, layers: [{ type: 'group', layers: [{ type: 'objectgroup', objects: [{ name: 'tree', gid: 3, x: 0, y: 32, width: 16, height: 16 }] }] }] }).objects, [{ name: 'tree', x: 0, y: 1 }]);
+const cut = pieces({ width: 40, height: 20 }, 16);
+same('pieces', [cut.length, cut.reduce((sum, p) => sum + p.width * p.height, 0)], [6, 800]);
 
 window.failures = failures;
 window.game = { scene: 'done', state: { checks, failures }, press() {}, hold() {}, step() {} };

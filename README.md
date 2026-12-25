@@ -4,7 +4,7 @@ Lets an AI agent play your game: open it, press keys, move time forward, see wha
 
 ![The example arena](docs/arena.png)
 
-**Status: 0.5, early.** Unity has so far been run only with Unity 6000.6 on macOS in batch mode, with the built-in render pipeline.
+**Status: 0.6, early.** Unity has so far been run only with Unity 6000.6 on macOS in batch mode, with the built-in render pipeline.
 
 ## Why
 
@@ -109,7 +109,11 @@ The whole tool list is about 5.5 KB. Unity's own MCP mode lists 205 tools in 167
 
 `game-mcp guide` lists short pages: build workflow, genres, online, 2D, light, terrain, optimisation, and `techniques`, which says what solves which problem and when you do not need it.
 
-[`kit/`](kit) has the code for the common ones, in plain JavaScript without dependencies, each file on its own: path finding and flow fields, enemy states and sight, platform movement, camera and hit feel, seeded worlds and loot, RPG stats and saves, online prediction. It is tested in a real browser.
+[`kit/`](kit) has the code for the common ones, in plain JavaScript without dependencies, each file on its own: path finding and flow fields, enemy states and sight, platform movement, camera and hit feel, seeded worlds and loot, RPG stats and saves, online prediction, maps from text or Tiled, rain and post-processing. The rules are tested in a real browser.
+
+[`examples/village`](examples/village) is one map drawn flat and in 3D, and the look of a scene built up in eight stages. Keys 1 to 8, V for 2D. The pages `guide scene` and `guide look` explain them.
+
+![One map, then model, base colour, texture, shading, lighting, fog, rain and post-processing](examples/village/stages.jpg)
 
 ## The hook, optional
 

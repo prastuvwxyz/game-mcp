@@ -20,8 +20,8 @@ use url::Url;
 use crate::{
     expect::Expect,
     game::{
-        Game, Look, OpenOptions, REAL_TIME_LIMIT, Report, Shot, Walk, clip, clip_all, cut_text,
-        failed, real_time,
+        Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot, Walk, clip, clip_all,
+        cut_text, failed, real_time,
     },
     keys::{self, Key},
     script::{Action, Net, check_size},
@@ -51,7 +51,12 @@ const COLLECT_ERRORS: &str = r"(() => {
 })()";
 
 /// Finds the scene, reads it, and moves time for a game without a hook.
-const PAGE: &str = include_str!("page.js");
+const PAGE: &str = concat!(
+    "(() => {\n",
+    include_str!("walk.js"),
+    include_str!("page.js"),
+    "})();"
+);
 
 /// Goes before every expression, so the check and the read happen in the same document. A page cannot
 /// redefine `location`, and a bare `throw 0` uses nothing it could replace.
@@ -353,12 +358,18 @@ impl WebGame {
 
     /// Runs `ask` and returns its text, only while the game is still on this machine.
     fn text(&self, ask: &str) -> Result<String> {
+        Ok(cut_text(&self.whole_text(ask)?))
+    }
+
+    /// Not cut, so JSON in it can still be read. The caller caps it.
+    fn whole_text(&self, ask: &str) -> Result<String> {
         self.ensure_local()?;
         let answer = self.evaluate(ask);
         self.ensure_local()?;
-        Ok(cut_text(
-            answer?.as_str().context("the page returned no text")?,
-        ))
+        Ok(answer?
+            .as_str()
+            .context("the page returned no text")?
+            .to_owned())
     }
 
     /// A redirect or a link can leave the address `open` allowed. Asks the browser, not the page.
@@ -459,16 +470,16 @@ impl Game for WebGame {
         ))
     }
 
-    fn path(&self, walk: &Walk) -> Result<Value> {
-        let text = self.text(&format!(
+    fn path(&self, walk: &Walk) -> Result<Paths> {
+        let walker = walk.walker();
+        Paths::parse(&self.whole_text(&format!(
             "JSON.stringify(__gameMcp.path({}, {}, {}, {}, {}))",
-            json!(walk.from),
-            json!(walk.to),
-            walk.radius,
-            walk.height,
-            walk.step
-        ))?;
-        Ok(serde_json::from_str(&text)?)
+            json!(walk.from()),
+            json!(walk.to()),
+            walker.radius,
+            walker.height,
+            walker.step
+        ))?)
     }
 
     fn set(&self, object: &str, property: &str, value: &Value) -> Result<String> {

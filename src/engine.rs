@@ -1,0 +1,45 @@
+//! Which engine plays a target. The only place that knows them all.
+
+use std::path::Path;
+
+use anyhow::{Result, ensure};
+
+use crate::{
+    game::{Game, OpenOptions},
+    party::Party,
+    unity::UnityGame,
+    web::WebGame,
+};
+
+/// Each web game is a browser drawing in software: more at once are not faster.
+const BROWSERS_AT_ONCE: usize = 4;
+
+/// Opens a Unity project, a web game's folder, or a localhost URL.
+pub fn open(target: &str, options: &OpenOptions) -> Result<Box<dyn Game>> {
+    ensure!(
+        options.players == 1 || !is_unity(target),
+        "several players work on the web only; in Unity use its Multiplayer Play Mode package"
+    );
+    Ok(if options.players != 1 {
+        Box::new(Party::open(target, options, options.players)?)
+    } else if is_unity(target) {
+        Box::new(UnityGame::open(Path::new(target), options)?)
+    } else {
+        Box::new(WebGame::open(target, options)?)
+    })
+}
+
+/// How many games of this target can run side by side: a Unity Editor plays one.
+pub fn at_once(target: &str) -> usize {
+    if is_unity(target) {
+        1
+    } else {
+        BROWSERS_AT_ONCE
+    }
+}
+
+fn is_unity(target: &str) -> bool {
+    Path::new(target)
+        .join("ProjectSettings/ProjectVersion.txt")
+        .is_file()
+}

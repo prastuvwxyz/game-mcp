@@ -2,7 +2,7 @@
 
 use anyhow::{Context, Result};
 
-const TOPICS: [(&str, &str, &str); 18] = [
+const TOPICS: [(&str, &str, &str); 22] = [
     (
         "workflow",
         "from idea to a tested game, step by step",
@@ -27,6 +27,26 @@ const TOPICS: [(&str, &str, &str); 18] = [
         "2d",
         "sprites, pixels, layers, cameras",
         include_str!("../guide/2d.md"),
+    ),
+    (
+        "scene",
+        "2D or 3D, how a scene and a map are made, step by step, and with which tools",
+        include_str!("../guide/scene.md"),
+    ),
+    (
+        "look",
+        "model, base colour, texture, shading, light, fog, rain, post-processing: what each is, order, code",
+        include_str!("../guide/look.md"),
+    ),
+    (
+        "kit/map.js",
+        "code: a map from text or Tiled, for drawing, walls and path finding",
+        include_str!("../kit/map.js"),
+    ),
+    (
+        "kit/look.js",
+        "code: rain and post-processing for three.js",
+        include_str!("../kit/look.js"),
     ),
     (
         "light",

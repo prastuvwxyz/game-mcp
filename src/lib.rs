@@ -1,8 +1,9 @@
 //! Run, drive and inspect a game through one small contract, the same for the web and Unity.
 //!
-//! The core is [`game::Game`], with an adapter per engine: [`web`] and [`unity`]. `main.rs` (CLI) and
-//! [`mcp`] (MCP server) only translate to it.
+//! The core is [`game::Game`], which knows no engine. [`web`], [`unity`] and [`party`] implement it, and
+//! [`engine`] picks one. `main.rs` (CLI) and [`mcp`] (MCP server) only translate to it.
 
+pub mod engine;
 pub mod expect;
 pub mod game;
 pub mod guide;

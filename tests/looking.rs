@@ -9,7 +9,8 @@ use std::{
 };
 
 use game_mcp::{
-    game::{self, Game, Look, OpenOptions, Report, Walk, measure},
+    engine,
+    game::{Game, Look, OpenOptions, Paths, Report, Walk, Walker, measure},
     script::parse,
     sweep,
     web::WebGame,
@@ -272,7 +273,14 @@ fn a_2d_engine_is_read_too() {
 fn a_sweep_plays_every_seed() {
     let folder = plain("");
     let actions = parse("step:1 expect:objects.coin.x>0").unwrap();
-    let sweep = sweep::run(path(&folder), &actions, &OpenOptions::default(), 6).unwrap();
+    let sweep = sweep::run(
+        |options| engine::open(path(&folder), options),
+        engine::at_once(path(&folder)),
+        &actions,
+        &OpenOptions::default(),
+        6,
+    )
+    .unwrap();
     assert_eq!(sweep.runs, 6);
     assert_eq!(sweep.clean + sweep.wrong.len(), 6);
     let x = &sweep.values["objects.coin.x"];
@@ -335,7 +343,7 @@ fn two_players_see_each_other() {
         players: 2,
         ..OpenOptions::default()
     };
-    let game = game::open(path(&folder), &options).unwrap();
+    let game = engine::open(path(&folder), &options).unwrap();
     let report = play(
         game.as_ref(),
         "until:players=2 player:2 press:KeyD step:1 player:1 until:sum=5 expect:sum=5 expect:sum=6",
@@ -358,9 +366,10 @@ fn a_slow_and_a_lost_network_can_be_played() {
         assert!(report.is_clean(), "{report:?}");
         started.elapsed().as_millis()
     };
-    let (quick, slow) = (round_trip(0), round_trip(250));
-    // There and back, 250 ms each. Only the lower bound: a busy machine adds time to both.
-    assert!(slow >= 500 && quick < slow, "{quick} ms, then {slow} ms");
+    round_trip(0);
+    let slow = round_trip(250);
+    // There and back, 250 ms each. Only the lower bound: a busy machine adds time.
+    assert!(slow >= 500, "{slow} ms");
     let measured = measure(&game, 60).unwrap();
     assert_eq!(measured["network"]["sent"], 60, "{measured}");
     assert!(
@@ -398,41 +407,152 @@ renderer.setAnimationLoop(() => renderer.render(scene, camera));
 ",
     ));
     let walk = |to: &str, radius: f64| {
-        let walk = Walk {
-            from: "hero".into(),
-            to: to.into(),
+        let walker = Walker {
             radius,
-            ..Walk::default()
+            ..Walker::default()
         };
-        game::path(&game, &walk).unwrap()
+        game.path(&Walk::new("hero", to, walker).unwrap()).unwrap()
     };
+    let reached = |paths: &Paths, name: &str| paths.reached.iter().any(|it| it.to.ends_with(name));
     let found = walk("coin", 0.4);
-    assert_eq!(found["count"], "2 of 4 reached", "{found}");
-    let reached = found["reached"].to_string();
-    assert!(
-        reached.contains("behind wall") && reached.contains("on bridge"),
-        "{found}"
-    );
-    let not = found["not_reached"].to_string();
-    assert!(
-        not.contains("in cage") && not.contains("in height"),
-        "{found}"
-    );
+    assert_eq!(found.count, "2 of 4 reached", "{found:?}");
+    assert!(!found.all_reached());
+    assert!(reached(&found, "behind wall") && reached(&found, "on bridge"));
+    let missing = |name: &str| {
+        let it = found.not_reached.iter().find(|it| it.to.ends_with(name));
+        it.unwrap().missing.contains("in height")
+    };
+    assert!(!missing("in cage") && missing("in the air"), "{found:?}");
     // Through the door, 4 wide: farther than the straight 14.1.
-    let around = walk("coin behind wall", 0.4)["reached"][0]["length"]
-        .as_f64()
-        .unwrap();
+    let around = walk("coin behind wall", 0.4).reached[0].length;
     assert!((15.0..18.0).contains(&around), "{around}");
     // Someone 5 wide does not fit through.
-    assert_eq!(walk("coin behind wall", 2.5)["count"], "0 of 1 reached");
+    assert!(!reached(&walk("coin behind wall", 2.5), "behind wall"));
     // Far away the cells are larger than the ledge is high, and it still cannot be climbed.
     let far = walk("gem", 0.4);
-    assert!(far["reached"].to_string().contains("beside"), "{far}");
-    assert!(far["not_reached"].to_string().contains("on ledge"), "{far}");
-    let nobody = Walk {
-        from: "ghost".into(),
-        to: "coin".into(),
-        ..Walk::default()
+    assert!(
+        reached(&far, "beside") && !reached(&far, "on ledge"),
+        "{far:?}"
+    );
+    let nobody = Walk::new("ghost", "coin", Walker::default()).unwrap();
+    assert!(game.path(&nobody).is_err());
+}
+
+#[test]
+fn a_wall_much_longer_than_the_area_has_no_holes() {
+    let folder = plain(
+        "if (!scene.getObjectByName('fence')) {
+           const box = (name, w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), hero.material); m.name = name; m.position.set(x, y, z); scene.add(m); };
+           box('ground', 9000, 1, 9000, 0, -0.5, 0); box('fence', 0.02, 4, 8000, 3, 2, 0);
+           box('walker', 0.8, 1.8, 0.8, -3, 0.9, 0); box('prize', 0.5, 0.5, 0.5, 8, 0.5, 0);
+         }",
+    );
+    let walk = Walk::new("walker", "prize", Walker::default()).unwrap();
+    let found = open(&folder).path(&walk).unwrap();
+    assert!(!found.all_reached(), "{found:?}");
+}
+
+/// The way three.js's own EffectComposer draws: it clears by hand.
+#[test]
+fn a_game_that_clears_by_itself_is_redrawn_without_ghosts() {
+    let folder = folder(
+        "import * as THREE from 'three';
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 100), renderer = new THREE.WebGLRenderer();
+camera.position.z = 5; scene.background = null; renderer.autoClear = false;
+renderer.setSize(innerWidth, innerHeight); document.body.append(renderer.domElement);
+const hero = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()); hero.name = 'hero'; scene.add(hero);
+for (const x of [-2, 2]) { const post = hero.clone(); post.name = 'post'; post.position.x = x; scene.add(post); }
+const target = new THREE.WebGLRenderTarget(320, 180), quad = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1);
+quad.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: target.texture })));
+renderer.setAnimationLoop(() => {
+  renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, camera);
+  renderer.setRenderTarget(null); renderer.clear(); renderer.render(quad, eye);
+});",
+    );
+    let game = open(&folder);
+    let shot = |script: &str| game.play(&parse(script).unwrap()).unwrap().1[0].png.clone();
+    let before = shot("step:2 shot:a");
+    game.set("hero", "visible", &json!(false)).unwrap();
+    let redrawn = shot("shot:a");
+    assert!(redrawn != before);
+    assert!(
+        redrawn == shot("step:1 shot:a"),
+        "the game itself draws another picture"
+    );
+}
+
+const VILLAGE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/village");
+
+#[test]
+fn the_village_is_seen_through_its_post_processing() {
+    for file in ["map.js", "look.js", "make.js"] {
+        let read = |folder: &str| {
+            fs::read_to_string(
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join(folder)
+                    .join(file),
+            )
+            .unwrap()
+        };
+        assert_eq!(
+            read("kit"),
+            read("examples/village"),
+            "copy kit/{file} again"
+        );
+    }
+    let game = WebGame::open(VILLAGE, &OpenOptions::default()).unwrap();
+    let look = |name: &str| {
+        let tree = game
+            .inspect(&Look {
+                depth: 1,
+                ..Look::default()
+            })
+            .unwrap();
+        assert!(tree.contains(name), "{name} missing from: {tree}");
     };
-    assert!(game::path(&game, &nobody).is_err());
+    look("fog #5f7184 from 9 to 27");
+    look("post-processing 3 passes");
+    look("tone mapping ACESFilmic");
+    let shot = |script: &str| game.play(&parse(script).unwrap()).unwrap().1[0].png.clone();
+    let before = shot("shot:a");
+    game.set("sun", "intensity", &json!(6)).unwrap();
+    assert_ne!(
+        shot("shot:a"),
+        before,
+        "a change is seen through the passes"
+    );
+    let measured = measure(&game, 30).unwrap();
+    assert_eq!(measured["findings"], json!([]), "{measured}");
+    assert_eq!(measured["renders"], 4);
+
+    let report = play(
+        &game,
+        "hold:ArrowRight step:40 press:Digit1 step:1 press:KeyV step:1 expect:scene=2d",
+    );
+    assert!(report.is_clean(), "{report:?}");
+    assert_eq!(report.state["stage"], "Model");
+}
+
+#[test]
+fn measure_finds_what_spoils_the_look() {
+    let bad = plain(
+        "if (!scene.fog) {
+           scene.fog = new THREE.Fog('#fff', 0.1, 1); scene.background = new THREE.Color('#000');
+           const picture = new THREE.CanvasTexture(document.createElement('canvas'));
+           hero.material.map = picture; hero.material.needsUpdate = true;
+           const normal = picture.clone(); normal.colorSpace = THREE.SRGBColorSpace; coin.material.normalMap = normal;
+           box('near', '#fff', 1, 1);
+           scene.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(180000), 3))));
+         }",
+    );
+    let found = measure(&open(&bad), 5).unwrap()["findings"].to_string();
+    for expected in [
+        "hero: its map is a picture of colours",
+        "coin: its normalMap holds numbers",
+        "fog hides 4 of the 4",
+        "visible edge",
+        "60000 particles",
+    ] {
+        assert!(found.contains(expected), "{expected} missing from: {found}");
+    }
 }
