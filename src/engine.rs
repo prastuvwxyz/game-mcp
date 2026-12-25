@@ -45,12 +45,14 @@ pub fn app(target: &str, out: Option<&Path>) -> Result<PathBuf> {
     ensure!(cfg!(target_os = "macos"), "apps are made on a Mac only");
     let game = Path::new(target);
     ensure!(game.is_dir(), "{target} is not a folder with a game");
-    let inside = game.join(app::FOLDER);
-    let out = out.unwrap_or(&inside);
+    let out = match out {
+        Some(out) => out.to_owned(),
+        None => app::default_folder(game)?,
+    };
     if is_unity(target) {
-        unity::build_app(game, out)
+        unity::build_app(game, &out)
     } else {
-        app::pack(game, out)
+        app::pack(game, &out)
     }
 }
 

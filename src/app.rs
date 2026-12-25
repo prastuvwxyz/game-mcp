@@ -3,7 +3,8 @@
 //! The copy finds the game next to itself ([`bundled_game`]) and opens it in a window of its own.
 
 use std::{
-    env, fs,
+    env,
+    fs::{self, File},
     hash::{DefaultHasher, Hash, Hasher},
     path::{Path, PathBuf},
     process::Command,
@@ -49,20 +50,40 @@ pub fn pack(game: &Path, out: &Path) -> Result<PathBuf> {
     Ok(app)
 }
 
-/// `<out>/<name>.app`, with an older app of that name taken away.
+/// `Build` in the game's folder. A downloaded game may have made it a link to somewhere else, such as
+/// `/Applications`, where nothing of ours belongs.
+pub fn default_folder(game: &Path) -> Result<PathBuf> {
+    let folder = game.join(FOLDER);
+    ensure!(
+        !folder.is_symlink(),
+        "{} is a link to another folder; use --out to say where the app goes",
+        folder.display()
+    );
+    Ok(folder)
+}
+
+/// `<out>/<name>.app`, with an older one taken away, but only one that was made here: a note beside
+/// the app says so. The name comes from the game, so it could be that of any app.
 pub fn bundle_path(out: &Path, name: &str) -> Result<PathBuf> {
     let name = name.replace(['/', ':'], "-");
     let name = name.trim().trim_start_matches('.');
     ensure!(!name.is_empty(), "the game has no name");
     fs::create_dir_all(out).with_context(|| format!("could not make {}", out.display()))?;
-    let app = out.canonicalize()?.join(format!("{name}.app"));
-    if app.exists() {
+    let out = out.canonicalize()?;
+    let app = out.join(format!("{name}.app"));
+    let note = out.join(format!(".{name}.game-mcp"));
+    let noted = fs::symlink_metadata(&note).is_ok_and(|note| note.is_file());
+    if let Ok(old) = fs::symlink_metadata(&app) {
         ensure!(
-            app.join("Contents/Info.plist").is_file(),
-            "{} is in the way and is not an app",
+            noted && old.is_dir(),
+            "{} was not made by game-mcp; move it away first",
             app.display()
         );
         fs::remove_dir_all(&app)?;
+    }
+    if !noted {
+        // Never through a link that is already there.
+        File::create_new(&note).with_context(|| format!("could not make {}", note.display()))?;
     }
     Ok(app)
 }
@@ -167,13 +188,39 @@ mod tests {
     }
 
     #[test]
-    fn only_an_app_is_replaced() {
+    fn only_an_app_made_here_is_replaced() {
         let out = tempfile::tempdir().unwrap();
-        fs::create_dir(out.path().join("Mine.app")).unwrap();
-        let error = bundle_path(out.path(), "Mine").unwrap_err();
-        assert!(format!("{error}").contains("not an app"));
-        assert!(out.path().join("Mine.app").is_dir());
+        let theirs = out.path().join("Mail.app/Contents");
+        fs::create_dir_all(&theirs).unwrap();
+        fs::write(theirs.join("Info.plist"), "").unwrap();
+        let error = bundle_path(out.path(), "Mail").unwrap_err();
+        assert!(format!("{error}").contains("not made by game-mcp"));
+        assert!(theirs.join("Info.plist").is_file());
+
+        let ours = bundle_path(out.path(), "Cat").unwrap();
+        fs::create_dir(&ours).unwrap();
+        assert_eq!(bundle_path(out.path(), "Cat").unwrap(), ours);
+        assert!(!ours.exists());
+
         let safe = bundle_path(out.path(), "../a:b").unwrap();
         assert_eq!(safe.parent().unwrap(), out.path().canonicalize().unwrap());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn links_in_a_game_lead_nowhere() {
+        use std::os::unix::fs::symlink;
+        let (game, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let kept = other.path().join("kept");
+        fs::write(&kept, "1").unwrap();
+        symlink(other.path(), game.path().join(FOLDER)).unwrap();
+        assert!(default_folder(game.path()).is_err());
+
+        symlink(other.path(), game.path().join("Cat.app")).unwrap();
+        File::create(game.path().join(".Cat.game-mcp")).unwrap();
+        assert!(bundle_path(game.path(), "Cat").is_err());
+        symlink(&kept, game.path().join(".Dog.game-mcp")).unwrap();
+        assert!(bundle_path(game.path(), "Dog").is_err());
+        assert_eq!(fs::read_to_string(&kept).unwrap(), "1");
     }
 }
