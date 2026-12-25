@@ -5,11 +5,12 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 use game_mcp::{
     engine,
     game::{self, Game, Look, OpenOptions, Walk, Walker},
     guide, mcp,
+    model::{Budget, Check},
     script::{self, Action},
     serve::StaticServer,
     sweep,
@@ -86,6 +87,9 @@ enum Command {
         #[arg(long, default_value_t = 8000)]
         port: u16,
     },
+    /// Work on 3D models (.glb, .gltf), before they are in a game.
+    #[command(subcommand)]
+    Model(ModelCommand),
     /// Print a short how-to; without a topic, the list of topics.
     Guide {
         #[arg(default_value = "")]
@@ -96,6 +100,36 @@ enum Command {
     },
     /// Serve MCP over stdin and stdout.
     Mcp,
+}
+
+#[derive(Subcommand)]
+enum ModelCommand {
+    /// Say what is in a model and what to repair: holes, bones, weights, textures, budget.
+    ///
+    /// Several files are the parts of one character: body, hair, armour. They share the triangle
+    /// budget and must share the skeleton. Exits 3 when something needs repair.
+    Check {
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// Whose budget to use.
+        #[arg(long = "for", value_enum, default_value_t = Target::Web)]
+        target: Target,
+        /// Most triangles, all files together.
+        #[arg(long)]
+        triangles: Option<usize>,
+        /// Most materials in one file.
+        #[arg(long)]
+        materials: Option<usize>,
+        /// Longest side of a texture, in pixels.
+        #[arg(long)]
+        texture: Option<u32>,
+    },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum Target {
+    Web,
+    Unity,
 }
 
 #[derive(Args)]
@@ -229,6 +263,26 @@ fn run() -> Result<ExitCode> {
             topic,
             copy_to: Some(folder),
         } => println!("{}", guide::copy(&topic, &folder)?),
+        Command::Model(ModelCommand::Check {
+            files,
+            target,
+            triangles,
+            materials,
+            texture,
+        }) => {
+            let default = match target {
+                Target::Web => Budget::WEB,
+                Target::Unity => Budget::UNITY,
+            };
+            let budget = Budget {
+                triangles: triangles.unwrap_or(default.triangles),
+                materials: materials.unwrap_or(default.materials),
+                texture: texture.unwrap_or(default.texture),
+            };
+            let checked = Check::new(files, budget)?.run()?;
+            println!("{}", serde_json::to_string_pretty(&checked)?);
+            return Ok(clean(checked.is_clean()));
+        }
         Command::Mcp => mcp::serve()?,
     }
     Ok(ExitCode::SUCCESS)

@@ -18,7 +18,9 @@ use serde::Deserialize;
 use crate::{
     engine,
     game::{self, Game, Look, OpenOptions, Report, Shot, Walk, Walker},
-    guide, script, sweep,
+    guide,
+    model::{Budget, Check},
+    script, sweep,
 };
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -115,6 +117,17 @@ struct SweepParams {
     seeds: Option<u32>,
     /// The first seed. Default 1.
     seed: Option<u32>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+struct ModelParams {
+    /// Paths. Several files are the parts of one character: body, hair, armour.
+    files: Vec<PathBuf>,
+    /// Use the budget for Unity, not for the web. Default false.
+    unity: Option<bool>,
+    /// Most triangles, all files together.
+    triangles: Option<usize>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -275,6 +288,30 @@ impl GameServer {
                 params.seeds.unwrap_or(10),
             )?;
             said(serde_json::to_string(&sweep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        description = "Check 3D model files (.glb, .gltf) before they go in a game: triangles, size, bones, textures, and what to repair: holes, weights, parts that do not fit one skeleton."
+    )]
+    async fn model(
+        &self,
+        Parameters(params): Parameters<ModelParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run(move |_| {
+            let default = if params.unity.unwrap_or(false) {
+                Budget::UNITY
+            } else {
+                Budget::WEB
+            };
+            let budget = Budget {
+                triangles: params.triangles.unwrap_or(default.triangles),
+                ..default
+            };
+            said(serde_json::to_string(
+                &Check::new(params.files, budget)?.run()?,
+            )?)
         })
         .await
     }

@@ -86,7 +86,8 @@ fn an_agent_can_open_play_and_look() {
     assert_eq!(
         names,
         [
-            "close", "eval", "guide", "inspect", "measure", "open", "path", "play", "set", "sweep"
+            "close", "eval", "guide", "inspect", "measure", "model", "open", "path", "play", "set",
+            "sweep"
         ]
     );
     // Every agent pays for this list in every conversation.
@@ -101,6 +102,9 @@ fn an_agent_can_open_play_and_look() {
             .unwrap()
             .contains("call open first")
     );
+
+    let missing = client.call("model", json!({ "files": ["missing.glb"] }));
+    assert_eq!(missing["isError"], true);
 
     let arena = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/arena");
     let opened = client.call("open", json!({ "target": arena, "seed": 7 }));

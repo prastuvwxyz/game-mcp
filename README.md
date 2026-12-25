@@ -93,6 +93,15 @@ game-mcp play http://localhost:3000 --players 2 "until:players=2 player:2 hold:K
 
 Each player has a browser of its own. Up to 8; for hundreds, let bots talk to your server (`game-mcp guide online`).
 
+### Check a 3D model
+
+```sh
+game-mcp model check body.glb hair.glb boots.glb          # the parts of one character
+game-mcp model check sword.glb --for unity --triangles 2000
+```
+
+It reads the files only; no browser or engine starts. It prints triangles, pieces, size, bones and textures, and `findings` with a fix for each: small holes, vertices without a bone, a missing UV map, too many triangles, bones that differ between parts. Exit code 3 means something needs repair. It cannot say whether the model looks good. `game-mcp guide character` explains how to build a character from parts, in 3D and 2D.
+
 ## Use it over MCP
 
 ```sh
@@ -109,6 +118,7 @@ claude mcp add game -- game-mcp mcp
 | `measure` | Time, draw calls, traffic, leaks, and findings with fixes |
 | `eval` | JavaScript or C# inside the game |
 | `sweep` | One script or bot, many seeds: how often it wins, how the numbers spread |
+| `model` | Check .glb and .gltf files: triangles, bones, textures, holes, and whether parts fit one skeleton |
 | `guide` | Short how-tos and code to copy, read only when needed |
 
 The whole tool list is about 5.5 KB. Unity's own MCP mode lists 205 tools in 167 KB (measured with `unity mcp`, version 1.4.0, no filters).
