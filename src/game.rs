@@ -187,6 +187,31 @@ pub fn measure(game: &dyn Game, steps: u32) -> Result<Value> {
     game.measure(steps)
 }
 
+/// Steps between two looks of a bot: a tenth of a second, faster than a person.
+pub(crate) const BOT_EVERY: u32 = 6;
+
+/// How far a bot came in one call into the game.
+#[derive(Deserialize)]
+pub(crate) struct BotTurn {
+    played: u32,
+    done: bool,
+}
+
+/// Calls `turn` with the steps left, and whether it is the first, until the bot is done. Returns the steps played.
+pub(crate) fn bot_turns(steps: u32, turn: impl Fn(u32, bool) -> Result<BotTurn>) -> Result<u32> {
+    let mut played = 0;
+    while played < steps {
+        let now = turn(steps - played, played == 0)?;
+        played += now.played;
+        if now.done {
+            break;
+        }
+        // The game answers this, and could keep us here for ever.
+        ensure!(now.played > 0, "the bot does not get any further");
+    }
+    Ok(played)
+}
+
 /// The longest `until` waits, in milliseconds.
 pub(crate) const REAL_TIME_LIMIT: u32 = 10_000;
 
@@ -252,6 +277,9 @@ pub struct Report {
     pub nonfinite: Vec<String>,
     /// Page errors, console errors and failed loads since the game was opened.
     pub errors: Vec<String>,
+    /// How many steps the bot played, when the script has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bot_steps: Option<u32>,
     /// How many `expect`s of the script held.
     pub passed: usize,
     /// Every `expect` of the script that did not hold, with the real value.
@@ -286,6 +314,7 @@ impl Report {
             note: report["note"].as_str().map(clip),
             nonfinite: list(report["nonfinite"].take())?,
             errors: list(report["errors"].take())?,
+            bot_steps: None,
             passed: 0,
             failed: Vec::new(),
         })
@@ -293,6 +322,7 @@ impl Report {
 
     pub(crate) fn with(self, checks: Checks) -> Self {
         Self {
+            bot_steps: checks.bot_steps,
             passed: checks.passed,
             failed: clip_all(checks.failed),
             ..self
@@ -300,14 +330,19 @@ impl Report {
     }
 }
 
-/// What the `expect`s of a script found so far.
+/// What a script found so far.
 #[derive(Debug, Default)]
 pub(crate) struct Checks {
+    pub bot_steps: Option<u32>,
     pub passed: usize,
     pub failed: Vec<String>,
 }
 
 impl Checks {
+    pub fn bot_played(&mut self, steps: u32) {
+        *self.bot_steps.get_or_insert(0) += steps;
+    }
+
     /// `wrong` says what did not hold; nothing means it held.
     pub fn add(&mut self, wrong: Option<String>) {
         match wrong {

@@ -33,6 +33,7 @@ It prints `scene`, `state`, `errors`, `nonfinite` (state values that are NaN or 
 | `hold:ArrowRight`, `release:ArrowRight` | Key held until released |
 | `tap:640,360` | A real pointer press and release |
 | `step:60` | Move the game 60 steps, usually one second |
+| `bot:3600` | Let a bot play until the scene changes, 3600 steps at most |
 | `move:x,y`, `drag:x1,y1,x2,y2`, `wheel:120` | Pointer, web only |
 | `size:390x844` | Another screen size |
 | `shot:name` | Screenshot |
@@ -72,6 +73,12 @@ game-mcp guide techniques                                        # short how-tos
 
 `inspect` says where each object is on the screen, and why one is `NOT SEEN`: hidden parent, zero scale, outside the view, wrong layer, missing shader. For one object it also says whether it stands on the ground, floats, or is sunk in the terrain.
 
+A bot is a few lines of code that look at the state and say which keys are down, so it reacts where a script cannot. With `--seeds` you see how often it wins and how long that takes (`game-mcp guide bot`):
+
+```sh
+game-mcp play examples/arena press:Enter step:1 bot:7200 --bot examples/bots/arena.js --seeds 20
+```
+
 `path` walks the 3D scene as it is, with your walker's size: which coins, doors or enemies can be reached, how far, by which way, and where it gets stuck. Exit code 3 when one cannot be reached, so a level can be checked in CI. It knows walking and steps, not jumps. In Unity the level needs 3D colliders.
 
 `measure` names the cause with its fix: no light, shadows that are off, a terrain in one huge mesh, repeated meshes, growing geometry, too many socket messages.
@@ -101,7 +108,7 @@ claude mcp add game -- game-mcp mcp
 | `set` | Try a value in the running game: position, colour, light, speed |
 | `measure` | Time, draw calls, traffic, leaks, and findings with fixes |
 | `eval` | JavaScript or C# inside the game |
-| `sweep` | One script, many seeds |
+| `sweep` | One script or bot, many seeds: how often it wins, how the numbers spread |
 | `guide` | Short how-tos and code to copy, read only when needed |
 
 The whole tool list is about 5.5 KB. Unity's own MCP mode lists 205 tools in 167 KB (measured with `unity mcp`, version 1.4.0, no filters).

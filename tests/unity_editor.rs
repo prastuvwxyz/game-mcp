@@ -7,7 +7,7 @@
 use game_mcp::{
     engine,
     game::{self, Look, OpenOptions, Walk, Walker},
-    script::parse,
+    script::{parse, parse_with_bot},
 };
 use serde_json::json;
 
@@ -87,4 +87,23 @@ fn the_unity_arena_matches_the_web_arena_and_can_be_looked_at() {
     assert!((18.0..26.0).contains(&length), "{found:?}");
     let measured = game::measure(game.as_ref(), 30).unwrap();
     assert_eq!(measured["steps"], 30, "{measured}");
+}
+
+#[test]
+#[ignore = "needs an open Unity Editor"]
+fn a_bot_plays_the_same_in_unity_and_on_the_web() {
+    let play = |folder: &str, bot: &str| {
+        let target = format!("{}/examples/{folder}", env!("CARGO_MANIFEST_DIR"));
+        let script = parse_with_bot("press:Enter step:1 bot:7200", Some(bot)).unwrap();
+        engine::open(&target, &OpenOptions::default())
+            .unwrap()
+            .play(&script)
+            .unwrap()
+            .0
+    };
+    let unity = play("unity-arena", include_str!("../examples/bots/arena.cs"));
+    let web = play("arena", include_str!("../examples/bots/arena.js"));
+    assert_eq!((&unity.scene, &web.scene), (&json!("over"), &json!("over")));
+    assert_eq!(unity.bot_steps, web.bot_steps);
+    assert_eq!(unity.state["score"], web.state["score"]);
 }

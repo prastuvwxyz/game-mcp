@@ -18,8 +18,8 @@ use serde_json::{Value, json};
 
 use crate::{
     game::{
-        Checks, Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot, Walk, clip,
-        clip_all, cut_text, failed, real_time,
+        BOT_EVERY, Checks, Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot, Walk,
+        bot_turns, clip, clip_all, cut_text, failed, real_time,
     },
     script::Action,
 };
@@ -255,6 +255,17 @@ impl UnityGame {
         self.send(&[Action::Step(count)])
     }
 
+    fn bot(&self, code: &str, steps: u32) -> Result<u32> {
+        bot_turns(steps, |left, first| {
+            let turn = self
+                .eval(&format!(
+                    "return GameMcp.Bot.Play((state, scene, memory) => {{ {code}\n }}, {left}, {BOT_EVERY}, {first});"
+                ))
+                .context("the bot failed")?;
+            Ok(serde_json::from_value(turn)?)
+        })
+    }
+
     fn size(&self) -> Result<(i64, i64)> {
         let size = self.eval("UnityEditor.PlayModeWindow.GetRenderingResolution(out uint width, out uint height); return new { width, height };")?;
         let side = |name: &str| size[name].as_i64().with_context(|| format!("no {name}"));
@@ -286,7 +297,12 @@ impl UnityGame {
 fn ends_call(action: &Action) -> bool {
     matches!(
         action,
-        Action::Shot(_) | Action::Expect(_) | Action::Size(..) | Action::Wait(_) | Action::Until(_)
+        Action::Shot(_)
+            | Action::Bot { .. }
+            | Action::Expect(_)
+            | Action::Size(..)
+            | Action::Wait(_)
+            | Action::Until(_)
     )
 }
 
@@ -313,6 +329,7 @@ impl Game for UnityGame {
                     name: name.clone(),
                     png: self.screenshot()?,
                 }),
+                Some(Action::Bot { code, steps }) => checks.bot_played(self.bot(code, *steps)?),
                 Some(Action::Expect(expect)) => checks.add(failed(expect, &self.read()?)?),
                 Some(Action::Wait(time)) => {
                     real_time(*time, |steps| self.step(steps), || Ok(false))?;

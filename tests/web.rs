@@ -124,6 +124,103 @@ fn code_that_never_answers_ends_as_an_error() {
     }
 }
 
+/// The coin moves with the seed, so no fixed script gets there.
+const COIN: &str = "
+const seed = Number(new URLSearchParams(location.search).get('seed')), held = new Set(), hit = new Set();
+let scene = 'play', x = 0, jumps = 0, steps = 0;
+const coin = seed % 2 ? 40 : -40;
+window.game = {
+  get scene() { return scene; },
+  get state() { return { x, coin, jumps, steps, held: held.size }; },
+  press: key => hit.add(key),
+  hold: (key, on) => on ? held.add(key) : held.delete(key),
+  step(n) { for (; n-- > 0;) { steps++; x += held.has('ArrowRight') - held.has('ArrowLeft'); if (hit.has('Space')) jumps++; hit.clear(); if (x === coin) scene = 'won'; } },
+};";
+const FINDER: &str = "memory.looks = (memory.looks ?? 0) + 1; state.x = 999; \
+    return [coinAt(), memory.looks < 4 && 'Space'].filter(Boolean); \
+    function coinAt() { return state.coin > 0 ? 'ArrowRight' : 'ArrowLeft'; } // the end";
+
+fn with_bot(script: &str, bot: &str) -> Vec<game_mcp::script::Action> {
+    game_mcp::script::parse_with_bot(script, Some(bot)).unwrap()
+}
+
+#[test]
+fn a_bot_reacts_and_stops_when_the_scene_changes() {
+    let folder = page(COIN);
+    let actions = with_bot("bot:600", FINDER);
+    let open = |seed| {
+        let options = OpenOptions {
+            seed,
+            ..OpenOptions::default()
+        };
+        WebGame::open(path(&folder), &options).unwrap()
+    };
+    for seed in [1, 2] {
+        let (report, _) = open(seed).play(&actions).unwrap();
+        assert_eq!(report.scene, "won", "{report:?}");
+        assert_eq!(report.bot_steps, Some(42), "40 steps, in looks of 6");
+        // A key that stays down is pressed once, and all are let go at the end.
+        assert_eq!(
+            (&report.state["jumps"], &report.state["held"]),
+            (&1.into(), &0.into())
+        );
+    }
+    let game = open(1);
+    let (report, _) = game
+        .play(&with_bot("bot:20 step:5", "return 'ArrowLeft'"))
+        .unwrap();
+    assert_eq!(
+        (report.bot_steps, &report.state["x"]),
+        (Some(20), &(-20).into())
+    );
+    for (bot, expected) in [
+        ("throw new Error('oh no')", "oh no"),
+        ("return [1]", "must return key codes"),
+        ("return state.", "SyntaxError"),
+        ("for (;;);", "the bot failed"),
+    ] {
+        let options = OpenOptions {
+            call_timeout: std::time::Duration::from_secs(3),
+            ..OpenOptions::default()
+        };
+        let game = WebGame::open(path(&folder), &options).unwrap();
+        let error = format!("{:#}", game.play(&with_bot("bot:60", bot)).unwrap_err());
+        assert!(error.contains(expected), "{error}");
+        let (report, _) = game.play(&[]).unwrap();
+        assert_eq!(report.state["held"], 0);
+    }
+}
+
+#[test]
+fn a_bot_plays_a_game_without_a_hook_with_real_keys() {
+    let folder = page(
+        "delete window.game; document.write('<p>'); const at = document.querySelector('p'); let x = 0, by = 0;
+         addEventListener('keydown', e => { by = e.code === 'ArrowRight' ? 1 : 0; });
+         addEventListener('keyup', () => { by = 0; });
+         requestAnimationFrame(function loop() { x += by; at.textContent = `x${x}`; requestAnimationFrame(loop); });",
+    );
+    let game = WebGame::open(path(&folder), &OpenOptions::default()).unwrap();
+    let bot = "return +state.text.slice(1) < 24 ? 'ArrowRight' : []";
+    let (report, _) = game.play(&with_bot("step:2 bot:120", bot)).unwrap();
+    assert_eq!(report.state["text"], "x24");
+}
+
+#[test]
+fn a_sweep_counts_how_the_games_ended() {
+    let folder = page(COIN);
+    let sweep = game_mcp::sweep::run(
+        |options| Ok(Box::new(WebGame::open(path(&folder), options)?)),
+        4,
+        &with_bot("bot:300", "return 'ArrowRight'"),
+        &OpenOptions::default(),
+        5,
+    )
+    .unwrap();
+    assert_eq!(sweep.scenes["won"].seeds, [1, 3, 5]);
+    assert_eq!(sweep.scenes["play"].seeds, [2, 4]);
+    assert_eq!(sweep.scenes["play"].seconds.as_ref().unwrap().max, 5.0);
+}
+
 #[test]
 fn the_arena_can_be_lost_and_started_again() {
     let (report, _) = play(ARENA, 7, "press:Enter step:7200");

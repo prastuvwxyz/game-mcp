@@ -21,8 +21,8 @@ use url::Url;
 use crate::{
     expect::Expect,
     game::{
-        Checks, Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot, Walk, clip,
-        cut_text, failed, real_time,
+        BOT_EVERY, Checks, Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot, Walk,
+        bot_turns, clip, cut_text, failed, real_time,
     },
     keys::{self, Key},
     script::{Action, Net, check_size},
@@ -195,6 +195,7 @@ impl WebGame {
                 Action::Hold(code) => self.hold(code, true)?,
                 Action::Release(code) => self.hold(code, false)?,
                 Action::Step(count) => self.step(*count)?,
+                Action::Bot { code, steps } => checks.bot_played(self.bot(code, *steps)?),
                 Action::Tap(x, y) => {
                     self.tab.click_point(Point { x: *x, y: *y })?;
                 }
@@ -284,6 +285,56 @@ impl WebGame {
             self.evaluate(&format!("__gameMcp.step({now})"))
                 .context("the game did not finish its steps")?;
             left -= now;
+        }
+        Ok(())
+    }
+
+    /// Returns how many steps it played.
+    fn bot(&self, code: &str, steps: u32) -> Result<u32> {
+        let bot = format!("(state, scene, memory) => {{ {code}\n}}");
+        if self.hooked()? {
+            let played = bot_turns(steps, |left, first| {
+                let turn = self
+                    .evaluate(&format!(
+                        "__gameMcp.botPlay({bot}, {left}, {BOT_EVERY}, {first})"
+                    ))
+                    .context("the bot failed")?;
+                Ok(serde_json::from_value(turn)?)
+            });
+            if played.is_err() {
+                self.evaluate("__gameMcp.botStop()")?;
+            }
+            return played;
+        }
+        // Real keys, which only Chrome can send. Without a hook there is no scene that could end it.
+        let mut down: Vec<Key> = Vec::new();
+        let mut left = steps;
+        while left > 0 {
+            let codes = self
+                .evaluate(&format!("__gameMcp.botKeys({bot})"))
+                .context("the bot failed")?;
+            let codes: Vec<String> = serde_json::from_value(codes)?;
+            let keys: Vec<Key> = codes
+                .iter()
+                .map(|code| keys::find(code))
+                .collect::<Result<_>>()?;
+            self.change_keys(&down, &keys)?;
+            down = keys;
+            let now = left.min(BOT_EVERY);
+            self.step(now)?;
+            left -= now;
+        }
+        self.change_keys(&down, &[])?;
+        Ok(steps)
+    }
+
+    fn change_keys(&self, before: &[Key], after: &[Key]) -> Result<()> {
+        let missing = |from: &[Key], key: &Key| !from.iter().any(|it| it.code == key.code);
+        for key in before.iter().filter(|key| missing(after, key)) {
+            self.key(key, false)?;
+        }
+        for key in after.iter().filter(|key| missing(before, key)) {
+            self.key(key, true)?;
         }
         Ok(())
     }

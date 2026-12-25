@@ -69,6 +69,7 @@ namespace GameMcp
         static void Begin()
         {
             Current = null;
+            Bot.Forget();
             Manual = UnityEditor.SessionState.GetBool(ArmedKey, false);
             _seed = UnityEditor.SessionState.GetInt(SeedKey, 0);
             Disarm();

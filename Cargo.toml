@@ -1,6 +1,6 @@
 [package]
 name = "game-mcp"
-version = "0.7.0"
+version = "0.7.1"
 edition = "2024"
 description = "Lets an AI agent play web and Unity games, from a shell or over MCP"
 license = "MIT"

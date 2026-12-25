@@ -1,4 +1,5 @@
 use std::{
+    fs,
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -103,6 +104,9 @@ struct GameArgs {
     target: String,
     /// Actions, for example: press:Enter hold:ArrowRight step:60 shot:run
     script: Vec<String>,
+    /// A file with the code that plays at `bot:<steps>` in the script; see `guide bot`.
+    #[arg(long)]
+    bot: Option<PathBuf>,
     /// The same seed and script give the same result.
     #[arg(long, default_value_t = OpenOptions::default().seed)]
     seed: u32,
@@ -117,7 +121,15 @@ struct GameArgs {
 
 impl GameArgs {
     fn actions(&self) -> Result<Vec<Action>> {
-        script::parse(&self.script.join(" "))
+        let bot = self
+            .bot
+            .as_ref()
+            .map(|file| {
+                fs::read_to_string(file)
+                    .with_context(|| format!("could not read the bot {}", file.display()))
+            })
+            .transpose()?;
+        script::parse_with_bot(&self.script.join(" "), bot.as_deref())
     }
 
     fn options(&self) -> OpenOptions {

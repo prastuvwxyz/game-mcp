@@ -2,7 +2,7 @@
 
 use std::cell::Cell;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
 use crate::{
@@ -76,6 +76,8 @@ impl Game for Party {
                     );
                     self.current.set(number - 1);
                 }
+                // It would move time for one player only.
+                Action::Bot { .. } => bail!("a bot plays alone; open the game with one player"),
                 Action::Step(count) => self.step(*count)?,
                 Action::Wait(time) => {
                     real_time(*time, |steps| self.step(steps), || Ok(false))?;
@@ -139,6 +141,7 @@ impl Game for Party {
                 note: current.note.clone(),
                 nonfinite: named(|report| &report.nonfinite),
                 errors: named(|report| &report.errors),
+                bot_steps: None,
                 passed: 0,
                 failed: Vec::new(),
             }

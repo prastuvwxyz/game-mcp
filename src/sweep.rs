@@ -24,10 +24,22 @@ const MAX_VALUES: usize = 40;
 pub struct Sweep {
     pub runs: usize,
     pub clean: usize,
+    /// In which scene the runs ended, such as won and lost.
+    pub scenes: BTreeMap<String, Ending>,
     /// The first runs that were not clean, by seed.
     pub wrong: Vec<Wrong>,
     /// How each number in the state spread over the runs.
     pub values: BTreeMap<String, Spread>,
+}
+
+#[derive(Debug, Default, PartialEq, Serialize)]
+pub struct Ending {
+    pub runs: usize,
+    /// The first of them, to play again.
+    pub seeds: Vec<u32>,
+    /// How long the bot played, in seconds of the game.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seconds: Option<Spread>,
 }
 
 #[derive(Debug, Serialize)]
@@ -106,6 +118,7 @@ fn summarise(results: &[(u32, Result<Report>)]) -> Sweep {
     Sweep {
         runs: results.len(),
         clean: results.len() - wrong.len(),
+        scenes: endings(results),
         wrong: wrong.into_iter().take(MAX_LISTED).collect(),
         values: values
             .into_iter()
@@ -113,6 +126,41 @@ fn summarise(results: &[(u32, Result<Report>)]) -> Sweep {
             .map(|(path, numbers)| (path, spread(numbers)))
             .collect(),
     }
+}
+
+fn endings(results: &[(u32, Result<Report>)]) -> BTreeMap<String, Ending> {
+    let mut scenes: BTreeMap<String, Vec<(u32, &Report)>> = BTreeMap::new();
+    for (seed, result) in results {
+        let Ok(report) = result else { continue };
+        let scene = match &report.scene {
+            // Without a hook there is no scene to count by.
+            Value::Null => continue,
+            Value::String(scene) => scene.clone(),
+            other => other.to_string(),
+        };
+        scenes.entry(scene).or_default().push((*seed, report));
+    }
+    scenes
+        .into_iter()
+        .take(MAX_VALUES)
+        .map(|(scene, runs)| {
+            let seconds: Vec<f64> = runs
+                .iter()
+                .filter_map(|(_, report)| report.bot_steps)
+                .map(|steps| f64::from(steps) / 60.0)
+                .collect();
+            let ending = Ending {
+                runs: runs.len(),
+                seeds: runs
+                    .iter()
+                    .map(|(seed, _)| *seed)
+                    .take(MAX_LISTED)
+                    .collect(),
+                seconds: (!seconds.is_empty()).then(|| spread(seconds)),
+            };
+            (scene, ending)
+        })
+        .collect()
 }
 
 fn problems(result: &Result<Report>) -> Vec<String> {
@@ -200,6 +248,8 @@ mod tests {
                 max: 30.0
             }
         );
+        assert_eq!(sweep.scenes["play"].seeds, [1, 2, 3]);
+        assert_eq!(sweep.scenes["play"].seconds, None);
         assert_eq!(sweep.values["hero.hp"].max, 3.0);
         assert_eq!(sweep.values["enemies.length"].median, 2.0);
     }
