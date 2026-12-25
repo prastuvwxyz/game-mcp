@@ -4,7 +4,7 @@ Lets an AI agent play your game: open it, press keys, move time forward, see wha
 
 ![The example arena](docs/arena.png)
 
-**Status: 0.4, early.** Unity has so far been run only with Unity 6000.6 on macOS in batch mode, with the built-in render pipeline.
+**Status: 0.5, early.** Unity has so far been run only with Unity 6000.6 on macOS in batch mode, with the built-in render pipeline.
 
 ## Why
 
@@ -65,10 +65,13 @@ game-mcp inspect examples/arena press:Enter step:60              # the scene as 
 game-mcp inspect examples/arena press:Enter step:60 --find hero  # one object in full
 game-mcp measure examples/arena press:Enter --steps 300          # time, draw calls, leaks, findings
 game-mcp play examples/arena press:Enter step:900 --seeds 20     # 20 seeds: who fails, how numbers spread
-game-mcp guide online                                            # short how-tos: workflow, genres, online, light, terrain...
+game-mcp path examples/arena press:Enter step:60 --from hero --to enemies   # can it walk there?
+game-mcp guide techniques                                        # short how-tos, and code to copy
 ```
 
 `inspect` says where each object is on the screen, and why one is `NOT SEEN`: hidden parent, zero scale, outside the view, wrong layer, missing shader. For one object it also says whether it stands on the ground, floats, or is sunk in the terrain.
+
+`path` walks the 3D scene as it is, with your walker's size: which coins, doors or enemies can be reached, how far, by which way, and where it gets stuck. Exit code 3 when one cannot be reached, so a level can be checked in CI. It knows walking and steps, not jumps. In Unity the level needs 3D colliders.
 
 `measure` names the cause with its fix: no light, shadows that are off, a terrain in one huge mesh, repeated meshes, growing geometry, too many socket messages.
 
@@ -93,13 +96,20 @@ claude mcp add game -- game-mcp mcp
 | `open`, `close` | Start a web or Unity game, paused at its first frame |
 | `play` | Run a script; returns state, errors and screenshots |
 | `inspect` | The scene as text, or one object in full |
+| `path` | Which objects a walker can reach, and by which way |
 | `set` | Try a value in the running game: position, colour, light, speed |
 | `measure` | Time, draw calls, traffic, leaks, and findings with fixes |
 | `eval` | JavaScript or C# inside the game |
 | `sweep` | One script, many seeds |
-| `guide` | Short how-tos, read only when needed |
+| `guide` | Short how-tos and code to copy, read only when needed |
 
 The whole tool list is about 5.5 KB. Unity's own MCP mode lists 205 tools in 167 KB (measured with `unity mcp`, version 1.4.0, no filters).
+
+## Techniques and code to copy
+
+`game-mcp guide` lists short pages: build workflow, genres, online, 2D, light, terrain, optimisation, and `techniques`, which says what solves which problem and when you do not need it.
+
+[`kit/`](kit) has the code for the common ones, in plain JavaScript without dependencies, each file on its own: path finding and flow fields, enemy states and sight, platform movement, camera and hit feel, seeded worlds and loot, RPG stats and saves, online prediction. It is tested in a real browser.
 
 ## The hook, optional
 

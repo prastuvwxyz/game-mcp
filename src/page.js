@@ -514,6 +514,144 @@
     return [`${found.length} match`, ...found.slice(0, limit).map(o => line(o, camera)), ...(found.length > limit ? [`... ${found.length - limit} more`] : [])].join('\n');
   }
 
+  // ---- Walking: can someone of this size get there? The scene is cut into cells, each with the floors in it.
+  function path(from, to, radius, height, climb) {
+    if (isFlat()) throw new Error('path needs a 3D scene; for 2D search your own map with kit/path.js');
+    const { scene } = main();
+    scene.updateMatrixWorld();
+    const starts = search(from);
+    if (starts.length !== 1) throw new Error(starts.length ? `${starts.length} objects match ${from}; use an #id from inspect` : `nothing matches ${from}`);
+    const [walker] = starts, goals = search(to).filter(o => o !== walker && o.visible);
+    if (!goals.length) throw new Error(`nothing matches ${to}`);
+    const box = o => {
+      let whole = null;
+      o.traverse(m => {
+        if (!m.geometry) return;
+        const holder = m.isInstancedMesh || m.isSkinnedMesh ? m : m.geometry;
+        if (!holder.boundingBox) holder.computeBoundingBox();
+        const one = holder.boundingBox.clone().applyMatrix4(m.matrixWorld);
+        whole = whole ? whole.union(one) : one;
+      });
+      const at = o.getWorldPosition(o.position.clone());
+      return whole ?? { min: at, max: at };
+    };
+    const body = box(walker), start = { x: (body.min.x + body.max.x) / 2, y: body.min.y, z: (body.min.z + body.max.z) / 2 };
+    const places = goals.map(goal => ({ goal, box: box(goal) }));
+    // The area looked at: around everything, with room to walk around it.
+    const all = [body, ...places.map(p => p.box)], edge = (axis, end, pick) => pick(...all.map(b => b[end][axis]));
+    let x0 = edge('x', 'min', Math.min), x1 = edge('x', 'max', Math.max), z0 = edge('z', 'min', Math.min), z1 = edge('z', 'max', Math.max);
+    const room = Math.max(10, (x1 - x0 + z1 - z0) / 4);
+    [x0, x1, z0, z1] = [x0 - room, x1 + room, z0 - room, z1 + room];
+    const cell = Math.max(radius, (x1 - x0) / 250, (z1 - z0) / 250), wide = Math.ceil((x1 - x0) / cell) + 1, deep = Math.ceil((z1 - z0) / cell) + 1;
+    // Cells are laid so that the walker stands in the middle of one.
+    x0 = start.x - Math.round((start.x - x0) / cell) * cell;
+    z0 = start.z - Math.round((start.z - z0) / cell) * cell;
+    const floors = Array.from({ length: wide * deep }, () => []), solid = Array.from({ length: wide * deep }, () => []);
+    const cellOf = v => Math.round((v[0] - x0) / cell) + wide * Math.round((v[2] - z0) / cell);
+    const inside = v => v[0] > x0 - cell / 2 && v[0] < x0 + (wide - 0.5) * cell && v[2] > z0 - cell / 2 && v[2] < z0 + (deep - 0.5) * cell;
+
+    const own = new Set();
+    for (const o of [walker, ...goals]) o.traverse(it => own.add(it));
+    function triangle(a, b, c) {
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], size = Math.hypot(...n);
+      if (size < 1e-12) return;
+      if (Math.abs(n[1]) / size >= 0.7) { // flatter than 45 degrees: a floor, seen from above
+        const i0 = Math.max(0, Math.ceil((Math.min(a[0], b[0], c[0]) - x0) / cell)), i1 = Math.min(wide - 1, Math.floor((Math.max(a[0], b[0], c[0]) - x0) / cell));
+        const k0 = Math.max(0, Math.ceil((Math.min(a[2], b[2], c[2]) - z0) / cell)), k1 = Math.min(deep - 1, Math.floor((Math.max(a[2], b[2], c[2]) - z0) / cell));
+        for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
+          const x = x0 + i * cell - a[0], z = z0 + k * cell - a[2], area = u[0] * v[2] - u[2] * v[0];
+          const p = (x * v[2] - z * v[0]) / area, q = (z * u[0] - x * u[2]) / area;
+          if (p >= -1e-9 && q >= -1e-9 && p + q <= 1 + 1e-9) floors[i + wide * k].push(a[1] + p * u[1] + q * v[1]);
+        }
+      } else { // a wall: every cell it passes, also when it is thinner than a cell
+        const parts = Math.min(400, Math.ceil(Math.max(Math.hypot(...u), Math.hypot(...v), Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2])) / (cell / 2)));
+        for (let i = 0; i <= parts; i++) for (let j = 0; i + j <= parts; j++) {
+          const at = [0, 1, 2].map(axis => a[axis] + (u[axis] * i + v[axis] * j) / parts);
+          if (inside(at)) solid[cellOf(at)].push(at[1]);
+        }
+      }
+    }
+    scene.traverse(m => {
+      const p = m.geometry?.attributes?.position;
+      // Someone who walks is not a wall.
+      if (!m.isMesh || m.isSkinnedMesh || own.has(m) || !p) return;
+      for (let up = m; up; up = up.parent) if (!up.visible) return;
+      const index = m.geometry.index, count = index?.count ?? p.count, one = m.matrixWorld.clone();
+      for (let copy = 0; copy < (m.isInstancedMesh ? m.count : 1); copy++) {
+        if (m.isInstancedMesh) { m.getMatrixAt(copy, one); one.premultiply(m.matrixWorld); }
+        const e = one.elements, corner = i => {
+          const v = index ? index.getX(i) : i, x = p.getX(v), y = p.getY(v), z = p.getZ(v);
+          return [e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]];
+        };
+        for (let i = 0; i + 2 < count; i += 3) triangle(corner(i), corner(i + 1), corner(i + 2));
+      }
+    });
+
+    const ring = Math.ceil(radius / cell - 0.51), reach = [];
+    for (let k = -ring; k <= ring; k++) for (let i = -ring; i <= ring; i++) if (Math.hypot(i, k) * cell <= radius + cell * 0.25) reach.push([i, k]);
+    /** Is there room to stand at this height, for the whole body? */
+    const fits = (i, k, y) => reach.every(([di, dk]) => {
+      const x = i + di, z = k + dk;
+      if (x < 0 || z < 0 || x >= wide || z >= deep) return true;
+      const hits = h => h > y + climb + 0.01 && h < y + height;
+      return !solid[x + wide * z].some(hits) && !floors[x + wide * z].some(hits);
+    });
+    const nodes = new Map(), idOf = (i, k, y) => `${i},${k},${Math.round(y * 20)}`;
+    const si = Math.round((start.x - x0) / cell), sk = Math.round((start.z - z0) / cell);
+    const under = floors[si + wide * sk].filter(y => y <= start.y + climb + 0.1 && y >= start.y - height).sort((a, b) => b - a)[0];
+    if (under === undefined) throw new Error(`${nameOf(walker)} does not stand on anything`);
+    // Shortest first, in buckets by length: enough order for a search that visits everything.
+    const buckets = [], put = (cost, id) => { (buckets[Math.floor(cost / cell * 2)] ??= []).push(id); };
+    nodes.set(idOf(si, sk, under), { i: si, k: sk, y: under, cost: 0, from: null });
+    put(0, idOf(si, sk, under));
+    for (let b = 0; b < buckets.length; b++) for (const id of buckets[b] ?? []) {
+      const here = nodes.get(id);
+      if (here.done) continue;
+      here.done = true;
+      for (let dk = -1; dk <= 1; dk++) for (let di = -1; di <= 1; di++) {
+        const i = here.i + di, k = here.k + dk;
+        if ((!di && !dk) || i < 0 || k < 0 || i >= wide || k >= deep) continue;
+        const long = cell * Math.hypot(di, dk);
+        for (const y of floors[i + wide * k]) {
+          if (Math.abs(y - here.y) > Math.max(climb, long) + 0.01) continue;
+          if (Math.abs(y - here.y) > climb + 0.01) { // a slope is fine, a ledge between two large cells is not
+            const low = Math.min(y, here.y) + climb, high = Math.max(y, here.y) + 0.01, ledge = h => h > low && h <= high;
+            if (solid[i + wide * k].some(ledge) || solid[here.i + wide * here.k].some(ledge)) continue;
+          }
+          const nextId = idOf(i, k, y), cost = here.cost + Math.hypot(long, y - here.y);
+          if ((nodes.get(nextId)?.cost ?? Infinity) <= cost) continue;
+          if (!fits(i, k, y) || (di && dk && !(fits(i, here.k, here.y) && fits(here.i, k, here.y)))) continue;
+          nodes.set(nextId, { i, k, y, cost, from: id });
+          put(cost, nextId);
+        }
+      }
+    }
+    const visited = [...nodes.values()], spot = n => `${round(x0 + n.i * cell)},${round(n.y)},${round(z0 + n.k * cell)}`;
+    const reached = [], not = [];
+    for (const { goal, box: b } of places) {
+      const gap = n => Math.hypot(Math.max(0, b.min.x - (x0 + n.i * cell), x0 + n.i * cell - b.max.x), Math.max(0, b.min.z - (z0 + n.k * cell), z0 + n.k * cell - b.max.z));
+      const off = n => Math.max(0, b.min.y - n.y - height, n.y - b.max.y - climb);
+      const least = (list, by) => list.reduce((best, n) => (best && by(best) <= by(n) ? best : n), null);
+      const end = least(visited.filter(n => gap(n) <= radius + cell && off(n) === 0), n => n.cost), name = `#${goal.id} ${nameOf(goal)}`;
+      if (!end) {
+        const n = least(visited, it => gap(it) + off(it));
+        not.push({ to: name, nearest: spot(n), missing: `${off(n) > 0 ? `${round(off(n))} in height, ` : ''}${round(gap(n))} to the side` });
+        continue;
+      }
+      const way = [];
+      for (let n = end; n; n = nodes.get(n.from)) way.unshift(n);
+      const turns = way.filter((n, i) => !i || i === way.length - 1 || n.i - way[i - 1].i !== way[i + 1].i - n.i || n.k - way[i - 1].k !== way[i + 1].k - n.k);
+      const every = Math.ceil(turns.length / 12);
+      reached.push({ to: name, length: Math.round(end.cost * 10) / 10, way: turns.filter((_, i) => i % every === 0 || i === turns.length - 1).map(spot).join(' > ') });
+    }
+    reached.sort((a, b) => a.length - b.length);
+    return {
+      from: `#${walker.id} ${nameOf(walker)}`, count: `${reached.length} of ${places.length} reached`,
+      reached: reached.slice(0, 20), not_reached: not.slice(0, 20), note: `walking only, no jumps; cells of ${round(cell)}`,
+    };
+  }
+
   // ---- Changing. Only the running game changes, never a file.
   function set(target, property, value) {
     const two = isFlat(), found = two ? flatSearch(target) : search(target);
@@ -685,7 +823,7 @@
   }
 
   const api = {
-    hooked, settle, network, step, inspect, set, measure, redraw, brief, guess,
+    hooked, settle, network, path, step, inspect, set, measure, redraw, brief, guess,
     ready: () => document.readyState === 'complete' && loading <= 0 && real.now() - changed > 400,
     parts: () => { try { return main(); } catch { return {}; } },
   };

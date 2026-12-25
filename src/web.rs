@@ -20,8 +20,8 @@ use url::Url;
 use crate::{
     expect::Expect,
     game::{
-        Game, Look, OpenOptions, REAL_TIME_LIMIT, Report, Shot, clip, clip_all, cut_text, failed,
-        real_time,
+        Game, Look, OpenOptions, REAL_TIME_LIMIT, Report, Shot, Walk, clip, clip_all, cut_text,
+        failed, real_time,
     },
     keys::{self, Key},
     script::{Action, Net, check_size},
@@ -457,6 +457,18 @@ impl Game for WebGame {
             look.depth,
             look.limit
         ))
+    }
+
+    fn path(&self, walk: &Walk) -> Result<Value> {
+        let text = self.text(&format!(
+            "JSON.stringify(__gameMcp.path({}, {}, {}, {}, {}))",
+            json!(walk.from),
+            json!(walk.to),
+            walk.radius,
+            walk.height,
+            walk.step
+        ))?;
+        Ok(serde_json::from_str(&text)?)
     }
 
     fn set(&self, object: &str, property: &str, value: &Value) -> Result<String> {

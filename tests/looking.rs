@@ -9,7 +9,7 @@ use std::{
 };
 
 use game_mcp::{
-    game::{self, Game, Look, OpenOptions, Report, measure},
+    game::{self, Game, Look, OpenOptions, Report, Walk, measure},
     script::parse,
     sweep,
     web::WebGame,
@@ -371,4 +371,68 @@ fn a_slow_and_a_lost_network_can_be_played() {
     );
     let report = play(&game, "net:0 net:offline until:scene!=online");
     assert_eq!(report.scene, "lost 1006", "{report:?}");
+}
+
+#[test]
+fn path_finds_the_way_around_and_says_what_cannot_be_reached() {
+    // A room with one door, a stair, a bridge over the floor, and a wall thinner than a cell.
+    let game = open(&folder(
+        r"
+import * as THREE from 'three';
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100), renderer = new THREE.WebGLRenderer();
+camera.position.y = 30; camera.lookAt(0, 0, 0);
+const box = (name, w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial()); m.name = name; m.position.set(x, y + h / 2, z); scene.add(m); return m; };
+box('floor', 40, 1, 40, 0, -1, 0);
+box('hero', 0.8, 1.8, 0.8, 0, 0, 0);
+box('wall', 0.05, 3, 18, 5, 0, -11); box('wall', 0.05, 3, 18, 5, 0, 11);
+box('coin behind wall', 0.5, 0.5, 0.5, 10, 0.5, 10);
+for (const [w, d, x, z] of [[4, 0.2, -10, -12], [4, 0.2, -10, -8], [0.2, 4, -12, -10], [0.2, 4, -8, -10]]) box('cage', w, 3, d, x, 0, z);
+box('coin in cage', 0.5, 0.5, 0.5, -10, 0.5, -10);
+for (let i = 0; i < 10; i++) box('stair', 1, 0.3 * (i + 1), 2, -4 - i, 0, 10);
+box('bridge', 4, 0.2, 2, -15.5, 2.8, 10);
+box('coin on bridge', 0.5, 0.5, 0.5, -16.5, 3.2, 10);
+box('coin in the air', 0.5, 0.5, 0.5, 0, 6, 12);
+box('plain', 700, 1, 60, 0, -1.2, 45);
+box('ledge', 12, 1.8, 12, 300, -0.2, 60); box('gem on ledge', 1, 1, 1, 300, 1.7, 60); box('gem beside', 1, 1, 1, 320, 0, 60);
+renderer.setAnimationLoop(() => renderer.render(scene, camera));
+",
+    ));
+    let walk = |to: &str, radius: f64| {
+        let walk = Walk {
+            from: "hero".into(),
+            to: to.into(),
+            radius,
+            ..Walk::default()
+        };
+        game::path(&game, &walk).unwrap()
+    };
+    let found = walk("coin", 0.4);
+    assert_eq!(found["count"], "2 of 4 reached", "{found}");
+    let reached = found["reached"].to_string();
+    assert!(
+        reached.contains("behind wall") && reached.contains("on bridge"),
+        "{found}"
+    );
+    let not = found["not_reached"].to_string();
+    assert!(
+        not.contains("in cage") && not.contains("in height"),
+        "{found}"
+    );
+    // Through the door, 4 wide: farther than the straight 14.1.
+    let around = walk("coin behind wall", 0.4)["reached"][0]["length"]
+        .as_f64()
+        .unwrap();
+    assert!((15.0..18.0).contains(&around), "{around}");
+    // Someone 5 wide does not fit through.
+    assert_eq!(walk("coin behind wall", 2.5)["count"], "0 of 1 reached");
+    // Far away the cells are larger than the ledge is high, and it still cannot be climbed.
+    let far = walk("gem", 0.4);
+    assert!(far["reached"].to_string().contains("beside"), "{far}");
+    assert!(far["not_reached"].to_string().contains("on ledge"), "{far}");
+    let nobody = Walk {
+        from: "ghost".into(),
+        to: "coin".into(),
+        ..Walk::default()
+    };
+    assert!(game::path(&game, &nobody).is_err());
 }

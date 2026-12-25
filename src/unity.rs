@@ -18,8 +18,8 @@ use serde_json::{Value, json};
 
 use crate::{
     game::{
-        Game, Look, OpenOptions, REAL_TIME_LIMIT, Report, Shot, clip, clip_all, cut_text, failed,
-        real_time,
+        Game, Look, OpenOptions, REAL_TIME_LIMIT, Report, Shot, Walk, clip, clip_all, cut_text,
+        failed, real_time,
     },
     script::Action,
 };
@@ -340,6 +340,18 @@ impl Game for UnityGame {
             look.depth,
             look.limit
         ))
+    }
+
+    fn path(&self, walk: &Walk) -> Result<Value> {
+        let text = self.text(&format!(
+            "GameMcp.Walk.Path({}, {}, {}d, {}d, {}d)",
+            json!(walk.from),
+            json!(walk.to),
+            walk.radius,
+            walk.height,
+            walk.step
+        ))?;
+        Ok(serde_json::from_str(&text)?)
     }
 
     fn set(&self, object: &str, property: &str, value: &Value) -> Result<String> {

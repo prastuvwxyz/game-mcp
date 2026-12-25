@@ -5,7 +5,7 @@
 //!     unity close examples/unity-arena
 
 use game_mcp::{
-    game::{self, Look, OpenOptions},
+    game::{self, Look, OpenOptions, Walk},
     script::parse,
 };
 use serde_json::json;
@@ -65,6 +65,37 @@ fn the_unity_arena_matches_the_web_arena_and_can_be_looked_at() {
     assert!(hidden.contains("NOT SEEN: it is not active"), "{hidden}");
     assert!(game.set("Capsule", "speling", &json!(1)).is_err());
     assert_eq!(game.eval("1 + 1").unwrap(), "2");
+    let path = |from: &str, to: &str| {
+        let walk = Walk {
+            from: from.into(),
+            to: to.into(),
+            ..Walk::default()
+        };
+        game::path(game.as_ref(), &walk)
+    };
+    let error = format!("{:#}", path("Capsule", "Cube").unwrap_err());
+    assert!(error.contains("needs a floor with a collider"), "{error}");
+    game.eval(
+        "void Block(string name, float w, float h, float d, float x, float z) {
+           var it = UnityEngine.GameObject.CreatePrimitive(UnityEngine.PrimitiveType.Cube); it.name = name;
+           it.transform.localScale = new UnityEngine.Vector3(w, h, d); it.transform.position = new UnityEngine.Vector3(500 + x, h / 2, z); }
+         Block(\"Ground\", 30, 0.1f, 30, 0, 0); Block(\"Walker\", 0.6f, 1.8f, 0.6f, 0, 0);
+         Block(\"Fence\", 0.05f, 2, 25, 4, -2.5f); Block(\"Gem behind\", 1, 1, 1, 8, 0);
+         Block(\"Tower\", 4, 5, 4, -8, 0); Block(\"Gem on tower\", 1, 11, 1, -8, 0); UnityEngine.Physics.SyncTransforms();
+         UnityEngine.GameObject.Find(\"Gem on tower\").transform.position += UnityEngine.Vector3.up * 5.5f;",
+    )
+    .unwrap();
+    let found = path("Walker", "Gem").unwrap();
+    assert_eq!(found["count"], "1 of 2 reached", "{found}");
+    assert!(
+        found["reached"][0]["to"]
+            .as_str()
+            .unwrap()
+            .ends_with("Gem behind")
+    );
+    // Around the end of the fence at z = 10, not through it: straight on it is 8.
+    let length = found["reached"][0]["length"].as_f64().unwrap();
+    assert!((18.0..26.0).contains(&length), "{found}");
     let measured = game::measure(game.as_ref(), 30).unwrap();
     assert_eq!(measured["steps"], 30, "{measured}");
 }

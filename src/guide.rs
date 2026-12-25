@@ -2,7 +2,7 @@
 
 use anyhow::{Context, Result};
 
-const TOPICS: [(&str, &str, &str); 8] = [
+const TOPICS: [(&str, &str, &str); 18] = [
     (
         "workflow",
         "from idea to a tested game, step by step",
@@ -42,6 +42,56 @@ const TOPICS: [(&str, &str, &str); 8] = [
         "optimise",
         "budgets, what to measure, which fix first",
         include_str!("../guide/optimise.md"),
+    ),
+    (
+        "techniques",
+        "which technique solves which problem, and when you do not need it",
+        include_str!("../guide/techniques.md"),
+    ),
+    (
+        "feel",
+        "movement, camera, animation, sound, menus, players with other needs",
+        include_str!("../guide/feel.md"),
+    ),
+    (
+        "kit/path.js",
+        "code: A*, straight ways, flow field for crowds",
+        include_str!("../kit/path.js"),
+    ),
+    (
+        "kit/ai.js",
+        "code: state machine, choice by score, sight, arrive, keep apart, aim ahead",
+        include_str!("../kit/ai.js"),
+    ),
+    (
+        "kit/space.js",
+        "code: who is near, reusing objects",
+        include_str!("../kit/space.js"),
+    ),
+    (
+        "kit/move.js",
+        "code: collision with tiles, platform jump",
+        include_str!("../kit/move.js"),
+    ),
+    (
+        "kit/feel.js",
+        "code: smooth follow, spring, curves, shake, hit stop",
+        include_str!("../kit/feel.js"),
+    ),
+    (
+        "kit/make.js",
+        "code: seeded random, loot, hills, dungeon",
+        include_str!("../kit/make.js"),
+    ),
+    (
+        "kit/rpg.js",
+        "code: stats, levels, effects, quests, saves with versions",
+        include_str!("../kit/rpg.js"),
+    ),
+    (
+        "kit/net.js",
+        "code: prediction, drawing others, sending changes, rate limit",
+        include_str!("../kit/net.js"),
     ),
 ];
 

@@ -25,6 +25,9 @@ pub trait Game: Send {
     /// The tree of objects, or the one(s) `look.find` names, as short text.
     fn inspect(&self, look: &Look) -> Result<String>;
 
+    /// Can a walker get from one object to others, and how? What it cannot reach, and where it got stuck.
+    fn path(&self, walk: &Walk) -> Result<Value>;
+
     /// Changes a property in the running game only. Says what it was and what it is.
     fn set(&self, object: &str, property: &str, value: &Value) -> Result<String>;
 
@@ -53,6 +56,45 @@ impl Default for Look {
             limit: 60,
         }
     }
+}
+
+/// Who walks where, in the units of the game.
+#[derive(Debug, Clone)]
+pub struct Walk {
+    /// An `#id` or name of one object.
+    pub from: String,
+    /// An `#id`, or part of a name: every object that matches is tried.
+    pub to: String,
+    pub radius: f64,
+    pub height: f64,
+    /// The highest edge the walker steps onto.
+    pub step: f64,
+}
+
+impl Default for Walk {
+    fn default() -> Self {
+        Self {
+            from: String::new(),
+            to: String::new(),
+            radius: 0.4,
+            height: 1.8,
+            step: 0.4,
+        }
+    }
+}
+
+pub fn path(game: &dyn Game, walk: &Walk) -> Result<Value> {
+    ensure!(
+        !walk.from.is_empty() && !walk.to.is_empty(),
+        "path needs an object to start from and one to go to"
+    );
+    ensure!(
+        [walk.radius, walk.height, walk.step]
+            .iter()
+            .all(|n| n.is_finite() && (0.01..=1000.0).contains(n)),
+        "radius, height and step must be 0.01 to 1000"
+    );
+    game.path(walk)
 }
 
 const MAX_MEASURE: u32 = 600;

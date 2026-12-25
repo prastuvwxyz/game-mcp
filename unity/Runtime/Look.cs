@@ -81,7 +81,7 @@ namespace GameMcp
             return ById.Count;
         }
 
-        static List<GameObject> Search(string find)
+        internal static List<GameObject> Search(string find)
         {
             if (find.StartsWith("#") && int.TryParse(find.Substring(1), out int id))
                 return id >= 1 && id <= ById.Count && ById[id - 1] != null ? new List<GameObject> { ById[id - 1] } : new List<GameObject>();

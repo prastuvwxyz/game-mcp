@@ -13,7 +13,7 @@ use rmcp::{
 use serde::Deserialize;
 
 use crate::{
-    game::{self, Game, Look, OpenOptions, Report, Shot},
+    game::{self, Game, Look, OpenOptions, Report, Shot, Walk},
     guide, script, sweep,
 };
 
@@ -58,6 +58,20 @@ struct InspectParams {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+struct PathParams {
+    /// #id or name of the walker.
+    from: String,
+    /// #id, or part of a name: all that match are tried (coin, enemy, door).
+    to: String,
+    /// Size of the walker in game units. Defaults: radius 0.4, height 1.8.
+    radius: Option<f64>,
+    height: Option<f64>,
+    /// Highest edge it steps onto. Default 0.4.
+    step: Option<f64>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 struct SetParams {
     /// #id or exact name.
     object: String,
@@ -97,7 +111,7 @@ struct SweepParams {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 struct GuideParams {
-    /// workflow, hook, genres, online, 2d, light, terrain or optimise. Empty lists them.
+    /// workflow, techniques, genres, online, kit/path.js... Empty lists them.
     topic: Option<String>,
 }
 
@@ -162,6 +176,27 @@ impl GameServer {
                 limit: params.limit.unwrap_or(default.limit).clamp(1, 500),
             };
             said(opened(slot)?.inspect(&look)?)
+        })
+        .await
+    }
+
+    #[tool(
+        description = "Path finding over the 3D scene as it is now: can a walker reach these objects, how far, by which way, and where does it get stuck? For level checks and for steering play."
+    )]
+    async fn path(
+        &self,
+        Parameters(params): Parameters<PathParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run(move |slot| {
+            let default = Walk::default();
+            let walk = Walk {
+                from: params.from,
+                to: params.to,
+                radius: params.radius.unwrap_or(default.radius),
+                height: params.height.unwrap_or(default.height),
+                step: params.step.unwrap_or(default.step),
+            };
+            said(game::path(opened(slot)?, &walk)?.to_string())
         })
         .await
     }
@@ -234,7 +269,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Short how-to: build workflow, genres (RPG, MMO, platformer...), online APIs and tests, 2D, light, terrain, optimisation, the hook."
+        description = "Short how-to: build workflow, genres (RPG, MMO, platformer...), online APIs and tests, 2D, light, terrain, optimisation, the hook. Also techniques (AI, movement, feel, procedural worlds, saves...) with tested code to copy (kit/...)."
     )]
     async fn guide(
         &self,
