@@ -1,0 +1,9 @@
+{
+  "name": "com.prastuvwxyz.game-mcp",
+  "version": "0.2.0",
+  "displayName": "game-mcp hook",
+  "description": "Lets game-mcp play your game in the Unity Editor. Does nothing in a player build.",
+  "unity": "6000.0",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/prastuvwxyz/game-mcp.git" }
+}

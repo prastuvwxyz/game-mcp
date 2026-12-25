@@ -1,0 +1,182 @@
+//! The Unity adapter against a stand-in for the `unity` command line: which commands it sends, in what
+//! order, and what it does with the answers. `unity_editor.rs` runs the same path in a real Editor.
+#![cfg(unix)]
+
+use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf};
+
+use anyhow::Result;
+use game_mcp::{
+    game::{Game, OpenOptions},
+    script::parse,
+    unity::UnityGame,
+};
+use tempfile::TempDir;
+
+struct FakeUnity {
+    folder: TempDir,
+}
+
+impl FakeUnity {
+    /// `replies` are extra shell `case` branches that come before the usual answers.
+    fn new(replies: &str) -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let log = folder.path().join("log");
+        let script = format!(
+            r#"#!/bin/sh
+all="$*"
+name="$2 $3"
+flags="${{all#* -- }}"
+[ "$flags" = "$all" ] && flags=""
+printf '%s | %s\n' "$name" "$flags" >> '{log}'
+case "$name $flags" in
+{replies}
+"editor status"*) echo '{{"playMode":"stopped","autoTick":false}}' ;;
+"console status"*) echo '{{"cursor":41,"session":"s1","entries":[]}}' ;;
+"console get"*) echo '{{"entries":[{{"message":"NullReferenceException: hero"}}]}}' ;;
+*"Report()"*) echo '"{{\"scene\":\"play\",\"state\":{{\"hp\":3}},\"nonfinite\":[\"hero.x\"]}}"' ;;
+*"Current != null"*) echo true ;;
+*"GetRenderingResolution"*) echo '{{"frame":100,"width":642,"height":8192}}' ;;
+"script recompile "*) echo '{{"status":"compiling","operation":{{"id":"c1"}}}}' ;;
+"script recompile_status --id c1"*) echo '{{"status":"completed","failed":false}}' ;;
+"job wait"*) echo '{{"met":true}}' ;;
+"capture game_view"*) for last; do :; done; printf 'PNG' > "$last" ;;
+*) echo null ;;
+esac
+"#,
+            log = log.display()
+        );
+        let cli = folder.path().join("unity");
+        fs::write(&cli, script).unwrap();
+        fs::set_permissions(&cli, fs::Permissions::from_mode(0o755)).unwrap();
+        Self { folder }
+    }
+
+    fn open(&self) -> Result<UnityGame> {
+        let cli: PathBuf = self.folder.path().join("unity");
+        let options = OpenOptions {
+            seed: 7,
+            ..OpenOptions::default()
+        };
+        UnityGame::open_with(cli, self.folder.path(), &options)
+    }
+
+    fn log(&self) -> Vec<String> {
+        fs::read_to_string(self.folder.path().join("log"))
+            .unwrap()
+            .lines()
+            .map(|line| line.trim_end_matches([' ', '|']).to_owned())
+            .collect()
+    }
+}
+
+#[test]
+fn a_session_sends_the_right_commands_and_cleans_up() {
+    let unity = FakeUnity::new("");
+    let game = unity.open().unwrap();
+    let (report, shots) = game
+        .play(&parse("press:Enter hold:ArrowRight step:60 tap:1,2.5 shot:a step:5").unwrap())
+        .unwrap();
+    drop(game);
+
+    assert_eq!(report.scene, "play");
+    assert_eq!(report.state["hp"], 3);
+    assert_eq!(report.nonfinite, ["hero.x"]);
+    assert_eq!(report.errors, ["NullReferenceException: hero"]);
+    assert_eq!(shots.len(), 1);
+    assert_eq!(shots[0].png, b"PNG");
+
+    let log = unity.log();
+    let eval_for =
+        |seconds: u32, code: &str| format!("script eval | --timeout {seconds} --code {code}");
+    let eval = |code: &str| eval_for(20, code);
+    let expected = [
+        "editor status".to_owned(),
+        "script recompile".to_owned(),
+        "script recompile_status | --id c1".to_owned(),
+        "console status".to_owned(),
+        eval("GameMcp.GameHook.Arm(unchecked((int)7u));"),
+        "editor set_auto_tick | --enabled true".to_owned(),
+        "editor.playmode start".to_owned(),
+        eval("return GameMcp.GameHook.Manual && GameMcp.GameHook.Current != null;"),
+        eval_for(
+            100,
+            "var game = GameMcp.GameHook.Current; game.Press(\"Enter\"); game.Hold(\"ArrowRight\", true); game.Step(60); game.Tap(1f, 2.5f);",
+        ),
+        eval("UnityEditor.PlayModeWindow.GetRenderingResolution(out uint width, out uint height); return new { frame = UnityEngine.Time.frameCount, width, height };"),
+        "job wait | --condition {\"member\":\"UnityEngine.Time.frameCount\",\"op\":\"greaterThan\",\"value\":101} --timeout 10".to_owned(),
+    ];
+    assert_eq!(log[..expected.len()], expected);
+    assert!(log[expected.len()].starts_with(
+        "capture game_view | --source screen --width 321 --height 4096 --output-path /"
+    ));
+    assert_eq!(
+        log[expected.len() + 1..],
+        [
+            eval("var game = GameMcp.GameHook.Current; game.Step(5);"),
+            eval("return GameMcp.GameHook.Report();"),
+            "console get | --level error --since 41 --since-session s1".to_owned(),
+            "editor.playmode stop".to_owned(),
+            eval("GameMcp.GameHook.Disarm();"),
+            "editor set_auto_tick | --enabled false".to_owned(),
+        ]
+    );
+}
+
+#[test]
+fn a_session_someone_else_is_playing_is_left_alone() {
+    let unity =
+        FakeUnity::new(r#""editor status"*) echo '{"playMode":"playing","autoTick":true}' ;;"#);
+    let error = format!("{:#}", unity.open().err().unwrap());
+    assert!(error.contains("already in Play Mode"), "{error}");
+    assert_eq!(unity.log(), ["editor status"]);
+}
+
+#[test]
+fn a_failed_start_puts_the_editor_back() {
+    let unity = FakeUnity::new(r#""editor.playmode start"*) echo 'compile errors' >&2; exit 6 ;;"#);
+    let error = format!("{:#}", unity.open().err().unwrap());
+    assert!(error.contains("compile errors"), "{error}");
+    let log = unity.log();
+    assert_eq!(
+        log[log.len() - 3..],
+        [
+            "editor.playmode stop",
+            "script eval | --timeout 20 --code GameMcp.GameHook.Disarm();",
+            "editor set_auto_tick | --enabled false"
+        ]
+    );
+}
+
+#[test]
+fn code_that_does_not_compile_is_reported_before_play_mode() {
+    let unity = FakeUnity::new(
+        r#""script recompile_status"*) echo '{"status":"completed","failed":true,"errors":["CS1002 ; expected"]}' ;;"#,
+    );
+    let error = format!("{:#}", unity.open().err().unwrap());
+    assert!(error.contains("CS1002"), "{error}");
+    assert!(!unity.log().iter().any(|line| line.contains("playmode")));
+}
+
+#[test]
+fn a_game_that_breaks_while_starting_reports_its_own_error() {
+    let unity = FakeUnity::new(r#"*"Current != null"*) echo false ;;"#);
+    let error = format!("{:#}", unity.open().err().unwrap());
+    assert!(error.contains("NullReferenceException: hero"), "{error}");
+}
+
+#[test]
+fn a_frozen_editor_gives_no_screenshot() {
+    let unity = FakeUnity::new(r#""job wait"*) echo '{"met":false,"timedOut":true}' ;;"#);
+    let game = unity.open().unwrap();
+    let error = format!("{:#}", game.play(&parse("shot:a").unwrap()).unwrap_err());
+    assert!(error.contains("stale"), "{error}");
+}
+
+#[test]
+fn a_closed_editor_says_how_to_open_it() {
+    let unity = FakeUnity::new(r#""editor status"*) echo 'no instances' >&2; exit 12 ;;"#);
+    let error = format!("{:#}", unity.open().err().unwrap());
+    for expected in ["unity pipeline install", "unity open", "no instances"] {
+        assert!(error.contains(expected), "{expected} missing from: {error}");
+    }
+}

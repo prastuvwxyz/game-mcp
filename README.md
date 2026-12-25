@@ -1,10 +1,10 @@
 # game-mcp
 
-Lets an AI agent play a browser game: open it, press keys, move time forward, read the state, and look at a screenshot. Works from a shell or over MCP.
+Lets an AI agent play your game: open it, press keys, move time forward, read the state, and look at a screenshot. One tool for web games (three.js, Canvas) and Unity, from a shell or over MCP.
 
 ![The example arena](docs/arena.png)
 
-**Status: 0.1, early.** Browser games work (three.js, Canvas, or anything else that draws to a page). **Unity is planned and not supported yet.**
+**Status: 0.2, early.** Web games work. Unity works too, so far run only with Unity 6000.6 on macOS in batch mode, on the example and on one larger game.
 
 ## Why
 
@@ -12,7 +12,7 @@ A screenshot does not prove a game works, and real time makes every run differen
 
 ## Install
 
-Needs Rust and Chrome or Chromium.
+Needs Rust. Web games need Chrome or Chromium. Unity games need Unity 6 and the [Unity CLI](https://docs.unity.com/en-us/unity-cli).
 
 ```sh
 cargo install --git https://github.com/prastuvwxyz/game-mcp
@@ -35,7 +35,7 @@ It prints `scene`, `state`, `errors`, `nonfinite` (state values that are NaN or 
 | `step:60` | Move the game 60 steps, usually one second |
 | `shot:name` | Screenshot |
 
-The target is a folder with an `index.html`, or a localhost URL such as your dev server.
+The target is a web game's folder (with an `index.html`), a localhost URL such as your dev server, or a Unity project's folder.
 
 ## Use it over MCP
 
@@ -45,7 +45,7 @@ claude mcp add game -- game-mcp mcp
 
 Three tools: `open`, `play` (takes the same script, returns screenshots as images) and `close`.
 
-## What your game must provide
+## What a web game must provide
 
 Set `window.game` when the page is ready:
 
@@ -61,10 +61,49 @@ window.game = {
 
 With `?manual=1` in the address, do not start your own loop. With `?seed=<n>`, seed your random numbers from it. [`examples/arena`](examples/arena) is a small three.js game that does all of this.
 
+## Unity
+
+1. In your project, add Unity's own package, then this one:
+
+   ```sh
+   unity pipeline install
+   ```
+
+   In `Packages/manifest.json`: `"com.prastuvwxyz.game-mcp": "https://github.com/prastuvwxyz/game-mcp.git?path=/unity"`
+
+2. Implement `GameMcp.IGame` and call `GameHook.Install(this)` once the game can be driven. It is the same contract as on the web. When `GameHook.Manual` is true, do not move time yourself. Take your seed from `GameHook.Seed(fallback)`.
+
+   ```csharp
+   public sealed class MyGame : MonoBehaviour, IGame
+   {
+       public string Scene => _scene;
+       public object State => _state;                  // public fields are reported
+       public void Press(string code) { /* ... */ }
+       public void Hold(string code, bool on) { /* ... */ }
+       public void Tap(float x, float y) { /* ... */ }
+       public void Step(int count) { /* run count fixed steps now */ }
+
+       void Awake() => GameHook.Install(this);
+       void Update() { if (!GameHook.Manual) { /* your normal loop */ } Draw(); }
+   }
+   ```
+
+3. Open the project, then play it. `--batchmode` needs no window.
+
+   ```sh
+   unity open MyProject --batchmode --until-ready
+   game-mcp play MyProject --seed 7 press:Enter step:240 shot:play
+   ```
+
+game-mcp enters Play Mode, plays, and leaves Play Mode again. It refuses an Editor that is already playing. In a player build the hook does nothing. [`examples/unity-arena`](examples/unity-arena) has the same rules as the web example.
+
+Unity already has [its own MCP mode](https://docs.unity.com/en-us/unity-cli/replace-mcp-server-unity-cli) for building scenes and editing objects. Use that for editing. game-mcp only plays, and it plays web and Unity games the same way.
+
 ## Limits
 
 - It checks that a game works, not that it is fun.
 - WebGL is drawn in software so pictures match between machines. It says nothing about frame rate.
+- A Unity screenshot has the size of the Game view, so `--width` and `--height` do nothing there. An endless loop in a Unity game hangs the Editor; on the web it is stopped.
 - Only folders and localhost can be opened, and a game that navigates elsewhere is refused. The game's own code still runs in that browser and can reach the network, so open games you trust.
 - While a folder is open, other programs on the same machine can read its files through a random localhost port. Hidden files such as `.env` are not served.
 
