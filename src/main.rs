@@ -1,10 +1,15 @@
-use std::{path::PathBuf, process::ExitCode};
+use std::{
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
 
 use anyhow::{Context, Result};
-use clap::{Parser, Subcommand};
+use clap::{Args, Parser, Subcommand};
 use game_mcp::{
-    game::{self, OpenOptions},
-    mcp, script,
+    game::{self, Game, Look, OpenOptions},
+    guide, mcp,
+    script::{self, Action},
+    sweep,
 };
 use serde_json::json;
 
@@ -23,23 +28,79 @@ enum Command {
     /// Exits 0 when the game is clean, 1 when the run failed, 3 when it ran but something is
     /// wrong: errors, broken numbers, or a failed expect.
     Play {
-        /// Folder of a web game or a Unity project, or a localhost URL.
-        target: String,
-        /// Actions, for example: press:Enter hold:ArrowRight step:60 shot:run
-        script: Vec<String>,
-        /// The same seed and script give the same result.
-        #[arg(long, default_value_t = OpenOptions::default().seed)]
-        seed: u32,
-        #[arg(long, default_value_t = OpenOptions::default().width)]
-        width: u32,
-        #[arg(long, default_value_t = OpenOptions::default().height)]
-        height: u32,
+        #[command(flatten)]
+        game: GameArgs,
         /// Folder for screenshots.
         #[arg(long, default_value = "shots")]
         out: PathBuf,
+        /// Play the script with this many seeds, starting at --seed, and print how they differ.
+        #[arg(long, conflicts_with = "players")]
+        seeds: Option<u32>,
+    },
+    /// Run a script, then print the scene as a tree, or the object that --find names.
+    Inspect {
+        #[command(flatten)]
+        game: GameArgs,
+        /// An #id, or part of a name or type.
+        #[arg(long, default_value = "")]
+        find: String,
+        #[arg(long, default_value_t = Look::default().depth)]
+        depth: u32,
+        #[arg(long, default_value_t = Look::default().limit)]
+        limit: u32,
+    },
+    /// Run a script, then play --steps more and print time, draw calls, traffic, growth and findings.
+    Measure {
+        #[command(flatten)]
+        game: GameArgs,
+        #[arg(long, default_value_t = 120)]
+        steps: u32,
+    },
+    /// Print a short how-to; without a topic, the list of topics.
+    Guide {
+        #[arg(default_value = "")]
+        topic: String,
     },
     /// Serve MCP over stdin and stdout.
     Mcp,
+}
+
+#[derive(Args)]
+struct GameArgs {
+    /// Folder of a web game or a Unity project, or a localhost URL.
+    target: String,
+    /// Actions, for example: press:Enter hold:ArrowRight step:60 shot:run
+    script: Vec<String>,
+    /// The same seed and script give the same result.
+    #[arg(long, default_value_t = OpenOptions::default().seed)]
+    seed: u32,
+    #[arg(long, default_value_t = OpenOptions::default().width)]
+    width: u32,
+    #[arg(long, default_value_t = OpenOptions::default().height)]
+    height: u32,
+    /// How many play together, web only.
+    #[arg(long, default_value_t = OpenOptions::default().players)]
+    players: usize,
+}
+
+impl GameArgs {
+    fn actions(&self) -> Result<Vec<Action>> {
+        script::parse(&self.script.join(" "))
+    }
+
+    fn options(&self) -> OpenOptions {
+        OpenOptions {
+            seed: self.seed,
+            width: self.width,
+            height: self.height,
+            players: self.players,
+            ..OpenOptions::default()
+        }
+    }
+
+    fn open(&self) -> Result<Box<dyn Game>> {
+        game::open(&self.target, &self.options())
+    }
 }
 
 fn main() -> ExitCode {
@@ -53,32 +114,50 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<ExitCode> {
-    let Command::Play {
-        target,
-        script,
-        seed,
-        width,
-        height,
-        out,
-    } = Cli::parse().command
-    else {
-        mcp::serve()?;
-        return Ok(ExitCode::SUCCESS);
-    };
-    let actions = script::parse(&script.join(" "))?;
-    let game = game::open(
-        &target,
-        &OpenOptions {
-            seed,
-            width,
-            height,
-            ..OpenOptions::default()
-        },
-    )?;
-    let (report, shots) = game.play(&actions)?;
+    match Cli::parse().command {
+        Command::Play {
+            game,
+            seeds: Some(seeds),
+            ..
+        } => {
+            let sweep = sweep::run(&game.target, &game.actions()?, &game.options(), seeds)?;
+            println!("{}", serde_json::to_string_pretty(&sweep)?);
+            return Ok(clean(sweep.clean == sweep.runs));
+        }
+        Command::Play { game, out, .. } => return play(&game, &out),
+        Command::Inspect {
+            game,
+            find,
+            depth,
+            limit,
+        } => {
+            let actions = game.actions()?;
+            let game = game.open()?;
+            game.play(&actions)?;
+            println!("{}", game.inspect(&Look { find, depth, limit })?);
+        }
+        Command::Measure { game, steps } => {
+            let actions = game.actions()?;
+            let game = game.open()?;
+            game.play(&actions)?;
+            let measured = game::measure(game.as_ref(), steps)?;
+            println!("{}", serde_json::to_string_pretty(&measured)?);
+        }
+        Command::Guide { topic } => println!("{}", guide::read(&topic)?),
+        Command::Mcp => mcp::serve()?,
+    }
+    Ok(ExitCode::SUCCESS)
+}
 
+fn clean(yes: bool) -> ExitCode {
+    ExitCode::from(if yes { 0 } else { 3 })
+}
+
+fn play(game: &GameArgs, out: &Path) -> Result<ExitCode> {
+    let actions = game.actions()?;
+    let (report, shots) = game.open()?.play(&actions)?;
     if !shots.is_empty() {
-        std::fs::create_dir_all(&out)?;
+        std::fs::create_dir_all(out)?;
     }
     let mut files = Vec::with_capacity(shots.len());
     // A loop, not a map: each step writes a file and may fail.
@@ -88,16 +167,8 @@ fn run() -> Result<ExitCode> {
             .with_context(|| format!("could not write {}", path.display()))?;
         files.push(path);
     }
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&json!({
-            "scene": report.scene,
-            "state": report.state,
-            "nonfinite": report.nonfinite,
-            "errors": report.errors,
-            "failed": report.failed,
-            "shots": files,
-        }))?
-    );
-    Ok(ExitCode::from(if report.is_clean() { 0 } else { 3 }))
+    let mut printed = serde_json::to_value(&report)?;
+    printed["shots"] = json!(files);
+    println!("{}", serde_json::to_string_pretty(&printed)?);
+    Ok(clean(report.is_clean()))
 }

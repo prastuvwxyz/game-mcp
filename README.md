@@ -1,10 +1,10 @@
 # game-mcp
 
-Lets an AI agent play your game: open it, press keys, move time forward, read the state, and look at a screenshot. One tool for web games (three.js, Canvas) and Unity, from a shell or over MCP.
+Lets an AI agent play your game: open it, press keys, move time forward, see what is in the scene and why something is missing, try values, and measure. One tool for web games (three.js, PixiJS, Phaser, Canvas) and Unity, 2D and 3D, from a shell or over MCP. The game needs no changes.
 
 ![The example arena](docs/arena.png)
 
-**Status: 0.3, early.** Web games work. Unity works too, so far run only with Unity 6000.6 on macOS in batch mode, on the example and on one larger game.
+**Status: 0.4, early.** Unity has so far been run only with Unity 6000.6 on macOS in batch mode, with the built-in render pipeline.
 
 ## Why
 
@@ -29,11 +29,17 @@ It prints `scene`, `state`, `errors`, `nonfinite` (state values that are NaN or 
 
 | Action | Meaning |
 |---|---|
-| `press:Enter` | Key down for the next step. Keys are `KeyboardEvent.code` values |
+| `press:Enter` | Key down for one step. Keys are `KeyboardEvent.code` values |
 | `hold:ArrowRight`, `release:ArrowRight` | Key held until released |
 | `tap:640,360` | A real pointer press and release |
 | `step:60` | Move the game 60 steps, usually one second |
+| `move:x,y`, `drag:x1,y1,x2,y2`, `wheel:120` | Pointer, web only |
+| `size:390x844` | Another screen size |
 | `shot:name` | Screenshot |
+| `wait:500` | Let 500 real milliseconds pass at normal speed, for a game with a server |
+| `until:players>=2` | Run at normal speed until this holds, 10 seconds at most |
+| `player:2` | The next actions are the second player's (`--players 2`), web only |
+| `net:200`, `net:offline`, `net:online` | Slow or cut the network, web only |
 | `expect:score>=10` | Check the game at this point |
 
 The target is a web game's folder (with an `index.html`), a localhost URL such as your dev server, or a Unity project's folder.
@@ -52,15 +58,54 @@ The exit code says whether it passed, so this line works as a test in CI. A fail
 - The script keeps going after a failed check, so one run shows everything that is wrong.
 - In a shell, keep the quotes: without them `>` writes to a file.
 
+### Look, measure, compare
+
+```sh
+game-mcp inspect examples/arena press:Enter step:60              # the scene as a tree
+game-mcp inspect examples/arena press:Enter step:60 --find hero  # one object in full
+game-mcp measure examples/arena press:Enter --steps 300          # time, draw calls, leaks, findings
+game-mcp play examples/arena press:Enter step:900 --seeds 20     # 20 seeds: who fails, how numbers spread
+game-mcp guide online                                            # short how-tos: workflow, genres, online, light, terrain...
+```
+
+`inspect` says where each object is on the screen, and why one is `NOT SEEN`: hidden parent, zero scale, outside the view, wrong layer, missing shader. For one object it also says whether it stands on the ground, floats, or is sunk in the terrain.
+
+`measure` names the cause with its fix: no light, shadows that are off, a terrain in one huge mesh, repeated meshes, growing geometry, too many socket messages.
+
+`set` (over MCP) tries a value in the running game. What the game itself writes every frame is overwritten at once; change its source value instead.
+
+### Online games
+
+```sh
+game-mcp play http://localhost:3000 --players 2 "until:players=2 player:2 hold:KeyD wait:1000 player:1 net:200 expect:others.0.x>0"
+```
+
+Each player has a browser of its own. Up to 8; for hundreds, let bots talk to your server (`game-mcp guide online`).
+
 ## Use it over MCP
 
 ```sh
 claude mcp add game -- game-mcp mcp
 ```
 
-Three tools: `open`, `play` (takes the same script, returns screenshots as images) and `close`.
+| Tool | Does |
+|---|---|
+| `open`, `close` | Start a web or Unity game, paused at its first frame |
+| `play` | Run a script; returns state, errors and screenshots |
+| `inspect` | The scene as text, or one object in full |
+| `set` | Try a value in the running game: position, colour, light, speed |
+| `measure` | Time, draw calls, traffic, leaks, and findings with fixes |
+| `eval` | JavaScript or C# inside the game |
+| `sweep` | One script, many seeds |
+| `guide` | Short how-tos, read only when needed |
 
-## What a web game must provide
+The whole tool list is about 5.5 KB. Unity's own MCP mode lists 205 tools in 167 KB (measured with `unity mcp`, version 1.4.0, no filters).
+
+## The hook, optional
+
+An ordinary web game works as it is. game-mcp replaces the page's clock and random numbers, so time moves only on `step`, and finds the scene of three.js (r118 or later), PixiJS (7.3 or later) or Phaser (kept in `window.game`). The state is then the text on the page and the named objects.
+
+With a hook the agent sees your real state, and steps are much faster.
 
 Set `window.game` when the page is ready:
 
@@ -86,7 +131,9 @@ With `?manual=1` in the address, do not start your own loop. With `?seed=<n>`, s
 
    In `Packages/manifest.json`: `"com.prastuvwxyz.game-mcp": "https://github.com/prastuvwxyz/game-mcp.git?path=/unity"`
 
-2. Implement `GameMcp.IGame` and call `GameHook.Install(this)` once the game can be driven. It is the same contract as on the web. When `GameHook.Manual` is true, do not move time yourself. Take your seed from `GameHook.Seed(fallback)`.
+   That is enough to play it. An ordinary game is stepped one frame at a time, 60 a second, with physics and scripts as usual. Keys and taps need the Input System package; the old `Input` class cannot be driven.
+
+2. Better, but optional: implement `GameMcp.IGame` and call `GameHook.Install(this)` once the game can be driven. It is the same contract as on the web. When `GameHook.Manual` is true, do not move time yourself. Take your seed from `GameHook.Seed(fallback)`.
 
    ```csharp
    public sealed class MyGame : MonoBehaviour, IGame
@@ -103,7 +150,7 @@ With `?manual=1` in the address, do not start your own loop. With `?seed=<n>`, s
    }
    ```
 
-3. Open the project, then play it. `--batchmode` needs no window.
+3. Play it. A closed project is opened without a window and closed again afterwards, which takes a while. For many runs, open it once yourself:
 
    ```sh
    unity open MyProject --batchmode --until-ready
@@ -112,18 +159,19 @@ With `?manual=1` in the address, do not start your own loop. With `?seed=<n>`, s
 
 game-mcp enters Play Mode, plays, and leaves Play Mode again. It refuses an Editor that is already playing. In a player build the hook does nothing. [`examples/unity-arena`](examples/unity-arena) has the same rules as the web example.
 
-Unity already has [its own MCP mode](https://docs.unity.com/en-us/unity-cli/replace-mcp-server-unity-cli) for building scenes and editing objects. Use that for editing. game-mcp only plays, and it plays web and Unity games the same way.
+Unity already has [its own MCP mode](https://docs.unity.com/en-us/unity-cli/replace-mcp-server-unity-cli) for building scenes and editing objects. Use that for editing. game-mcp never saves a change, and works the same way for web and Unity.
 
 ## Limits
 
 - It checks that a game works, not that it is fun.
-- WebGL is drawn in software so pictures match between machines. It says nothing about frame rate.
-- A Unity screenshot has the size of the Game view, so `--width` and `--height` do nothing there. An endless loop in a Unity game hangs the Editor; on the web it is stopped.
-- Only folders and localhost can be opened, and a game that navigates elsewhere is refused. The game's own code still runs in that browser and can reach the network, so open games you trust.
+- WebGL is drawn in software so pictures match between machines. `measure` compares before and after; it does not tell the frame rate of a real GPU.
+- Without a hook, a web worker, a CSS animation, a video or sound keeps its own time. WebRTC and WebTransport are not counted or slowed.
+- A Unity screenshot has the size of the Game view, so `--width` and `--height` do nothing there; use `size`. An endless loop in a Unity game hangs the Editor; on the web it is stopped.
+- Only folders and localhost can be opened, and a game that navigates elsewhere is refused. The game's own code still runs in that browser and can reach the network, so open games you trust. `eval` runs any code the agent writes, in the page or in your Editor.
 - While a folder is open, other programs on the same machine can read its files through a random localhost port. Hidden files such as `.env` are not served.
 
 ## Credits
 
-The `window.game` contract is adapted from [Claude Code Game Studios](https://github.com/Donchitos/Claude-Code-Game-Studios). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The `window.game` contract is adapted from [Claude Code Game Studios](https://github.com/Donchitos/Claude-Code-Game-Studios). The idea of finding the scene through the three.js devtools event comes from [threejs-devtools-mcp](https://github.com/DmitriyGolub/threejs-devtools-mcp). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 MIT licensed.

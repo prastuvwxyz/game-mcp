@@ -1,6 +1,6 @@
 [package]
 name = "game-mcp"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 description = "Lets an AI agent play web and Unity games, from a shell or over MCP"
 license = "MIT"
@@ -19,3 +19,7 @@ serde_json = "1.0.157"
 tempfile = "3.27.0"
 tokio = { version = "1.55.0", features = ["rt", "macros"] }
 url = "2.5.9"
+
+[dev-dependencies]
+# Already in the tree through headless_chrome.
+tungstenite = "0.29.0"

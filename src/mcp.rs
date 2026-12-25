@@ -1,4 +1,4 @@
-//! The MCP server: three tools over one open game.
+//! The MCP server: a few tools over one open game.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -13,8 +13,8 @@ use rmcp::{
 use serde::Deserialize;
 
 use crate::{
-    game::{self, Game, OpenOptions, Report, Shot},
-    script,
+    game::{self, Game, Look, OpenOptions, Report, Shot},
+    guide, script, sweep,
 };
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -28,28 +28,88 @@ struct OpenParams {
     width: Option<u32>,
     /// Viewport height in pixels, web only. Default 720.
     height: Option<u32>,
+    /// How many play together, web only, each in its own browser. Default 1, at most 8.
+    players: Option<usize>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 struct PlayParams {
-    /// Actions separated by spaces: press:Enter hold:ArrowRight step:60 release:ArrowRight tap:640,360 shot:name
-    /// expect:score>=10. An expect names a field of the state (hero.hp, enemies.0.x, enemies.length) or scene,
-    /// with = != > >= < or <=. It does not stop the script; what did not hold is listed in `failed`.
-    /// Keys are KeyboardEvent.code values. Time moves only on step (usually 60 steps a second).
+    /// Actions separated by spaces. Time moves only on step, usually 60 a second.
+    /// Keys: press:Enter hold:KeyD release:KeyD (KeyboardEvent.code). Pointer: tap:x,y; web only: move:x,y
+    /// drag:x1,y1,x2,y2 wheel:dy. Time: step:60, or for online games wait:500 (real ms) and
+    /// until:players>=2 (real time, 10 s at most). Look: shot:name size:390x844.
+    /// Check: expect:score>=10, a path in the state (hero.hp, enemies.length) or scene, with = != > >= < <=.
+    /// Online, web only: player:2 (the next actions are theirs) net:200 (ms of lag) net:offline net:online.
     /// Empty reads the state only.
     script: String,
 }
 
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+struct InspectParams {
+    /// #id, or part of a name or type (Light, Camera, enemy). Empty shows the tree.
+    find: Option<String>,
+    /// Levels of the tree. Default 4.
+    depth: Option<u32>,
+    /// Most objects to list. Default 60.
+    limit: Option<u32>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+struct SetParams {
+    /// #id or exact name.
+    object: String,
+    /// Web: position.x, visible, material.color, intensity. Unity: active, position, Light.intensity, Hero._speed.
+    property: String,
+    /// The value as JSON: 1.5, true, "#ff0000", [0, 1, 0].
+    value: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+struct MeasureParams {
+    /// Steps to play while measuring, 1 to 600. Default 120.
+    steps: Option<u32>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+struct EvalParams {
+    /// JavaScript with scene, camera, renderer and game in reach, or C# in Unity. An expression, or statements with return.
+    code: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+struct SweepParams {
+    /// As in open.
+    target: String,
+    /// As in play.
+    script: String,
+    /// How many seeds, 1 to 200. Default 10.
+    seeds: Option<u32>,
+    /// The first seed. Default 1.
+    seed: Option<u32>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+struct GuideParams {
+    /// workflow, hook, genres, online, 2d, light, terrain or optimise. Empty lists them.
+    topic: Option<String>,
+}
+
 #[derive(Clone, Default)]
 struct GameServer {
-    game: Arc<Mutex<Option<Box<dyn Game>>>>,
+    game: Arc<Mutex<Slot>>,
 }
 
 #[tool_router(server_handler)]
 impl GameServer {
     #[tool(
-        description = "Open a web or Unity game paused at its first frame, closing any game already open. Open it again to load changed code. A Unity project must already be open in the Editor. Returns scene, state and errors."
+        description = "Open a web or Unity game paused at its first frame, closing any game already open. Open it again to load changed code. Needs no change to the game; with a window.game hook (guide: hook) the state is richer. Unity starts by itself when closed. Returns scene, state and errors."
     )]
     async fn open(
         &self,
@@ -61,13 +121,14 @@ impl GameServer {
                 seed: params.seed.unwrap_or(default.seed),
                 width: params.width.unwrap_or(default.width),
                 height: params.height.unwrap_or(default.height),
+                players: params.players.unwrap_or(default.players),
                 ..default
             };
             *slot = None;
             let game = game::open(&params.target, &options)?;
             let result = game.play(&[])?;
             *slot = Some(game);
-            Ok(result)
+            played(result)
         })
         .await
     }
@@ -81,11 +142,106 @@ impl GameServer {
     ) -> Result<CallToolResult, ErrorData> {
         self.run(move |slot| {
             let actions = script::parse(&params.script)?;
-            slot.as_ref()
-                .context("no game is open; call open first")?
-                .play(&actions)
+            played(opened(slot)?.play(&actions)?)
         })
         .await
+    }
+
+    #[tool(
+        description = "See the scene as text: a tree of objects with position, material, place on screen, and why something is NOT SEEN; or everything about one object: light, shadow, body, script fields, distance to the ground. three.js, PixiJS, Phaser, Unity 2D and 3D."
+    )]
+    async fn inspect(
+        &self,
+        Parameters(params): Parameters<InspectParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run(move |slot| {
+            let default = Look::default();
+            let look = Look {
+                find: params.find.unwrap_or(default.find),
+                depth: params.depth.unwrap_or(default.depth),
+                limit: params.limit.unwrap_or(default.limit).clamp(1, 500),
+            };
+            said(opened(slot)?.inspect(&look)?)
+        })
+        .await
+    }
+
+    #[tool(
+        description = "Try a value in the running game: move, recolour, light, tune. Returns before -> after. Nothing is saved; put what you like in the code."
+    )]
+    async fn set(
+        &self,
+        Parameters(params): Parameters<SetParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run(move |slot| {
+            // Plain words such as red are not JSON, and mean themselves.
+            let value =
+                serde_json::from_str(&params.value).unwrap_or_else(|_| params.value.clone().into());
+            said(opened(slot)?.set(&params.object, &params.property, &value)?)
+        })
+        .await
+    }
+
+    #[tool(
+        description = "Play some steps and report time per step, draw calls, triangles, network traffic, what grew (leaks), the heaviest objects, and findings with a fix for each: light, shadow, terrain, texture, batching, messages."
+    )]
+    async fn measure(
+        &self,
+        Parameters(params): Parameters<MeasureParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run(move |slot| {
+            let steps = params.steps.unwrap_or(120);
+            said(game::measure(opened(slot)?, steps)?.to_string())
+        })
+        .await
+    }
+
+    #[tool(
+        description = "Run code inside the open game and return its value, for what the other tools do not cover."
+    )]
+    async fn eval(
+        &self,
+        Parameters(params): Parameters<EvalParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run(move |slot| said(opened(slot)?.eval(&params.code)?))
+            .await
+    }
+
+    #[tool(
+        description = "Play one script with many seeds, each in a new game: which seeds fail, and min, median and max of every number in the state. For balance and rare bugs. Closes the open game."
+    )]
+    async fn sweep(
+        &self,
+        Parameters(params): Parameters<SweepParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run(move |slot| {
+            let actions = script::parse(&params.script)?;
+            let default = OpenOptions::default();
+            let options = OpenOptions {
+                seed: params.seed.unwrap_or(default.seed),
+                ..default
+            };
+            *slot = None;
+            let sweep = sweep::run(
+                &params.target,
+                &actions,
+                &options,
+                params.seeds.unwrap_or(10),
+            )?;
+            said(serde_json::to_string(&sweep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        description = "Short how-to: build workflow, genres (RPG, MMO, platformer...), online APIs and tests, 2D, light, terrain, optimisation, the hook."
+    )]
+    async fn guide(
+        &self,
+        Parameters(params): Parameters<GuideParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run(move |_| said(guide::read(&params.topic.unwrap_or_default())?))
+            .await
     }
 
     #[tool(description = "Close the open game: its browser, or Play Mode in Unity.")]
@@ -100,7 +256,7 @@ impl GameServer {
     /// read and act on, not a protocol error.
     async fn run(
         &self,
-        work: impl FnOnce(&mut Option<Box<dyn Game>>) -> Result<(Report, Vec<Shot>)> + Send + 'static,
+        work: impl FnOnce(&mut Slot) -> Result<Vec<ContentBlock>> + Send + 'static,
     ) -> Result<CallToolResult, ErrorData> {
         let game = Arc::clone(&self.game);
         let outcome = tokio::task::spawn_blocking(move || {
@@ -109,21 +265,32 @@ impl GameServer {
         .await
         .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
         Ok(match outcome {
-            Ok((report, shots)) => {
-                let text = serde_json::to_string(&report)
-                    .map_err(|e| ErrorData::internal_error(e.to_string(), None))?;
-                let images = shots
-                    .into_iter()
-                    .map(|shot| ContentBlock::image(BASE64_STANDARD.encode(shot.png), "image/png"));
-                CallToolResult::success(
-                    std::iter::once(ContentBlock::text(text))
-                        .chain(images)
-                        .collect(),
-                )
-            }
+            Ok(content) => CallToolResult::success(content),
             Err(error) => CallToolResult::error(vec![ContentBlock::text(format!("{error:#}"))]),
         })
     }
+}
+
+type Slot = Option<Box<dyn Game>>;
+
+fn opened(slot: &Slot) -> Result<&dyn Game> {
+    slot.as_deref()
+        .map(|game| game as &dyn Game)
+        .context("no game is open; call open first")
+}
+
+fn said(text: String) -> Result<Vec<ContentBlock>> {
+    Ok(vec![ContentBlock::text(text)])
+}
+
+fn played((report, shots): (Report, Vec<Shot>)) -> Result<Vec<ContentBlock>> {
+    let text = serde_json::to_string(&report)?;
+    let images = shots
+        .into_iter()
+        .map(|shot| ContentBlock::image(BASE64_STANDARD.encode(shot.png), "image/png"));
+    Ok(std::iter::once(ContentBlock::text(text))
+        .chain(images)
+        .collect())
 }
 
 /// Serves MCP on stdin and stdout until the client hangs up.

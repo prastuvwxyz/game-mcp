@@ -5,8 +5,12 @@
 
 pub mod expect;
 pub mod game;
+pub mod guide;
+mod keys;
 pub mod mcp;
+pub mod party;
 pub mod script;
 mod serve;
+pub mod sweep;
 pub mod unity;
 pub mod web;
