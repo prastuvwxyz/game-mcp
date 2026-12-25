@@ -1,2 +1,11 @@
 /target
 /shots
+examples/unity-arena/[Ll]ibrary/
+examples/unity-arena/Temp/
+examples/unity-arena/Logs/
+examples/unity-arena/UserSettings/
+examples/unity-arena/obj/
+*.csproj
+*.sln
+*.slnx
+examples/unity-arena/.claude/

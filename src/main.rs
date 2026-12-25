@@ -3,12 +3,12 @@ use std::{path::PathBuf, process::ExitCode};
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use game_mcp::{
+    game::{self, OpenOptions},
     mcp, script,
-    web::{OpenOptions, WebGame},
 };
 use serde_json::json;
 
-/// Run, drive and inspect a browser game, from a shell or over MCP.
+/// Run, drive and inspect a web or Unity game, from a shell or over MCP.
 #[derive(Parser)]
 #[command(version)]
 struct Cli {
@@ -22,7 +22,7 @@ enum Command {
     ///
     /// Exits 0 when the game is clean, 1 when the run failed, 3 when it ran but reported errors.
     Play {
-        /// Folder with an index.html, or a localhost URL.
+        /// Folder of a web game or a Unity project, or a localhost URL.
         target: String,
         /// Actions, for example: press:Enter hold:ArrowRight step:60 shot:run
         script: Vec<String>,
@@ -65,7 +65,7 @@ fn run() -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     };
     let actions = script::parse(&script.join(" "))?;
-    let game = WebGame::open(
+    let game = game::open(
         &target,
         &OpenOptions {
             seed,

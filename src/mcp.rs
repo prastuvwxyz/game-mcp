@@ -13,20 +13,20 @@ use rmcp::{
 use serde::Deserialize;
 
 use crate::{
+    game::{self, Game, OpenOptions, Report, Shot},
     script,
-    web::{OpenOptions, Report, Shot, WebGame},
 };
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 struct OpenParams {
-    /// Folder with an index.html, or a localhost URL.
+    /// Folder of a web game (with an index.html), folder of a Unity project, or a localhost URL.
     target: String,
     /// Random seed. The same seed and script give the same result. Default 1.
     seed: Option<u32>,
-    /// Viewport width in pixels. Default 1280.
+    /// Viewport width in pixels, web only. Default 1280.
     width: Option<u32>,
-    /// Viewport height in pixels. Default 720.
+    /// Viewport height in pixels, web only. Default 720.
     height: Option<u32>,
 }
 
@@ -41,13 +41,13 @@ struct PlayParams {
 
 #[derive(Clone, Default)]
 struct GameServer {
-    game: Arc<Mutex<Option<WebGame>>>,
+    game: Arc<Mutex<Option<Box<dyn Game>>>>,
 }
 
 #[tool_router(server_handler)]
 impl GameServer {
     #[tool(
-        description = "Open a browser game paused at its first frame, closing any game already open. Open it again to load changed code. Returns scene, state and errors."
+        description = "Open a web or Unity game paused at its first frame, closing any game already open. Open it again to load changed code. A Unity project must already be open in the Editor. Returns scene, state and errors."
     )]
     async fn open(
         &self,
@@ -62,7 +62,7 @@ impl GameServer {
                 ..default
             };
             *slot = None;
-            let game = WebGame::open(&params.target, &options)?;
+            let game = game::open(&params.target, &options)?;
             let result = game.play(&[])?;
             *slot = Some(game);
             Ok(result)
@@ -98,7 +98,7 @@ impl GameServer {
     /// read and act on, not a protocol error.
     async fn run(
         &self,
-        work: impl FnOnce(&mut Option<WebGame>) -> Result<(Report, Vec<Shot>)> + Send + 'static,
+        work: impl FnOnce(&mut Option<Box<dyn Game>>) -> Result<(Report, Vec<Shot>)> + Send + 'static,
     ) -> Result<CallToolResult, ErrorData> {
         let game = Arc::clone(&self.game);
         let outcome = tokio::task::spawn_blocking(move || {

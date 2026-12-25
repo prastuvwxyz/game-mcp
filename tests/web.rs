@@ -3,15 +3,16 @@
 use std::{fs, path::Path};
 
 use game_mcp::{
+    game::{Game, OpenOptions, Report, Shot},
     script::parse,
-    web::{OpenOptions, Report, WebGame},
+    web::WebGame,
 };
 use tempfile::TempDir;
 
 const ARENA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/arena");
 const RUN: &str = "press:Enter step:1 hold:ArrowRight step:60 release:ArrowRight step:600";
 
-fn play(target: &str, seed: u32, script: &str) -> (Report, Vec<game_mcp::web::Shot>) {
+fn play(target: &str, seed: u32, script: &str) -> (Report, Vec<Shot>) {
     let options = OpenOptions {
         seed,
         ..OpenOptions::default()

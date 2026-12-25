@@ -12,23 +12,20 @@ use headless_chrome::{
     browser::tab::{Tab, point::Point},
     protocol::cdp::{Page, Runtime},
 };
-use serde::Serialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use url::Url;
 
-use crate::{script::Action, serve::StaticServer};
+use crate::{
+    game::{Game, OpenOptions, Report, Shot, clip},
+    script::Action,
+    serve::StaticServer,
+};
 
 /// How long the page may take to install its hook.
 const HOOK_TIMEOUT: Duration = Duration::from_secs(15);
 /// An MCP session may sit idle while the agent edits code; after this the browser is dropped.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(60 * 60);
-/// A state larger than this is cut, to protect the agent's context.
-const MAX_STATE_CHARS: usize = 20_000;
-/// The page controls these too, so they are capped here and not only in the page's script.
-const MAX_TEXT_CHARS: usize = 500;
-const MAX_LIST_ITEMS: usize = 50;
-
 /// Collects what the page complains about, from before its first script runs.
 const COLLECT_ERRORS: &str = r"(() => {
   const errors = window.__gameMcpErrors = [];
@@ -59,43 +56,6 @@ const READ_REPORT: &str = r"(() => {
   return JSON.stringify({ scene: window.game.scene ?? null, state: window.game.state ?? null,
     nonfinite, errors: window.__gameMcpErrors ?? [] });
 })()";
-
-#[derive(Debug, Clone)]
-pub struct OpenOptions {
-    pub seed: u32,
-    pub width: u32,
-    pub height: u32,
-    /// How long one call into the game may run, so an endless loop in the game ends as an error.
-    pub call_timeout: Duration,
-}
-
-impl Default for OpenOptions {
-    fn default() -> Self {
-        Self {
-            seed: 1,
-            width: 1280,
-            height: 720,
-            call_timeout: Duration::from_secs(20),
-        }
-    }
-}
-
-/// What the game looks like from the inside after a script.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Report {
-    pub scene: Value,
-    pub state: Value,
-    /// Paths in `state` that hold NaN or Infinity.
-    pub nonfinite: Vec<String>,
-    /// Page errors, console errors and failed loads since the game was opened.
-    pub errors: Vec<String>,
-}
-
-#[derive(Debug, Clone)]
-pub struct Shot {
-    pub name: String,
-    pub png: Vec<u8>,
-}
 
 pub struct WebGame {
     tab: Arc<Tab>,
@@ -169,15 +129,6 @@ impl WebGame {
         Ok(game)
     }
 
-    /// Runs the actions in order, then reads the game. Stops at the first action that fails.
-    pub fn play(&self, actions: &[Action]) -> Result<(Report, Vec<Shot>)> {
-        let outcome = self.run(actions);
-        // Checked before the outcome is used, errors included: their text comes from the page, and
-        // a page outside localhost must not get to speak to the agent.
-        self.ensure_local()?;
-        outcome
-    }
-
     fn run(&self, actions: &[Action]) -> Result<(Report, Vec<Shot>)> {
         let mut shots = Vec::new();
         // A loop, not a map: each action changes the game and may fail.
@@ -226,25 +177,8 @@ impl WebGame {
         let text = self
             .evaluate(READ_REPORT)
             .context("could not read window.game")?;
-        let mut report: Value =
-            serde_json::from_str(text.as_str().context("window.game returned no JSON")?)?;
-        let list = |value: Value| -> Result<Vec<String>> {
-            let items: Vec<String> = serde_json::from_value(value)?;
-            Ok(items
-                .iter()
-                .take(MAX_LIST_ITEMS)
-                .map(|text| clip(text))
-                .collect())
-        };
-        Ok(Report {
-            scene: match report["scene"].take() {
-                Value::String(scene) => clip(&scene).into(),
-                other => cut(other),
-            },
-            state: cut(report["state"].take()),
-            nonfinite: list(report["nonfinite"].take())?,
-            errors: list(report["errors"].take())?,
-        })
+        let report = text.as_str().context("window.game returned no JSON")?;
+        Report::parse(report)
     }
 
     fn wait_for_hook(&self) -> Result<()> {
@@ -302,6 +236,16 @@ impl WebGame {
     }
 }
 
+impl Game for WebGame {
+    fn play(&self, actions: &[Action]) -> Result<(Report, Vec<Shot>)> {
+        let outcome = self.run(actions);
+        // Checked before the outcome is used, errors included: their text comes from the page, and
+        // a page outside localhost must not get to speak to the agent.
+        self.ensure_local()?;
+        outcome
+    }
+}
+
 fn locate(target: &str) -> Result<(Option<StaticServer>, Url)> {
     if !target.starts_with("http://") && !target.starts_with("https://") {
         let server = StaticServer::start(Path::new(target))?;
@@ -337,19 +281,6 @@ fn with_check_options(mut url: Url, seed: u32) -> Url {
     url
 }
 
-fn clip(text: &str) -> String {
-    text.chars().take(MAX_TEXT_CHARS).collect()
-}
-
-fn cut(state: Value) -> Value {
-    let text = state.to_string();
-    if text.chars().count() <= MAX_STATE_CHARS {
-        return state;
-    }
-    let head: String = text.chars().take(MAX_STATE_CHARS).collect();
-    json!({ "truncated": true, "json_start": head })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -374,12 +305,5 @@ mod tests {
             with_check_options(url, 7).as_str(),
             "http://localhost/?level=2&manual=1&seed=7"
         );
-    }
-
-    #[test]
-    fn a_huge_state_is_cut() {
-        let state = json!({ "text": "x".repeat(MAX_STATE_CHARS) });
-        assert_eq!(cut(state)["truncated"], true);
-        assert_eq!(cut(json!({ "hp": 3 })), json!({ "hp": 3 }));
     }
 }
