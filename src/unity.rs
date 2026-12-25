@@ -18,8 +18,8 @@ use serde_json::{Value, json};
 
 use crate::{
     game::{
-        Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot, Walk, clip, clip_all,
-        cut_text, failed, real_time,
+        Checks, Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot, Walk, clip,
+        clip_all, cut_text, failed, real_time,
     },
     script::Action,
 };
@@ -304,7 +304,7 @@ impl Game for UnityGame {
                 .any(|a| matches!(a, Action::Move(..) | Action::Drag(..) | Action::Wheel(_))),
             "move, drag and wheel work on the web only; in Unity use tap, press and hold"
         );
-        let (mut shots, mut wrong) = (Vec::new(), Vec::new());
+        let (mut shots, mut checks) = (Vec::new(), Checks::default());
         // A loop, not a map: every part changes the game and may fail.
         for part in actions.split_inclusive(ends_call) {
             self.send(part)?;
@@ -313,7 +313,7 @@ impl Game for UnityGame {
                     name: name.clone(),
                     png: self.screenshot()?,
                 }),
-                Some(Action::Expect(expect)) => wrong.extend(failed(expect, &self.read()?)?),
+                Some(Action::Expect(expect)) => checks.add(failed(expect, &self.read()?)?),
                 Some(Action::Wait(time)) => {
                     real_time(*time, |steps| self.step(steps), || Ok(false))?;
                 }
@@ -324,7 +324,7 @@ impl Game for UnityGame {
                         |steps| self.step(steps),
                         || Ok(check()?.is_none()),
                     )?;
-                    wrong.extend(check()?);
+                    checks.add(check()?);
                 }
                 Some(Action::Size(width, height)) => {
                     if self.size_before.get().is_none() {
@@ -335,9 +335,8 @@ impl Game for UnityGame {
                 _ => {}
             }
         }
-        let mut report = Report::parse(&self.read()?)?;
+        let mut report = Report::parse(&self.read()?)?.with(checks);
         report.errors = self.errors()?;
-        report.failed = clip_all(wrong);
         Ok((report, shots))
     }
 

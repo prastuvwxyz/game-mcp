@@ -9,10 +9,22 @@ Do one step at a time. A step is done when it was played and looked at, not when
 5. **Write down what must hold** as expects: can start, can score, can lose, can start again. Keep the script; it is your test from now on.
 6. **Tune.** `set` a value in the running game, play, look, repeat. Put the value you like in the code.
 7. **Balance.** `sweep` a script over 20 seeds or more. A minimum and maximum far apart mean luck decides.
-8. **Art, light, terrain** (guides: 2d, light, terrain). After each asset: `shot`, and `inspect` for NOT SEEN.
+8. **Art, light, terrain** (guides: 2d, look, light, terrain). After each asset: `shot`, and `inspect` for NOT SEEN. Then judge the picture with the list below. Working is not the same as good to look at.
 9. **Measure** after every large addition, not at the end (guide: optimise).
 10. **Other screens.** `size:390x844 shot:phone` and `size:1280x720 shot:wide`.
-11. **Online**, if at all (guide: online): decide it before step 2. It changes who runs the rules.
+11. **By hand.** `play` moves time itself, so the real loop, keyboard and sound are not tested. Run `game-mcp serve <folder>`, open the address, and play a minute.
+12. **Online**, if at all (guide: online): decide it before step 2. It changes who runs the rules.
+
+## Is it good to look at?
+
+Look at a shot of the title, of play, of winning and of losing. Every no is work to do.
+
+- Is the hero the first thing you see, and at least an eighth of the picture high?
+- Is no large part of the picture empty? Something near, something in the middle, something far.
+- Does all of it belong together: few colours, one kind of line, one kind of light?
+- Do dangers, rewards and walkable ground look different at once, also in grey?
+- Does everything alive move a little when nothing happens? Does a jump, a hit, a coin show and sound?
+- Is the title drawn for this game, and not text in a dark box? Does no text cover the hero?
 
 ## When something is wrong
 

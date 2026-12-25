@@ -10,6 +10,7 @@ use game_mcp::{
     game::{self, Game, Look, OpenOptions, Walk, Walker},
     guide, mcp,
     script::{self, Action},
+    serve::StaticServer,
     sweep,
 };
 use serde_json::json;
@@ -78,10 +79,19 @@ enum Command {
         #[arg(long, default_value_t = Walker::default().step)]
         step: f64,
     },
+    /// Serve a web game's folder on this computer, so a person can play it in a browser.
+    Serve {
+        folder: PathBuf,
+        #[arg(long, default_value_t = 8000)]
+        port: u16,
+    },
     /// Print a short how-to; without a topic, the list of topics.
     Guide {
         #[arg(default_value = "")]
         topic: String,
+        /// Put the code file (kit/...) in this folder instead of printing it.
+        #[arg(long)]
+        copy_to: Option<PathBuf>,
     },
     /// Serve MCP over stdin and stdout.
     Mcp,
@@ -192,7 +202,21 @@ fn run() -> Result<ExitCode> {
             println!("{}", serde_json::to_string_pretty(&found)?);
             return Ok(clean(found.all_reached()));
         }
-        Command::Guide { topic } => println!("{}", guide::read(&topic)?),
+        Command::Serve { folder, port } => {
+            let server = StaticServer::start(&folder, port)?;
+            println!("{}  (Ctrl+C stops it)", server.url());
+            loop {
+                std::thread::park();
+            }
+        }
+        Command::Guide {
+            topic,
+            copy_to: None,
+        } => println!("{}", guide::read(&topic)?),
+        Command::Guide {
+            topic,
+            copy_to: Some(folder),
+        } => println!("{}", guide::copy(&topic, &folder)?),
         Command::Mcp => mcp::serve()?,
     }
     Ok(ExitCode::SUCCESS)

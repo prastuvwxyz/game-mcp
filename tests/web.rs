@@ -107,6 +107,24 @@ fn a_throwing_step_is_an_error_and_an_endless_one_ends() {
 }
 
 #[test]
+fn code_that_never_answers_ends_as_an_error() {
+    let folder = page("");
+    let options = OpenOptions {
+        call_timeout: std::time::Duration::from_secs(1),
+        ..OpenOptions::default()
+    };
+    let game = WebGame::open(path(&folder), &options).unwrap();
+    // After an await, Chrome stops the loop but never says so.
+    for code in ["await 0; for (;;);", "await new Promise(() => {});"] {
+        let started = std::time::Instant::now();
+        let error = format!("{:#}", game.eval(code).unwrap_err());
+        assert!(error.contains("no answer within 1 seconds"), "{error}");
+        assert!(started.elapsed().as_secs() < 10, "{code}");
+        assert_eq!(game.eval("1 + 1").unwrap(), "2", "the page still answers");
+    }
+}
+
+#[test]
 fn the_arena_can_be_lost_and_started_again() {
     let (report, _) = play(ARENA, 7, "press:Enter step:7200");
     assert_eq!(report.scene, "over");

@@ -21,7 +21,8 @@ pub struct StaticServer {
 }
 
 impl StaticServer {
-    pub fn start(root: &Path) -> Result<Self> {
+    /// Port 0 takes any that is free.
+    pub fn start(root: &Path, port: u16) -> Result<Self> {
         let root = root
             .canonicalize()
             .with_context(|| format!("no such folder: {}", root.display()))?;
@@ -30,7 +31,8 @@ impl StaticServer {
             "{} has no index.html",
             root.display()
         );
-        let listener = TcpListener::bind(("127.0.0.1", 0))?;
+        let listener = TcpListener::bind(("127.0.0.1", port))
+            .with_context(|| format!("port {port} is not free"))?;
         let addr = listener.local_addr()?;
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = Arc::clone(&stop);
@@ -191,7 +193,7 @@ mod tests {
 
     #[test]
     fn refuses_a_foreign_host_name() {
-        let server = StaticServer::start(&arena()).unwrap();
+        let server = StaticServer::start(&arena(), 0).unwrap();
         let ask = |host: &str| {
             let mut stream = TcpStream::connect(server.addr).unwrap();
             write!(stream, "GET / HTTP/1.1\r\nHost: {host}\r\n\r\n").unwrap();

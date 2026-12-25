@@ -4,11 +4,12 @@ use std::{
     cell::RefCell,
     ffi::OsStr,
     path::Path,
-    sync::Arc,
+    sync::{Arc, mpsc},
+    thread,
     time::{Duration, Instant},
 };
 
-use anyhow::{Context, Result, anyhow, ensure};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use headless_chrome::{
     Browser, LaunchOptions,
     browser::tab::{Tab, point::Point},
@@ -20,7 +21,7 @@ use url::Url;
 use crate::{
     expect::Expect,
     game::{
-        Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot, Walk, clip, clip_all,
+        Checks, Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot, Walk, clip,
         cut_text, failed, real_time,
     },
     keys::{self, Key},
@@ -31,6 +32,8 @@ use crate::{
 use Input::DispatchMouseEventTypeOption as Mouse;
 
 /// How long the page may take to load.
+/// After its own limit Chrome gets this long to say that it stopped the code.
+const ANSWER_GRACE: Duration = Duration::from_secs(2);
 const LOAD_TIMEOUT: Duration = Duration::from_secs(15);
 /// Steps in one call into a game without a hook, so a long script is not one long call.
 const STEPS_PER_CALL: u32 = 300;
@@ -183,7 +186,7 @@ impl WebGame {
     }
 
     fn run(&self, actions: &[Action]) -> Result<(Report, Vec<Shot>)> {
-        let (mut shots, mut wrong) = (Vec::new(), Vec::new());
+        let (mut shots, mut checks) = (Vec::new(), Checks::default());
         // A loop, not a map: each action changes the game and may fail.
         for action in actions {
             self.ensure_local()?;
@@ -215,7 +218,7 @@ impl WebGame {
                         |steps| self.step(steps),
                         || Ok(self.check(expect)?.is_none()),
                     )?;
-                    wrong.extend(self.check(expect)?);
+                    checks.add(self.check(expect)?);
                 }
                 Action::Player(number) => ensure!(
                     *number == 1,
@@ -232,12 +235,10 @@ impl WebGame {
                     name: name.clone(),
                     png: self.screenshot()?,
                 }),
-                Action::Expect(expect) => wrong.extend(self.check(expect)?),
+                Action::Expect(expect) => checks.add(self.check(expect)?),
             }
         }
-        let mut report = Report::parse(&self.read()?)?;
-        report.failed = clip_all(wrong);
-        Ok((report, shots))
+        Ok((Report::parse(&self.read()?)?.with(checks), shots))
     }
 
     fn hooked(&self) -> Result<bool> {
@@ -423,7 +424,11 @@ impl WebGame {
     }
 
     fn evaluate(&self, expression: &str) -> Result<Value> {
-        let reply = self.tab.call_method(Runtime::Evaluate {
+        self.evaluate_within(expression, self.call_timeout)
+    }
+
+    fn evaluate_within(&self, expression: &str, limit: Duration) -> Result<Value> {
+        let ask = Runtime::Evaluate {
             expression: format!("{ONLY_LOCAL}{expression}"),
             return_by_value: Some(true),
             generate_preview: None,
@@ -434,13 +439,27 @@ impl WebGame {
             object_group: None,
             context_id: None,
             throw_on_side_effect: None,
-            timeout: Some(self.call_timeout.as_secs_f64() * 1000.0),
+            timeout: Some(limit.as_secs_f64() * 1000.0),
             disable_breaks: None,
             repl_mode: None,
             allow_unsafe_eval_blocked_by_csp: None,
             unique_context_id: None,
             serialization_options: None,
-        })?;
+        };
+        // Chrome stops endless code by itself, but then never answers when the code came after an
+        // `await`, and never stops waiting for a promise. So the wait is on a thread that can be left.
+        let (sender, answer) = mpsc::channel();
+        let tab = Arc::clone(&self.tab);
+        // Nobody listens any more when the answer comes too late.
+        thread::spawn(move || drop(sender.send(tab.call_method(ask))));
+        let Ok(reply) = answer.recv_timeout(limit + ANSWER_GRACE) else {
+            self.tab.call_method(Runtime::TerminateExecution(None))?;
+            bail!(
+                "no answer within {} seconds: an endless loop, a promise that never ends, or too much for one call. Open the game again",
+                limit.as_secs()
+            );
+        };
+        let reply = reply?;
         if let Some(details) = reply.exception_details {
             let text = details
                 .exception
@@ -491,8 +510,17 @@ impl Game for WebGame {
     }
 
     fn measure(&self, steps: u32) -> Result<Value> {
-        let text = self.text(&format!("__gameMcp.measure({steps}).then(JSON.stringify)"))?;
-        Ok(serde_json::from_str(&text)?)
+        // Every step is drawn, which is slow without a graphics card.
+        let limit = self.call_timeout * steps.div_ceil(STEPS_PER_CALL);
+        self.ensure_local()?;
+        let answer = self.evaluate_within(
+            &format!("__gameMcp.measure({steps}).then(JSON.stringify)"),
+            limit,
+        );
+        self.ensure_local()?;
+        let answer = answer?;
+        let text = answer.as_str().context("the page returned no text")?;
+        Ok(serde_json::from_str(text)?)
     }
 
     fn eval(&self, code: &str) -> Result<String> {
@@ -522,7 +550,7 @@ impl Game for WebGame {
 
 fn locate(target: &str) -> Result<(Option<StaticServer>, Url)> {
     if !target.starts_with("http://") && !target.starts_with("https://") {
-        let server = StaticServer::start(Path::new(target))?;
+        let server = StaticServer::start(Path::new(target), 0)?;
         let url = Url::parse(&server.url())?;
         return Ok((Some(server), url));
     }

@@ -11,7 +11,7 @@ mod keys;
 pub mod mcp;
 pub mod party;
 pub mod script;
-mod serve;
+pub mod serve;
 pub mod sweep;
 pub mod unity;
 pub mod web;

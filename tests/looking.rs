@@ -383,6 +383,42 @@ fn a_slow_and_a_lost_network_can_be_played() {
 }
 
 #[test]
+fn a_figure_made_of_parts_is_one_thing() {
+    let game = open(&folder(
+        r"
+import * as THREE from 'three';
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100), renderer = new THREE.WebGLRenderer();
+camera.position.y = 30; camera.lookAt(0, 0, 0);
+const box = (parent, name, size, x, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshBasicMaterial()); m.name = name; m.position.set(x, y, 0); parent.add(m); };
+const figure = (name, x, y) => { const g = new THREE.Group(); g.name = name; g.position.set(x, y, 0); scene.add(g); box(g, `${name}-body`, [1, 1, 1], 0, 0.5); box(g, `${name}-head`, [0.5, 0.5, 0.5], 0, 1.25); };
+box(scene, 'land', [40, 1, 40], 0, -0.5);
+figure('walker', 0, 0); figure('carrot', 8, 0); figure('bird', -8, 3);
+renderer.setAnimationLoop(() => renderer.render(scene, camera));
+",
+    ));
+    let of_group = |name: &str| {
+        let list = find(&game, name);
+        let id = list
+            .lines()
+            .find(|it| it.contains(&format!("{name} ")))
+            .unwrap();
+        let id = id.trim().split(' ').next().unwrap();
+        find(&game, id)
+    };
+    assert!(
+        of_group("walker").contains("ground: stands on land"),
+        "{}",
+        of_group("walker")
+    );
+    assert!(of_group("bird").contains("ground: floats 3 above land"));
+    let id = of_group("walker").split(' ').next().unwrap().to_owned();
+    let found = game
+        .path(&Walk::new(&id, "carrot", Walker::default()).unwrap())
+        .unwrap();
+    assert_eq!(found.count, "1 of 1 reached", "{found:?}");
+}
+
+#[test]
 fn path_finds_the_way_around_and_says_what_cannot_be_reached() {
     // A room with one door, a stair, a bridge over the floor, and a wall thinner than a cell.
     let game = open(&folder(

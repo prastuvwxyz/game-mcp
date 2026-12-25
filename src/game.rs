@@ -252,6 +252,8 @@ pub struct Report {
     pub nonfinite: Vec<String>,
     /// Page errors, console errors and failed loads since the game was opened.
     pub errors: Vec<String>,
+    /// How many `expect`s of the script held.
+    pub passed: usize,
     /// Every `expect` of the script that did not hold, with the real value.
     pub failed: Vec<String>,
 }
@@ -284,8 +286,34 @@ impl Report {
             note: report["note"].as_str().map(clip),
             nonfinite: list(report["nonfinite"].take())?,
             errors: list(report["errors"].take())?,
+            passed: 0,
             failed: Vec::new(),
         })
+    }
+
+    pub(crate) fn with(self, checks: Checks) -> Self {
+        Self {
+            passed: checks.passed,
+            failed: clip_all(checks.failed),
+            ..self
+        }
+    }
+}
+
+/// What the `expect`s of a script found so far.
+#[derive(Debug, Default)]
+pub(crate) struct Checks {
+    pub passed: usize,
+    pub failed: Vec<String>,
+}
+
+impl Checks {
+    /// `wrong` says what did not hold; nothing means it held.
+    pub fn add(&mut self, wrong: Option<String>) {
+        match wrong {
+            Some(what) => self.failed.push(what),
+            None => self.passed += 1,
+        }
     }
 }
 

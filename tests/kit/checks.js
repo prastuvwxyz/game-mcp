@@ -6,6 +6,7 @@ import { slide, platformer } from './move.js';
 import { follow, Spring, ease, Shake, HitStop } from './feel.js';
 import { random, loot, fairChance, hills, dungeon } from './make.js';
 import { readMap, readTiled, edges, pieces } from './map.js';
+import { solve } from './solve.js';
 import { stat, damage, needed, gain, Effects, advance, saves } from './rpg.js';
 import { Predict, Others, changed, limit } from './net.js';
 
@@ -139,6 +140,22 @@ for (let seed = 1; seed <= 40; seed++) {
   same(`all reached ${seed}`, rest.every(room => findPath(level.free, first.middle, room.middle)), true);
   same(`closed ${seed}`, Array.from({ length: 48 }, (_, x) => level.free(x, 0) || level.free(x, 31)).includes(true), false);
 }
+
+// solve
+const runner = platformer();
+const canCross = gap => {
+  const solid = (x, y) => y < 0 && (x < 5 || x >= 5 + gap);
+  return solve({
+    start: { x: 1, y: 0, w: 0.8, h: 0.9, vx: 0, vy: 0, ground: true },
+    moves: [{ keys: 'step:6', x: 1 }, { keys: 'press:Space step:6', x: 1, jump: true }, { keys: 'hold:Space step:6', x: 1, held: true }],
+    play: (state, { x, jump, held }) => { const next = { ...state }; for (let i = 0; i < 6; i++) runner(next, { x, jump: jump && i === 0, held: jump || held }, 1 / 60, solid); return next.y > -1 ? next : null; },
+    won: s => s.ground && s.x > 5 + gap, score: s => s.x, same: s => `${s.x.toFixed(1)},${s.y.toFixed(1)}`, rounds: 60,
+  });
+};
+same('a gap that can be jumped', canCross(3)?.filter(m => m.jump).length, 1);
+same('a gap that is too wide', canCross(12), null);
+const leaper = { x: 1, y: 0, w: 0.8, h: 0.9, vx: 0, vy: 0, ground: true }, flat2 = (x, y) => y < 0;
+same('a jump is reported once', [runner(leaper, { x: 0, jump: true, held: true }, 1 / 60, flat2).jumped, runner(leaper, { x: 0, jump: false, held: true }, 1 / 60, flat2).jumped], [true, false]);
 
 // rpg
 same('stat', [stat(10, [{ add: 5 }, { percent: 20 }, { percent: 30 }]), stat(10, [{ percent: 30 }, { percent: 20 }, { add: 5 }]), stat(10, [{ add: -99 }])], [22.5, 22.5, 0]);
