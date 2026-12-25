@@ -112,3 +112,22 @@ fn the_arena_can_be_lost_and_started_again() {
     let (report, _) = play(ARENA, 7, "press:Enter step:7200 press:Enter step:1");
     assert_eq!(report.scene, "play");
 }
+
+#[test]
+fn a_game_that_leaves_localhost_is_refused() {
+    let folder = page("game.step = () => { location.href = 'about:blank' };");
+    let game = WebGame::open(path(&folder), &OpenOptions::default()).unwrap();
+    let _ = game.play(&parse("step:1").unwrap());
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let error = format!("{:#}", game.play(&parse("shot:a").unwrap()).unwrap_err());
+    assert!(error.contains("left localhost"), "{error}");
+}
+
+#[test]
+fn a_noisy_page_cannot_flood_the_report() {
+    let folder = page(
+        "game.scene = 'x'.repeat(1e6); window.__gameMcpErrors = Array(1e4).fill('y'.repeat(1e3));",
+    );
+    let (report, _) = play(path(&folder), 1, "");
+    assert!(serde_json::to_string(&report).unwrap().len() < 50_000);
+}

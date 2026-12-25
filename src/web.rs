@@ -25,6 +25,9 @@ const HOOK_TIMEOUT: Duration = Duration::from_secs(15);
 const IDLE_TIMEOUT: Duration = Duration::from_secs(60 * 60);
 /// A state larger than this is cut, to protect the agent's context.
 const MAX_STATE_CHARS: usize = 20_000;
+/// The page controls these too, so they are capped here and not only in the page's script.
+const MAX_TEXT_CHARS: usize = 500;
+const MAX_LIST_ITEMS: usize = 50;
 
 /// Collects what the page complains about, from before its first script runs.
 const COLLECT_ERRORS: &str = r"(() => {
@@ -167,6 +170,7 @@ impl WebGame {
         let mut shots = Vec::new();
         // A loop, not a map: each action changes the game and may fail.
         for action in actions {
+            self.ensure_local()?;
             match action {
                 Action::Press(code) => self.hook(&format!("press({})", json!(code)))?,
                 Action::Hold(code) => self.hook(&format!("hold({}, true)", json!(code)))?,
@@ -181,7 +185,21 @@ impl WebGame {
                 }),
             }
         }
-        Ok((self.report()?, shots))
+        let report = self.report()?;
+        // Checked last as well: a script may have sent the page elsewhere after the last action.
+        self.ensure_local()?;
+        Ok((report, shots))
+    }
+
+    /// A redirect or a link can leave the address `open` allowed. Asks the browser, not the page.
+    fn ensure_local(&self) -> Result<()> {
+        let url = self.tab.get_target_info()?.url;
+        ensure!(
+            Url::parse(&url).is_ok_and(|url| is_local(&url)),
+            "the game left localhost for {}; open it again",
+            clip(&url)
+        );
+        Ok(())
     }
 
     fn hook(&self, call: &str) -> Result<()> {
@@ -201,9 +219,19 @@ impl WebGame {
             .context("could not read window.game")?;
         let mut report: Value =
             serde_json::from_str(text.as_str().context("window.game returned no JSON")?)?;
-        let list = |value: Value| -> Result<Vec<String>> { Ok(serde_json::from_value(value)?) };
+        let list = |value: Value| -> Result<Vec<String>> {
+            let items: Vec<String> = serde_json::from_value(value)?;
+            Ok(items
+                .iter()
+                .take(MAX_LIST_ITEMS)
+                .map(|text| clip(text))
+                .collect())
+        };
         Ok(Report {
-            scene: report["scene"].take(),
+            scene: match report["scene"].take() {
+                Value::String(scene) => clip(&scene).into(),
+                other => cut(other),
+            },
             state: cut(report["state"].take()),
             nonfinite: list(report["nonfinite"].take())?,
             errors: list(report["errors"].take())?,
@@ -218,14 +246,14 @@ impl WebGame {
             );
             // An error here is a page still navigating; the deadline decides.
             if matches!(ready, Ok(Value::Bool(true))) {
-                return Ok(());
+                return self.ensure_local();
             }
             std::thread::sleep(Duration::from_millis(50));
         }
         let errors = self
             .evaluate("(window.__gameMcpErrors ?? []).join('; ')")
             .ok()
-            .and_then(|v| v.as_str().map(str::to_owned))
+            .and_then(|v| v.as_str().map(clip))
             .filter(|text| !text.is_empty())
             .unwrap_or_else(|| "none".to_owned());
         bail!(
@@ -258,7 +286,7 @@ impl WebGame {
                 .exception
                 .and_then(|e| e.description)
                 .unwrap_or(details.text);
-            return Err(anyhow!(text));
+            return Err(anyhow!(clip(&text)));
         }
         Ok(reply.result.value.unwrap_or(Value::Null))
     }
@@ -273,10 +301,15 @@ fn locate(target: &str) -> Result<(Option<StaticServer>, Url)> {
     let url = Url::parse(target)?;
     // An agent can be talked into opening a hostile page; games under development are local.
     ensure!(
-        matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]")),
+        is_local(&url),
         "only folders and localhost URLs can be opened, not {target}"
     );
     Ok((None, url))
+}
+
+fn is_local(url: &Url) -> bool {
+    matches!(url.scheme(), "http" | "https")
+        && matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
 }
 
 /// Adds the options the hook contract defines, replacing any already in the address.
@@ -292,6 +325,10 @@ fn with_check_options(mut url: Url, seed: u32) -> Url {
         .append_pair("manual", "1")
         .append_pair("seed", &seed.to_string());
     url
+}
+
+fn clip(text: &str) -> String {
+    text.chars().take(MAX_TEXT_CHARS).collect()
 }
 
 fn cut(state: Value) -> Value {

@@ -65,7 +65,8 @@ With `?manual=1` in the address, do not start your own loop. With `?seed=<n>`, s
 
 - It checks that a game works, not that it is fun.
 - WebGL is drawn in software so pictures match between machines. It says nothing about frame rate.
-- Only folders and localhost can be opened, but the game's own code runs in that browser. Open games you trust.
+- Only folders and localhost can be opened, and a game that navigates elsewhere is refused. The game's own code still runs in that browser and can reach the network, so open games you trust.
+- While a folder is open, other programs on the same machine can read its files through a random localhost port. Hidden files such as `.env` are not served.
 
 ## Credits
 

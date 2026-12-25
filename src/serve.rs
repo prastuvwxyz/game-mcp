@@ -95,7 +95,8 @@ fn respond(mut stream: TcpStream, root: &Path, addr: SocketAddr) -> Result<()> {
     Ok(())
 }
 
-/// The file a request names, or `None` when it is missing or outside `root` (symlinks included).
+/// The file a request names, or `None` when it is missing, outside `root` (symlinks included), or
+/// hidden: `.env` and `.git` are never part of a game.
 fn resolve(root: &Path, target: &str) -> Option<PathBuf> {
     let path = target.split(['?', '#']).next()?;
     let path = percent_decode(path)?;
@@ -106,7 +107,12 @@ fn resolve(root: &Path, target: &str) -> Option<PathBuf> {
         path
     };
     let path = path.canonicalize().ok()?;
-    (path.starts_with(root) && path.is_file()).then_some(path)
+    let hidden = path
+        .strip_prefix(root)
+        .ok()?
+        .components()
+        .any(|part| part.as_os_str().to_string_lossy().starts_with('.'));
+    (!hidden && path.is_file()).then_some(path)
 }
 
 fn percent_decode(text: &str) -> Option<String> {
@@ -168,6 +174,19 @@ mod tests {
         ] {
             assert_eq!(resolve(&root, outside), None, "{outside}");
         }
+    }
+
+    #[test]
+    fn hidden_files_are_not_served() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path().canonicalize().unwrap();
+        std::fs::create_dir(root.join(".git")).unwrap();
+        for file in ["index.html", ".env", ".git/config"] {
+            std::fs::write(root.join(file), "x").unwrap();
+        }
+        assert!(resolve(&root, "/index.html").is_some());
+        assert_eq!(resolve(&root, "/.env"), None);
+        assert_eq!(resolve(&root, "/%2egit/config"), None);
     }
 
     #[test]
