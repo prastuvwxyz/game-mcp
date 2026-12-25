@@ -1,0 +1,3 @@
+# CI refuses a library with a known hole, and one that nobody maintains any more.
+[advisories]
+unmaintained = "all"
