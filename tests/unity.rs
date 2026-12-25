@@ -84,6 +84,28 @@ esac
 }
 
 #[test]
+fn a_bot_is_called_until_it_is_done() {
+    let bot = |script| game_mcp::script::parse_with_bot(script, Some("return null;")).unwrap();
+    let unity = FakeUnity::new(
+        r#"*"Bot.Play("*", 600, 6, true)"*) echo '{"played":400,"done":false}' ;;
+*"Bot.Play("*", 200, 6, false)"*) echo '{"played":50,"done":true}' ;;"#,
+    );
+    let game = unity.open().unwrap();
+    let (report, _) = game.play(&bot("press:Enter bot:600 step:5")).unwrap();
+    assert_eq!(report.bot_steps, Some(450));
+    let log = unity.log().join("\n");
+    let at = |text: &str| {
+        log.find(text)
+            .unwrap_or_else(|| panic!("{text} not in {log}"))
+    };
+    assert!(at("Press(\"Enter\")") < at("true)") && at("false);") < at("Step(5)"));
+
+    let stuck = FakeUnity::new(r#"*"Bot.Play("*) echo '{"played":0,"done":false}' ;;"#);
+    let error = stuck.open().unwrap().play(&bot("bot:60")).unwrap_err();
+    assert!(format!("{error:#}").contains("does not get any further"));
+}
+
+#[test]
 fn a_session_sends_the_right_commands_and_cleans_up() {
     let unity = FakeUnity::new("");
     let game = unity.open().unwrap();

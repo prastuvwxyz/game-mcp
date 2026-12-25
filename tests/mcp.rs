@@ -112,6 +112,15 @@ fn an_agent_can_open_play_and_look() {
     assert_eq!(report["scene"], "play");
     assert_eq!(played["content"][1]["mimeType"], "image/png");
 
+    let bot = json!({ "script": "bot:60 expect:hero.x>5", "bot": "return ['ArrowRight']" });
+    let played = client.call("play", bot);
+    let report: Value =
+        serde_json::from_str(played["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        (&report["bot_steps"], &report["passed"]),
+        (&json!(60), &json!(1))
+    );
+
     let text = |reply: Value| reply["content"][0]["text"].as_str().unwrap().to_owned();
     assert!(text(client.call("inspect", json!({}))).contains("camera"));
     assert!(text(client.call("measure", json!({ "steps": 5 }))).contains("draw_calls"));

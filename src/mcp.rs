@@ -47,6 +47,9 @@ struct PlayParams {
     /// Online, web only: player:2 (the next actions are theirs) net:200 (ms of lag) net:offline net:online.
     /// Empty reads the state only.
     script: String,
+    /// Code that plays at `bot:<most steps>` in the script, until the scene changes: JavaScript, or C# in
+    /// Unity, that gets state and scene and returns the keys that are down (guide: bot).
+    bot: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -106,6 +109,8 @@ struct SweepParams {
     target: String,
     /// As in play.
     script: String,
+    /// As in play.
+    bot: Option<String>,
     /// How many seeds, 1 to 200. Default 10.
     seeds: Option<u32>,
     /// The first seed. Default 1.
@@ -161,7 +166,7 @@ impl GameServer {
         Parameters(params): Parameters<PlayParams>,
     ) -> Result<CallToolResult, ErrorData> {
         self.run(move |slot| {
-            let actions = script::parse(&params.script)?;
+            let actions = script::parse_with_bot(&params.script, params.bot.as_deref())?;
             played(opened(slot)?.play(&actions)?)
         })
         .await
@@ -248,14 +253,14 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Play one script with many seeds, each in a new game: which seeds fail, and min, median and max of every number in the state. For balance and rare bugs. Closes the open game."
+        description = "Play one script with many seeds, each in a new game: in which scene they end (won, lost), which seeds fail, and min, median and max of every number in the state. For balance and rare bugs. Closes the open game."
     )]
     async fn sweep(
         &self,
         Parameters(params): Parameters<SweepParams>,
     ) -> Result<CallToolResult, ErrorData> {
         self.run(move |slot| {
-            let actions = script::parse(&params.script)?;
+            let actions = script::parse_with_bot(&params.script, params.bot.as_deref())?;
             let default = OpenOptions::default();
             let options = OpenOptions {
                 seed: params.seed.unwrap_or(default.seed),

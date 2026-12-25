@@ -779,6 +779,41 @@
     return { text: `${text} ${words}`.trim().slice(0, 500), objects };
   }
 
+  // ---- A bot: code that looks at the state and says which keys are down.
+  const memory = {}, down = new Set();
+  let botScene = null;
+  function botKeys(bot) {
+    const { scene, state } = hooked() ? window.game : { state: guess() };
+    const keys = [bot(JSON.parse(JSON.stringify(state ?? null)), scene ?? null, memory) ?? []].flat();
+    if (!keys.every(key => typeof key === 'string' && /^[a-z0-9]+$/i.test(key))) throw new Error(`the bot must return key codes such as ['ArrowRight'], or nothing; it returned ${JSON.stringify(brief(keys))}`);
+    return [...new Set(keys)];
+  }
+  function botPress(keys) {
+    for (const key of [...down]) if (!keys.includes(key)) { down.delete(key); window.game.hold(key, false); }
+    for (const key of keys) if (!down.has(key)) { down.add(key); window.game.press(key); window.game.hold(key, true); }
+  }
+  /** Also after an error: code that Chrome stops does not reach its `finally`. */
+  function botStop() { skipping = false; botPress([]); }
+  /** Plays until the scene is another one, or for `steps`. Stops after two seconds of real time; call again until `done`. */
+  function botPlay(bot, steps, every, first) {
+    const started = real.now();
+    if (first) botScene = window.game.scene;
+    let played = 0, done = false;
+    skipping = true;
+    try {
+      while (!done && real.now() - started < 2000) {
+        botPress(botKeys(bot));
+        const now = Math.min(every, steps - played);
+        window.game.step(now);
+        endFrame();
+        played += now;
+        done = played >= steps || window.game.scene !== botScene;
+      }
+    } finally { skipping = false; }
+    if (done) { botStop(); redraw(); }
+    return { played, done };
+  }
+
   /** Waits, in real time, until the page has answered a new size. */
   async function settle() {
     await new Promise(done => real.setTimeout(done, 150));
@@ -786,7 +821,7 @@
   }
 
   const api = {
-    hooked, settle, network, path, step, inspect, set, measure, redraw, brief, guess,
+    hooked, settle, network, path, step, inspect, set, measure, redraw, brief, guess, botKeys, botPlay, botStop,
     ready: () => document.readyState === 'complete' && loading <= 0 && real.now() - changed > 400,
     parts: () => { try { return main(); } catch { return {}; } },
   };

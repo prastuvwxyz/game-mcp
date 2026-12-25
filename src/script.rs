@@ -34,6 +34,11 @@ pub enum Action {
     Size(u32, u32),
     /// Advance the game this many fixed steps.
     Step(u32),
+    /// Let the bot play until the scene is another one, for at most this many steps.
+    Bot {
+        code: String,
+        steps: u32,
+    },
     /// Let real milliseconds pass while the game runs at normal speed: a server does not wait for steps.
     Wait(u32),
     /// Run at normal speed until this holds, for at most ten seconds.
@@ -50,13 +55,23 @@ pub enum Action {
 
 /// Parses a whole script, so a typo at the end is reported before anything runs.
 pub fn parse(script: &str) -> Result<Vec<Action>> {
-    script
-        .split_whitespace()
-        .map(|word| parse_action(word).with_context(|| format!("bad action `{word}`")))
-        .collect()
+    parse_with_bot(script, None)
 }
 
-fn parse_action(word: &str) -> Result<Action> {
+/// `bot` is the code that plays at every `bot:<steps>`.
+pub fn parse_with_bot(script: &str, bot: Option<&str>) -> Result<Vec<Action>> {
+    let actions: Vec<Action> = script
+        .split_whitespace()
+        .map(|word| parse_action(word, bot).with_context(|| format!("bad action `{word}`")))
+        .collect::<Result<_>>()?;
+    ensure!(
+        bot.is_none() || actions.iter().any(|a| matches!(a, Action::Bot { .. })),
+        "a bot was given but never plays; add bot:<steps> to the script"
+    );
+    Ok(actions)
+}
+
+fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
     let (verb, value) = word.split_once(':').unwrap_or((word, ""));
     Ok(match verb {
         "press" => Action::Press(key(value)?),
@@ -88,14 +103,14 @@ fn parse_action(word: &str) -> Result<Action> {
             Action::Size(width, height)
         }
         "step" if value.is_empty() => Action::Step(1),
-        "step" => {
-            let steps = value.parse().context("use step:<count>")?;
-            ensure!(
-                (1..=MAX_STEPS).contains(&steps),
-                "step count must be 1 to {MAX_STEPS}"
-            );
-            Action::Step(steps)
-        }
+        "step" => Action::Step(steps(value).context("use step:<count>")?),
+        "bot" => Action::Bot {
+            code: bot
+                .filter(|code| !code.trim().is_empty())
+                .context("give the bot's code too (guide: bot)")?
+                .to_owned(),
+            steps: steps(value).context("use bot:<most steps>")?,
+        },
         "wait" => {
             let time: u32 = value.parse().context("use wait:<milliseconds>")?;
             ensure!(
@@ -134,9 +149,18 @@ fn parse_action(word: &str) -> Result<Action> {
         }
         "expect" => Action::Expect(Expect::parse(value)?),
         _ => bail!(
-            "unknown action; use press, hold, release, tap, move, drag, wheel, size, step, wait, until, player, net, shot or expect"
+            "unknown action; use press, hold, release, tap, move, drag, wheel, size, step, bot, wait, until, player, net, shot or expect"
         ),
     })
+}
+
+fn steps(value: &str) -> Result<u32> {
+    let steps = value.parse()?;
+    ensure!(
+        (1..=MAX_STEPS).contains(&steps),
+        "the count must be 1 to {MAX_STEPS}"
+    );
+    Ok(steps)
 }
 
 fn points<const N: usize>(value: &str) -> Result<[f64; N]> {
@@ -204,6 +228,21 @@ mod tests {
             ]
         );
         assert_eq!(parse("  ").unwrap(), []);
+    }
+
+    #[test]
+    fn a_bot_needs_code_and_a_turn() {
+        let bot = |script| parse_with_bot(script, Some("return []"));
+        assert_eq!(
+            bot("step:1 bot:600").unwrap()[1],
+            Action::Bot {
+                code: "return []".into(),
+                steps: 600
+            }
+        );
+        assert!(parse("bot:600").is_err());
+        assert!(bot("step:1").is_err());
+        assert!(bot("bot").is_err() && bot("bot:0").is_err());
     }
 
     #[test]

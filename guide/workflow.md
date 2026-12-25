@@ -8,7 +8,7 @@ Do one step at a time. A step is done when it was played and looked at, not when
 4. **Play it.** `open`, then `play` with `press:Enter step:60 shot:start`. Look at the picture. Check errors and nonfinite.
 5. **Write down what must hold** as expects: can start, can score, can lose, can start again. Keep the script; it is your test from now on.
 6. **Tune.** `set` a value in the running game, play, look, repeat. Put the value you like in the code.
-7. **Balance.** `sweep` a script over 20 seeds or more. A minimum and maximum far apart mean luck decides.
+7. **Balance.** Write a bot that plays (guide: bot) and `sweep` it over 20 seeds or more: how often does it win? A minimum and maximum far apart mean luck decides.
 8. **Art, light, terrain** (guides: 2d, look, light, terrain). After each asset: `shot`, and `inspect` for NOT SEEN. Then judge the picture with the list below. Working is not the same as good to look at.
 9. **Measure** after every large addition, not at the end (guide: optimise).
 10. **Other screens.** `size:390x844 shot:phone` and `size:1280x720 shot:wide`.
