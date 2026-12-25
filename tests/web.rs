@@ -131,3 +131,14 @@ fn a_noisy_page_cannot_flood_the_report() {
     let (report, _) = play(path(&folder), 1, "");
     assert!(serde_json::to_string(&report).unwrap().len() < 50_000);
 }
+
+#[test]
+fn a_page_that_leaves_while_opening_is_refused() {
+    let folder = page("delete window.game; location.href = 'about:blank';");
+    let error = WebGame::open(path(&folder), &OpenOptions::default())
+        .err()
+        .expect("a page outside localhost must not open");
+    let error = format!("{error:#}");
+    assert!(error.contains("left localhost"), "{error}");
+    assert!(!error.contains("Page errors"), "{error}");
+}

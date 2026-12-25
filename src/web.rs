@@ -167,6 +167,14 @@ impl WebGame {
 
     /// Runs the actions in order, then reads the game. Stops at the first action that fails.
     pub fn play(&self, actions: &[Action]) -> Result<(Report, Vec<Shot>)> {
+        let outcome = self.run(actions);
+        // Checked before the outcome is used, errors included: their text comes from the page, and
+        // a page outside localhost must not get to speak to the agent.
+        self.ensure_local()?;
+        outcome
+    }
+
+    fn run(&self, actions: &[Action]) -> Result<(Report, Vec<Shot>)> {
         let mut shots = Vec::new();
         // A loop, not a map: each action changes the game and may fail.
         for action in actions {
@@ -185,10 +193,7 @@ impl WebGame {
                 }),
             }
         }
-        let report = self.report()?;
-        // Checked last as well: a script may have sent the page elsewhere after the last action.
-        self.ensure_local()?;
-        Ok((report, shots))
+        Ok((self.report()?, shots))
     }
 
     /// A redirect or a link can leave the address `open` allowed. Asks the browser, not the page.
@@ -256,6 +261,7 @@ impl WebGame {
             .and_then(|v| v.as_str().map(clip))
             .filter(|text| !text.is_empty())
             .unwrap_or_else(|| "none".to_owned());
+        self.ensure_local()?;
         bail!(
             "the page did not install window.game with press, hold and step within {} s. Page errors: {errors}",
             HOOK_TIMEOUT.as_secs()
