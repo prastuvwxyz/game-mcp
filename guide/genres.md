@@ -5,7 +5,7 @@ For each: the core to build first, the state worth showing in the hook, and a ch
 | Genre | Build first | State to show | Check |
 |---|---|---|---|
 | Action, shooter | move, aim, hit, die | hp, enemies, wave, score | `hold:KeyW step:300 expect:hp>0`; `sweep` for fair spawns |
-| Platformer | jump that feels right, one level | x, y, onGround, deaths | `press:Space step:10 expect:hero.y>1`; can every gap be crossed? |
+| Platformer | jump that feels right, one level | x, y, onGround, deaths | `press:Space step:10 expect:hero.y>1`; can every gap be crossed? guide kit/solve.js finds the keys |
 | Puzzle, cards | rules without drawing | board, moves, solved | `sweep`: is every generated board solvable? |
 | RPG | stats, one fight, one quest, save | level, xp, gold, inventory, quests | finish the quest; save, reload, compare |
 | Racing | car on a flat road | speed, lap, position | `hold:KeyW step:600 expect:speed>20` |

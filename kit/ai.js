@@ -1,4 +1,5 @@
 // Enemies: what to do (a state machine, or choosing by score) and how to move (steering).
+// Places are { x, y } on the map. In 3D pass the ground: { x: it.x, y: it.z }.
 
 /**
  * States with `enter`, `update` and `next`. `next` returns the name of another state, or nothing to stay.

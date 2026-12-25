@@ -1,8 +1,10 @@
 //! Short written help an agent reads when it needs it, so it costs nothing until then.
 
+use std::{fs, io::Write, path::Path};
+
 use anyhow::{Context, Result};
 
-const TOPICS: [(&str, &str, &str); 22] = [
+const TOPICS: [(&str, &str, &str); 23] = [
     (
         "workflow",
         "from idea to a tested game, step by step",
@@ -79,6 +81,11 @@ const TOPICS: [(&str, &str, &str); 22] = [
         include_str!("../kit/path.js"),
     ),
     (
+        "kit/solve.js",
+        "code: finds the keys that win a level, or that none were found; for platformers and puzzles",
+        include_str!("../kit/solve.js"),
+    ),
+    (
         "kit/ai.js",
         "code: state machine, choice by score, sight, arrive, keep apart, aim ahead",
         include_str!("../kit/ai.js"),
@@ -132,9 +139,35 @@ pub fn read(topic: &str) -> Result<String> {
         .with_context(|| format!("no topic {topic}; there are:\n{}", list()))
 }
 
+/// Puts a `kit/` file in the folder of a game. Leaves a file that is already there alone.
+pub fn copy(topic: &str, folder: &Path) -> Result<String> {
+    let name = topic
+        .strip_prefix("kit/")
+        .context("only the code in kit/ can be copied; read the other topics")?;
+    let text = read(topic)?;
+    fs::create_dir_all(folder)?;
+    let path = folder.join(name);
+    fs::File::create_new(&path)
+        .with_context(|| format!("could not create {}", path.display()))?
+        .write_all(text.as_bytes())?;
+    Ok(format!("copied to {}", path.display()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn code_is_copied_once_and_only_code() {
+        let folder = tempfile::tempdir().unwrap();
+        let kit = folder.path().join("kit");
+        copy("kit/path.js", &kit).unwrap();
+        fs::write(kit.join("path.js"), "mine").unwrap();
+        assert!(copy("kit/path.js", &kit).is_err());
+        assert_eq!(fs::read_to_string(kit.join("path.js")).unwrap(), "mine");
+        assert!(copy("online", &kit).is_err());
+        assert!(copy("kit/../../x", &kit).is_err());
+    }
 
     #[test]
     fn every_topic_is_listed_and_short() {

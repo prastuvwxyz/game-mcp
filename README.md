@@ -4,7 +4,7 @@ Lets an AI agent play your game: open it, press keys, move time forward, see wha
 
 ![The example arena](docs/arena.png)
 
-**Status: 0.6, early.** Unity has so far been run only with Unity 6000.6 on macOS in batch mode, with the built-in render pipeline.
+**Status: 0.7, early.** Unity has so far been run only with Unity 6000.6 on macOS in batch mode, with the built-in render pipeline.
 
 ## Why
 
@@ -25,7 +25,7 @@ git clone https://github.com/prastuvwxyz/game-mcp && cd game-mcp
 game-mcp play examples/arena --seed 7 press:Enter step:240 hold:ArrowRight step:40 shot:play
 ```
 
-It prints `scene`, `state`, `errors`, `nonfinite` (state values that are NaN or Infinity), `failed` (every `expect` that did not hold) and the screenshot paths as JSON. Exit code 0 means clean, 1 means the run failed, 3 means the game ran but something is wrong.
+It prints `scene`, `state`, `errors`, `nonfinite` (state values that are NaN or Infinity), `passed` (how many `expect`s held), `failed` (every one that did not) and the screenshot paths as JSON. Exit code 0 means clean, 1 means the run failed, 3 means the game ran but something is wrong.
 
 | Action | Meaning |
 |---|---|
@@ -66,6 +66,7 @@ game-mcp inspect examples/arena press:Enter step:60 --find hero  # one object in
 game-mcp measure examples/arena press:Enter --steps 300          # time, draw calls, leaks, findings
 game-mcp play examples/arena press:Enter step:900 --seeds 20     # 20 seeds: who fails, how numbers spread
 game-mcp path examples/arena press:Enter step:60 --from hero --to enemies   # can it walk there?
+game-mcp serve examples/village                                  # play it yourself in a browser
 game-mcp guide techniques                                        # short how-tos, and code to copy
 ```
 
@@ -107,7 +108,7 @@ The whole tool list is about 5.5 KB. Unity's own MCP mode lists 205 tools in 167
 
 ## Techniques and code to copy
 
-`game-mcp guide` lists short pages: build workflow, genres, online, 2D, light, terrain, optimisation, and `techniques`, which says what solves which problem and when you do not need it.
+`game-mcp guide kit/path.js --copy-to my-game/kit` puts a file in your game. `game-mcp guide` lists short pages: build workflow, genres, online, 2D, light, terrain, optimisation, and `techniques`, which says what solves which problem and when you do not need it.
 
 [`kit/`](kit) has the code for the common ones, in plain JavaScript without dependencies, each file on its own: path finding and flow fields, enemy states and sight, platform movement, camera and hit feel, seeded worlds and loot, RPG stats and saves, online prediction, maps from text or Tiled, rain and post-processing. The rules are tested in a real browser.
 

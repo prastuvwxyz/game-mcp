@@ -44,7 +44,8 @@ export function platformer({ speed = 6, height = 2.5, rise = 0.35, fall = 1.6, l
     // Early: pressed just before landing still counts. Late: just after the edge still jumps.
     body.early = input.jump ? early : Math.max(0, (body.early ?? 0) - dt);
     body.late = body.ground ? late : Math.max(0, (body.late ?? 0) - dt);
-    if (body.early > 0 && body.late > 0) {
+    const jumped = body.early > 0 && body.late > 0; // for the sound and the dust
+    if (jumped) {
       body.vy = leap;
       body.early = body.late = 0;
     }
@@ -57,6 +58,6 @@ export function platformer({ speed = 6, height = 2.5, rise = 0.35, fall = 1.6, l
     const hit = slide(body, dt, solid, tile);
     if (!hit.up && !hit.down) body.vy = next;
     body.ground = hit.down;
-    return hit;
+    return { ...hit, jumped };
   };
 }

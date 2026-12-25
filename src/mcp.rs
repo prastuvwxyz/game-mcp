@@ -1,6 +1,9 @@
 //! The MCP server: a few tools over one open game.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex, PoisonError},
+};
 
 use anyhow::{Context, Result};
 use base64::{Engine, prelude::BASE64_STANDARD};
@@ -114,6 +117,8 @@ struct SweepParams {
 struct GuideParams {
     /// workflow, techniques, genres, online, kit/path.js... Empty lists them.
     topic: Option<String>,
+    /// For kit/ files: copies the file into this folder instead of returning it. Never overwrites.
+    copy_to: Option<PathBuf>,
 }
 
 #[derive(Clone, Default)]
@@ -149,7 +154,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Drive the open game with a script, then return scene, state, errors, failed expectations and any screenshots taken."
+        description = "Drive the open game with a script, then return scene, state, errors, how many expectations passed, which failed, and any screenshots taken."
     )]
     async fn play(
         &self,
@@ -218,7 +223,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Play some steps and report time per step, draw calls, triangles, network traffic, what grew (leaks), the heaviest objects, and findings with a fix for each: light, shadow, terrain, texture, batching, messages."
+        description = "Play some steps and report, for one step, the time (without the graphics card), draw calls and triangles; also network traffic, what grew (leaks), the heaviest objects, and findings with a fix for each: light, shadow, terrain, texture, batching, messages."
     )]
     async fn measure(
         &self,
@@ -276,8 +281,14 @@ impl GameServer {
         &self,
         Parameters(params): Parameters<GuideParams>,
     ) -> Result<CallToolResult, ErrorData> {
-        self.run(move |_| said(guide::read(&params.topic.unwrap_or_default())?))
-            .await
+        self.run(move |_| {
+            let topic = params.topic.unwrap_or_default();
+            said(match params.copy_to {
+                Some(folder) => guide::copy(&topic, &folder)?,
+                None => guide::read(&topic)?,
+            })
+        })
+        .await
     }
 
     #[tool(description = "Close the open game: its browser, or Play Mode in Unity.")]

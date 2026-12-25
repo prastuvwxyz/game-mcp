@@ -13,7 +13,10 @@ window.game = {
   get scene() { return scene; },              // 'title', 'play', 'over'
   get state() { return { score, hero: { x, hp }, enemies }; }, // plain data
   press(code) { pressed.add(code); },         // down for the next step; KeyboardEvent.code
-  hold(code, on) { on ? held.add(code) : held.delete(code); },
+  hold(code, on) {                            // a key that goes down is also pressed, once
+    if (!on) held.delete(code);
+    else if (!held.has(code)) { held.add(code); pressed.add(code); }
+  },
   step(n = 1) { for (let i = 0; i < n; i++) update(1 / 60); draw(); },
 };
 if (!manual) {                                // game-mcp moves time itself
@@ -27,6 +30,8 @@ if (!manual) {                                // game-mcp moves time itself
 }
 ```
 
+`update` reads both: walk while a key is in `held` or `pressed`, jump when it is in `pressed`. At its end: `pressed.clear()`. Let `keydown` and `keyup` call the same `hold`, so a person and a script play the same game.
+
 Use a seeded random in `update`, never `Math.random()` or `Date.now()`.
 
 ## Unity
@@ -37,7 +42,7 @@ public sealed class MyGame : MonoBehaviour, GameMcp.IGame
     public string Scene => _scene;
     public object State => _state;                 // public fields are reported
     public void Press(string code) => _pressed.Add(code);
-    public void Hold(string code, bool on) { if (on) _held.Add(code); else _held.Remove(code); }
+    public void Hold(string code, bool on) { if (!on) _held.Remove(code); else if (_held.Add(code)) _pressed.Add(code); }
     public void Tap(float x, float y) { /* from the top left */ }
     public void Step(int count) { for (int i = 0; i < count; i++) Tick(1f / 60f); }
     void Awake() { _random = new System.Random(GameMcp.GameHook.Seed(System.Environment.TickCount)); GameMcp.GameHook.Install(this); }

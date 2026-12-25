@@ -6,7 +6,9 @@ use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
 use crate::{
-    game::{Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot, Walk, real_time},
+    game::{
+        Checks, Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot, Walk, real_time,
+    },
     script::Action,
     web::WebGame,
 };
@@ -61,7 +63,7 @@ impl Party {
 
 impl Game for Party {
     fn play(&self, actions: &[Action]) -> Result<(Report, Vec<Shot>)> {
-        let (mut shots, mut wrong) = (Vec::new(), Vec::new());
+        let (mut shots, mut checks) = (Vec::new(), Checks::default());
         // A loop, not a map: each action changes the games and may fail.
         for action in actions {
             let number = self.current.get() + 1;
@@ -85,7 +87,7 @@ impl Game for Party {
                         |steps| self.step(steps),
                         || Ok(check()?.is_none()),
                     )?;
-                    wrong.extend(check()?.map(|what| format!("player {number}: {what}")));
+                    checks.add(check()?.map(|what| format!("player {number}: {what}")));
                 }
                 other => {
                     let (report, taken) = self
@@ -93,7 +95,8 @@ impl Game for Party {
                         .play(std::slice::from_ref(other))
                         .with_context(|| format!("player {number}"))?;
                     shots.extend(taken);
-                    wrong.extend(
+                    checks.passed += report.passed;
+                    checks.failed.extend(
                         report
                             .failed
                             .iter()
@@ -136,8 +139,10 @@ impl Game for Party {
                 note: current.note.clone(),
                 nonfinite: named(|report| &report.nonfinite),
                 errors: named(|report| &report.errors),
-                failed: wrong,
-            },
+                passed: 0,
+                failed: Vec::new(),
+            }
+            .with(checks),
             shots,
         ))
     }

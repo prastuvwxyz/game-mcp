@@ -510,7 +510,13 @@
 
   /** How far the bottom of an object is from what is right below its middle: is it floating, or sunk in the terrain? */
   function ground(o) {
-    const where = o.geometry && !o.isInstancedMesh ? o.geometry.boundingBox?.clone().applyMatrix4(o.matrixWorld) : null;
+    let where = null; // around all its parts, for a figure made of many
+    o.traverse(m => {
+      if (!m.isMesh || m.isInstancedMesh || !m.visible || !m.geometry?.attributes?.position) return;
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      const box = m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld);
+      where = where?.union(box) ?? box;
+    });
     if (!where) return null;
     const x = (where.min.x + where.max.x) / 2, z = (where.min.z + where.max.z) / 2, top = where.max.y;
     const own = new Set();
@@ -559,7 +565,7 @@
     const FIELDS = ['color', 'emissive', 'emissiveIntensity', 'roughness', 'metalness', 'opacity', 'transparent', 'side', 'wireframe', 'depthTest', 'depthWrite', 'flatShading', 'map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap', 'alphaMap', 'envMap', 'fog'];
     for (const m of materials(o)) out.push(`material ${m.name || m.type}: ${FIELDS.filter(f => m[f] !== undefined && m[f] !== null).map(f => `${f} ${JSON.stringify(brief(m[f]))}`).join(', ')}`);
     if (o.isLight) out.push(`light color ${brief(o.color)}, intensity ${o.intensity}, distance ${o.distance ?? '-'}, castShadow ${o.castShadow}${o.castShadow && o.shadow ? `, shadow map ${o.shadow.mapSize.x}, bias ${o.shadow.bias}, covers ${round((o.shadow.camera.right ?? 0) - (o.shadow.camera.left ?? 0))} wide from ${o.shadow.camera.near} to ${o.shadow.camera.far}` : ''}${o.target ? `, aims at ${xyz(o.target.getWorldPosition(o.position.clone()))}` : ''}`);
-    if (o.isMesh) {
+    if (o.parent) {
       const below = ground(o);
       if (below) out.push(below);
     }
@@ -583,7 +589,16 @@
     if (isFlat()) throw new Error('path needs a 3D scene; for 2D search your own map with kit/path.js');
     const { scene } = main(), starts = search(from), called = o => `#${o.id} ${nameOf(o)}`;
     if (starts.length !== 1) throw new Error(starts.length ? `${starts.length} objects match ${from}; use an #id from inspect` : `nothing matches ${from}`);
-    const [walker] = starts, goals = search(to).filter(o => o !== walker && o.visible);
+    const [walker] = starts, found = new Set(search(to));
+    // The parts of a thing often carry its name too (fox, fox-head): go to the thing, once.
+    // Not so for coin-1 and coin-2 in a group named coin or coins: each is a place to reach.
+    const partOfFound = o => {
+      for (let up = o.parent; up; up = up.parent) {
+        if (found.has(up) && up.name && o.name.startsWith(up.name) && !/\d/.test(o.name.slice(up.name.length))) return true;
+      }
+      return false;
+    };
+    const goals = [...found].filter(o => o !== walker && o.visible && !partOfFound(o));
     if (!goals.length) throw new Error(`nothing matches ${to}`);
     scene.updateMatrixWorld();
     const { cell, ways } = findWays(scene, walker, goals, { radius, height, climb });
@@ -734,7 +749,8 @@
     });
     return {
       steps,
-      step_ms: { median: round(sorted[steps >> 1]), p95: round(sorted[Math.min(steps - 1, Math.floor(steps * 0.95))]), max: round(sorted[steps - 1]) },
+      step_ms: { median: round(sorted[steps >> 1]), p95: round(sorted[Math.min(steps - 1, Math.floor(steps * 0.95))]), max: round(sorted[steps - 1]), slowest: times.indexOf(sorted[steps - 1]) + 1 },
+      ...(!three && { note: 'drawing is counted for three.js only; step_ms holds the rules and, with a hook, the drawing' }),
       ...(three && { draw_calls: calls, triangles, renders: Math.round(cost.renders / steps) }), before, after,
       ...(traffic.requests + traffic.sockets > 0 && { network: { ...sent, open_sockets: sockets.size } }),
       ...(three && { heaviest: [...heavy.values()].sort((a, b) => b.triangles - a.triangles).slice(0, 8) }),
