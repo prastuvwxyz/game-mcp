@@ -5,15 +5,54 @@ on:
   pull_request:
 permissions:
   contents: read
+concurrency:
+  # A newer push to a pull request stops the older run; on main every run ends.
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+defaults:
+  run:
+    shell: bash
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - run: rustc -V | tee rust-version.txt
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: lint-${{ hashFiles('rust-version.txt', 'Cargo.lock') }}
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustc -V | tee rust-version.txt
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: test-${{ hashFiles('rust-version.txt', 'Cargo.lock') }}
+      - run: cargo test --locked --no-run
+      # Every fourth test of the whole list, so a new test is always in one part.
+      - run: |
+          cargo test --locked -- --list | sed -n 's/: test$//p' | awk 'NR % 4 == ${{ matrix.part }}' | tee part.txt
+          test -s part.txt
+          xargs cargo test --locked -- --exact < part.txt
