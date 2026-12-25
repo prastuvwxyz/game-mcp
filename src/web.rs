@@ -31,9 +31,9 @@ use crate::{
 
 use Input::DispatchMouseEventTypeOption as Mouse;
 
-/// How long the page may take to load.
 /// After its own limit Chrome gets this long to say that it stopped the code.
 const ANSWER_GRACE: Duration = Duration::from_secs(2);
+/// How long the page may take to load.
 const LOAD_TIMEOUT: Duration = Duration::from_secs(15);
 /// Steps in one call into a game without a hook, so a long script is not one long call.
 const STEPS_PER_CALL: u32 = 300;

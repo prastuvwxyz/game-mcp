@@ -590,8 +590,14 @@
     const { scene } = main(), starts = search(from), called = o => `#${o.id} ${nameOf(o)}`;
     if (starts.length !== 1) throw new Error(starts.length ? `${starts.length} objects match ${from}; use an #id from inspect` : `nothing matches ${from}`);
     const [walker] = starts, found = new Set(search(to));
-    // The parts of a thing often carry its name too: go to the thing, once.
-    const partOfFound = o => { for (let up = o.parent; up; up = up.parent) if (found.has(up)) return true; return false; };
+    // The parts of a thing often carry its name too (fox, fox-head): go to the thing, once.
+    // Not so for coin-1 and coin-2 in a group named coin or coins: each is a place to reach.
+    const partOfFound = o => {
+      for (let up = o.parent; up; up = up.parent) {
+        if (found.has(up) && up.name && o.name.startsWith(up.name) && !/\d/.test(o.name.slice(up.name.length))) return true;
+      }
+      return false;
+    };
     const goals = [...found].filter(o => o !== walker && o.visible && !partOfFound(o));
     if (!goals.length) throw new Error(`nothing matches ${to}`);
     scene.updateMatrixWorld();

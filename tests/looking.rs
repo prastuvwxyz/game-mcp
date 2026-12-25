@@ -393,6 +393,8 @@ const box = (parent, name, size, x, y) => { const m = new THREE.Mesh(new THREE.B
 const figure = (name, x, y) => { const g = new THREE.Group(); g.name = name; g.position.set(x, y, 0); scene.add(g); box(g, `${name}-body`, [1, 1, 1], 0, 0.5); box(g, `${name}-head`, [0.5, 0.5, 0.5], 0, 1.25); };
 box(scene, 'land', [40, 1, 40], 0, -0.5);
 figure('walker', 0, 0); figure('carrot', 8, 0); figure('bird', -8, 3);
+const coins = new THREE.Group(); coins.name = 'coins'; scene.add(coins); for (const i of [1, 2, 3]) box(coins, `coin-${i}`, [0.5, 0.5, 0.5], 2 * i, 0.3);
+const gem = new THREE.Group(); gem.name = 'gem'; scene.add(gem); for (const i of [1, 2]) box(gem, `gem-${i}`, [0.5, 0.5, 0.5], -2 * i, 0.3);
 renderer.setAnimationLoop(() => renderer.render(scene, camera));
 ",
     ));
@@ -416,6 +418,21 @@ renderer.setAnimationLoop(() => renderer.render(scene, camera));
         .path(&Walk::new(&id, "carrot", Walker::default()).unwrap())
         .unwrap();
     assert_eq!(found.count, "1 of 1 reached", "{found:?}");
+    // Things in a group are each a goal, even when the group has their name.
+    for (to, names) in [
+        ("coin", vec!["coin-1", "coin-2", "coin-3"]),
+        ("ge", vec!["gem-1", "gem-2"]),
+    ] {
+        let found = game
+            .path(&Walk::new(&id, to, Walker::default()).unwrap())
+            .unwrap();
+        for name in names {
+            assert!(
+                found.reached.iter().any(|it| it.to.ends_with(name)),
+                "{name}: {found:?}"
+            );
+        }
+    }
 }
 
 #[test]
