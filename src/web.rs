@@ -17,7 +17,7 @@ use std::sync::Arc;
 use url::Url;
 
 use crate::{
-    game::{Game, OpenOptions, Report, Shot, clip},
+    game::{Game, OpenOptions, Report, Shot, clip, clip_all, failed},
     script::Action,
     serve::StaticServer,
 };
@@ -131,7 +131,7 @@ impl WebGame {
     }
 
     fn run(&self, actions: &[Action]) -> Result<(Report, Vec<Shot>)> {
-        let mut shots = Vec::new();
+        let (mut shots, mut wrong) = (Vec::new(), Vec::new());
         // A loop, not a map: each action changes the game and may fail.
         for action in actions {
             self.ensure_local()?;
@@ -147,9 +147,12 @@ impl WebGame {
                     name: name.clone(),
                     png: self.screenshot()?,
                 }),
+                Action::Expect(expect) => wrong.extend(failed(expect, &self.read()?)?),
             }
         }
-        Ok((self.report()?, shots))
+        let mut report = Report::parse(&self.read()?)?;
+        report.failed = clip_all(wrong);
+        Ok((report, shots))
     }
 
     /// A redirect or a link can leave the address `open` allowed. Asks the browser, not the page.
@@ -174,12 +177,14 @@ impl WebGame {
             .capture_screenshot(Page::CaptureScreenshotFormatOption::Png, None, None, true)
     }
 
-    fn report(&self) -> Result<Report> {
+    fn read(&self) -> Result<String> {
         let text = self
             .evaluate(READ_REPORT)
             .context("could not read window.game")?;
-        let report = text.as_str().context("window.game returned no JSON")?;
-        Report::parse(report)
+        Ok(text
+            .as_str()
+            .context("window.game returned no JSON")?
+            .to_owned())
     }
 
     fn wait_for_hook(&self) -> Result<()> {

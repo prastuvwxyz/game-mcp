@@ -16,7 +16,7 @@ use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
 use crate::{
-    game::{Game, OpenOptions, Report, Shot, clip, clip_all},
+    game::{Game, OpenOptions, Report, Shot, clip, clip_all, failed},
     script::Action,
 };
 
@@ -172,11 +172,12 @@ impl UnityGame {
         fs::read(&file).context("Unity saved no screenshot")
     }
 
-    fn report(&self) -> Result<Report> {
+    fn read(&self) -> Result<String> {
         let text = self.eval("return GameMcp.GameHook.Report();")?;
-        let mut report = Report::parse(text.as_str().context("the game returned no report")?)?;
-        report.errors = self.errors()?;
-        Ok(report)
+        Ok(text
+            .as_str()
+            .context("the game returned no report")?
+            .to_owned())
     }
 
     /// Errors in the Editor's console since the game was opened.
@@ -206,10 +207,12 @@ impl UnityGame {
 
 impl Game for UnityGame {
     fn play(&self, actions: &[Action]) -> Result<(Report, Vec<Shot>)> {
-        let mut shots = Vec::new();
-        // Each call starts a process, so everything between two screenshots goes in one. A loop, not a
-        // map: every part changes the game and may fail.
-        for part in actions.split_inclusive(|action| matches!(action, Action::Shot(_))) {
+        let (mut shots, mut wrong) = (Vec::new(), Vec::new());
+        // Each call starts a process, so everything up to the next look at the game goes in one. A loop,
+        // not a map: every part changes the game and may fail.
+        for part in
+            actions.split_inclusive(|action| matches!(action, Action::Shot(_) | Action::Expect(_)))
+        {
             let calls: String = part.iter().filter_map(call).collect();
             if !calls.is_empty() {
                 // The limit is per action, as on the web.
@@ -221,14 +224,19 @@ impl Game for UnityGame {
                     )
                     .context("the game failed while playing")?;
             }
-            if let Some(Action::Shot(name)) = part.last() {
-                shots.push(Shot {
+            match part.last() {
+                Some(Action::Shot(name)) => shots.push(Shot {
                     name: name.clone(),
                     png: self.screenshot()?,
-                });
+                }),
+                Some(Action::Expect(expect)) => wrong.extend(failed(expect, &self.read()?)?),
+                _ => {}
             }
         }
-        Ok((self.report()?, shots))
+        let mut report = Report::parse(&self.read()?)?;
+        report.errors = self.errors()?;
+        report.failed = clip_all(wrong);
+        Ok((report, shots))
     }
 }
 
@@ -252,7 +260,7 @@ fn call(action: &Action) -> Option<String> {
         Action::Release(code) => format!("game.Hold(\"{code}\", false); "),
         Action::Tap(x, y) => format!("game.Tap({x}f, {y}f); "),
         Action::Step(count) => format!("game.Step({count}); "),
-        Action::Shot(_) => return None,
+        Action::Shot(_) | Action::Expect(_) => return None,
     })
 }
 

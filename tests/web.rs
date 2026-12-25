@@ -144,3 +144,21 @@ fn a_page_that_leaves_while_opening_is_refused() {
     assert!(error.contains("left localhost"), "{error}");
     assert!(!error.contains("Page errors"), "{error}");
 }
+
+#[test]
+fn an_expect_looks_at_its_own_moment() {
+    let folder = page("");
+    let script = "expect:n=0 step:5 expect:n=5 expect:n>5 expect:nn!=1 step:1 expect:scene=play";
+    let (report, _) = play(path(&folder), 1, script);
+    assert_eq!(report.state["n"], 6);
+    assert_eq!(report.failed, ["n>5: n is 5", "nn!=1: there is no nn"]);
+    assert!(!report.is_clean());
+}
+
+#[test]
+fn an_expect_sees_a_state_too_big_to_report() {
+    let folder = page("window.game.state.big = 'x'.repeat(30000); window.game.state.last = 9;");
+    let (report, _) = play(path(&folder), 1, "expect:last=9");
+    assert_eq!(report.state["truncated"], true);
+    assert_eq!(report.failed, [""; 0]);
+}

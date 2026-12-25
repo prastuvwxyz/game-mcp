@@ -6,7 +6,7 @@ use anyhow::Result;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::{script::Action, unity::UnityGame, web::WebGame};
+use crate::{expect::Expect, script::Action, unity::UnityGame, web::WebGame};
 
 /// A state larger than this is cut, to protect the agent's context.
 const MAX_STATE_CHARS: usize = 20_000;
@@ -62,6 +62,8 @@ pub struct Report {
     pub nonfinite: Vec<String>,
     /// Page errors, console errors and failed loads since the game was opened.
     pub errors: Vec<String>,
+    /// Every `expect` of the script that did not hold, with the real value.
+    pub failed: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -71,6 +73,11 @@ pub struct Shot {
 }
 
 impl Report {
+    /// Nothing is wrong: no errors, no broken numbers, no failed `expect`.
+    pub fn is_clean(&self) -> bool {
+        self.errors.is_empty() && self.nonfinite.is_empty() && self.failed.is_empty()
+    }
+
     /// Reads the JSON a game's hook wrote. The game controls that text, so every part is capped.
     pub(crate) fn parse(text: &str) -> Result<Self> {
         let mut report: Value = serde_json::from_str(text)?;
@@ -86,8 +93,15 @@ impl Report {
             state: cut(report["state"].take()),
             nonfinite: list(report["nonfinite"].take())?,
             errors: list(report["errors"].take())?,
+            failed: Vec::new(),
         })
     }
+}
+
+/// Checks the whole state, before `Report` cuts it. `text` is the JSON a game's hook wrote.
+pub(crate) fn failed(expect: &Expect, text: &str) -> Result<Option<String>> {
+    let report: Value = serde_json::from_str(text)?;
+    Ok(expect.check(&report["scene"], &report["state"]))
 }
 
 pub(crate) fn clip_all(items: Vec<String>) -> Vec<String> {

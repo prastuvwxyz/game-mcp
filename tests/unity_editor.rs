@@ -9,7 +9,7 @@ use game_mcp::{
     script::parse,
 };
 
-const RUN: &str = "press:Enter step:1 hold:ArrowRight step:60 release:ArrowRight step:600 shot:end";
+const RUN: &str = "press:Enter step:1 hold:ArrowRight step:60 release:ArrowRight step:600 shot:end expect:scene=play expect:hero.hp>0 expect:score>=1000";
 
 #[test]
 #[ignore = "needs an open Unity Editor"]
@@ -31,6 +31,8 @@ fn the_unity_arena_replays_and_matches_the_web_arena() {
     assert_eq!(first, second);
     assert!(shots[0].png.starts_with(b"\x89PNG"));
     assert_eq!(first.errors, [""; 0]);
+    assert_eq!(first.failed.len(), 1);
+    assert_eq!(first.failed, web.failed);
     assert_eq!(first.state["score"], web.state["score"]);
     assert_eq!(first.state["hero"]["hp"], web.state["hero"]["hp"]);
     // C# and JavaScript may round the last bit differently.

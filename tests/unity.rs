@@ -165,6 +165,33 @@ fn a_game_that_breaks_while_starting_reports_its_own_error() {
 }
 
 #[test]
+fn an_expect_runs_after_the_steps_before_it() {
+    let unity = FakeUnity::new("");
+    let game = unity.open().unwrap();
+    let (report, _) = game
+        .play(&parse("step:5 expect:hp=3 expect:hp>3 step:6").unwrap())
+        .unwrap();
+    assert_eq!(report.failed, ["hp>3: hp is 3"]);
+    let calls: Vec<_> = unity
+        .log()
+        .into_iter()
+        .filter_map(|line| Some(line.split_once("--code ")?.1.to_owned()))
+        .skip(2)
+        .collect();
+    let read = "return GameMcp.GameHook.Report();";
+    assert_eq!(
+        calls,
+        [
+            "var game = GameMcp.GameHook.Current; game.Step(5);",
+            read,
+            read,
+            "var game = GameMcp.GameHook.Current; game.Step(6);",
+            read,
+        ]
+    );
+}
+
+#[test]
 fn a_frozen_editor_gives_no_screenshot() {
     let unity = FakeUnity::new(r#""job wait"*) echo '{"met":false,"timedOut":true}' ;;"#);
     let game = unity.open().unwrap();
