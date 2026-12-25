@@ -6,7 +6,7 @@ use std::{
 use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand};
 use game_mcp::{
-    game::{self, Game, Look, OpenOptions},
+    game::{self, Game, Look, OpenOptions, Walk},
     guide, mcp,
     script::{self, Action},
     sweep,
@@ -55,6 +55,26 @@ enum Command {
         game: GameArgs,
         #[arg(long, default_value_t = 120)]
         steps: u32,
+    },
+    /// Run a script, then say which objects a walker can reach, by which way, and where it gets stuck.
+    ///
+    /// Exits 3 when one cannot be reached.
+    Path {
+        #[command(flatten)]
+        game: GameArgs,
+        /// The walker, by #id or name.
+        #[arg(long)]
+        from: String,
+        /// Where to: an #id, or part of a name for all that match.
+        #[arg(long)]
+        to: String,
+        #[arg(long, default_value_t = Walk::default().radius)]
+        radius: f64,
+        #[arg(long, default_value_t = Walk::default().height)]
+        tall: f64,
+        /// The highest edge it steps onto.
+        #[arg(long, default_value_t = Walk::default().step)]
+        step: f64,
     },
     /// Print a short how-to; without a topic, the list of topics.
     Guide {
@@ -142,6 +162,28 @@ fn run() -> Result<ExitCode> {
             game.play(&actions)?;
             let measured = game::measure(game.as_ref(), steps)?;
             println!("{}", serde_json::to_string_pretty(&measured)?);
+        }
+        Command::Path {
+            game,
+            from,
+            to,
+            radius,
+            tall,
+            step,
+        } => {
+            let actions = game.actions()?;
+            let game = game.open()?;
+            game.play(&actions)?;
+            let walk = Walk {
+                from,
+                to,
+                radius,
+                height: tall,
+                step,
+            };
+            let found = game::path(game.as_ref(), &walk)?;
+            println!("{}", serde_json::to_string_pretty(&found)?);
+            return Ok(clean(found["not_reached"] == json!([])));
         }
         Command::Guide { topic } => println!("{}", guide::read(&topic)?),
         Command::Mcp => mcp::serve()?,

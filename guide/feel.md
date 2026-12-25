@@ -1,0 +1,45 @@
+# Feel, and everyone can play
+
+Tested code: `kit/feel.js`, `kit/move.js`. Numbers are starting points; use `set` and let someone play.
+
+## Moving
+
+- Full speed in about 0.1 s, stop a little faster. No acceleration feels stiff, too much feels like ice.
+- Jump: choose height and time to the top, and compute gravity from them. Fall faster than you rise. Letting go early makes a small jump.
+- Kindness: a jump still counts 0.1 s after the edge and 0.1 s before landing.
+- Dash: 0.15 s, unhurt meanwhile, then a short wait.
+
+## Camera
+
+- Follow smoothly, by time and not by frame (`follow`). Look a little ahead in the direction of movement.
+- Third person: a ray from the hero to the camera; when a wall is between, come closer at once, go back slowly.
+- Shake is short, by the square of the hit, and can be switched off.
+
+## A hit is felt when five things happen together
+
+A flash, a freeze of 0.05 s, a push back, a sound with slightly changing pitch, sparks. Remove them one at a time to see which matter.
+
+## Animation
+
+- Blend over 0.1 to 0.2 s. Speed of the legs follows speed of the body, or the feet slide.
+- The rules decide when a hit counts, not the picture. Keep windup, active and recovery times as data.
+- Upper and lower body apart: shoot while running. Feet on slopes: inverse kinematics, last.
+
+## Sound
+
+- Browsers and phones play nothing before the first touch: start the sound then.
+- Three volumes: music, effects, speech. Music goes down while someone speaks.
+- Three to five versions of a frequent sound. At most about eight of the same at once.
+
+## Input
+
+- Read actions ("jump"), not keys. Then keyboard, gamepad and touch come almost free, and players can change them.
+- Touch: buttons of 48 px or more, a stick that starts where the thumb lands, nothing under the thumbs or behind the notch.
+
+## Everyone can play
+
+Remap controls; readable text by default; strong contrast; never colour alone; subtitles; separate volumes; settings remembered; a choice of speed or difficulty. (From gameaccessibilityguidelines.com, Basic.) The four most frequent complaints there: remapping, text size, colour blindness, subtitles.
+
+## The first minutes
+
+Play within ten seconds. Teach one thing at a time by a safe place to do it, not by text. Losing leads back into play within two seconds. Save by itself.

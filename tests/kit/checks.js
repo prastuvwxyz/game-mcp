@@ -1,0 +1,183 @@
+// Runs in the browser, from tests/kit.rs. window.failures lists what does not hold.
+import { findPath, straighten, clear, flowField } from './path.js';
+import { machine, choose, sees, arrive, separate, lead } from './ai.js';
+import { Space, Pool } from './space.js';
+import { slide, platformer } from './move.js';
+import { follow, Spring, ease, Shake, HitStop } from './feel.js';
+import { random, loot, fairChance, hills, dungeon } from './make.js';
+import { stat, damage, needed, gain, Effects, advance, saves } from './rpg.js';
+import { Predict, Others, changed, limit } from './net.js';
+
+const failures = [];
+let checks = 0;
+const same = (what, got, want) => { checks++; if (JSON.stringify(got) !== JSON.stringify(want)) failures.push(`${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); };
+const near = (what, got, want, by = 1e-6) => { checks++; if (!(Math.abs(got - want) <= by)) failures.push(`${what}: got ${got}, want ${want}`); };
+const map = (...rows) => (x, y) => rows[y]?.[x] === '.';
+const length = path => path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - path[i].x, p.y - path[i].y), 0);
+
+// path
+const wall = map('.....', '.###.', '...#.', '.#.#.', '...#.');
+const way = findPath(wall, { x: 2, y: 2 }, { x: 4, y: 4 });
+same('ends', [way[0], way.at(-1)], [{ x: 2, y: 2 }, { x: 4, y: 4 }]);
+same('only free cells', way.every(p => wall(p.x, p.y)), true);
+same('no way', findPath(map('.#.'), { x: 0, y: 0 }, { x: 2, y: 0 }), null);
+same('not through a corner', findPath(map('.#', '#.'), { x: 0, y: 0 }, { x: 1, y: 1 }), null);
+same('already there', findPath(map('.'), { x: 0, y: 0 }, { x: 0, y: 0 }), [{ x: 0, y: 0 }]);
+const open = (x, y) => x >= 0 && y >= 0 && x < 9 && y < 9;
+same('straight line', straighten(open, findPath(open, { x: 0, y: 0 }, { x: 8, y: 3 })), [{ x: 0, y: 0 }, { x: 8, y: 3 }]);
+same('sees over a corner', clear(map('.#', '#.'), { x: 0, y: 0 }, { x: 1, y: 1 }), false);
+for (let seed = 1; seed <= 60; seed++) {
+  // A* against the flow field, which searches everything: the same length on random maps.
+  const rng = random(seed), blocked = new Set(Array.from({ length: 50 }, () => `${rng.whole(0, 11)},${rng.whole(0, 11)}`));
+  const free = (x, y) => x >= 0 && y >= 0 && x < 12 && y < 12 && !blocked.has(`${x},${y}`);
+  const a = { x: 0, y: 0 }, b = { x: 11, y: 11 };
+  if (!free(a.x, a.y) || !free(b.x, b.y)) continue;
+  const path = findPath(free, a, b), next = flowField(free, b), walked = [a];
+  while (next(walked.at(-1).x, walked.at(-1).y)) walked.push(next(walked.at(-1).x, walked.at(-1).y));
+  same(`way exists ${seed}`, path !== null, walked.length > 1);
+  if (!path) continue;
+  near(`shortest ${seed}`, length(path), length(walked), 1e-6);
+  const short = straighten(free, path);
+  same(`straight is not longer ${seed}`, length(short) <= length(path) + 1e-9, true);
+  same(`straight stays free ${seed}`, short.slice(1).every((p, i) => clear(free, short[i], p)), true);
+}
+
+// ai
+const log = [], brain = machine({
+  patrol: { enter: () => log.push('patrol'), next: me => me.sees && 'chase' },
+  chase: { enter: () => log.push('chase'), next: (me, time) => !me.sees && time > 1 && 'patrol' },
+}, 'patrol');
+for (const [sees, times] of [[false, 3], [true, 2], [false, 30], [false, 40]]) for (let i = 0; i < times; i++) brain.update({ sees }, 1 / 60);
+same('states', log, ['patrol', 'chase', 'patrol']);
+const flee = { score: me => 1 - me.hp }, fight = { score: me => me.hp };
+same('choice', [choose([flee, fight], { hp: 0.9 }) === fight, choose([flee, fight], { hp: 0.52 }, flee) === flee], [true, true]);
+const guard = { x: 0, y: 0, angle: Math.PI };
+same('sees', [sees(guard, { x: -5, y: 1 }), sees(guard, { x: 5, y: 0 }), sees(guard, { x: -50, y: 0 }), sees(guard, { x: -5, y: -0.1 }), sees(guard, { x: -5, y: 0 }, { blocked: () => true })], [true, false, false, true, false]);
+const walker = { x: 0, y: 0 };
+for (let i = 0; i < 600; i++) { const v = arrive(walker, { x: 5, y: 0 }, 4); walker.x += v.x / 60; }
+near('arrives', walker.x, 5, 0.01);
+const pair = [{ id: 1, x: 0, y: 0 }, { id: 2, x: 0, y: 0 }];
+same('apart', [separate(pair[0], pair).x < 0, separate(pair[1], pair).x > 0], [true, true]);
+const aim = lead({ x: 0, y: 0 }, { x: 10, y: 0, vx: 0, vy: 3 }, 5);
+near('lead', Math.hypot(aim.x, aim.y), 5 * aim.time);
+same('too fast to hit', lead({ x: 0, y: 0 }, { x: 10, y: 0, vx: 9, vy: 0 }, 5), null);
+
+// space
+const rng = random(5), crowd = Array.from({ length: 300 }, () => ({ x: rng() * 40 - 20, y: rng() * 40 - 20 })), space = new Space(3);
+space.fill(crowd);
+for (const range of [0.5, 3, 11]) same(`near ${range}`, space.near(-1, 2, range).length, crowd.filter(c => Math.hypot(c.x + 1, c.y - 2) <= range).length);
+let made = 0;
+const pool = new Pool(() => ({ n: ++made }), (it, x) => { it.x = x; }), one = pool.take(1);
+pool.give(one); pool.give(one);
+same('reused', [pool.take(2) === one, pool.take(3) === one, made], [true, false, 2]);
+
+// move
+const ground = (x, y) => y < 0 || x > 9;
+const box = { x: 0, y: 5, w: 0.8, h: 1.6, vx: 0, vy: -500 };
+same('lands', [slide(box, 1 / 60, ground).down, box.y, box.vy], [true, 0, 0]);
+box.vx = 5000;
+same('stops at a wall', slide(box, 1 / 60, ground).right, true);
+near('beside the wall', box.x, 10 - 0.8);
+same('stands still at the wall', slide({ ...box, vx: 0, vy: 0 }, 1 / 60, ground), { left: false, right: false, up: false, down: false });
+const left = { x: 3, y: 0, w: 1, h: 1, vx: -900, vy: 0 };
+slide(left, 1 / 60, x => x < 0);
+near('stops at the left', left.x, 0);
+for (const rate of [30, 60, 144]) {
+  const step = platformer({ height: 2.5 }), hero = { x: 0, y: 0, w: 0.8, h: 1.6, vx: 0, vy: 0 };
+  step(hero, { x: 0 }, 1 / rate, ground);
+  let top = 0;
+  for (let i = 0; i < rate * 2; i++) { step(hero, { x: 0, jump: i === 0, held: true }, 1 / rate, ground); top = Math.max(top, hero.y); }
+  near(`jump height at ${rate}`, top, 2.5, 0.02);
+  same(`lands again at ${rate}`, [hero.ground, hero.y], [true, 0]);
+}
+const cliff = (x, y) => y < 0 && x < 2, jumper = wait => {
+  const step = platformer(), hero = { x: 1, y: 0, w: 0.8, h: 1.6, vx: 6, vy: 0 };
+  let off = 0;
+  for (let i = 0; i < 60; i++) {
+    step(hero, { x: 1, jump: off === wait, held: true }, 1 / 60, cliff);
+    if (!hero.ground && hero.x > 1.5) off++;
+    if (hero.vy > 5) return true;
+  }
+  return false;
+};
+same('late jump', [jumper(3), jumper(20)], [true, false]);
+
+// feel
+let slow = 0, fast = 0;
+for (let i = 0; i < 30; i++) slow = follow(slow, 10, 0.2, 1 / 30);
+for (let i = 0; i < 120; i++) fast = follow(fast, 10, 0.2, 1 / 120);
+near('same at any rate', slow, fast);
+const spring = new Spring(0);
+spring.goal = 1;
+let peak = 0;
+for (let i = 0; i < 300; i++) peak = Math.max(peak, spring.update(i === 9 ? 3 : 1 / 60));
+same('overshoots, then rests', [peak > 1.02 && peak < 2, Math.abs(spring.value - 1) < 0.001], [true, true]);
+same('curves', Object.values(ease).map(f => [Math.round(f(0) * 1e9) / 1e9, f(1)]), [[0, 1], [0, 1], [0, 1], [0, 1]]);
+const shake = new Shake();
+shake.add(5);
+same('shakes', Math.abs(shake.update(1 / 60).x) <= 0.5, true);
+for (let i = 0; i < 60; i++) shake.update(1 / 60);
+near('stops shaking', shake.update(1 / 60).x, 0);
+const stop = new HitStop();
+stop.hit(0.05);
+near('hit stop', stop.update(0.02) + stop.update(0.02) + stop.update(0.02), 0.01);
+
+// make
+same('the same seed', [random(7)(), random(7)() === random(8)()], [random(7)(), false]);
+const dice = random(1), counts = {};
+for (let i = 0; i < 10000; i++) { const { name } = loot([{ name: 'rare', weight: 1 }, { name: 'common', weight: 9 }], dice); counts[name] = (counts[name] ?? 0) + 1; }
+near('loot', counts.rare / 10000, 0.1, 0.015);
+const chance = fairChance(0.001, 10), wins = Array.from({ length: 10 }, () => chance(() => 0.5));
+same('certain at last', [wins.indexOf(true), chance(() => 0.5)], [9, false]);
+const land = hills(3), sample = Array.from({ length: 2000 }, (_, i) => land(i * 0.7 - 500, i * 1.3));
+same('hills stay in range', sample.every(h => h >= -1 && h <= 1) && Math.max(...sample) > 0.3 && Math.min(...sample) < -0.3, true);
+near('hills are smooth', land(-3.0001, 5), land(-2.9999, 5), 0.001);
+for (let seed = 1; seed <= 40; seed++) {
+  const level = dungeon(random(seed)), [first, ...rest] = level.rooms;
+  same(`rooms ${seed}`, level.rooms.length >= 5, true);
+  same(`all reached ${seed}`, rest.every(room => findPath(level.free, first.middle, room.middle)), true);
+  same(`closed ${seed}`, Array.from({ length: 48 }, (_, x) => level.free(x, 0) || level.free(x, 31)).includes(true), false);
+}
+
+// rpg
+same('stat', [stat(10, [{ add: 5 }, { percent: 20 }, { percent: 30 }]), stat(10, [{ percent: 30 }, { percent: 20 }, { add: 5 }]), stat(10, [{ add: -99 }])], [22.5, 22.5, 0]);
+same('damage', [damage(50, 0), damage(50, 100), damage(50, -5)], [50, 25, 50]);
+same('levels', gain({ level: 1, xp: 0 }, needed(1) + needed(2) + 5), { level: 3, xp: 5 });
+const effects = new Effects(), me = { hp: 10 };
+effects.add({ id: 'poison', left: 3, every: 1, tick: it => it.hp-- });
+for (let i = 0; i < 300; i++) effects.update(me, 1 / 60);
+same('poison', [me.hp, effects.has('poison')], [7, false]);
+const quest = { steps: [{ event: 'talk' }, { event: 'kill wolf', count: 2 }] };
+let progress, ends = 0;
+for (const event of ['kill wolf', 'talk', 'kill wolf', 'talk', 'kill wolf', 'kill wolf', 'talk']) { progress = advance(quest, progress, event); ends += progress.done; }
+same('quest', [ends, progress.step], [1, 2]);
+const box2 = new Map(), store = { getItem: k => box2.get(k) ?? null, setItem: (k, v) => box2.set(k, v) };
+saves(store, 'game', 1).save({ gold: 5 });
+const newer = saves(store, 'game', 2, { 1: old => ({ coins: old.gold }) });
+same('old save', newer.load(), { coins: 5 });
+newer.save({ coins: 6 }); newer.save({ coins: 7 });
+box2.set('game', '{"version":2,"da');
+same('broken save', newer.load(), { coins: 6 });
+same('no save', saves(store, 'other', 1).load(), null);
+
+// net
+const move = (state, input) => ({ x: Math.min(5, state.x + input) }), hero = new Predict({ x: 0 }, move);
+let server = { x: 0 };
+const sent = [1, 1, 1].map(n => hero.input(n));
+same('moves at once', hero.state, { x: 3 });
+server = move(server, sent[0].input);
+hero.correct(server, 1);
+same('the server agrees', [hero.state, hero.unseen], [{ x: 3 }, 2]);
+hero.correct({ x: 0 }, 2);
+same('the server corrects', hero.state, { x: 1 });
+const others = new Others(0.1);
+others.add(0, { x: 0, y: 0, name: 'a' }); others.add(0.1, { x: 1, y: 50, name: 'a' }); others.add(0.05, { x: 9 });
+near('between two', others.at(0.15).x, 0.5);
+same('a jump is not slid across', others.at(0.15).y, 50);
+same('too late', others.at(9), { x: 1, y: 50, name: 'a' });
+same('changed', [changed({ a: 1, b: [1] }, { a: 1, b: [2] }), changed({ a: 1 }, { a: 1 })], [{ b: [2] }, null]);
+const chat = limit(2, 3);
+same('limit', [chat(0), chat(0), chat(0), chat(0), chat(0.5), chat(0.5)], [true, true, true, false, true, false]);
+
+window.failures = failures;
+window.game = { scene: 'done', state: { checks, failures }, press() {}, hold() {}, step() {} };
