@@ -129,7 +129,7 @@ game-mcp model make examples/models/chest.json chest.glb   # and chest.preview.p
 
 ![Trees, slimes, a bat, a chest, a sword and potions, each made from a recipe](docs/models.jpg)
 
-![A golem that lifts its fist, a serpent that strikes, a spider, a mimic, an axe, a bow, a shield, a staff and barrels, made the same way](docs/monsters.jpg)
+![A golem that lifts its fist, a serpent, a bat, a slime, a spider, a mimic, a sword, an axe, a bow, a shield, a staff and barrels, made the same way](docs/monsters.jpg)
 
 A recipe is a short JSON file: simple forms that melt into each other or cut each other, colours, and moves. Out comes a closed, light .glb with bones and clips, for any engine, in one or two seconds and without Blender. Everything in these pictures is made so; the recipes are in [`examples/models`](examples/models). `game-mcp guide make` explains how to write one. It is for weapons, items, props, plants and simple monsters, not for a hero with a face and hands.
 
