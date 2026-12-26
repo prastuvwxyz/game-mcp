@@ -77,6 +77,7 @@ The exit code says whether it passed, so this line works as a test in CI. A fail
 game-mcp inspect examples/arena press:Enter step:60              # the scene as a tree
 game-mcp inspect examples/arena press:Enter step:60 --find hero  # one object in full
 game-mcp measure examples/arena press:Enter --steps 300          # time, draw calls, leaks, findings
+game-mcp speed examples/forest press:Enter step:60               # fps on your graphics card, and what takes the time
 game-mcp play examples/arena press:Enter step:900 --seeds 20     # 20 seeds: who fails, how numbers spread
 game-mcp path examples/arena press:Enter step:60 --from hero --to enemies   # can it walk there?
 game-mcp serve examples/village                                  # play it yourself in a browser
@@ -175,6 +176,7 @@ claude mcp add game -- game-mcp mcp
 | `path` | Which objects a walker can reach, and by which way |
 | `set` | Try a value in the running game: position, colour, light, speed |
 | `measure` | Time, draw calls, traffic, leaks, and findings with fixes |
+| `speed` | Web: fps on the real graphics card, what takes the time, and which of two builds is faster |
 | `eval` | JavaScript or C# inside the game |
 | `sweep` | One script or bot, many seeds: how often it wins, how the numbers spread |
 | `model` | Check .glb and .gltf files: triangles, bones, textures, holes, a bad normal map, and whether parts fit one skeleton |
@@ -261,7 +263,7 @@ Unity already has [its own MCP mode](https://docs.unity.com/en-us/unity-cli/repl
 ## Limits
 
 - It checks that a game works, not that it is fun.
-- WebGL is drawn in software so pictures match between machines. `measure` compares before and after; it does not tell the frame rate of a real GPU.
+- WebGL is drawn in software so pictures match between machines. Only `speed`, and `--gpu`, use the real graphics card. What `speed` says is about your machine, not a phone.
 - Without a hook, a web worker, a CSS animation, a video or sound keeps its own time. WebRTC and WebTransport are not counted or slowed.
 - A Unity screenshot has the size of the Game view, so `--width` and `--height` do nothing there; use `size`. An endless loop in a Unity game hangs the Editor; on the web it is stopped.
 - Only folders and localhost can be opened, and a game that navigates elsewhere is refused. The game's own code still runs in that browser and can reach the network, so open games you trust. `eval` runs any code the agent writes, in the page or in your Editor.

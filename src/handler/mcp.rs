@@ -14,6 +14,7 @@ use rmcp::{
     schemars, tool, tool_handler, tool_router,
 };
 use serde::Deserialize;
+use serde_json::Value;
 
 use crate::{
     adapter::{
@@ -27,7 +28,7 @@ use crate::{
         walk::{Walk, Walker},
     },
     port::{Game, Look, OpenOptions},
-    usecase::{measure, sweep},
+    usecase::{measure, speed, sweep},
 };
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -43,8 +44,10 @@ struct OpenParams {
     height: Option<u32>,
     /// How many play together, web only, each in its own browser. Default 1, at most 8.
     players: Option<usize>,
-    /// A touch screen as on a phone, web only: tap and click use a finger. Default false.
+    /// A touch screen, web only: tap and click use a finger. Default false.
     touch: Option<bool>,
+    /// Draw with the real graphics card, web only: for heavy scenes and WebGPU. Default false.
+    gpu: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -70,7 +73,7 @@ struct PlayParams {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 struct InspectParams {
-    /// #id, or part of a name or type (Light, Camera, enemy). Empty shows the tree.
+    /// The #id, or part of a name or type (Light, Camera, enemy). Empty shows the tree.
     find: Option<String>,
     /// Levels of the tree. Default 4.
     depth: Option<u32>,
@@ -81,9 +84,9 @@ struct InspectParams {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 struct PathParams {
-    /// #id or name of the walker.
+    /// The #id or name of the walker.
     from: String,
-    /// #id, or part of a name: all that match are tried (coin, enemy, door).
+    /// The #id, or part of a name: all that match are tried (coin, enemy, door).
     to: String,
     /// Size of the walker in game units. Defaults: radius 0.4, height 1.8.
     radius: Option<f64>,
@@ -95,7 +98,7 @@ struct PathParams {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 struct SetParams {
-    /// #id or exact name.
+    /// The #id or exact name.
     object: String,
     /// Web: position.x, visible, material.color, intensity. Unity: active, position, Light.intensity, Hero._speed.
     property: String,
@@ -115,6 +118,17 @@ struct MeasureParams {
 struct EvalParams {
     /// JavaScript with scene, camera, renderer and game in reach, or C# in Unity. An expression, or statements with return.
     code: String,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+struct SpeedParams {
+    /// As in open.
+    target: String,
+    /// As in play: ends on the frame to time.
+    script: Option<String>,
+    /// Another build: which is faster?
+    against: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -169,12 +183,31 @@ struct GameServer {
 }
 
 impl GameServer {
-    /// The tools without the line that names the JSON Schema version: it is the default of MCP, and every agent pays for it
-    /// once per tool in every conversation.
+    /// The tools without what no agent needs: the JSON Schema version, which is the default of MCP, the size of a number
+    /// in Rust, and `null` for what may be left out. Every agent pays for it in every conversation.
     fn short_tools() -> ToolRouter<Self> {
         let mut tools = Self::tool_router();
         for route in tools.map.values_mut() {
-            Arc::make_mut(&mut route.attr.input_schema).remove("$schema");
+            let schema = Arc::make_mut(&mut route.attr.input_schema);
+            schema.remove("$schema");
+            let fields = schema.get_mut("properties").and_then(Value::as_object_mut);
+            for field in fields
+                .into_iter()
+                .flat_map(|it| it.values_mut())
+                .filter_map(Value::as_object_mut)
+            {
+                field.remove("format");
+                field.remove("minimum");
+                if let Some([kind, Value::String(null)]) = field
+                    .get("type")
+                    .and_then(Value::as_array)
+                    .map(Vec::as_slice)
+                    && null == "null"
+                {
+                    let kind = kind.clone();
+                    field.insert("type".to_owned(), kind);
+                }
+            }
         }
         tools
     }
@@ -200,6 +233,7 @@ impl GameServer {
                 height: params.height.unwrap_or(default.height),
                 players: params.players.unwrap_or(default.players),
                 touch: params.touch.unwrap_or(default.touch),
+                gpu: params.gpu.unwrap_or(default.gpu),
                 ..default
             };
             *slot = None;
@@ -281,7 +315,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Play some steps and report, for one step, the time (without the graphics card), draw calls and triangles; also network traffic, what grew (leaks), the heaviest objects, and findings with a fix for each."
+        description = "Play some steps and report, for one step, the time without the graphics card, draw calls and triangles; also network traffic, what grew (leaks), the heaviest objects, and findings with a fix for each."
     )]
     async fn measure(
         &self,
@@ -303,6 +337,32 @@ impl GameServer {
     ) -> Result<CallToolResult, ErrorData> {
         self.run(move |slot| said(opened(slot)?.eval(&params.code)?))
             .await
+    }
+
+    #[tool(
+        description = "Time a frame of a web game on the real graphics card: fps, and what takes the time, found by leaving things out. Closes the game."
+    )]
+    async fn speed(
+        &self,
+        Parameters(params): Parameters<SpeedParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run(move |slot| {
+            let actions = script::parse(params.script.as_deref().unwrap_or_default())?;
+            let options = OpenOptions::default();
+            *slot = None;
+            let found = match params.against {
+                Some(other) => {
+                    speed::against(engine::open, (&params.target, &other), &actions, &options)?
+                }
+                None => speed::run(
+                    |options| engine::open(&params.target, options),
+                    &actions,
+                    &options,
+                )?,
+            };
+            said(found.to_string())
+        })
+        .await
     }
 
     #[tool(
@@ -368,7 +428,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Short how-to: build workflow, genres, online, 2D, light, terrain, balance and economy, optimisation, the hook. Also techniques (AI, movement, saves...) with tested code to copy (kit/...)."
+        description = "Short how-to: workflow, genres, online, 2D, light, terrain, economy, optimisation, the hook. Also techniques (AI, movement, saves...) with tested code to copy (kit/...)."
     )]
     async fn guide(
         &self,
