@@ -10,7 +10,9 @@ const RED: &str = "<!doctype html><link rel=icon href='data:,'><style>body{margi
 <script>window.game = { scene: 'play', state: { steps: 0 }, step(n) { this.state.steps += n; }, press() {}, hold() {} }</script>";
 
 fn test(folder: &Path, more: &[&str]) -> (i32, String) {
-    let summary = folder.join("summary.md");
+    // As on GitHub, but for no other test: the example's folder stays as it is.
+    let summary = folder.join("report/summary.md");
+    drop(fs::remove_file(&summary));
     let output: Output = Command::new(env!("CARGO_BIN_EXE_game-mcp"))
         .arg("test")
         .arg(folder)
@@ -49,7 +51,7 @@ fn one_command_tells_what_is_wrong_in_words_and_pictures() {
     let page = fs::read_to_string(folder.join("report/index.html")).unwrap();
     assert!(page.contains("nothing to compare with"), "{page}");
     assert!(page.contains("3 of 3 seeds are clean"), "{page}");
-    let summary = fs::read_to_string(folder.join("summary.md")).unwrap();
+    let summary = fs::read_to_string(folder.join("report/summary.md")).unwrap();
     assert!(summary.contains("## 2 of 3 checks passed"));
 
     // A person looked at the picture. The same game has the same picture; another colour is told.
