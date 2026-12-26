@@ -5,9 +5,10 @@ import { Bar, Numbers, Turns, aim, reaches } from './melee.js';
 import { random } from './make.js';
 
 export const HALF = 7;
+// The combo goes on in the air too: a hero that starts the same blow again and again feels stiff.
 const KNIGHT = {
-  slash: { before: 5, active: 3, after: 10, level: 0, damage: 8, push: 0.6, range: 1.7, arc: 2, step: 0.05, cancel: { from: 6, to: 17, on: 'touch', into: { light: 'slash2', dodge: 'dodge' } } },
-  slash2: { before: 6, active: 3, after: 12, level: 1, damage: 10, push: 0.8, range: 1.7, arc: 2, step: 0.05, cancel: { from: 7, to: 20, on: 'touch', into: { light: 'finish', dodge: 'dodge' } } },
+  slash: { before: 5, active: 3, after: 10, level: 0, damage: 8, push: 0.6, range: 1.7, arc: 2, step: 0.05, cancel: { from: 6, to: 17, on: 'any', into: { light: 'slash2', dodge: 'dodge' } } },
+  slash2: { before: 6, active: 3, after: 12, level: 1, damage: 10, push: 0.8, range: 1.7, arc: 2, step: 0.05, cancel: { from: 7, to: 20, on: 'any', into: { light: 'finish', dodge: 'dodge' } } },
   finish: { before: 9, active: 4, after: 26, level: 3, damage: 18, push: 4, range: 1.9, arc: 2.6, step: 0.09, cancel: { from: 10, to: 38, on: 'touch', into: { dodge: 'dodge' } } },
   smash: { before: 16, active: 4, after: 24, level: 2, damage: 24, push: 3, range: 2, arc: 1.2, step: 0.06, guard: 40, poise: 45 },
 };
