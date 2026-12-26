@@ -29,7 +29,7 @@ use crate::{
     },
     keys::{self, Key},
     page::PAGE,
-    script::{Action, Net, check_size},
+    script::{Action, Net, Skill, check_size},
     serve::StaticServer,
     tape::Tape,
 };
@@ -299,8 +299,11 @@ impl WebGame {
                     code,
                     steps,
                     live: true,
-                } => checks.bot_played(live_bots(&[self], code, *steps)?),
-                Action::Bot { code, steps, .. } => checks.bot_played(self.bot(code, *steps)?),
+                    skill,
+                } => checks.bot_played(live_bots(&[self], code, *skill, *steps)?),
+                Action::Bot {
+                    code, steps, skill, ..
+                } => checks.bot_played(self.bot(code, *skill, *steps)?),
                 Action::Tap(x, y) => self.tap((*x, *y))?,
                 Action::Click(words) => {
                     let at = self.evaluate(&format!("__gameMcp.clickPoint({})", json!(words)))?;
@@ -338,6 +341,8 @@ impl WebGame {
                         checks.add(self.differs()?);
                     }
                 }
+                Action::Reload => self.reload(checks)?,
+                Action::Keep(path) => checks.keep(path, &[self.read()?])?,
                 Action::Restart(time) => {
                     let backend = self.backend.as_ref().context(NO_BACKEND)?;
                     backend.stop()?;
@@ -385,6 +390,32 @@ impl WebGame {
             }
         }
         Ok(())
+    }
+
+    /// Loads the page again. The scripts that came before the game the first time do so again.
+    fn reload(&self, checks: &mut Checks) -> Result<()> {
+        ensure!(self.tape.is_none(), "a tape cannot be loaded again halfway");
+        // What was watched ends with the page.
+        self.end_watch(checks)?;
+        let hooked = self.hooked()?;
+        self.evaluate("window.__gameMcpOld = true")?;
+        self.tab.reload(false, None)?;
+        let started = Instant::now();
+        while !matches!(
+            self.evaluate("window.__gameMcpOld !== true"),
+            Ok(Value::Bool(true))
+        ) {
+            ensure!(
+                started.elapsed() < LOAD_TIMEOUT,
+                "the page did not load again"
+            );
+            thread::sleep(Duration::from_millis(20));
+        }
+        ensure!(
+            self.wait_until_loaded()? == hooked,
+            "after loading again the game has no window.game"
+        );
+        if hooked { Ok(()) } else { self.step(1) }
     }
 
     pub(crate) fn watch(&self, picture: bool, except: &[String]) -> Result<()> {
@@ -614,8 +645,8 @@ impl WebGame {
     }
 
     /// Returns how many steps it played.
-    fn bot(&self, code: &str, steps: u32) -> Result<u32> {
-        let bot = bot_function(code);
+    fn bot(&self, code: &str, skill: Skill, steps: u32) -> Result<u32> {
+        let bot = bot_function(code, skill);
         if self.hooked()? {
             let played = bot_turns(steps, |left, first| self.bot_turn(&bot, left, first, left));
             if played.is_err() {
@@ -773,7 +804,7 @@ impl WebGame {
             .capture_screenshot(Page::CaptureScreenshotFormatOption::Png, None, None, true)
     }
 
-    fn read(&self) -> Result<String> {
+    pub(crate) fn read(&self) -> Result<String> {
         let text = self
             .evaluate(READ_REPORT)
             .context("could not read window.game")?;
@@ -940,20 +971,25 @@ fn in_parts(mut left: u32, most: u32, play: impl Fn(u32) -> Result<()>) -> Resul
     Ok(())
 }
 
-fn bot_function(code: &str) -> String {
-    format!("(state, scene, memory) => {{ {code}\n}}")
+fn bot_function(code: &str, skill: Skill) -> String {
+    let bot = format!("(state, scene, memory) => {{ {code}\n}}");
+    match skill {
+        Skill::Skilled => bot,
+        Skill::Careless => format!("__gameMcp.careless({bot})"),
+        Skill::Idle => "() => []".to_owned(),
+    }
 }
 
 /// Everyone plays the same code, together and at normal speed, as a server needs it. Ends when the scene
 /// of all has changed; who is done earlier stands still but stays connected. Returns the steps played.
-pub(crate) fn live_bots(games: &[&WebGame], code: &str, steps: u32) -> Result<u32> {
+pub(crate) fn live_bots(games: &[&WebGame], code: &str, skill: Skill, steps: u32) -> Result<u32> {
     for game in games {
         ensure!(
             game.hooked()?,
             "bots that play live need a window.game hook (guide: hook)"
         );
     }
-    let (bot, left) = (bot_function(code), Cell::new(steps));
+    let (bot, left) = (bot_function(code, skill), Cell::new(steps));
     let done = RefCell::new(vec![false; games.len()]);
     let played = live_turns(steps, |now, first| {
         for (i, game) in games.iter().enumerate() {

@@ -4,7 +4,7 @@ use std::{fs, io::Write, path::Path};
 
 use anyhow::{Context, Result};
 
-const TOPICS: [(&str, &str, &str); 26] = [
+const TOPICS: [(&str, &str, &str); 28] = [
     (
         "workflow",
         "from idea to a tested game, step by step",
@@ -94,6 +94,16 @@ const TOPICS: [(&str, &str, &str); 26] = [
         "bot",
         "code that reacts and plays: can the game be won, and how often?",
         include_str!("../guide/bot.md"),
+    ),
+    (
+        "balance",
+        "is it too easy, too hard, or luck? does the economy hold for days? is anything lost or doubled?",
+        include_str!("../guide/balance.md"),
+    ),
+    (
+        "kit/economy.js",
+        "code: plays an economy for days with five kinds of buyers, and finds dead ends and money that piles up",
+        include_str!("../kit/economy.js"),
     ),
     (
         "kit/solve.js",

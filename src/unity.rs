@@ -22,7 +22,7 @@ use crate::{
         BOT_EVERY, Checks, Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot, Walk,
         bot_turns, clip, clip_all, cut_text, failed, real_time,
     },
-    script::Action,
+    script::{Action, Skill},
 };
 
 /// Compiling and entering Play Mode reload the project's code, which takes a while in a big project.
@@ -303,6 +303,7 @@ fn ends_call(action: &Action) -> bool {
         Action::Shot(_)
             | Action::Bot { .. }
             | Action::Expect(_)
+            | Action::Keep(_)
             | Action::Size(..)
             | Action::Wait(_)
             | Action::Until(_)
@@ -333,9 +334,14 @@ impl Game for UnityGame {
                     | Action::WatchEnd
                     | Action::Tape { .. }
                     | Action::Restart(_)
+                    | Action::Reload
                     | Action::Bot { live: true, .. }
+                    | Action::Bot {
+                        skill: Skill::Careless,
+                        ..
+                    }
             )),
-            "move, drag, wheel, click, type, touch, lift, away, layout, watch, tape, restart and a live bot work on the web only; in Unity use tap, press and hold"
+            "move, drag, wheel, click, type, touch, lift, away, layout, watch, tape, reload, restart and a live or careless bot work on the web only; in Unity use tap, press and hold"
         );
         let (mut shots, mut checks) = (Vec::new(), Checks::default());
         // A loop, not a map: every part changes the game and may fail.
@@ -346,7 +352,16 @@ impl Game for UnityGame {
                     name: name.clone(),
                     png: self.screenshot()?,
                 }),
-                Some(Action::Bot { code, steps, .. }) => checks.bot_played(self.bot(code, *steps)?),
+                Some(Action::Bot {
+                    code, steps, skill, ..
+                }) => {
+                    let code = match skill {
+                        Skill::Idle => "return null;",
+                        _ => code,
+                    };
+                    checks.bot_played(self.bot(code, *steps)?);
+                }
+                Some(Action::Keep(path)) => checks.keep(path, &[self.read()?])?,
                 Some(Action::Expect(expect)) => checks.add(failed(expect, &self.read()?)?),
                 Some(Action::Wait(time)) => {
                     real_time(*time, |steps| self.step(steps), || Ok(false))?;

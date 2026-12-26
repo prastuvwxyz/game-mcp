@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use crate::{
     game::{Game, OpenOptions, Report},
-    script::Action,
+    script::{Action, Skill},
 };
 
 pub const MAX_SEEDS: u32 = 200;
@@ -53,6 +53,132 @@ pub struct Spread {
     pub min: f64,
     pub median: f64,
     pub max: f64,
+}
+
+/// The same game played by a skilled, a careless and an idle player.
+#[derive(Debug, Serialize)]
+pub struct Balance {
+    /// What is wrong: doing nothing wins, or the skilled one never does.
+    pub problems: Vec<String>,
+    /// What may be meant so.
+    pub notes: Vec<String>,
+    pub skilled: Player,
+    pub careless: Player,
+    pub idle: Player,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Player {
+    pub won: usize,
+    /// Between these the true share of won games lies, 95 times in 100.
+    pub between: (f64, f64),
+    #[serde(flatten)]
+    pub sweep: Sweep,
+}
+
+impl Player {
+    fn new(sweep: Sweep, win: &str) -> Self {
+        let won = sweep.scenes.get(win).map_or(0, |ending| ending.runs);
+        Self {
+            won,
+            between: wilson(won, sweep.runs),
+            sweep,
+        }
+    }
+}
+
+impl Balance {
+    pub fn is_clean(&self) -> bool {
+        self.problems.is_empty()
+            && [&self.skilled, &self.careless, &self.idle]
+                .iter()
+                .all(|player| player.sweep.clean == player.sweep.runs)
+    }
+}
+
+/// Where the true share lies, 95 times in 100, after `won` of `runs` (Wilson's interval).
+#[allow(clippy::cast_precision_loss)] // at most MAX_SEEDS runs
+fn wilson(won: usize, runs: usize) -> (f64, f64) {
+    let (n, share, z) = (runs as f64, won as f64 / runs as f64, 1.96_f64);
+    let middle = share + z * z / (2.0 * n);
+    let half = z * (share * (1.0 - share) / n + z * z / (4.0 * n * n)).sqrt();
+    let part = |x: f64| ((x / (1.0 + z * z / n)).clamp(0.0, 1.0) * 100.0).round() / 100.0;
+    (part(middle - half), part(middle + half))
+}
+
+/// Sweeps three times, with the bot playing well, carelessly and not at all. A game is won in the scene `win`.
+pub fn balance(
+    open: impl Fn(&OpenOptions) -> Result<Box<dyn Game>> + Sync,
+    at_once: usize,
+    actions: &[Action],
+    options: &OpenOptions,
+    seeds: u32,
+    win: &str,
+) -> Result<Balance> {
+    ensure!(
+        actions.iter().any(|a| matches!(a, Action::Bot { .. })),
+        "balance needs a bot; add bot:<steps> to the script and give its code"
+    );
+    let play = |as_player: Skill| -> Result<Player> {
+        let actions: Vec<Action> = actions
+            .iter()
+            .map(|action| match action {
+                Action::Bot {
+                    code, steps, live, ..
+                } => Action::Bot {
+                    code: code.clone(),
+                    steps: *steps,
+                    live: *live,
+                    skill: as_player,
+                },
+                other => other.clone(),
+            })
+            .collect();
+        let sweep = run(&open, at_once, &actions, options, seeds)?;
+        Ok(Player::new(sweep, win))
+    };
+    Ok(judge(
+        win,
+        play(Skill::Skilled)?,
+        play(Skill::Careless)?,
+        play(Skill::Idle)?,
+    ))
+}
+
+fn judge(win: &str, skilled: Player, mut careless: Player, mut idle: Player) -> Balance {
+    // The numbers of the state are told once, or they would bury the rest.
+    careless.sweep.values.clear();
+    idle.sweep.values.clear();
+    let (mut problems, mut notes) = (Vec::new(), Vec::new());
+    let of = |player: &Player| format!("{} of {}", player.won, player.sweep.runs);
+    if skilled.won == 0 {
+        problems.push(format!(
+            "the skilled player never ends in `{win}`, but in {}: the game is too hard, the bot too weak or its steps too few, or the scene has another name",
+            skilled.sweep.scenes.keys().map(String::as_str).collect::<Vec<_>>().join(", ")
+        ));
+    } else if skilled.between.1 < 0.8 {
+        notes.push(format!(
+            "the skilled player wins only {}: look at a lost seed, is it the game or the bot?",
+            of(&skilled)
+        ));
+    }
+    if idle.won > 0 {
+        problems.push(format!("doing nothing wins {}", of(&idle)));
+    }
+    if skilled.won > 0 && careless.between.1 >= skilled.between.0 {
+        notes.push(format!(
+            "careless wins {}, skilled {}: too close to say that skill matters; try more seeds",
+            of(&careless),
+            of(&skilled)
+        ));
+    }
+    Balance {
+        problems,
+        notes,
+        skilled,
+        careless,
+        idle,
+    }
 }
 
 /// Plays `actions` once for every seed from `options.seed` on, each in a new game from `open`,
@@ -252,5 +378,37 @@ mod tests {
         assert_eq!(sweep.scenes["play"].seconds, None);
         assert_eq!(sweep.values["hero.hp"].max, 3.0);
         assert_eq!(sweep.values["enemies.length"].median, 2.0);
+    }
+
+    fn player(won: u32, runs: u32) -> Player {
+        let results: Vec<_> = (0..runs)
+            .map(|i| {
+                let scene = if i < won { "won" } else { "lost" };
+                let text = format!(r#"{{"scene":"{scene}","state":{{"hp":1}}}}"#);
+                (i, Report::parse(&text))
+            })
+            .collect();
+        Player::new(summarise(&results), "won")
+    }
+
+    #[test]
+    fn three_players_tell_whether_the_game_asks_something() {
+        let of = |skilled, careless, idle| {
+            let players = [skilled, careless, idle].map(|won| player(won, 20));
+            let [skilled, careless, idle] = players;
+            let balance = judge("won", skilled, careless, idle);
+            (balance.problems.len(), balance.notes.len())
+        };
+        assert_eq!(of(19, 5, 0), (0, 0));
+        assert_eq!(of(20, 20, 3), (1, 1));
+        assert_eq!(of(0, 0, 0), (1, 0));
+        assert_eq!(of(9, 0, 0), (0, 1));
+    }
+
+    #[test]
+    fn a_share_is_less_sure_after_few_games() {
+        assert_eq!(player(10, 10).between, (0.72, 1.0));
+        assert_eq!(player(0, 20).between, (0.0, 0.16));
+        assert_eq!(player(100, 200).between, (0.43, 0.57));
     }
 }

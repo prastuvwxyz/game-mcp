@@ -8,6 +8,7 @@ import { random, loot, fairChance, hills, dungeon } from './make.js';
 import { readMap, readTiled, edges, pieces } from './map.js';
 import { solve } from './solve.js';
 import { stat, damage, needed, gain, Effects, advance, saves } from './rpg.js';
+import { economy } from './economy.js';
 import { Predict, Others, changed, limit } from './net.js';
 
 const failures = [];
@@ -229,6 +230,37 @@ refused('an endless Tiled map', () => readTiled({ infinite: true, layers: [] }))
 same('a picture in a group', readTiled({ width: 1, height: 2, tilewidth: 16, tileheight: 16, layers: [{ type: 'group', layers: [{ type: 'objectgroup', objects: [{ name: 'tree', gid: 3, x: 0, y: 32, width: 16, height: 16 }] }] }] }).objects, [{ name: 'tree', x: 0, y: 1 }]);
 const cut = pieces({ width: 40, height: 20 }, 16);
 same('pieces', [cut.length, cut.reduce((sum, p) => sum + p.width * p.height, 0)], [6, 800]);
+
+// economy: one that holds, and the same with one fault each
+const shop = ({ grow = 1.5, gain = 1.25, stops = Infinity, ends = Infinity, charge = 1, checks = true, gem = 0 } = {}) => {
+  const price = s => Math.round(20 * grow ** s.level);
+  return {
+    start: () => ({ gold: 0, rate: 1, level: 0 }),
+    earn: (s, seconds) => { if (s.level < stops) s.gold += s.rate * seconds; },
+    money: s => s.gold,
+    offers: s => [...(s.level < ends ? [{ id: 'up', price: price(s), gain: s.rate * (gain - 1) }] : []), ...(gem ? [{ id: 'gem', price: 1, real: true }] : [])],
+    buy: (s, id) => {
+      if (id === 'gem') { s.level += gem; return; }
+      if (checks && s.gold < price(s)) return;
+      s.gold -= price(s) * charge; s.level++; s.rate *= gain;
+    },
+    goals: { five: s => s.level >= 5, ten: s => s.level >= 10, fifteen: s => s.level >= 15, twenty: s => s.level >= 20 },
+  };
+};
+const told = (faults, ...words) => { const all = economy(shop(faults)).problems.join('\n'); same(`economy ${JSON.stringify(faults)}`, words.filter(word => !all.includes(word)), []); };
+const sound = economy(shop());
+same('a sound economy', [sound.problems, sound.buyers.greedy.goals], [[], { five: 2.5, ten: 8.7, fifteen: 24.1, twenty: 62.3 }]);
+same('the lazy one is slower', sound.buyers.lazy.goals.twenty > sound.buyers.greedy.goals.twenty, true);
+same('the same twice', economy(shop()), sound);
+told({ stops: 5 }, 'greedy, saver, random, lazy: nothing bought for 30 minutes', 'nobody reaches twenty');
+told({ grow: 3 }, 'nothing bought');
+told({ gain: 2 }, 'faster and faster');
+told({ ends: 6 }, 'money piles up');
+told({ checks: false }, 'can buy it');
+told({ charge: 0.5 }, 'took 10');
+told({ stops: 5, gem: 20 }, 'nobody reaches twenty in 7 days without paying');
+same('who pays gets there', economy(shop({ stops: 5, gem: 20 })).buyers.payer.goals.twenty !== null, true);
+refused('no goal', () => economy({ ...shop(), goals: {} }));
 
 window.failures = failures;
 window.game = { scene: 'done', state: { checks, failures }, press() {}, hold() {}, step() {} };

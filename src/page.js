@@ -978,8 +978,22 @@
     for (const key of [...down]) if (!keys.includes(key)) { down.delete(key); window.game.hold(key, false); }
     for (const key of keys) if (!down.has(key)) { down.add(key); window.game.press(key); window.game.hold(key, true); }
   }
+  // A person who plays carelessly: sees what the bot sees 0.3 s later, and at one change in five goes on
+  // with the old keys for half a second. The dice are its own, so the game's stay as they are.
+  let late = [], did = [], slips = 0, luck = Math.imul(Number(new URLSearchParams(location.search).get('seed') ?? window.__gameMcpDrive ?? 1), 0x9e3779b1) >>> 0;
+  const careless = bot => (...seen) => {
+    late.push([bot(...seen) ?? []].flat());
+    if (late.length <= 3) return did;
+    const now = late.shift();
+    if (slips > 0) { slips--; return did; }
+    if (String(now) !== String(did)) {
+      luck = (Math.imul(luck, 1664525) + 1013904223) >>> 0;
+      if (luck / 4294967296 < 0.2) { slips = 4; return did; }
+    }
+    return did = now;
+  };
   /** Also after an error: code that Chrome stops does not reach its `finally`. */
-  function botStop() { skipping = false; botPress([]); }
+  function botStop() { skipping = false; late = []; did = []; slips = 0; botPress([]); }
   /** Plays until the scene is another one, or for `steps`. Stops after two seconds of real time, or after `most` steps; call again until `done`. */
   function botPlay(bot, steps, every, first, most = steps) {
     const started = real.now();
@@ -1006,7 +1020,7 @@
   }
 
   const api = {
-    hooked, hasHook, tapeResult: () => player.result(), settle, clickPoint, canType, layout, hide, advance, watchMotion, endMotion, network, path, step, stepUnseen, inspect, set, measure, redraw, brief, guess, botKeys, botPlay, botStop,
+    hooked, hasHook, tapeResult: () => player.result(), settle, clickPoint, canType, layout, hide, advance, watchMotion, endMotion, network, path, step, stepUnseen, inspect, set, measure, redraw, brief, guess, careless, botKeys, botPlay, botStop,
     ready: () => document.readyState === 'complete' && loading <= 0 && real.now() - changed > 400,
     parts: () => { try { return main(); } catch { return {}; } },
   };

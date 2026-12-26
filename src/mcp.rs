@@ -50,11 +50,11 @@ struct PlayParams {
     /// until:players>=2 (real time, 10 s at most). Look: shot:name size:390x844.
     /// Check: expect:score>=10, a path in the state (hero.hp, enemies.length) or scene, with = != > >= < <=.
     /// Online, web only: away:3000 (tab hidden, real ms) player:2 (the next actions are theirs) net:200 (ms of lag) net:offline net:online.
+    /// keep:gold remembers, a later keep:gold fails if it changed (players added up). reload (web only): the page anew, saves stay.
     /// With a tape open: tape. Empty reads the state only.
     script: String,
-    /// Code that plays at `bot:<most steps>` (`bot:600,live` at normal speed, for a server; with several
-    /// players all of them play it) in the script, until the scene changes: JavaScript, or C# in
-    /// Unity, that gets state and scene and returns the keys that are down (guide: bot).
+    /// Code that plays at `bot:<most steps>` in the script until the scene changes (`bot:600,live` at normal
+    /// speed, for a server): JavaScript, or C# in Unity, returns the keys that are down (guide: bot).
     bot: Option<String>,
 }
 
@@ -121,6 +121,8 @@ struct SweepParams {
     seeds: Option<u32>,
     /// The first seed. Default 1.
     seed: Option<u32>,
+    /// Scene of a won game: compare a skilled, a careless and an idle bot.
+    win: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -175,7 +177,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Drive the open game with a script, then return scene, state, errors, how many expectations passed, which failed, and any screenshots taken."
+        description = "Drive the open game with a script, then return scene, state, errors, which checks failed, and screenshots."
     )]
     async fn play(
         &self,
@@ -228,7 +230,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Try a value in the running game: move, recolour, light, tune. Returns before -> after. Nothing is saved; put what you like in the code."
+        description = "Try a value in the running game: move, recolour, light, tune. Returns before -> after. Nothing is saved; put it in the code."
     )]
     async fn set(
         &self,
@@ -244,7 +246,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Play some steps and report, for one step, the time (without the graphics card), draw calls and triangles; also network traffic, what grew (leaks), the heaviest objects, and findings with a fix for each: light, shadow, terrain, texture, batching, messages."
+        description = "Play some steps and report, for one step, the time (without the graphics card), draw calls and triangles; also network traffic, what grew (leaks), the heaviest objects, and findings with a fix for each."
     )]
     async fn measure(
         &self,
@@ -269,7 +271,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Play one script with many seeds, each in a new game: in which scene they end (won, lost), which seeds fail, and min, median and max of every number in the state. For balance and rare bugs. Closes the open game."
+        description = "Play one script with many seeds, each in a new game: in which scene they end, which fail, and the spread of every number in the state. For balance and rare bugs. Closes the game."
     )]
     async fn sweep(
         &self,
@@ -283,6 +285,17 @@ impl GameServer {
                 ..default
             };
             *slot = None;
+            if let Some(win) = params.win {
+                let balance = sweep::balance(
+                    |options| engine::open(&params.target, options),
+                    engine::at_once(&params.target),
+                    &actions,
+                    &options,
+                    params.seeds.unwrap_or(10),
+                    &win,
+                )?;
+                return said(serde_json::to_string(&balance)?);
+            }
             let sweep = sweep::run(
                 |options| engine::open(&params.target, options),
                 engine::at_once(&params.target),
@@ -296,7 +309,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Short how-to: build workflow, genres (RPG, MMO, platformer...), online APIs and tests, 2D, light, terrain, optimisation, the hook. Also techniques (AI, movement, feel, procedural worlds, saves...) with tested code to copy (kit/...)."
+        description = "Short how-to: build workflow, genres, online, 2D, light, terrain, balance and economy, optimisation, the hook. Also techniques (AI, movement, feel, worlds, saves...) with tested code to copy (kit/...)."
     )]
     async fn guide(
         &self,
@@ -313,7 +326,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "For a person to play: make the game a Mac app in its Build folder and start it. Do it again after a change. Unity takes up to a few minutes. Closes the open game. Returns the path."
+        description = "For a person to play: make the game a Mac app in its Build folder and start it. Do it again after a change. Unity takes minutes. Closes the open game. Returns the path."
     )]
     async fn app(
         &self,

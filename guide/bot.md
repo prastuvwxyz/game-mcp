@@ -35,7 +35,7 @@ return keys;                                       // or null
 - **Can it be won?** `play` with `press:Enter step:1 bot:7200 expect:scene=won shot:end`.
 - **How hard is it?** `sweep` the same script without the `expect` over 20 seeds or more. `scenes` says how often each ending came, how long it took, and with which seeds.
 - **Look at a loss.** `play` with that seed. The same seed, script and bot give the same game, as long as the bot does not use `Math.random()` or the clock.
-- **Compare players.** Write a careful one and a greedy one. When careful is not better, the danger does not matter. When a bot that does nothing survives, there is no danger.
+- **Compare players.** `sweep` with `win` also plays carelessly and not at all (guide: balance). Write a careful one and a greedy one. When careful is not better, the danger does not matter. When a bot that does nothing survives, there is no danger.
 - A key that acts once, such as a jump, must be let go before it works again: return it one time, not the next.
 - A bot sees everything and never tires. It measures how hard the rules are, not whether a person has fun.
 

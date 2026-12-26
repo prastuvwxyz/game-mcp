@@ -258,3 +258,49 @@ fn the_server_crashes_and_comes_back() {
     assert!(std::net::TcpStream::connect(("127.0.0.1", port)).is_err());
     assert!(error(&folder, "restart").contains("nothing to restart"));
 }
+
+/// A shop that saves in the browser. With `fault`, one thing is wrong with it.
+fn shop(fault: &str) -> TempDir {
+    page(
+        "<button id=buy style='width:120px;height:60px'>Buy</button>",
+        &format!(
+            "const fault = '{fault}', mine = JSON.parse(localStorage.save ?? '{{\"gold\":100,\"axe\":0}}');
+             game.state = mine; game.step = () => {{}};
+             game.press = key => {{ mine.gold += {{ KeyA: 10, KeyB: -10 }}[key] ?? 0; }};
+             buy.onclick = () => {{
+               if (mine.gold < 100 && fault !== 'twice') return;
+               mine.gold -= 100; mine.axe++;
+               localStorage.save = JSON.stringify(fault === 'save' ? {{ ...mine, axe: 0 }} : mine);
+             }};"
+        ),
+    )
+}
+
+#[test]
+fn what_is_bought_and_saved_is_there_once() {
+    let script = format!(
+        "{} step:1 expect:axe=1 expect:gold=0 keep:axe keep:scene reload keep:axe keep:scene",
+        "click:Buy ".repeat(20)
+    );
+    let failed = |fault| {
+        let folder = shop(fault);
+        let game = open(&folder, OpenOptions::default());
+        game.play(&parse(&script).unwrap()).unwrap().0.failed
+    };
+    assert_eq!(failed(""), [""; 0]);
+    assert_eq!(failed("save"), ["keep:axe: it was 1, and is 0"]);
+    assert_eq!(failed("twice").len(), 2);
+}
+
+#[test]
+fn what_players_give_each_other_stays_the_same_together() {
+    let players = OpenOptions {
+        players: 2,
+        ..OpenOptions::default()
+    };
+    let game = open(&shop(""), players);
+    let script = "keep:gold player:1 press:KeyB player:2 press:KeyA keep:gold press:KeyA keep:gold";
+    let (report, _) = game.play(&parse(script).unwrap()).unwrap();
+    assert_eq!(report.failed, ["keep:gold: it was 200.0, and is 210.0"]);
+    assert_eq!(report.passed, 1);
+}
