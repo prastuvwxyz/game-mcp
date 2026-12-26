@@ -102,6 +102,9 @@ pub struct Shape {
     #[serde(default)]
     pub at: Point,
     pub to: Option<Point>,
+    /// Places a limb bends through on its way: a bow, a horn, a tail, a handle.
+    #[serde(default)]
+    pub through: Vec<Point>,
     pub size: Vec<f32>,
     /// Degrees around x, then y, then z.
     #[serde(default)]
@@ -120,6 +123,9 @@ pub struct Shape {
     /// Take this shape away from the ones before it.
     #[serde(default)]
     pub cut: bool,
+    /// Of the shapes before it, only what is also in this one stays: two large balls make a sharp blade.
+    #[serde(default)]
+    pub keep: bool,
     /// The same shape on the other side too, melted into this part.
     #[serde(default)]
     pub mirror: bool,
@@ -290,7 +296,10 @@ impl Part {
             "joint must be from -1000 to 1000"
         );
         let first = self.shapes.first().context("it has no shapes")?;
-        ensure!(!first.cut, "its first shape cannot be a cut");
+        ensure!(
+            !first.cut && !first.keep,
+            "its first shape cannot be a cut or a keep"
+        );
         for (index, shape) in self.shapes.iter().enumerate() {
             shape
                 .check()
@@ -366,8 +375,9 @@ impl Shape {
             self.at
                 .iter()
                 .chain(self.to.iter().flatten())
+                .chain(self.through.as_flattened())
                 .all(|n| REACH.contains(n)),
-            "at and to must be from -1000 to 1000"
+            "at, to and through must be from -1000 to 1000"
         );
         ensure!(
             self.turn.iter().all(|n| n.abs() <= 36_000.0),
@@ -376,6 +386,15 @@ impl Shape {
         ensure!(
             (self.form == Form::Limb) == self.to.is_some(),
             "a limb needs `to`, and only a limb"
+        );
+        ensure!(
+            self.through.is_empty() || self.form == Form::Limb,
+            "only a limb goes `through` places"
+        );
+        ensure!(self.through.len() <= 16, "at most 16 places in `through`");
+        ensure!(
+            !(self.cut && self.keep),
+            "a shape is a cut or a keep, not both"
         );
         ensure!((0.0..=1.0).contains(&self.top), "top must be from 0 to 1");
         ensure!(

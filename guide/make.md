@@ -15,7 +15,7 @@
 | a face in the same place | let one part stand out a little; else it flickers |
 | edges shared by more than two triangles | two shapes touch in a line: let them overlap or keep them apart |
 
-Nine to copy from are in `examples/models/`: sword, potion, chest, rock, tree, conifer, bush, slime, bat.
+To copy from, in `examples/models/`: sword, axe, bow, staff, shield, potion, chest, barrel, lantern, rock, tree, conifer, bush, slime, bat, spider (eight legs walk), golem.
 
 ```json
 { "triangles": 900,
@@ -35,10 +35,10 @@ Nine to copy from are in `examples/models/`: sword, potion, chest, rock, tree, c
 | `ball` | width, height, depth | |
 | `box` | width, height, depth | `round`: radius of the edges; `top`: width of the top as a share, 0 is a point |
 | `cylinder` | width, height, depth | the same, and `sides`: 4 is a pyramid or blade, 6 a crystal |
-| `limb` | thickness at `at`, thickness at `to` | |
+| `limb` | thickness at `at`, thickness at `to` | `through`: `[[x, y, z], ...]`, places it bends round through: bow, horn, tail, spider leg |
 | `ring` | width, thickness, depth | lies flat |
 
-Every shape: `turn` in degrees, `blend` (metres it melts into the ones before it), `cut` (takes away), `mirror` (also on the other side), `around` (this many around the y axis), `colour`.
+Every shape: `turn` in degrees, `blend` (metres it melts into the ones before it), `cut` (takes away), `keep` (of what came before, only what is also in this shape stays), `mirror` (also on the other side), `around` (this many around the y axis), `colour`.
 
 ## Parts
 
@@ -57,6 +57,7 @@ A move goes there and back: `turn`, `shift`, `stretch`, `beats` in the clip, and
 - One idea for each thing, larger than life: a big lock, a thick blade, large eyes.
 - A mouth, a pupil, a badge: a part of its own. A small dark place cut into a large part needs many triangles and still looks torn.
 - Two or three main colours, one bright one for what matters. Neighbours differ in lightness, not only in hue.
+- A blade is what two very large balls share (`keep`): sharp all round, thick in the middle. Its outline is a third `keep`. A bowl or a shield is a ball with a slightly shifted one cut out.
 - Few large bumps, not many even ones: from game distance even folds look like stripes.
 - A shape that ends inside another is right. Two faces in the same place flicker: let one stand out by a millimetre or more.
 - Corners and undersides are already painted darker (`shade`), so it does not float even without shadows.

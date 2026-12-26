@@ -14,6 +14,9 @@ use crate::domain::{
     random::{mix, share},
 };
 
+/// Straight pieces between two places of a bent limb.
+const BENDS: usize = 6;
+
 /// A part, ready to be measured at any point.
 pub struct Solid {
     solids: Vec<Placed>,
@@ -28,6 +31,8 @@ struct Placed {
     /// From the model to the shape.
     turned: [Point; 3],
     colour: Point,
+    /// The middle line of a limb, with its radius.
+    path: Vec<(Point, f32)>,
 }
 
 impl Solid {
@@ -42,22 +47,34 @@ impl Solid {
             };
             solids.push(Placed {
                 turned: transposed(rotation(shape.turn)),
+                path: path(shape),
                 shape: shape.clone(),
                 colour,
             });
         }
-        let boxes: Vec<_> = solids
-            .iter()
-            .filter(|placed| !placed.shape.cut)
-            .map(Placed::reach)
-            .collect();
+        let none = [[f32::INFINITY; 3], [f32::NEG_INFINITY; 3]];
+        let [low, high] =
+            solids
+                .iter()
+                .filter(|placed| !placed.shape.cut)
+                .fold(none, |[low, high], placed| {
+                    let [from, to] = placed.reach();
+                    if placed.shape.keep {
+                        [
+                            [0, 1, 2].map(|k| low[k].max(from[k])),
+                            [0, 1, 2].map(|k| high[k].min(to[k])),
+                        ]
+                    } else {
+                        [
+                            [0, 1, 2].map(|k| low[k].min(from[k])),
+                            [0, 1, 2].map(|k| high[k].max(to[k])),
+                        ]
+                    }
+                });
         let grown = part.bumps.map_or(0.0, |b| b.depth.abs());
-        let edge = |pick: fn(f32, f32) -> f32, from: f32, side: usize, way: f32| {
-            [0, 1, 2].map(|k| boxes.iter().map(|b| b[side][k]).fold(from, pick) + way * grown)
-        };
         Ok(Self {
-            low: edge(f32::min, f32::INFINITY, 0, -1.0),
-            high: edge(f32::max, f32::NEG_INFINITY, 1, 1.0),
+            low: low.map(|n| n - grown),
+            high: high.map(|n| n + grown),
             bumps: part.bumps,
             cover: match &part.cover {
                 Some(cover) => Some(linear(colour(&cover.colour)?)),
@@ -93,6 +110,8 @@ impl Solid {
             let own = placed.distance(p);
             let (a, b, way) = if shape.cut {
                 (-all.0, own, -1.0)
+            } else if shape.keep {
+                (-all.0, -own, -1.0)
             } else {
                 (all.0, own, 1.0)
             };
@@ -108,7 +127,7 @@ impl Solid {
             } else {
                 b
             };
-            let part = if shape.cut && shape.colour.is_none() {
+            let part = if (shape.cut || shape.keep) && shape.colour.is_none() {
                 0.0
             } else {
                 part
@@ -198,14 +217,14 @@ impl Placed {
                 } * wide.min(deep);
                 rounded([out, q[1].abs() - half(1), f32::NEG_INFINITY], shape.round)
             }
-            Form::Limb => {
-                let way = minus(shape.to.unwrap_or(shape.at), shape.at);
-                let p = minus(p, shape.at);
+            Form::Limb => self.path.windows(2).fold(f32::INFINITY, |near, ends| {
+                let ((from, start), (to, end)) = (ends[0], ends[1]);
+                let (way, p) = (minus(to, from), minus(p, from));
                 let long = dot(way, way).max(1e-12);
                 let along = (dot(p, way) / long).clamp(0.0, 1.0);
-                let thick = half(0) + (half(1) - half(0)) * along;
-                length(minus(p, way.map(|n| n * along))) - thick
-            }
+                let thick = start + (end - start) * along;
+                near.min(length(minus(p, way.map(|n| n * along))) - thick)
+            }),
             Form::Ring => {
                 let thick = half(1);
                 let r = [half(0) - thick, half(2) - thick].map(|n| n.max(1e-4));
@@ -225,14 +244,16 @@ impl Placed {
     fn reach(&self) -> [Point; 2] {
         let shape = &self.shape;
         let half: Vec<_> = shape.size.iter().map(|n| n / 2.0).collect();
-        let (mut low, mut high) = match (shape.form, shape.to) {
-            (Form::Limb, Some(to)) => {
-                let thick = half[0].max(half[1]);
-                (
-                    [0, 1, 2].map(|k| shape.at[k].min(to[k]) - thick),
-                    [0, 1, 2].map(|k| shape.at[k].max(to[k]) + thick),
-                )
-            }
+        let (mut low, mut high) = match shape.form {
+            Form::Limb => self.path.iter().fold(
+                ([f32::INFINITY; 3], [f32::NEG_INFINITY; 3]),
+                |(low, high), (p, thick)| {
+                    (
+                        [0, 1, 2].map(|k| low[k].min(p[k] - thick)),
+                        [0, 1, 2].map(|k| high[k].max(p[k] + thick)),
+                    )
+                },
+            ),
             _ => {
                 // `turned` leads to the shape; its columns lead back.
                 let wide = [0, 1, 2].map(|k| {
@@ -264,6 +285,55 @@ impl Placed {
             high.map(|n| n + shape.blend / 4.0),
         ]
     }
+}
+
+/// The middle line of a limb: straight, or round through its places. Its radius changes evenly along the way.
+fn path(shape: &Shape) -> Vec<(Point, f32)> {
+    let Some(to) = shape.to else {
+        return Vec::new();
+    };
+    let places: Vec<Point> = [&[shape.at][..], &shape.through, &[to]].concat();
+    let last = places.len() - 1;
+    let bends = if shape.through.is_empty() { 1 } else { BENDS };
+    let line: Vec<Point> = (0..=last * bends)
+        .map(|n| {
+            let (i, t) = ((n / bends).min(last - 1), n as f32 / bends as f32);
+            let t = t - i as f32;
+            // Catmull-Rom. Beyond an end the line bends on as it did, or the last piece would be nearly straight.
+            let (b, c) = (places[i], places[i + 1]);
+            let beyond = |end: Point, next: Point, third: Option<&Point>| {
+                let third = third
+                    .copied()
+                    .unwrap_or([0, 1, 2].map(|k| 2.0 * next[k] - end[k]));
+                [0, 1, 2].map(|k| 3.0 * (end[k] - next[k]) + third[k])
+            };
+            let before = i.checked_sub(1).map(|n| places[n]);
+            let after = places.get(i + 2);
+            let a = before.unwrap_or_else(|| beyond(b, c, after));
+            let d = after
+                .copied()
+                .unwrap_or_else(|| beyond(c, b, before.as_ref()));
+            [0, 1, 2].map(|k| {
+                let (a, b, c, d) = (a[k], b[k], c[k], d[k]);
+                b + 0.5
+                    * t
+                    * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a)))
+            })
+        })
+        .collect();
+    let steps: Vec<f32> = line.windows(2).map(|p| length(minus(p[1], p[0]))).collect();
+    let long = steps.iter().sum::<f32>().max(1e-9);
+    let radius = |far: f32| (shape.size[0] + (shape.size[1] - shape.size[0]) * far / long) / 2.0;
+    let mut far = 0.0;
+    line.iter()
+        .enumerate()
+        .map(|(n, p)| {
+            if n > 0 {
+                far += steps[n - 1];
+            }
+            (*p, radius(far))
+        })
+        .collect()
 }
 
 impl Bumps {
