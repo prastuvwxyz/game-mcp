@@ -172,6 +172,10 @@ impl Terrain {
         bytes
     }
 
+    pub fn flooded<'a>(&self, land: &'a Land) -> Vec<&'a str> {
+        self.ground.flooded(land)
+    }
+
     pub fn cut_off<'a>(&self, land: &'a Land) -> Vec<&'a str> {
         self.ground.cut_off(land)
     }
@@ -528,6 +532,16 @@ mod tests {
     }
 
     #[test]
+    fn a_place_under_water_is_told() {
+        let land = Land::read(
+            r#"{"size": 128, "water": 5, "hills": {"size": 90, "height": 0}, "flats": [
+                {"name": "lake", "at": [0, 0], "radius": 5}, {"name": "hut", "at": [30, 0], "radius": 5, "height": 7}]}"#,
+        )
+        .unwrap();
+        assert_eq!(Terrain::new(&land).unwrap().flooded(&land), ["lake"]);
+    }
+
+    #[test]
     fn an_island_has_water_on_all_sides_and_the_same_recipe_gives_the_same_land() {
         let (_, terrain) = island();
         let row = terrain.ground.cells + 1;
@@ -546,6 +560,7 @@ mod tests {
             (r#"{"size": 128, "cell": 3}"#, "even number"),
             (r#"{"size": 128, "island": 30}"#, "needs `water`"),
             (r#"{"size": 8192}"#, "at most 1024 cells"),
+            (r#"{"size": 128, "water": 1e30}"#, "too much"),
             (
                 r##"{"size": 128, "colours": {"lava": "#ff0000"}}"##,
                 "no colour lava",

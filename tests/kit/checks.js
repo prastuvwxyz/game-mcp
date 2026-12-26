@@ -25,7 +25,7 @@ const length = path => path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x 
 
 // terrain: made by the tool just before, see tests/all/kit.rs
 {
-  const land = await loadTerrain('./island/');
+  const land = await loadTerrain('./island');
   // The reader against the drawn mesh: the middle of every 50th triangle of a tile.
   const file = await (await fetch('./island/-1_0.glb')).arrayBuffer(), view = new DataView(file), long = view.getUint32(12, true);
   const json = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 20, long))), { attributes, indices } = json.meshes[0].primitives[0];

@@ -26,12 +26,12 @@ Two ways: let `game-mcp terrain` make a stylised one from a recipe, or write you
 | `water`, `island`, `snow` | the height of the water, how wide the shore of an island is, where snow begins |
 | `colours`, `flat` | grass, cliff, sand, path, snow, shallow, deep; facets everywhere |
 
-Begin with the places a player goes to and the paths between them, then hills. The finding `nobody can walk from start to tower` (exit code 3) needs a path or a larger `open`.
+Begin with the places a player goes to and the paths between them, then hills. The finding `nobody can walk from start to tower` (exit code 3) needs a path or a larger `open`. A path may begin on one listed before it.
 
 In the game, with `kit/terrain.js`, `kit/world.js` and three.js:
 
 ```js
-const land = await loadTerrain('./island/');
+const land = await loadTerrain('./island');
 const world = new World({ size: land.tile, near: 3, load, free, weigh: it => it?.bytes ?? 0, limit: 20e6 });
 async function load(x, z) {
   const name = land.name(x, z);
@@ -41,6 +41,7 @@ async function load(x, z) {
   scene.add(tile);
   return { tile, bytes: land.tiles[name].bytes };
 }
+function free(it) { if (it) { scene.remove(it.tile); it.tile.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); } }
 hero.y = land.height(hero.x, hero.z);              // null beside the terrain
 if (!land.free(next.x, next.z)) stop();            // a cliff or deep water
 const trees = land.scatter({ count: 200, apart: 5, random }); // draw them with InstancedMesh or kit/lod.js

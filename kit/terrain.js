@@ -1,8 +1,8 @@
 // The ground that `game-mcp terrain` made: how high it is and what it is, on the same triangles that are drawn. Knows no engine.
 
-/** `const terrain = await loadTerrain('./island/')` */
+/** `const terrain = await loadTerrain('./island')` */
 export async function loadTerrain(folder) {
-  const get = async name => { const answer = await fetch(new URL(folder + name, document.baseURI)); if (!answer.ok) throw new Error(`${folder}${name}: ${answer.status}`); return answer; };
+  const get = async name => { const answer = await fetch(new URL(`${folder.replace(/\/$/, '')}/${name}`, document.baseURI)); if (!answer.ok) throw new Error(`${answer.url}: ${answer.status}`); return answer; };
   const [data, bytes] = await Promise.all([get('terrain.json').then(it => it.json()), get('terrain.bin').then(it => it.arrayBuffer())]);
   return new Terrain(data, bytes);
 }

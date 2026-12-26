@@ -68,6 +68,15 @@ pub fn make(recipe: &Path, folder: &Path) -> Result<Written> {
     let preview = folder.join("preview.png");
     picture::save(&terrain.picture(), &preview)?;
 
+    let flooded = terrain.flooded(&land).into_iter().map(|name| Finding {
+        problem: format!("{name} is under water"),
+        fix: "give it a `height` above `water`, or move it",
+    });
+    let cut_off = terrain.cut_off(&land).into_iter().map(|name| Finding {
+        problem: format!("nobody can walk from {} to {name}", land.flats[0].name),
+        fix: "lead a path there, or make `open` larger",
+    });
+    let findings = flooded.chain(cut_off).collect();
     Ok(Written {
         folder: folder.to_owned(),
         picture: preview,
@@ -75,14 +84,7 @@ pub fn make(recipe: &Path, folder: &Path) -> Result<Written> {
         triangles_in_a_tile: heaviest,
         bytes_in_a_tile: most,
         bytes: all,
-        findings: terrain
-            .cut_off(&land)
-            .into_iter()
-            .map(|name| Finding {
-                problem: format!("nobody can walk from {} to {name}", land.flats[0].name),
-                fix: "lead a path there, or make `open` larger",
-            })
-            .collect(),
+        findings,
     })
 }
 

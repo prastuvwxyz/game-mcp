@@ -16,6 +16,8 @@ const MOST: usize = 1025;
 /// A corner of the net may move this far to lie on a rim or the side of a path, as a share of a cell. With less than
 /// a quarter no triangle can turn over.
 const SLIDE: f32 = 0.24;
+/// Heights in metres; with more the steps between two numbers in the file would be seen.
+const HIGHEST: f32 = 1000.0;
 /// The lowest step stands this far above the water, or the sea would flicker in it.
 const SHORE: f32 = 1.0;
 /// How far below the water the land ends around an island.
@@ -222,8 +224,8 @@ impl Land {
             MOST - 1
         );
         ensure!(
-            self.hills.size > 0.0 && (0.0..=1000.0).contains(&self.hills.height),
-            "hills need a size above 0 and a height from 0 to 1000"
+            self.hills.size > 0.0 && (0.0..=HIGHEST).contains(&self.hills.height),
+            "hills need a size above 0 and a height from 0 to {HIGHEST}"
         );
         if let Some(steps) = &self.steps {
             ensure!(steps.height > 0.0, "the height of steps must be above 0");
@@ -241,6 +243,17 @@ impl Land {
             self.island.is_none() || self.water.is_some(),
             "an island needs `water`"
         );
+        let heights = [
+            self.water,
+            self.snow,
+            self.steps.as_ref().map(|it| it.height),
+        ]
+        .into_iter()
+        .chain(self.mounds.iter().map(|mound| Some(mound.height)))
+        .chain(self.flats.iter().map(|flat| flat.height));
+        if let Some(height) = heights.flatten().find(|n| n.abs() > HIGHEST) {
+            anyhow::bail!("a height of {height} is too much: at most {HIGHEST}, up or down");
+        }
         let inside = |p: &Place| p.iter().all(|n| n.abs() <= self.size / 2.0);
         for mound in &self.mounds {
             ensure!(mound.radius > 0.0, "the radius of a mound must be above 0");
@@ -452,6 +465,16 @@ impl Ground {
         })
     }
 
+    /// The flat places that lie under water.
+    pub fn flooded<'a>(&self, land: &'a Land) -> Vec<&'a str> {
+        let under = |flat: &&Flat| land.water > self.height(flat.at);
+        land.flats
+            .iter()
+            .filter(|flat| land.water.is_some() && under(flat))
+            .map(|flat| flat.name.as_str())
+            .collect()
+    }
+
     /// The flat places that nobody can walk to from the first one.
     pub fn cut_off<'a>(&self, land: &'a Land) -> Vec<&'a str> {
         let Some(first) = land.flats.first() else {
@@ -510,8 +533,11 @@ impl<'a> Shape<'a> {
             .map(|flat| (flat, flat.height.unwrap_or_else(|| shape.stepped(flat.at))))
             .collect();
         shape.flats = heights;
-        let ways = land.paths.iter().map(|path| shape.way(path)).collect();
-        shape.ways = ways;
+        // A loop: a path may begin on one before it, and has to be as high as that one there.
+        for path in &land.paths {
+            let way = shape.way(path);
+            shape.ways.push(way);
+        }
         shape
     }
 
@@ -523,10 +549,7 @@ impl<'a> Shape<'a> {
             .land
             .water
             .map_or(f32::NEG_INFINITY, |water| water + 0.4);
-        let mut heights: Vec<_> = places
-            .iter()
-            .map(|p| self.levelled(*p).0.max(floor))
-            .collect();
+        let mut heights: Vec<_> = places.iter().map(|p| self.height(*p).max(floor)).collect();
         // Softer and softer until it can be walked; both ends stay where they are.
         const STEEP: f32 = 0.4;
         for _ in 0..4000 {
@@ -813,4 +836,25 @@ fn apart(a: Place, b: Place) -> f32 {
 
 pub fn smooth(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_that_begins_on_another_is_as_high_there() {
+        // The first path climbs a cliff as a ramp; the second leaves it in the middle of the ramp.
+        let land = Land::read(
+            r#"{"size": 128, "hills": {"size": 90, "height": 0}, "steps": {"height": 8, "open": 0},
+                "mounds": [{"at": [40, 0], "radius": 40, "height": 20}],
+                "paths": [{"through": [[-40, 0], [40, 0]]}, {"through": [[14, 0], [14, 50]]}]}"#,
+        )
+        .unwrap();
+        let shape = Shape::new(&land);
+        let begin = [14.0, 0.0];
+        let [first, second] = [0, 1].map(|i| shape.ways[i].near(begin).unwrap().1);
+        assert!((first - shape.levelled(begin).0).abs() > 0.5, "not a ramp");
+        assert!((first - second).abs() < 0.05, "{first} {second}");
+    }
 }
