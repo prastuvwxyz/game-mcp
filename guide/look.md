@@ -38,6 +38,22 @@ Fog: Lighting window, Environment. Rain: Particle System (box above the camera, 
 
 ## Check with game-mcp
 
+`look:hero` in a script, with the name of what the player must see (web only). A **fault** fails the script and is almost surely a mistake. A **note** is a place to look at with your own eyes. Leave out what is meant so: `look:hero,-exposure,-metal`.
+
+| Kind | Fault | Note |
+|---|---|---|
+| exposure, flat, colours | a fifth burnt out white, or half of it black | very dark or bright, little contrast, strong colours everywhere |
+| hero | same colour as the ground around it | told apart by colour alone |
+| flicker | two surfaces in the same place | |
+| mipmaps, normal, seam | no mipmaps; not a normal map | green upside down, tiles that do not fit |
+| albedo, metal, rough | | base colour near black or white, half metal, one roughness for all |
+| stripes, shadow | | striped, coarse, or away from its object |
+| blurry, density, detail, layers, memory, materials | above 512 MB of textures | texture too large or small for its place, too many triangles for its size, see-through layers |
+| model, floats | bone weights that do not add up | mirrored bones, a gap above the ground |
+| licence | | files without a line in `ASSETS.md`: file, from where, licence, date |
+
+Take several views: `look` sees only what the camera sees now. Whether it is beautiful, only a person can say.
+
 - `inspect`: the line `look:` shows background, fog, tone mapping and passes; one object shows its material and textures.
 - `set`: `hero material.roughness 0.4`, `sun intensity 3`. Then `play` with `shot:a`.
 - `measure`: pale or wrong textures, fog that hides everything, too many particles or passes.

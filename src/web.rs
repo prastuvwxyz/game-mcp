@@ -22,6 +22,7 @@ use url::Url;
 
 use crate::{
     backend::Backend,
+    credits,
     expect::Expect,
     game::{
         BOT_EVERY, BotTurn, Checks, Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot,
@@ -100,7 +101,7 @@ pub struct WebGame {
     backend: Option<Backend>,
     // Dropping these closes Chrome and the file server.
     _browser: Browser,
-    _server: Option<StaticServer>,
+    server: Option<StaticServer>,
 }
 
 /// A tape and how much of it has been played.
@@ -203,7 +204,7 @@ impl WebGame {
             }),
             backend: None,
             _browser: browser,
-            _server: server,
+            server,
         };
         game.resize(options.width, options.height)?;
         if options.touch {
@@ -331,6 +332,20 @@ impl WebGame {
                     checks.add_all("layout", wrong);
                 }
                 Action::Watch { picture, except } => self.watch(*picture, except)?,
+                Action::Look { hero, except } => {
+                    let ask = format!(
+                        "JSON.stringify(__gameMcp.look({}, {}))",
+                        json!(hero),
+                        json!(except)
+                    );
+                    let looked = serde_json::from_str(&self.whole_text(&ask)?)?;
+                    let licence = self
+                        .server
+                        .as_ref()
+                        .filter(|_| !except.iter().any(|kind| kind == "licence"))
+                        .and_then(|server| credits::missing(server.root()));
+                    checks.add_looked(looked, licence);
+                }
                 Action::Tape { mark, free } => {
                     let playing = self.tape.as_ref().context(
                         "no tape is open; open the tape's file instead of the game (guide: tape)",
