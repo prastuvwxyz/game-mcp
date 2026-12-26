@@ -7,6 +7,7 @@ use std::{
 use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use game_mcp::{
+    effect::{Kind, Recipe},
     engine,
     game::{self, Game, Look, OpenOptions, Walk, Walker},
     guide, mcp,
@@ -90,6 +91,25 @@ enum Command {
     /// Work on 3D models (.glb, .gltf), before they are in a game.
     #[command(subcommand)]
     Model(ModelCommand),
+    /// Draw an effect as a sheet of frames: one .png for any engine. Prints how to show it.
+    Effect {
+        kind: Kind,
+        /// The .png to write.
+        file: PathBuf,
+        /// From the hot middle to the edge: '#ffffff,#40c0ff,#2040e0'.
+        #[arg(long, value_delimiter = ',')]
+        colours: Vec<String>,
+        #[arg(long)]
+        frames: Option<u32>,
+        /// Side of one frame, in pixels.
+        #[arg(long)]
+        size: Option<u32>,
+        #[arg(long)]
+        seconds: Option<f32>,
+        /// Another number gives another shape.
+        #[arg(long)]
+        seed: Option<u64>,
+    },
     /// Print a short how-to; without a topic, the list of topics.
     Guide {
         #[arg(default_value = "")]
@@ -247,6 +267,28 @@ fn run() -> Result<ExitCode> {
             let found = game.path(&walk)?;
             println!("{}", serde_json::to_string_pretty(&found)?);
             return Ok(clean(found.all_reached()));
+        }
+        Command::Effect {
+            kind,
+            file,
+            colours,
+            frames,
+            size,
+            seconds,
+            seed,
+        } => {
+            let default = Recipe::new(kind);
+            let recipe = Recipe {
+                colours: Some(colours)
+                    .filter(|all| !all.is_empty())
+                    .unwrap_or(default.colours),
+                frames: frames.unwrap_or(default.frames),
+                size: size.unwrap_or(default.size),
+                seconds: seconds.unwrap_or(default.seconds),
+                seed: seed.unwrap_or(default.seed),
+                kind,
+            };
+            println!("{}", serde_json::to_string_pretty(&recipe.save(&file)?)?);
         }
         Command::Serve { folder, port } => {
             let server = StaticServer::start(&folder, port)?;
