@@ -2,6 +2,7 @@
 //!
 //! The same recipe always gives the same model.
 
+mod bone;
 mod glb;
 mod mesh;
 mod recipe;
@@ -15,8 +16,9 @@ use serde::Serialize;
 pub use recipe::Recipe;
 
 use self::{
+    bone::{Bone, Skin, along, mirror},
     mesh::{Dense, lighter, surface},
-    recipe::{Clip, Move, Part, Side},
+    recipe::{Clip, Part, Side},
     solid::Solid,
     vector::{Point, dot, minus},
 };
@@ -34,6 +36,7 @@ const SAME_PLACE: f32 = 0.0008;
 /// A finished model, not yet a file.
 pub struct Made {
     pieces: Vec<Piece>,
+    bones: Vec<Bone>,
     clips: Vec<(String, Clip)>,
     split: bool,
     flicker: Vec<[String; 2]>,
@@ -42,16 +45,13 @@ pub struct Made {
 /// One part; a twin gives two.
 struct Piece {
     name: String,
-    /// What moves call it.
+    /// The same for both sides of a twin.
     part: String,
-    parent: Option<usize>,
-    pivot: Point,
-    /// The other side of a twin, which moves the other way round.
-    mirrored: bool,
     finish: Finish,
     points: Vec<Point>,
     normals: Vec<Point>,
     colours: Vec<Point>,
+    skins: Vec<Skin>,
     triangles: Vec<[u32; 3]>,
     /// How far its surface is from the recipe, as a share of the part.
     off: f32,
@@ -77,6 +77,8 @@ pub struct About {
     /// Pairs of parts with a face in the same place, looking the same way. They flicker in a game.
     pub flicker: Vec<[String; 2]>,
     pub clips: Vec<String>,
+    /// The second at which the strike of a clip lands: for the sound, the spark and the damage.
+    pub lands: Vec<(String, f32)>,
 }
 
 impl Recipe {
@@ -107,9 +109,11 @@ impl Recipe {
             .iter()
             .zip(&solids)
             .zip(&self.parts)
-            .map(|(((mesh, _), solid), part)| Dense {
+            .map(|(((mesh, _), solid), part)| (mesh, solid, part, part.joints()))
+            .map(|(mesh, solid, part, joints)| Dense {
                 mesh: mesh.clone(),
                 colours: mesh.points.iter().map(|p| solid.colour(*p)).collect(),
+                along: mesh.points.iter().map(|p| along(&joints, *p)).collect(),
                 detail: part.detail,
                 copies: 1 + usize::from(part.twin),
             })
@@ -120,7 +124,10 @@ impl Recipe {
             (0..3).fold(size, |size, k| size.max(solid.high[k] - solid.low[k]))
         });
         let mut pieces: Vec<Piece> = Vec::new();
-        // A loop: a piece looks up its parent among the ones before it.
+        let mut bones: Vec<Bone> = Vec::new();
+        // The first bone and the joints of each side of a part.
+        let mut chains: Vec<(&str, bool, usize, Vec<Point>)> = Vec::new();
+        // A loop: a part looks up its parent among the ones before it.
         for (index, part) in self.parts.iter().enumerate() {
             let (solid, step) = (&solids[index], nets[index].1);
             let corners = light[index].corners(
@@ -132,32 +139,35 @@ impl Recipe {
             let off = off(&light[index], solid);
             let own = Side::of(part.pivot()[0]);
             let sides = if part.twin {
-                vec![
-                    (own.name(&part.name), false),
-                    (own.other().name(&part.name), true),
-                ]
+                vec![(Some(own), false), (Some(own.other()), true)]
             } else {
-                vec![(part.name.clone(), false)]
+                vec![(None, false)]
             };
-            for (name, mirrored) in sides {
-                let place = |p: Point| {
-                    if mirrored { [-p[0], p[1], p[2]] } else { p }
-                };
-                // A twin hangs on the same side of its parent, if the parent is a twin too.
+            for (side, mirrored) in sides {
+                let place = |p: Point| mirror(p, mirrored);
+                let joints: Vec<_> = part.joints().into_iter().map(place).collect();
+                // A twin hangs on the same side of its parent, if the parent is a twin too, and on the nearest bone.
                 let parent = part.parent.as_ref().and_then(|parent| {
-                    pieces
+                    let of = |chain: &&(&str, bool, usize, Vec<Point>)| chain.0 == parent;
+                    chains
                         .iter()
-                        .position(|p| p.part == *parent && p.mirrored == mirrored)
-                        .or_else(|| pieces.iter().position(|p| p.part == *parent))
+                        .filter(of)
+                        .find(|chain| chain.1 == mirrored)
+                        .or_else(|| chains.iter().find(of))
+                        .map(|(_, _, first, all)| Skin::of(all, *first, joints[0]).main())
                 });
+                let first = bones.len();
+                bones.extend(Bone::chain(part, side, mirrored, parent, first));
+                let points: Vec<_> = corners.points.iter().map(|p| place(*p)).collect();
                 pieces.push(Piece {
-                    name,
+                    name: side.map_or(part.name.clone(), |side| side.name(&part.name)),
                     part: part.name.clone(),
-                    parent,
-                    pivot: place(part.pivot()),
-                    mirrored,
                     finish: Finish::of(part)?,
-                    points: corners.points.iter().map(|p| place(*p)).collect(),
+                    skins: points
+                        .iter()
+                        .map(|p| Skin::of(&joints, first, *p))
+                        .collect(),
+                    points,
                     normals: corners.normals.iter().map(|n| place(*n)).collect(),
                     off,
                     colours: corners.colours.clone(),
@@ -167,10 +177,12 @@ impl Recipe {
                         .map(|t| if mirrored { [t[0], t[2], t[1]] } else { *t })
                         .collect(),
                 });
+                chains.push((&part.name, mirrored, first, joints));
             }
         }
         Ok(Made {
             pieces,
+            bones,
             clips: self
                 .clips
                 .iter()
@@ -284,49 +296,6 @@ impl Finish {
     }
 }
 
-/// Where a part is at one moment: turned, shifted and stretched around its pivot.
-#[derive(Debug, Clone, Copy)]
-struct Pose {
-    turn: Point,
-    shift: Point,
-    stretch: Point,
-}
-
-impl Piece {
-    /// All moves of a clip that mean this piece, added up.
-    fn pose(&self, clip: &Clip, time: f32) -> Pose {
-        let start = Pose {
-            turn: [0.0; 3],
-            shift: [0.0; 3],
-            stretch: [1.0; 3],
-        };
-        clip.moves
-            .iter()
-            .filter(|step| self.answers(step))
-            .fold(start, |pose, step| {
-                let far = step.at(time);
-                // Named together, both sides do the same as in a mirror.
-                let flip = if self.mirrored && step.part == self.part {
-                    -1.0
-                } else {
-                    1.0
-                };
-                let add = |sum: Point, more: Point, way: Point| {
-                    [0, 1, 2].map(|k| sum[k] + more[k] * way[k] * far)
-                };
-                Pose {
-                    turn: add(pose.turn, step.turn, [1.0, flip, flip]),
-                    shift: add(pose.shift, step.shift, [flip, 1.0, 1.0]),
-                    stretch: add(pose.stretch, step.stretch, [1.0; 3]).map(|n| n.max(0.01)),
-                }
-            })
-    }
-
-    fn answers(&self, step: &Move) -> bool {
-        step.part == self.name || step.part == self.part
-    }
-}
-
 impl Made {
     pub fn about(&self) -> About {
         let points = || self.pieces.iter().flat_map(|piece| &piece.points);
@@ -352,6 +321,11 @@ impl Made {
                 .collect(),
             flicker: self.flicker.clone(),
             clips: self.clips.iter().map(|(name, _)| name.clone()).collect(),
+            lands: self
+                .clips
+                .iter()
+                .filter_map(|(name, clip)| Some((name.clone(), clip.lands()?)))
+                .collect(),
         }
     }
 
@@ -365,8 +339,9 @@ impl Made {
         view::draw(self)
     }
 
+    /// Does it need bones in its file? One that bends has them also without a clip, for clips made elsewhere.
     fn moves(&self) -> bool {
-        !self.clips.is_empty()
+        !self.clips.is_empty() || self.bones.len() > self.pieces.len()
     }
 }
 
@@ -413,7 +388,7 @@ mod tests {
             .map(|entry| entry.unwrap().path())
             .filter(|path| path.extension().is_some_and(|kind| kind == "json"))
             .collect();
-        assert!(paths.len() >= 17, "only {} examples", paths.len());
+        assert!(paths.len() >= 19, "only {} examples", paths.len());
         // Four at a time: most of the work is done on one core.
         std::thread::scope(|scope| {
             for part in paths.chunks(paths.len().div_ceil(4)) {
@@ -494,9 +469,10 @@ mod tests {
             panic!("a body and two wings")
         };
         assert_eq!((&*left.name, &*right.name), ("wing_L", "wing_R"));
-        assert_eq!(right.pivot, [-0.5, 0.0, 0.0]);
+        let (a, b) = (&made.bones[1], &made.bones[2]);
+        assert_eq!(b.pivot, [-0.5, 0.0, 0.0]);
         let clip = &made.clips[0].1;
-        let (a, b) = (left.pose(clip, 0.25), right.pose(clip, 0.25));
+        let (a, b) = (a.pose(clip, 0.25), b.pose(clip, 0.25));
         assert!((a.turn[2] - 40.0).abs() < 1e-3 && (b.turn[2] + 40.0).abs() < 1e-3);
         assert!(a.shift[1] == 0.0 && (b.shift[1] - 1.0).abs() < 1e-3);
     }
@@ -575,6 +551,16 @@ mod tests {
             ),
             (part(&format!(r#""joint": [1e39, 0, 0], {ball}"#)), "joint"),
             (
+                part(&format!(r#""bend": [[0, 1, 0], [0, 1, 0]], {ball}"#)),
+                "are the same",
+            ),
+            (
+                format!(
+                    r##"{{"parts": [{{"name": "a", "bend": [[0, 1, 0]], "colour": "#ffffff", {ball}}}, {{"name": "a_2", "colour": "#ffffff", {ball}}}]}}"##
+                ),
+                "two parts are called a_2",
+            ),
+            (
                 part(&format!(
                     r#""bumps": {{"size": 1e-12, "depth": 0.1}}, {ball}"#
                 )),
@@ -611,6 +597,69 @@ mod tests {
         };
         assert_eq!(flicker(1.0), [["box", "band"]]);
         assert!(flicker(1.05).is_empty());
+    }
+
+    #[test]
+    fn a_strike_winds_up_lands_when_it_says_and_comes_back() {
+        let clip = |moves: &str| -> Clip {
+            serde_json::from_str(&format!(r#"{{"seconds": 0.8, "moves": [{moves}]}}"#)).unwrap()
+        };
+        let strike = clip(r#"{"part": "arm", "wave": "strike"}"#);
+        let at = |time: f32| strike.moves[0].at(time, 0);
+        assert!(at(0.0).abs() < 1e-6 && at(1.0).abs() < 1e-6);
+        assert!(at(0.35) < -0.3, "{}", at(0.35));
+        assert!((at(0.5) - 1.0).abs() < 1e-6 && (at(0.6) - 1.0).abs() < 1e-6);
+        assert!(at(0.49) < 0.95, "still fast just before it lands");
+        assert_eq!(strike.lands(), Some(0.4));
+        let lifted = &clip(r#"{"part": "arm", "wave": "strike", "back": -3}"#).moves[0];
+        assert!(lifted.at(0.35, 0) > 2.9 && (lifted.at(0.5, 0) - 1.0).abs() < 1e-6);
+        let two = clip(
+            r#"{"part": "a", "wave": "strike", "beats": 2, "late": 0.25}, {"part": "b", "wave": "strike"}"#,
+        );
+        assert!((two.lands().unwrap() - 0.3).abs() < 1e-6);
+        assert!((two.moves[0].at(0.375, 0) - 1.0).abs() < 1e-6);
+        let fall = clip(r#"{"part": "arm", "wave": "stay"}"#);
+        assert_eq!(
+            (fall.moves[0].at(0.0, 0), fall.moves[0].at(1.0, 0)),
+            (0.0, 1.0)
+        );
+        assert_eq!(fall.lands(), None);
+    }
+
+    #[test]
+    fn a_part_that_bends_stays_in_one_piece_and_its_end_follows() {
+        let made = made(
+            r##"{"triangles": 600, "parts": [
+                {"name": "tail", "colour": "#888888", "twin": true, "joint": [1, 0, 0], "bend": [[1, 0, -1], [1, 0, -2]],
+                 "shapes": [{"form": "limb", "at": [1, 0, 0], "to": [1, 0, -3], "size": [0.3, 0.3]}]},
+                {"name": "sting", "colour": "#ff0000", "twin": true, "parent": "tail", "joint": [1, 0, -3],
+                 "shapes": [{"form": "ball", "at": [1, 0, -3], "size": [0.5, 0.5, 0.5]}]}],
+              "clips": {"Hit": {"seconds": 1, "moves": [
+                {"part": "tail", "wave": "stay", "turn": [90, 0, 0], "shift": [0, 1, 0], "trail": 0.2},
+                {"part": "tail_R_2", "turn": [0, 9, 0]}]}}}"##,
+        );
+        let names: Vec<_> = made.bones.iter().map(|b| &*b.name).collect();
+        assert_eq!(names[..4], ["tail_L_1", "tail_L_2", "tail_L_3", "tail_R_1"]);
+        // It hangs on the last bone of its own side.
+        assert_eq!(
+            (made.bones[6].parent, made.bones[7].parent),
+            (Some(2), Some(5))
+        );
+        assert!(made.pieces.iter().all(closed));
+        // A straight tail keeps corners where it must bend.
+        let bent = |p: &Skin| p.share > 0.1 && p.share < 0.9;
+        assert!(made.pieces[0].skins.iter().filter(|s| bent(s)).count() >= 12);
+
+        let clip = &made.clips[0].1;
+        let pose = |bone: usize, time: f32| made.bones[bone].pose(clip, time);
+        for bone in 0..3 {
+            assert!((pose(bone, 1.0).turn[0] - 30.0).abs() < 1e-3);
+        }
+        assert!(pose(0, 0.5).turn[0] > pose(1, 0.5).turn[0]);
+        assert!(pose(1, 0.5).turn[0] > pose(2, 0.5).turn[0]);
+        // The first bone carries the others.
+        assert_eq!((pose(0, 1.0).shift[1], pose(1, 1.0).shift[1]), (1.0, 0.0));
+        assert!((pose(4, 0.25).turn[1] - 9.0).abs() < 1e-3 && pose(1, 0.25).turn[1] == 0.0);
     }
 
     #[test]

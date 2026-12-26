@@ -18,6 +18,8 @@ const SAME: f32 = 0.95;
 const SAME_COLOUR: f32 = 0.06;
 /// What an edge between two colours is worth, as a share of its length.
 const COLOUR: f32 = 0.15;
+/// How far the surface would be off when it bends, as a share of an edge that goes from one bone to the next.
+const BEND: f32 = 0.1;
 
 /// From one point to another, in the direction a triangle runs.
 type Edge = (u32, u32);
@@ -376,6 +378,11 @@ impl Planes {
             .max(0.0)
     }
 
+    /// How much surface it stands for.
+    fn weight(&self) -> f64 {
+        self.sums[0] + self.sums[3] + self.sums[5]
+    }
+
     /// The cheapest point, if there is only one.
     fn best(&self) -> Option<Point> {
         let [a, _, _, d, _, f, ..] = self.sums;
@@ -413,6 +420,7 @@ impl Planes {
 struct Folding {
     mesh: Mesh,
     colours: Vec<Point>,
+    along: Vec<f32>,
     planes: Vec<Planes>,
     around: Vec<Vec<u32>>,
     gone: Vec<bool>,
@@ -453,6 +461,8 @@ impl Ord for Fold {
 pub struct Dense {
     pub mesh: Mesh,
     pub colours: Vec<Point>,
+    /// How many bones along its part each point is.
+    pub along: Vec<f32>,
     pub detail: f32,
     /// How often it is in the model.
     pub copies: usize,
@@ -509,6 +519,7 @@ impl Folding {
         let Dense {
             mesh,
             colours,
+            along,
             detail,
             copies: _,
         } = dense;
@@ -539,6 +550,7 @@ impl Folding {
             changed: vec![0; count],
             mesh,
             colours,
+            along,
             planes,
             around,
         }
@@ -560,10 +572,13 @@ impl Folding {
                 .unwrap_or(middle)
         });
         let paint = length(minus(self.colours[i], self.colours[j])) * long * COLOUR;
+        // A straight tail is flat along its length, and still needs corners where it will bend.
+        let bend = f64::from((self.along[i] - self.along[j]) * long * BEND);
+        let bend = bend * bend * planes.weight();
         // On a flat place every fold is free; the short ones first keep the triangles even.
         let even = long * 0.002;
         Fold {
-            cost: (planes.at(to) + f64::from(paint * paint + even * even)) * self.worth,
+            cost: (planes.at(to) + bend + f64::from(paint * paint + even * even)) * self.worth,
             part,
             edge: [a, b],
             changed: [self.changed[i], self.changed[j]],
@@ -643,6 +658,7 @@ impl Folding {
         let near = |p: Point| length(minus(p, fold.to));
         if near(self.mesh.points[j]) < near(self.mesh.points[i]) {
             self.colours[i] = self.colours[j];
+            self.along[i] = self.along[j];
         }
         self.mesh.points[i] = fold.to;
         self.gone[j] = true;

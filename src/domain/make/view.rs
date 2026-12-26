@@ -1,9 +1,10 @@
 //! A picture of a model without a browser or an engine, to see at once what a recipe gave.
 
 use super::{
-    Clip, Drawn, Made, Point, dot,
+    Clip, Drawn, Made, Piece, Point, dot,
     glb::screen,
     minus,
+    recipe::Wave,
     vector::{apply, cross, length, rotation, unit},
 };
 
@@ -16,6 +17,8 @@ const GREY: Point = [0.16, 0.17, 0.19];
 const AROUND: [f32; 4] = [0.0, 40.0, 90.0, 180.0];
 /// Moments of a clip, as shares of it.
 const MOMENTS: [f32; 4] = [0.0, 0.25, 0.5, 0.75];
+/// The same for one that ends in another pose than it began.
+const TO_THE_END: [f32; 4] = [0.0, 0.4, 0.7, 1.0];
 
 /// Corners of a piece at one moment: points and normals.
 type Posed = Vec<(Vec<Point>, Vec<Point>)>;
@@ -24,7 +27,12 @@ pub fn draw(made: &Made) -> Drawn {
     let rest = posed(made, None);
     let mut views: Vec<(Posed, f32)> = AROUND.map(|a| (rest.clone(), a)).into();
     for (_, clip) in &made.clips {
-        views.extend(MOMENTS.map(|t| (posed(made, Some((clip, t))), 40.0)));
+        let moments = if clip.has(Wave::Stay) {
+            TO_THE_END
+        } else {
+            MOMENTS
+        };
+        views.extend(moments.map(|t| (posed(made, Some((clip, t))), 40.0)));
     }
     // One frame for all views, or a jump would not be seen.
     let all = || {
@@ -67,32 +75,46 @@ pub fn draw(made: &Made) -> Drawn {
 }
 
 fn posed(made: &Made, moment: Option<(&Clip, f32)>) -> Posed {
-    let mut all: Posed = made
-        .pieces
-        .iter()
-        .map(|p| (p.points.clone(), p.normals.clone()))
-        .collect();
     let Some((clip, time)) = moment else {
-        return all;
+        let rest = |p: &Piece| (p.points.clone(), p.normals.clone());
+        return made.pieces.iter().map(rest).collect();
     };
-    for (corners, piece) in all.iter_mut().zip(&made.pieces) {
-        // The part's own move first, then the ones it hangs on.
-        let mut next = Some(piece);
-        while let Some(owner) = next {
-            let pose = owner.pose(clip, time);
-            let turn = rotation(pose.turn);
-            for p in &mut corners.0 {
-                let own = minus(*p, owner.pivot);
-                let own = apply(&turn, [0, 1, 2].map(|k| own[k] * pose.stretch[k]));
-                *p = [0, 1, 2].map(|k| own[k] + owner.pivot[k] + pose.shift[k]);
-            }
-            for n in &mut corners.1 {
-                *n = unit(apply(&turn, [0, 1, 2].map(|k| n[k] / pose.stretch[k])));
-            }
-            next = owner.parent.map(|p| &made.pieces[p]);
+    let poses: Vec<_> = made
+        .bones
+        .iter()
+        .map(|bone| bone.pose(clip, time))
+        .map(|pose| (pose, rotation(pose.turn)))
+        .collect();
+    // The bone's own move first, then the ones it hangs on.
+    let carried = |bone: usize, mut p: Point, mut n: Point| {
+        let mut next = Some(bone);
+        while let Some(index) = next {
+            let (bone, (pose, turn)) = (&made.bones[index], &poses[index]);
+            let own = minus(p, bone.pivot);
+            let own = apply(turn, [0, 1, 2].map(|k| own[k] * pose.stretch[k]));
+            p = [0, 1, 2].map(|k| own[k] + bone.pivot[k] + pose.shift[k]);
+            n = unit(apply(turn, [0, 1, 2].map(|k| n[k] / pose.stretch[k])));
+            next = bone.parent;
         }
-    }
-    all
+        (p, n)
+    };
+    made.pieces
+        .iter()
+        .map(|piece| {
+            piece
+                .points
+                .iter()
+                .zip(&piece.normals)
+                .zip(&piece.skins)
+                .map(|((p, n), skin)| {
+                    let [a, b] = skin.bones.map(|bone| carried(bone, *p, *n));
+                    let mix =
+                        |a: Point, b: Point| [0, 1, 2].map(|k| a[k] + (b[k] - a[k]) * skin.share);
+                    (mix(a.0, b.0), unit(mix(a.1, b.1)))
+                })
+                .unzip()
+        })
+        .collect()
 }
 
 /// Light in each pixel of one view.
