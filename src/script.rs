@@ -63,6 +63,14 @@ pub enum Action {
     Net(Net),
     /// Are the buttons, fields and words on the page whole, apart and large enough?
     Layout,
+    /// From here on, look at everything that moves in every step, and with `picture` also for a flash.
+    /// What has one of the names in `except` may do as it likes.
+    Watch {
+        picture: bool,
+        except: Vec<String>,
+    },
+    /// Say what was wrong with the movement. The end of the script does so too.
+    WatchEnd,
     /// Take a screenshot under this name.
     Shot(String),
     /// Compare the game with what it should be now.
@@ -147,6 +155,10 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
                 live,
             }
         }
+        "watch" => match value {
+            "end" => Action::WatchEnd,
+            _ => watch(value)?,
+        },
         "wait" => Action::Wait(milliseconds(value).context("use wait:<milliseconds>")?),
         "away" => Action::Away(milliseconds(value).context("use away:<milliseconds>")?),
         "layout" => {
@@ -183,7 +195,7 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
         }
         "expect" => Action::Expect(Expect::parse(value)?),
         _ => bail!(
-            "unknown action; use press, hold, release, tap, click, type, touch, lift, move, drag, wheel, size, step, bot, wait, until, away, player, net, layout, shot or expect"
+            "unknown action; use press, hold, release, tap, click, type, touch, lift, move, drag, wheel, size, step, bot, wait, until, away, player, net, layout, watch, shot or expect"
         ),
     })
 }
@@ -195,6 +207,19 @@ fn steps(value: &str) -> Result<u32> {
         "the count must be 1 to {MAX_STEPS}"
     );
     Ok(steps)
+}
+
+/// `picture`, and `-name` for what may jump.
+fn watch(value: &str) -> Result<Action> {
+    let (mut picture, mut except) = (false, Vec::new());
+    for part in value.split(',').filter(|part| !part.is_empty()) {
+        match part.strip_prefix('-') {
+            Some(name) if !name.is_empty() => except.push(words(name)?),
+            None if part == "picture" => picture = true,
+            _ => bail!("use watch, watch:picture, watch:-name for what may jump, or watch:end"),
+        }
+    }
+    Ok(Action::Watch { picture, except })
 }
 
 fn milliseconds(value: &str) -> Result<u32> {
@@ -287,7 +312,7 @@ mod tests {
         );
         assert_eq!(
             parse(
-                "click:Masuk+ke+desa click:#go type:a%2Bb&c=d touch:2,3,4 lift:2 away:800 layout"
+                "click:Masuk+ke+desa click:#go type:a%2Bb&c=d touch:2,3,4 lift:2 away:800 layout watch watch:picture,-arrow watch:end"
             )
             .unwrap(),
             [
@@ -301,6 +326,9 @@ mod tests {
                 Action::Lift(2),
                 Action::Away(800),
                 Action::Layout,
+                Action::Watch { picture: false, except: vec![] },
+                Action::Watch { picture: true, except: vec!["arrow".into()] },
+                Action::WatchEnd,
             ]
         );
         assert_eq!(parse("  ").unwrap(), []);
@@ -360,6 +388,8 @@ mod tests {
             "lift",
             "away:0",
             "layout:x",
+            "watch:x",
+            "watch:-",
         ] {
             assert!(parse(bad).is_err(), "{bad} should be rejected");
         }

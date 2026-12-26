@@ -81,6 +81,15 @@ impl Party {
         here().try_for_each(|(_, game)| game.redraw())
     }
 
+    fn end_watch(&self, checks: &mut Checks) -> Result<()> {
+        self.players.iter().enumerate().try_for_each(|(i, game)| {
+            let mut own = Checks::default();
+            game.end_watch(&mut own)?;
+            checks.add_player(i + 1, own);
+            Ok(())
+        })
+    }
+
     fn step(&self, count: u32) -> Result<()> {
         let mut left = count;
         while left > 0 {
@@ -130,26 +139,26 @@ impl Game for Party {
                     self.live(REAL_TIME_LIMIT, None, || Ok(check()?.is_none()))?;
                     checks.add(check()?.map(|what| format!("player {number}: {what}")));
                 }
+                Action::Watch { picture, except } => {
+                    self.players
+                        .iter()
+                        .try_for_each(|game| game.watch(*picture, except))?;
+                }
+                Action::WatchEnd => self.end_watch(&mut checks)?,
                 other => {
-                    let (report, taken) = self
-                        .current()
-                        .play(std::slice::from_ref(other))
+                    let mut own = Checks::default();
+                    self.current()
+                        .run(std::slice::from_ref(other), &mut shots, &mut own)
                         .with_context(|| format!("player {number}"))?;
-                    shots.extend(taken);
-                    checks.passed += report.passed;
-                    checks.failed.extend(
-                        report
-                            .failed
-                            .iter()
-                            .map(|what| format!("player {number}: {what}")),
-                    );
+                    checks.add_player(number, own);
                 }
             }
         }
+        self.end_watch(&mut checks)?;
         let reports: Vec<Report> = self
             .players
             .iter()
-            .map(|game| Ok(game.play(&[])?.0))
+            .map(WebGame::report)
             .collect::<Result<_>>()?;
         let named = |pick: fn(&Report) -> &Vec<String>| {
             reports
@@ -181,6 +190,7 @@ impl Game for Party {
                 nonfinite: named(|report| &report.nonfinite),
                 errors: named(|report| &report.errors),
                 bot_steps: None,
+                watched: Vec::new(),
                 passed: 0,
                 failed: Vec::new(),
             }

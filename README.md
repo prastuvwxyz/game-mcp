@@ -41,6 +41,7 @@ It prints `scene`, `state`, `errors`, `nonfinite` (state values that are NaN or 
 | `move:x,y`, `drag:x1,y1,x2,y2`, `wheel:120` | Pointer, web only |
 | `size:390x844` | Another screen size |
 | `shot:name` | Screenshot |
+| `watch` | From here on, check everything that moves in every step: does it jump, rush, blink, tremble, fall out of the world, or stand in another of its kind? Told at `watch:end` or the end of the script. `watch:picture` also looks for flashes; `watch:-arrow` leaves out what may jump. Web only |
 | `layout` | Check the buttons, fields and words on the page: cut off, covered, on top of each other, too small. Web only |
 | `wait:500` | Let 500 real milliseconds pass at normal speed, for a game with a server |
 | `until:players>=2` | Run at normal speed until this holds, 10 seconds at most |

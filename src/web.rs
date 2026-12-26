@@ -62,6 +62,7 @@ const PAGE: &str = concat!(
     "(() => {\n",
     include_str!("walk.js"),
     include_str!("screen.js"),
+    include_str!("motion.js"),
     include_str!("page.js"),
     "})();"
 );
@@ -97,6 +98,7 @@ pub struct WebGame {
     /// The fingers that are down, and where.
     fingers: RefCell<BTreeMap<u32, (f64, f64)>>,
     touch: Cell<bool>,
+    watching: Cell<bool>,
     // Dropping these closes Chrome and the file server.
     _browser: Browser,
     _server: Option<StaticServer>,
@@ -134,6 +136,7 @@ impl WebGame {
             pressed: RefCell::default(),
             fingers: RefCell::default(),
             touch: Cell::new(false),
+            watching: Cell::new(false),
             _browser: browser,
             _server: server,
         };
@@ -198,8 +201,13 @@ impl WebGame {
         Ok(())
     }
 
-    fn run(&self, actions: &[Action]) -> Result<(Report, Vec<Shot>)> {
-        let (mut shots, mut checks) = (Vec::new(), Checks::default());
+    /// Runs the actions, without a report and without an end to what is watched.
+    pub(crate) fn run(
+        &self,
+        actions: &[Action],
+        shots: &mut Vec<Shot>,
+        checks: &mut Checks,
+    ) -> Result<()> {
         // A loop, not a map: each action changes the game and may fail.
         for action in actions {
             self.ensure_local()?;
@@ -238,12 +246,12 @@ impl WebGame {
                 Action::Layout => {
                     let wrong: Vec<String> =
                         serde_json::from_value(self.evaluate("__gameMcp.layout()")?)?;
-                    if wrong.is_empty() {
-                        checks.add(None);
-                    }
-                    for what in wrong {
-                        checks.add(Some(format!("layout: {what}")));
-                    }
+                    checks.add_all("layout", wrong);
+                }
+                Action::Watch { picture, except } => self.watch(*picture, except)?,
+                Action::WatchEnd => {
+                    ensure!(self.watching.get(), "nothing is watched; use watch first");
+                    self.end_watch(checks)?;
                 }
                 Action::Move(x, y) => self.pointer(Mouse::MouseMoved, (*x, *y), false, 0.0)?,
                 Action::Drag(from, to) => self.drag(*from, *to)?,
@@ -281,7 +289,30 @@ impl WebGame {
                 Action::Expect(expect) => checks.add(self.check(expect)?),
             }
         }
-        Ok((Report::parse(&self.read()?)?.with(checks), shots))
+        Ok(())
+    }
+
+    pub(crate) fn watch(&self, picture: bool, except: &[String]) -> Result<()> {
+        let except = serde_json::to_string(except)?;
+        self.evaluate(&format!("__gameMcp.watchMotion({picture}, {except})"))?;
+        self.watching.set(true);
+        Ok(())
+    }
+
+    /// Says what was wrong with the movement, when it was watched.
+    pub(crate) fn end_watch(&self, checks: &mut Checks) -> Result<()> {
+        if self.watching.take() {
+            let watched = self.whole_text("JSON.stringify(__gameMcp.endMotion())")?;
+            checks.add_watched(serde_json::from_str(&watched)?);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn report(&self) -> Result<Report> {
+        self.ensure_local()?;
+        let text = self.read();
+        self.ensure_local()?;
+        Report::parse(&text?)
     }
 
     /// With a finger on a touch screen, else with the mouse.
@@ -422,7 +453,11 @@ impl WebGame {
 
     pub(crate) fn step(&self, count: u32) -> Result<()> {
         if self.hooked()? {
-            return self.hook(&format!("step({count})"));
+            return in_parts(count, self.most_steps(), |now| {
+                self.evaluate(&format!("__gameMcp.advance({now})"))
+                    .context("window.game.step failed")?;
+                Ok(())
+            });
         }
         let mut left = count;
         let released = self.pressed.take();
@@ -433,13 +468,16 @@ impl WebGame {
             }
             left -= 1;
         }
-        while left > 0 {
-            let now = left.min(STEPS_PER_CALL);
+        in_parts(left, self.most_steps().min(STEPS_PER_CALL), |now| {
             self.evaluate(&format!("__gameMcp.step({now})"))
                 .context("the game did not finish its steps")?;
-            left -= now;
-        }
-        Ok(())
+            Ok(())
+        })
+    }
+
+    /// Steps in one call. Watched steps are played one by one, which takes longer.
+    fn most_steps(&self) -> u32 {
+        if self.watching.get() { 60 } else { u32::MAX }
     }
 
     /// Returns how many steps it played.
@@ -680,7 +718,12 @@ impl WebGame {
 
 impl Game for WebGame {
     fn play(&self, actions: &[Action]) -> Result<(Report, Vec<Shot>)> {
-        let outcome = self.run(actions);
+        let (mut shots, mut checks) = (Vec::new(), Checks::default());
+        let ended = self.run(actions, &mut shots, &mut checks);
+        // After an error too, or the next script would still be watched.
+        let outcome = ended
+            .and(self.end_watch(&mut checks))
+            .and_then(|()| Ok((self.report()?.with(checks), shots)));
         // Checked before the outcome is used, errors included: their text comes from the page, and
         // a page outside localhost must not get to speak to the agent.
         self.ensure_local()?;
@@ -753,6 +796,15 @@ impl Game for WebGame {
             run(code)
         }
     }
+}
+
+fn in_parts(mut left: u32, most: u32, play: impl Fn(u32) -> Result<()>) -> Result<()> {
+    while left > 0 {
+        let now = left.min(most);
+        play(now)?;
+        left -= now;
+    }
+    Ok(())
 }
 
 fn bot_function(code: &str) -> String {
