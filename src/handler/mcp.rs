@@ -61,7 +61,7 @@ struct PlayParams {
     /// or overlap from here on? also watch:picture, watch:-arrow) look:hero (is the picture right? guide: look). Time: step:60, or for online games wait:500 (real ms) and
     /// until:players>=2 (real time, 10 s at most). Look: shot:name size:390x844.
     /// Check: expect:score>=10, a path in the state (hero.hp, enemies.length) or scene, with = != > >= < <=.
-    /// Online, web only: away:3000 (tab hidden, real ms) player:2 (the next actions are theirs) net:200 (ms of lag) net:offline net:online.
+    /// Online, web only: away:3000 (tab hidden, ms) player:2 (next actions are theirs) net:200 (ms of lag) net:offline net:online.
     /// keep:gold twice fails if it changed in between (players added up). reload (web only): the page anew, saves stay.
     /// With a tape open: tape. Empty reads the state only.
     script: String,
