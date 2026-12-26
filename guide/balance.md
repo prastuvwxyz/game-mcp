@@ -51,6 +51,6 @@ The limits are a start, not a law. A price for real money must never be the only
 
 - **It costs what it says.** `click:Buy step:1 expect:gold=80 expect:axe=1`.
 - **A hurried finger.** Click twenty times with money for one: `click:Buy click:Buy ... wait:1000 expect:axe=1 expect:gold=0`. With a server also after `net:300`. The server decides, and an order has a number of its own, so the same order twice counts once.
-- **A save is whole.** `keep:gold keep:bag.length reload keep:gold keep:bag.length`: the first `keep` remembers, every later one compares. Web only is `reload`: the page is loaded again and only the save is there.
+- **A save is whole.** `keep:gold keep:bag.length reload keep:gold keep:bag.length`: the first `keep` remembers, every later one in the same script compares. Web only is `reload`: the page is loaded again and only the save is there.
 - **A trade moves things.** With two players `keep` adds up what all have: `keep:gold player:1 click:Give wait:500 keep:gold`. Again with `net:offline` in the middle, and with `restart`.
 - **Old saves.** Keep one save of each version you gave out, and load it in a test (guide: kit/rpg.js).

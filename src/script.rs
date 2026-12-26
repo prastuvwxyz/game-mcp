@@ -116,6 +116,18 @@ pub fn parse_with_bot(script: &str, bot: Option<&str>) -> Result<Vec<Action>> {
         bot.is_none() || actions.iter().any(|a| matches!(a, Action::Bot { .. })),
         "a bot was given but never plays; add bot:<steps> to the script"
     );
+    let kept = |path: &str| {
+        let same = |a: &&Action| matches!(a, Action::Keep(it) if it == path);
+        actions.iter().filter(same).count()
+    };
+    if let Some(Action::Keep(path)) = actions
+        .iter()
+        .find(|action| matches!(action, Action::Keep(path) if kept(path) == 1))
+    {
+        bail!(
+            "keep:{path} stands there once, so nothing is compared; write it again later in the same script"
+        );
+    }
     Ok(actions)
 }
 
@@ -362,7 +374,7 @@ mod tests {
         );
         assert_eq!(
             parse(
-                "click:Masuk+ke+desa click:#go type:a%2Bb&c=d touch:2,3,4 lift:2 away:800 layout watch watch:picture,-arrow watch:end tape tape:2,free restart restart:50 reload keep:hero.gold"
+                "click:Masuk+ke+desa click:#go type:a%2Bb&c=d touch:2,3,4 lift:2 away:800 layout watch watch:picture,-arrow watch:end tape tape:2,free restart restart:50 keep:hero.gold reload keep:hero.gold"
             )
             .unwrap(),
             [
@@ -383,6 +395,7 @@ mod tests {
                 Action::Tape { mark: Some(2), free: true },
                 Action::Restart(1000),
                 Action::Restart(50),
+                Action::Keep("hero.gold".into()),
                 Action::Reload,
                 Action::Keep("hero.gold".into()),
             ]
@@ -408,6 +421,7 @@ mod tests {
         ));
         assert!(parse("bot:600").is_err());
         assert!(bot("step:1").is_err());
+        assert!(parse("keep:gold reload keep:god").is_err());
         assert!(bot("bot").is_err() && bot("bot:0").is_err());
     }
 
