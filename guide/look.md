@@ -47,12 +47,15 @@ Fog: Lighting window, Environment. Rain: Particle System (box above the camera, 
 | flicker | two surfaces in the same place | |
 | mipmaps, normal, seam | no mipmaps; not a normal map | green upside down, tiles that do not fit |
 | albedo, metal, rough | | base colour near black or white, half metal, one roughness for all |
+| painted, curve | colours turned into sRGB twice or never | light painted into the base colour; tone mapping twice |
+| glitter | | much changes when the camera moves half a pixel |
 | stripes, shadow | | striped, coarse, or away from its object |
 | blurry, density, detail, layers, memory, materials | above 512 MB of textures | texture too large or small for its place, too many triangles for its size, see-through layers |
-| model, floats | bone weights that do not add up | mirrored bones, a gap above the ground |
+| model, floats | bone weights that do not add up | mirrored bones, a line in the light, a gap above the ground |
+| file | a `.glb` or `.gltf` that is cut off, lacks a file, or names an image wrongly | |
 | licence | | files without a line in `ASSETS.md`: file, from where, licence, date |
 
-Take several views: `look` sees only what the camera sees now. Whether it is beautiful, only a person can say.
+For everything the format asks of a model: [glTF Validator](https://github.khronos.org/glTF-Validator/). Take several views: `look` sees only what the camera sees now. Whether it is beautiful, only a person can say.
 
 - `inspect`: the line `look:` shows background, fog, tone mapping and passes; one object shows its material and textures.
 - `set`: `hero material.roughness 0.4`, `sun intensity 3`. Then `play` with `shot:a`.

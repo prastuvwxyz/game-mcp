@@ -12,6 +12,7 @@ pub mod game;
 pub mod guide;
 mod keys;
 pub mod mcp;
+mod models;
 mod page;
 pub mod party;
 pub mod script;

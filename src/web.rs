@@ -29,6 +29,7 @@ use crate::{
         Walk, bot_turns, clip, cut_text, failed, live_turns, real_time,
     },
     keys::{self, Key},
+    models,
     page::PAGE,
     script::{Action, Net, Skill, check_size},
     serve::StaticServer,
@@ -339,12 +340,13 @@ impl WebGame {
                         json!(except)
                     );
                     let looked = serde_json::from_str(&self.whole_text(&ask)?)?;
-                    let licence = self
-                        .server
-                        .as_ref()
-                        .filter(|_| !except.iter().any(|kind| kind == "licence"))
-                        .and_then(|server| credits::missing(server.root()));
-                    checks.add_looked(looked, licence);
+                    let folder = |kind: &str| {
+                        let server = self.server.as_ref()?;
+                        (!except.iter().any(|it| it == kind)).then(|| server.root())
+                    };
+                    let licence = folder("licence").and_then(credits::missing);
+                    let broken = folder("file").map(models::broken).unwrap_or_default();
+                    checks.add_looked(looked, licence, broken);
                 }
                 Action::Tape { mark, free } => {
                     let playing = self.tape.as_ref().context(

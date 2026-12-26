@@ -29,8 +29,7 @@ const MOST_FILES: usize = 2000;
 
 /// What is wrong, or nothing. A file counts as listed when its name or its folder stands in the list.
 pub(crate) fn missing(game: &Path) -> Option<String> {
-    let mut files = Vec::new();
-    collect(game, game, &mut files);
+    let files = files(game, &KINDS);
     if files.is_empty() {
         return None;
     }
@@ -39,7 +38,7 @@ pub(crate) fn missing(game: &Path) -> Option<String> {
         .find_map(|name| fs::read_to_string(game.join(name)).ok());
     let Some(list) = list else {
         return Some(format!(
-            "licence: {} pictures, models, sounds or fonts, and no ASSETS.md that says for each where it comes from, its licence and the date (such as {})",
+            "licence: files that may be of others ({}), and no ASSETS.md that says for each where it comes from, its licence and the date (such as {})",
             files.len(),
             files[0].display()
         ));
@@ -57,6 +56,13 @@ pub(crate) fn missing(game: &Path) -> Option<String> {
     ))
 }
 
+/// The game's own files of these kinds, by their path in the game's folder.
+pub(crate) fn files(game: &Path, kinds: &[&str]) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    collect(game, game, kinds, &mut files);
+    files
+}
+
 fn is_listed(file: &Path, list: &str) -> bool {
     let name = file.file_name().and_then(|name| name.to_str());
     let folders = file
@@ -70,7 +76,7 @@ fn is_listed(file: &Path, list: &str) -> bool {
             .any(|folder| list.contains(&folder))
 }
 
-fn collect(game: &Path, folder: &Path, files: &mut Vec<PathBuf>) {
+fn collect(game: &Path, folder: &Path, kinds: &[&str], files: &mut Vec<PathBuf>) {
     let Ok(entries) = fs::read_dir(folder) else {
         return;
     };
@@ -86,12 +92,12 @@ fn collect(game: &Path, folder: &Path, files: &mut Vec<PathBuf>) {
         }
         if path.is_dir() {
             if !PASSED_OVER.contains(&name) {
-                collect(game, &path, files);
+                collect(game, &path, kinds, files);
             }
             continue;
         }
         let kind = path.extension().and_then(|kind| kind.to_str());
-        if kind.is_some_and(|kind| KINDS.contains(&kind.to_ascii_lowercase().as_str()))
+        if kind.is_some_and(|kind| kinds.contains(&kind.to_ascii_lowercase().as_str()))
             && let Ok(inside) = path.strip_prefix(game)
         {
             files.push(inside.to_owned());

@@ -20,7 +20,15 @@ renderer.setSize(innerWidth, innerHeight); document.body.append(renderer.domElem
 renderer.shadowMap.enabled = true;
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 100);
 camera.position.set(0, 5, 9); camera.lookAt(0, 0.5, 0);
-let scene;
+let scene, last;
+/** Straight to the screen, or by way of a target and a last pass of its own. */
+const target = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 }), screen = new THREE.Scene(), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; screen.add(quad);
+function draw() {
+  if (!last) { renderer.render(scene, camera); return; }
+  quad.material = new THREE.ShaderMaterial({ uniforms: { t: { value: target.texture } }, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `uniform sampler2D t; varying vec2 at; void main() { ${last} }` });
+  renderer.setRenderTarget(target); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.render(screen, flat);
+}
 /** Draws `paint(x, y)` -> [r, g, b] on a texture. */
 function texture(size, paint, isColour = true) {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
@@ -69,10 +77,18 @@ function build(fault) {
     const m = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial({ color: '#8a6a48' })), bone = new THREE.Bone();
     m.add(bone); m.bind(new THREE.Skeleton([bone])); m.name = 'figure'; m.position.set(0, 0.5, -2); scene.add(m);
   }
+  if (is('Painted')) add('statue', new THREE.SphereGeometry(0.8, 24, 16), { map: texture(128, (x, y) => [1, 0.9, 0.8].map(k => k * (210 - y * 1.2))), roughness: 0.8 }, -1.6, 0.8, 2.5);
+  if (is('Seams')) {
+    const g = new THREE.SphereGeometry(0.8, 24, 16), n = g.attributes.normal;
+    for (let i = 0; i < n.count; i += 25) n.setXYZ(i, ...new THREE.Vector3().fromBufferAttribute(n, i).applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.3));
+    add('ball', g, { color: '#9a8a70', roughness: 0.5 }, -1.6, 0.8, 2.5);
+  }
+  if (is('Glitter')) { const t = texture(256, (x, y) => ((x + y) % 2 ? [150, 150, 140] : [20, 15, 10])); t.minFilter = t.magFilter = THREE.NearestFilter; t.repeat.set(9, 9); floor.material.map = t; }
+  last = is('TwicePale') ? 'gl_FragColor = sRGBTransferOETF(sRGBTransferOETF(texture2D(t, at)));' : is('NeverSrgb') ? 'gl_FragColor = texture2D(t, at);' : null;
   if (is('Empty')) scene.clear();
-  renderer.render(scene, camera);
+  draw();
 }
-window.game = { scene: 'play', state: {}, press: key => build(MISTAKES[key.charCodeAt(3) - 65]), hold() {}, step() { renderer.render(scene, camera); } };
+window.game = { scene: 'play', state: {}, press: key => build(MISTAKES[key.charCodeAt(3) - 65]), hold() {}, step() { draw(); } };
 build('');
 </script>"##;
 
@@ -102,7 +118,7 @@ fn notes(report: &Report) -> Vec<&String> {
 }
 
 /// The mistakes, how `look` calls them, and whether it is sure.
-const MISTAKES: [(&str, &str, bool); 18] = [
+const MISTAKES: [(&str, &str, bool); 23] = [
     ("Burnt", "exposure", true),
     ("Black", "exposure", true),
     ("Empty", "empty", true),
@@ -119,12 +135,17 @@ const MISTAKES: [(&str, &str, bool); 18] = [
     ("BlackColour", "albedo", false),
     ("HalfMetal", "metal", false),
     ("Floats", "floats", false),
+    ("Painted", "painted", false),
+    ("Seams", "model", false),
+    ("Glitter", "glitter", false),
+    ("TwicePale", "curve", true),
+    ("NeverSrgb", "curve", true),
     ("Fine1", "", false),
     ("Fine2", "", false),
 ];
 
-#[test]
-fn a_mistake_is_found_and_a_good_picture_is_left_alone() {
+/// Every second mistake, so two browsers share the work.
+fn every_second_is_found(from: usize) {
     let folder = scene();
     let options = OpenOptions {
         width: 960,
@@ -134,7 +155,7 @@ fn a_mistake_is_found_and_a_good_picture_is_left_alone() {
     let game = WebGame::open(Path::to_str(folder.path()).unwrap(), &options).unwrap();
     let mut wrong = Vec::new();
     // A loop: each mistake is built in the same browser, one after the other.
-    for ((mistake, kind, is_sure), key) in MISTAKES.into_iter().zip('A'..) {
+    for ((mistake, kind, is_sure), key) in MISTAKES.into_iter().zip('A'..).skip(from).step_by(2) {
         let hero = if mistake == "Empty" { "" } else { ":hero" };
         let report = look(&game, &format!("press:Key{key} step:1 look{hero}"));
         let found = if is_sure {
@@ -160,4 +181,14 @@ fn a_mistake_is_found_and_a_good_picture_is_left_alone() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn a_mistake_is_found_and_a_good_picture_is_left_alone() {
+    every_second_is_found(0);
+}
+
+#[test]
+fn the_other_mistakes_are_found_too() {
+    every_second_is_found(1);
 }
