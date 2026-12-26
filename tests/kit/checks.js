@@ -19,6 +19,10 @@ import { economy } from './economy.js';
 import * as THREE from './three.module.js';
 import { EffectSheet, Trail } from './effects.js';
 import { paper, direction } from './paper.js';
+import { resolver, roll, shuffle, draw as drawCards, worth } from './cards.js';
+import { prove, answers } from './prove.js';
+import { Big, price, affordable } from './big.js';
+import { songClock, tempo, Judge, lateness, Ahead } from './beat.js';
 import { Predict, Others, changed, limit } from './net.js';
 
 const failures = [];
@@ -566,6 +570,114 @@ window.failures = failures;
   geometry.computeBoundingBox(); same('stands on its feet', [geometry.boundingBox.min.y, geometry.boundingBox.max.y], [-0.5, 1.5]);
   hero.object.position.set(1, 0, 1); hero.face({ position: { x: 5, y: 30, z: 1 } }); near('turns to the camera, upright', hero.object.rotation.y, Math.PI / 2); same('does not lean', [hero.object.rotation.x, hero.object.rotation.z], [0, 0]);
   hero.dispose();
+}
+
+const threw = run => { try { run(); return null; } catch (error) { return error.message; } };
+
+// cards: effects that set off effects
+{
+  const effects = {
+    hit(state, it) { state[it.to] -= it.amount; it.left = state[it.to]; },
+    both(_, { amount }) { return [{ do: 'hit', to: 'enemy', amount }, { do: 'hit', to: 'me', amount: 1 }]; },
+    heal(state, { amount }) { state.me += amount; },
+  };
+  const thorns = { on: 'hit', if: (_, it) => it.to === 'me', then: () => [{ do: 'hit', to: 'enemy', amount: 2 }] };
+  const rules = resolver({ effects, triggers: state => state.relics, over: state => state.enemy <= 0 });
+  const state = { me: 10, enemy: 10, relics: [thorns] }, log = rules(state, [{ do: 'both', amount: 3 }, { do: 'heal', amount: 5 }]);
+  same('what an effect sets off comes before what waits', log.map(it => [it.do, it.amount, it.by]), [['both', 3, null], ['hit', 3, 0], ['hit', 1, 0], ['hit', 2, 2], ['heal', 5, null]]);
+  same('what came of it is in the log', log.map(it => it.left), [null, 7, 9, 5, null].map(it => it ?? undefined));
+  same('the card itself stays as it was', JSON.stringify(thorns.then()), '[{"do":"hit","to":"enemy","amount":2}]');
+  same('and the state agrees', [state.me, state.enemy], [14, 5]);
+  same('nothing happens after the end', rules({ me: 1, enemy: 3, relics: [] }, [{ do: 'hit', to: 'enemy', amount: 3 }, { do: 'hit', to: 'me', amount: 1 }]).length, 1);
+  same('an endless chain is told', threw(() => rules({ me: 1, enemy: 9, relics: [{ on: 'heal', then: () => [{ do: 'heal', amount: 1 }] }] }, [{ do: 'heal', amount: 1 }]))?.startsWith('effects without an end'), true);
+  same('an unknown effect is told', threw(() => rules({ relics: [] }, [{ do: 'hti' }])), 'no effect is called hti');
+
+  const piles = { seed: 7, deck: shuffle({ seed: 7 }, Array.from({ length: 12 }, (_, i) => i)), hand: [], used: [] }, copy = structuredClone(piles);
+  const turns = its => { const out = []; for (let i = 0; i < 20; i++) { out.push(...drawCards(its, 5)); its.used.push(...its.hand.splice(0)); } return out; };
+  const drawn = turns(piles);
+  same('a copy goes on with the same luck', turns(copy), drawn);
+  same('no card is lost or doubled', [...piles.deck, ...piles.hand, ...piles.used].sort((a, b) => a - b), Array.from({ length: 12 }, (_, i) => i));
+  same('five every turn', drawn.length, 100);
+  const few = { seed: 1, deck: [1], hand: [], used: [] }; same('an empty deck gives what there is', [drawCards(few, 5), few.hand], [[1], [1]]);
+  const full = { seed: 1, deck: [1, 2, 3], hand: [4, 5], used: [] }; same('a full hand takes no more', [drawCards(full, 3, 3).length, full.deck.length], [1, 2]);
+  const die = { seed: 3 }, rolls = Array.from({ length: 20000 }, () => roll(die)); near('a fair die', rolls.reduce((a, b) => a + b) / rolls.length, 0.5, 0.01); same('from 0 to below 1', rolls.every(it => it >= 0 && it < 1), true);
+  const where = [0, 0, 0, 0], order = { seed: 5 }; for (let i = 0; i < 8000; i++) where[shuffle(order, [0, 1, 2, 3]).indexOf(0)]++; same('a fair shuffle', where.every(it => Math.abs(it - 2000) < 150), true);
+
+  // Bots: "strong" wins 70 of 100, everything else 50.
+  const luck = { seed: 11 }, games = Array.from({ length: 2000 }, () => { const cards = ['strong', 'plain', 'dull'].filter(() => roll(luck) < 0.5); return { cards, isWon: roll(luck) < (cards.includes('strong') ? 0.7 : 0.5) }; }), told = worth(games);
+  same('finds the strong card, and only that', told.filter(it => it.isSure).map(it => it.name), ['strong']); near('and by how much', told[0].gain, 0.2, 0.06);
+  same('one win is no proof', worth([{ cards: ['a'], isWon: true }, { cards: [], isWon: false }])[0].isSure, false);
+}
+
+// prove: known facts of known puzzles
+{
+  const swap = (s, a, b) => { const t = [...s]; [t[a], t[b]] = [t[b], t[a]]; return t.join(''); };
+  const slide = s => { const at = s.indexOf('0'), x = at % 3, list = []; if (x) list.push({ name: 'L', state: swap(s, at, at - 1) }); if (x < 2) list.push({ name: 'R', state: swap(s, at, at + 1) }); if (at > 2) list.push({ name: 'U', state: swap(s, at, at - 3) }); if (at < 6) list.push({ name: 'D', state: swap(s, at, at + 3) }); return list; };
+  const eight = start => prove({ start, moves: slide, won: s => s === '123456780', same: s => s });
+  same('the farthest sliding puzzle takes 31 moves', eight('867254301').way?.length, 31);
+  const never = eight('123456870'); same('two tiles swapped: proof that there is no way', [never.way, never.isSure, never.states], [null, true, 181440]);
+  same('gives up honestly', prove({ start: '867254301', moves: slide, won: s => s === '123456780', same: s => s, limit: 1000 }), { way: null, isSure: false, states: 1000 });
+  same('already won', eight('123456780').way, []);
+
+  // Boxes to push: # wall, . goal. The box may not be pushed into a corner.
+  const push = (rows, isCareful) => {
+    const wall = (x, y) => rows[y][x] === '#', find = sign => rows.flatMap((row, y) => [...row].flatMap((it, x) => (sign.includes(it) ? [[x, y]] : []))), goals = find('.').map(String), has = (list, x, y) => list.some(b => b[0] === x && b[1] === y);
+    return prove({
+      start: { me: find('@')[0], boxes: find('$') }, won: s => s.boxes.every(b => goals.includes(String(b))), same: s => `${s.me}|${s.boxes.map(String).sort().join('|')}`,
+      moves: s => [['L', -1, 0], ['R', 1, 0], ['U', 0, -1], ['D', 0, 1]].flatMap(([name, dx, dy]) => { const [x, y] = [s.me[0] + dx, s.me[1] + dy]; if (wall(x, y)) return []; const isPushed = has(s.boxes, x, y); if (isPushed && (wall(x + dx, y + dy) || has(s.boxes, x + dx, y + dy))) return []; return [{ name, state: { me: [x, y], boxes: s.boxes.map(b => (b[0] === x && b[1] === y ? [x + dx, y + dy] : b)) } }]; }),
+      lost: isCareful ? s => s.boxes.some(([x, y]) => !goals.includes(`${x},${y}`) && (wall(x - 1, y) || wall(x + 1, y)) && (wall(x, y - 1) || wall(x, y + 1))) : undefined,
+    });
+  };
+  const room = ['#######', '#     #', '# $@$ #', '#  .  #', '#   . #', '#######'], [all, less] = [push(room, false), push(room, true)];
+  same('knowing corners changes the work, not the answer', [less.way.length === all.way.length, less.states < all.states], [true, true]);
+  same('a box in a corner is lost', push(['#####', '#$ @#', '#  .#', '#####'], true), { way: null, isSure: true, states: 1 });
+
+  const four = text => ({ start: text, done: s => !s.includes('0'), choices(s) { const at = s.indexOf('0'), x = at % 4, y = at >> 2, used = new Set(); for (let i = 0; i < 4; i++) { used.add(s[y * 4 + i]); used.add(s[i * 4 + x]); used.add(s[(y & 2) * 4 + (i >> 1) * 4 + (x & 2) + (i & 1)]); } return ['1', '2', '3', '4'].filter(it => !used.has(it)).map(it => s.slice(0, at) + it + s.slice(at + 1)); } });
+  same('there are 288 sudokus of 4 by 4', answers({ ...four('0'.repeat(16)), stop: 999 }).found.length, 288);
+  same('stops at two', answers(four('0'.repeat(16))).found.length, 2);
+  const one = answers(four('1000003000020400')); same('counts the answers of a real one', [one.found, one.isSure], [answers({ ...four('0'.repeat(16)), stop: 999 }).found.filter(it => /^1.....3....2.4..$/.test(it)), true]);
+  same('none fits', answers(four('1100000000000000')).found.length > 0 ? 'some' : 'none', 'none');
+}
+
+// big: against whole numbers of any length
+{
+  const dice = random(31), any = () => BigInt(dice.whole(1, 999999)) * 10n ** BigInt(dice.whole(0, 60)), text = n => { const s = String(n < 0n ? -n : n); return `${n < 0n ? '-' : ''}${s[0]}.${s.slice(1, 18)}e${s.length - 1}`; };
+  const off = (got, want) => { const b = Big.of(text(want)); return b.m === 0 ? Math.abs(got.m) : got.e === b.e ? Math.abs(got.m - b.m) : Math.abs(got.over(b).number() - 1); };
+  let worst = 0, wrong = 0;
+  for (let i = 0; i < 3000; i++) { const [a, b] = [any(), any()], [x, y] = [Big.of(text(a)), Big.of(text(b))]; worst = Math.max(worst, off(x.plus(y), a + b), off(x.times(y), a * b)); if (x.compare(y) !== (a < b ? -1 : a > b ? 1 : 0)) wrong++; if (a !== b && x.minus(y).compare(0) !== (a > b ? 1 : -1)) wrong++; }
+  near('sums and products', worst, 0, 1e-13); same('order', wrong, 0);
+  same('beyond every number', [String(Big.of('1.5e400').times('2e400')), JSON.stringify({ gold: Big.of(1e300).times(1e300) }), Big.of('1e400').number()], [String(Big.of('3e800')), '{"gold":"1e600"}', Infinity]);
+  same('saved and read again', Big.of(JSON.parse(JSON.stringify(Big.of('7.25e999')))).compare('7.25e999'), 0);
+  same('nothing left', [Big.of(1000).minus(1000).number(), Big.of(5).minus(8).number(), Big.of(0).plus(3).number(), Big.of(5e-324).number()], [0, -3, 3, 5e-324]);
+  same('written', [0, 7, 1.5, 950, 999.999, 1000, 1234, 12345, 999999, 1e6, 4.56e13, 1e15, 1e18, 1e93, -2500].map(it => String(Big.of(it))), ['0', '7', '1.5', '950', '999.99', '1.00K', '1.23K', '12.3K', '999K', '1.00M', '45.6T', '1.00aa', '1.00ab', '1.00ba', '-2.50K']);
+  same('names never end', String(Big.of(`1e${3 * (5 + 676)}`)), '1.00aaa');
+  same('not a number is told', ['x', NaN, Infinity, '1e999e9'].map(it => threw(() => Big.of(it)) !== null), [true, true, true, true]);
+  near('a power', Big.of(1.15).power(5000).log10(), 5000 * Math.log10(1.15), 1e-9);
+  const cow = { base: 15, growth: 1.15 }; let sum = 0; for (let i = 7; i < 27; i++) sum += 15 * 1.15 ** i; near('twenty at once cost what they cost one by one', price(cow, 7, 20).number() / sum, 1, 1e-12);
+  let bad = 0; for (let i = 0; i < 400; i++) { const it = { base: dice.whole(1, 500), growth: 1 + dice.whole(1, 30) / 100 }, owned = dice.whole(0, 300), money = price(it, owned).times(1 + dice() * 1000), n = affordable(money, it, owned); if (n < 1 || !money.isAtLeast(price(it, owned, n)) || money.isAtLeast(price(it, owned, n + 1))) bad++; } same('buys as many as the money pays, and no more', bad, 0);
+  same('exactly enough', [affordable(15, cow, 0), affordable(14.99, cow, 0), affordable(100, { base: 10, growth: 1 }, 5)], [1, 0, 10]);
+}
+
+// beat: the loudspeaker is the clock
+{
+  let now = 1000; const audio = { currentTime: 5, getOutputTimestamp: () => ({ contextTime: 4.8, performanceTime: 990 }) }, clock = songClock(audio, { now: () => now });
+  same('before the start', clock.at(), -Infinity); same('begins a little later', clock.start(0.1), 5.1);
+  near('what is heard now', clock.at(), 4.81 - 5.1, 1e-9); near('a key that went down 6 ms ago', clock.at(994), 4.804 - 5.1, 1e-9);
+  clock.late = 0.05; near('a late player', clock.at(), 4.76 - 5.1, 1e-9);
+  const old = songClock({ currentTime: 5, outputLatency: 0.03, getOutputTimestamp: () => ({ contextTime: 0, performanceTime: 0 }) }, { now: () => now }); old.start(0); near('a browser without the measure', old.at(), -0.03, 1e-9);
+
+  const song = tempo([{ beat: 0, bpm: 120 }, { beat: 32, bpm: 90 }], 0.25); same('seconds of beats', [song.time(0), song.time(32), song.time(35)], [0.25, 16.25, 18.25]);
+  let far = 0; for (let beat = -4; beat < 64; beat += 0.37) far = Math.max(far, Math.abs(song.beat(song.time(beat)) - beat)); near('there and back', far, 0, 1e-9);
+  same('a wrong song is told', [threw(() => tempo([{ beat: 1, bpm: 100 }])) !== null, threw(() => tempo([{ beat: 0, bpm: 0 }])) !== null], [true, true]);
+
+  const notes = Array.from({ length: 200 }, (_, i) => ({ time: i * 0.25, lane: i % 4 })), play = error => { const judge = new Judge(notes); for (const { time, lane } of notes) { judge.missed(time); judge.press(time + error, lane); } judge.missed(999); return [judge.score, judge.best, judge.counts.miss]; };
+  same('a perfect player', play(0), [1, 200, 0]); near('a player always 80 ms late', play(0.08)[0], 0.6, 1e-9); same('one always 200 ms late', play(0.2), [0, 0, 200]);
+  const judge = new Judge([{ time: 1, lane: 0 }, { time: 1.1, lane: 0 }, { time: 1.05, lane: 1 }]);
+  same('the wrong lane does nothing', judge.press(1, 2), null); same('too early does nothing', judge.press(0.5, 0), null);
+  same('two close notes: the first one first', [judge.press(1.06, 0).note.time, judge.press(1.1, 0).note.time], [1, 1.1]);
+  same('a miss ends the combo', [judge.combo, judge.missed(2).length, judge.combo, judge.isOver], [2, 1, 0, true]);
+  near('finds how late a player is', lateness([0.11, 0.12, 0.1, 0.13, 0.12, 0.11, 0.4, 0.12]), 0.12, 0.006); same('and says when it cannot tell', [lateness([0.1]), lateness([-0.3, 0.2, 0.1, -0.1, 0.4, 0, 0.25, -0.2])], [null, null]);
+  const sent = [], ahead = new Ahead([0, 0.5, 1, 1.5], (time, i) => sent.push(i)); ahead.update(0); ahead.update(0.31); ahead.update(0.4); ahead.update(5); same('every sound once, before its time', sent, [0, 1, 2, 3]);
 }
 
 window.game = { scene: 'done', state: { checks, failures }, press() {}, hold() {}, step() {} };

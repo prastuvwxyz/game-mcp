@@ -4,7 +4,7 @@ use std::{fs, io::Write, path::Path};
 
 use anyhow::{Context, Result};
 
-const TOPICS: [(&str, &str, &str); 51] = [
+const TOPICS: [(&str, &str, &str); 59] = [
     (
         "workflow",
         "from idea to a tested game, step by step",
@@ -29,6 +29,46 @@ const TOPICS: [(&str, &str, &str); 51] = [
         "genres",
         "what to build first and what to test: action, platformer, RPG, MMO, puzzle, racing, strategy...",
         include_str!("../../guide/genres.md"),
+    ),
+    (
+        "puzzle",
+        "levels that can be solved, proof of it, making levels, undo and hints",
+        include_str!("../../guide/puzzle.md"),
+    ),
+    (
+        "kit/prove.js",
+        "code: the shortest way through a puzzle, or proof that there is none; is there exactly one answer?",
+        include_str!("../../kit/prove.js"),
+    ),
+    (
+        "cards",
+        "effects as data, their order, luck in the state, balance with bots",
+        include_str!("../../guide/cards.md"),
+    ),
+    (
+        "kit/cards.js",
+        "code: effects that set off effects, with a log; piles, a die in the state, which card wins too often",
+        include_str!("../../kit/cards.js"),
+    ),
+    (
+        "idle",
+        "prices that grow, numbers without a top, time away",
+        include_str!("../../guide/idle.md"),
+    ),
+    (
+        "kit/big.js",
+        "code: numbers beyond 1e308, how to write them, prices of many, buy all",
+        include_str!("../../kit/big.js"),
+    ),
+    (
+        "rhythm",
+        "the audio as the clock, judging, calibration",
+        include_str!("../../guide/rhythm.md"),
+    ),
+    (
+        "kit/beat.js",
+        "code: song clock, changes of speed, judging of keys, how late a player is, sounds ahead of time",
+        include_str!("../../kit/beat.js"),
     ),
     (
         "online",

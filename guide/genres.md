@@ -6,7 +6,10 @@ For each: the core to build first, the state worth showing in the hook, and a ch
 |---|---|---|---|
 | Action, shooter (guide: combat) | move, aim, hit, die | hp, enemies, wave, score | `hold:KeyW step:300 expect:hp>0`; `sweep` for fair spawns |
 | Platformer | jump that feels right, one level | x, y, onGround, deaths | `press:Space step:10 expect:hero.y>1`; can every gap be crossed? guide kit/solve.js finds the keys |
-| Puzzle, cards | rules without drawing | board, moves, solved | `sweep`: is every generated board solvable? |
+| Puzzle (guide: puzzle) | rules without drawing | board, moves, solved | kit/prove.js: is every board solvable, and how short? |
+| Cards (guide: cards) | effects as data, one fight | hand, energy, hp, what the enemy will do | 1000 runs of a bot: win rate per card |
+| Idle (guide: idle) | one thing to buy, then five | money, rate, owned | kit/economy.js: days in a moment; no wall, no explosion |
+| Rhythm (guide: rhythm) | one lane, clicks instead of music | song time, combo, errors | a bot with no error gets everything |
 | RPG | stats, one fight, one quest, save | level, xp, gold, inventory, quests | finish the quest; save, reload, compare |
 | Racing | car on a flat road | speed, lap, position | `hold:KeyW step:600 expect:speed>20` |
 | Strategy, tower defence | economy of the first five minutes | gold, units, wave | `sweep`: does one opening always win? |
