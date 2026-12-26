@@ -17,7 +17,7 @@ use crate::{
         pace::REAL_TIME_LIMIT,
     },
     domain::{
-        report::{Checks, Shot, clip},
+        report::{Checks, Format, Shot, clip},
         script::{Action, Net},
     },
 };
@@ -155,8 +155,16 @@ impl WebGame {
                 }
                 Action::Shot(name) => shots.push(Shot {
                     name: name.clone(),
-                    png: self.screenshot()?,
+                    format: Format::Png,
+                    bytes: self.screenshot()?,
                 }),
+                Action::Video(name) => self.start_video(name)?,
+                Action::VideoEnd => {
+                    let video = self.end_video()?;
+                    shots.push(
+                        video.context("no video is being taken; start it with video:<name>")?,
+                    );
+                }
                 Action::Expect(expect) => checks.add(self.check(expect)?),
             }
         }

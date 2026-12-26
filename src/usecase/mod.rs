@@ -3,3 +3,4 @@
 pub mod measure;
 pub mod speed;
 pub mod sweep;
+pub mod test;

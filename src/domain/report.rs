@@ -1,6 +1,6 @@
 //! What a script found: the report of a game, and the checks on the way.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, time::Duration};
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -41,7 +41,51 @@ pub struct Report {
 #[derive(Debug, Clone)]
 pub struct Shot {
     pub name: String,
-    pub png: Vec<u8>,
+    pub format: Format,
+    pub bytes: Vec<u8>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    Png,
+    /// A video.
+    WebP,
+}
+
+impl Format {
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Png => "png",
+            Self::WebP => "webp",
+        }
+    }
+}
+
+/// What one check of `game-mcp.toml` found.
+#[derive(Debug, Default)]
+pub struct Outcome {
+    pub name: String,
+    pub took: Duration,
+    /// Almost surely mistakes. Without any the check has passed.
+    pub problems: Vec<String>,
+    /// Places to look at.
+    pub notes: Vec<String>,
+    pub shots: Vec<Shot>,
+    /// Shots that are not as agreed, by name.
+    pub changed: BTreeMap<String, Pair>,
+}
+
+/// The agreed picture, and the new one with what differs in red. A picture of another size has no such.
+#[derive(Debug)]
+pub struct Pair {
+    pub before: Vec<u8>,
+    pub marked: Option<Vec<u8>>,
+}
+
+impl Outcome {
+    pub fn is_clean(&self) -> bool {
+        self.problems.is_empty()
+    }
 }
 
 impl Report {

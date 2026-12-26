@@ -3,24 +3,33 @@
 use std::{
     collections::BTreeSet,
     fs,
-    path::{Path, PathBuf},
+    io::Write,
+    path::{Component, Path, PathBuf},
 };
 
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
+use tempfile::NamedTempFile;
 
 pub(crate) mod credits;
 mod gltf;
 pub mod model;
 pub(crate) mod models;
 pub mod picture;
+pub mod report;
+pub mod snapshots;
+pub mod suite;
 pub mod terrain;
 
 /// The apps we make.
 pub(crate) const BUILD: &str = "Build";
 /// What people played.
 pub(crate) const TAPES: &str = "tapes";
+/// Pictures a team has agreed on.
+pub(crate) const SNAPSHOTS: &str = "snapshots";
+/// What `game-mcp test` found.
+pub(crate) const REPORT: &str = "report";
 /// Not the game's own, or made from it.
-const PASSED_OVER: [&str; 10] = [
+const PASSED_OVER: [&str; 12] = [
     "android",
     "ios",
     "node_modules",
@@ -31,6 +40,8 @@ const PASSED_OVER: [&str; 10] = [
     "target",
     "shots",
     TAPES,
+    SNAPSHOTS,
+    REPORT,
 ];
 const MOST_FILES: usize = 2000;
 
@@ -43,6 +54,32 @@ pub(crate) fn own_folder(game: &Path, name: &str) -> Result<PathBuf> {
         folder.display()
     );
     Ok(folder)
+}
+
+/// Writes a file of ours, `inside` the game's folder, and makes the folders to it. A link on the way, or in
+/// the place of the file, is not followed: a game from a stranger must not write elsewhere.
+pub(crate) fn write_own(game: &Path, inside: &Path, bytes: &[u8]) -> Result<PathBuf> {
+    let mut folder = game.to_owned();
+    // A loop, not a fold: each folder may be a link, or may fail to be made.
+    for part in inside.parent().into_iter().flat_map(Path::components) {
+        let Component::Normal(name) = part else {
+            bail!("{} leaves the folder", inside.display());
+        };
+        folder.push(name);
+        ensure!(
+            !folder.is_symlink(),
+            "{} is a link to another folder",
+            folder.display()
+        );
+    }
+    let about = || format!("could not write {}", game.join(inside).display());
+    fs::create_dir_all(&folder).with_context(about)?;
+    let file = folder.join(inside.file_name().with_context(about)?);
+    // Renaming replaces a link; writing would follow it.
+    let mut new = NamedTempFile::new_in(&folder).with_context(about)?;
+    new.write_all(bytes).with_context(about)?;
+    new.persist(&file).with_context(about)?;
+    Ok(file)
 }
 
 /// The game's own files of these kinds, by their path in the game's folder.
@@ -78,5 +115,27 @@ fn collect(game: &Path, folder: &Path, kinds: &[&str], files: &mut Vec<PathBuf>)
         {
             files.push(inside.to_owned());
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::os::unix::fs::symlink;
+
+    use super::*;
+
+    #[test]
+    fn a_link_is_not_followed() {
+        let (game, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let write = |inside: &str| write_own(game.path(), Path::new(inside), b"ours");
+        write("a/b/new.png").unwrap();
+        let theirs = other.path().join("theirs");
+        fs::write(&theirs, "theirs").unwrap();
+        symlink(&theirs, game.path().join("a/b/link.png")).unwrap();
+        symlink(other.path(), game.path().join("a/out")).unwrap();
+        let file = write("a/b/link.png").unwrap();
+        assert_eq!(fs::read(file).unwrap(), b"ours");
+        assert_eq!(fs::read(&theirs).unwrap(), b"theirs");
+        assert!(write("a/out/x.png").is_err() && write("../x.png").is_err());
     }
 }

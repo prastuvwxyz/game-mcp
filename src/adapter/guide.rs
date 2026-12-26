@@ -4,7 +4,7 @@ use std::{fs, io::Write, path::Path};
 
 use anyhow::{Context, Result};
 
-const TOPICS: [(&str, &str, &str); 72] = [
+const TOPICS: [(&str, &str, &str); 73] = [
     (
         "workflow",
         "from idea to a tested game, step by step",
@@ -19,6 +19,11 @@ const TOPICS: [(&str, &str, &str); 72] = [
         "tape",
         "record a person playing, and play it again as a test",
         include_str!("../../guide/tape.md"),
+    ),
+    (
+        "team",
+        "one command that checks a game, compares pictures and writes a report, also in CI",
+        include_str!("../../guide/team.md"),
     ),
     (
         "code",

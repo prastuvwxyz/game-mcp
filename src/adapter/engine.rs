@@ -1,6 +1,9 @@
 //! Which engine plays a target. The only place that knows them all.
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    thread,
+};
 
 use anyhow::{Result, ensure};
 
@@ -11,8 +14,8 @@ use super::{
 };
 use crate::port::{Game, OpenOptions};
 
-/// Each web game is a browser drawing in software: more at once are not faster.
-const BROWSERS_AT_ONCE: usize = 4;
+/// Each web game is a browser drawing in software, busy with about two cores: more at once are not faster.
+const MOST_BROWSERS: usize = 4;
 
 /// Opens a Unity project, a web game's folder, a localhost URL, or a tape.
 pub fn open(target: &str, options: &OpenOptions) -> Result<Box<dyn Game>> {
@@ -42,7 +45,8 @@ pub fn at_once(target: &str) -> usize {
     if is_unity(target) {
         1
     } else {
-        BROWSERS_AT_ONCE
+        let cores = thread::available_parallelism().map_or(2, usize::from);
+        (cores / 2).clamp(1, MOST_BROWSERS)
     }
 }
 

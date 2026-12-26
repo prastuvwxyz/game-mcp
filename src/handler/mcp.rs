@@ -23,7 +23,7 @@ use crate::{
         guide,
     },
     domain::{
-        report::{Report, Shot},
+        report::{Format, Report, Shot},
         script,
         walk::{Walk, Walker},
     },
@@ -503,9 +503,11 @@ fn said(text: String) -> Result<Vec<ContentBlock>> {
 
 fn played((report, shots): (Report, Vec<Shot>)) -> Result<Vec<ContentBlock>> {
     let text = serde_json::to_string(&report)?;
+    // A model sees only the first picture of a video.
     let images = shots
         .into_iter()
-        .map(|shot| ContentBlock::image(BASE64_STANDARD.encode(shot.png), "image/png"));
+        .filter(|shot| shot.format == Format::Png)
+        .map(|shot| ContentBlock::image(BASE64_STANDARD.encode(shot.bytes), "image/png"));
     Ok(std::iter::once(ContentBlock::text(text))
         .chain(images)
         .collect())

@@ -76,8 +76,8 @@ fn a_tap_is_a_real_pointer_event() {
 fn screenshots_show_the_step_they_were_taken_at() {
     let (_, shots) = play(ARENA, 1, "shot:title press:Enter step:200 shot:play");
     assert_eq!(shots.len(), 2);
-    assert!(shots.iter().all(|s| s.png.starts_with(b"\x89PNG")));
-    assert_ne!(shots[0].png, shots[1].png);
+    assert!(shots.iter().all(|s| s.bytes.starts_with(b"\x89PNG")));
+    assert_ne!(shots[0].bytes, shots[1].bytes);
 }
 
 #[test]
@@ -371,4 +371,45 @@ fn chrome_and_the_server_end_when_game_mcp_is_killed() {
             .lines()
             .all(|child| !run("kill", &["-0", child]).status.success())
     });
+}
+
+/// The length of an animated WebP in milliseconds, and how many different pictures it has.
+fn video(webp: &[u8]) -> (u32, usize) {
+    assert!(webp.starts_with(b"RIFF") && &webp[8..12] == b"WEBP");
+    let (mut rest, mut length, mut pictures) = (&webp[12..], 0, std::collections::BTreeSet::new());
+    while let Some((head, after)) = rest.split_at_checked(8) {
+        let size = u32::from_le_bytes(head[4..].try_into().unwrap()) as usize;
+        if &head[..4] == b"ANMF" {
+            length += u32::from_le_bytes([after[12], after[13], after[14], 0]);
+            pictures.insert(&after[16..size]);
+        }
+        rest = &after[size + size % 2..];
+    }
+    (length, pictures.len())
+}
+
+#[test]
+fn a_video_shows_the_same_play_and_does_not_change_it() {
+    let bot = include_str!("../../examples/bots/arena.js");
+    let play = |script: &str| {
+        let script = game_mcp::domain::script::parse_with_bot(script, Some(bot)).unwrap();
+        let options = OpenOptions {
+            width: 320,
+            height: 240,
+            ..OpenOptions::default()
+        };
+        let arena = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/arena");
+        let game = WebGame::open(arena, &options).unwrap();
+        game.play(&script).unwrap()
+    };
+    // Without video:end it ends with the script.
+    let (plain, _) = play("press:Enter step:10 bot:61 step:20");
+    let (filmed, shots) = play("press:Enter step:10 video:run bot:61 step:20");
+    assert_eq!(plain.state, filmed.state);
+    let (length, pictures) = video(&shots[0].bytes);
+    assert!(
+        (1250..1450).contains(&length),
+        "81 steps are 1.35 s, not {length} ms"
+    );
+    assert!(pictures > 15, "only {pictures} different pictures");
 }

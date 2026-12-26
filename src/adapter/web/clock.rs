@@ -6,6 +6,7 @@ use anyhow::{Context, Result, ensure};
 
 use super::WebGame;
 use super::keys::{self, Key};
+use super::video::EVERY;
 use crate::{
     adapter::pace::{BOT_EVERY, BotTurn, bot_turns, live_turns, real_time},
     domain::script::Skill,
@@ -14,7 +15,11 @@ use crate::{
 impl WebGame {
     /// Runs at normal speed until `done`, for `limit` milliseconds at most. Draws only the end.
     pub(super) fn live(&self, limit: u32, done: impl Fn() -> Result<bool>) -> Result<()> {
-        real_time(limit, |steps| self.step_unseen(steps), done)?;
+        let step = |steps| {
+            self.step_unseen(steps)?;
+            self.film(steps)
+        };
+        real_time(limit, step, done)?;
         self.redraw()
     }
 
@@ -57,7 +62,7 @@ impl WebGame {
             return in_parts(count, self.most_steps(), |now| {
                 self.evaluate(&format!("__gameMcp.advance({now})"))
                     .context("window.game.step failed")?;
-                Ok(())
+                self.film(now)
             });
         }
         let mut left = count;
@@ -72,20 +77,30 @@ impl WebGame {
         in_parts(left, self.most_steps().min(STEPS_PER_CALL), |now| {
             self.evaluate(&format!("__gameMcp.step({now})"))
                 .context("the game did not finish its steps")?;
-            Ok(())
+            self.film(now)
         })
     }
 
     /// Steps in one call. Watched steps are played one by one, which takes longer.
     pub(super) fn most_steps(&self) -> u32 {
-        if self.watching.get() { 60 } else { u32::MAX }
+        if self.video.borrow().is_some() {
+            EVERY
+        } else if self.watching.get() {
+            60
+        } else {
+            u32::MAX
+        }
     }
 
     /// Returns how many steps it played.
     pub(super) fn bot(&self, code: &str, skill: Skill, steps: u32) -> Result<u32> {
         let bot = bot_function(code, skill);
         if self.hooked()? {
-            let played = bot_turns(steps, |left, first| self.bot_turn(&bot, left, first, left));
+            let played = bot_turns(steps, |left, first| {
+                let turn = self.bot_turn(&bot, left, first, left.min(self.most_steps()))?;
+                self.film(turn.played)?;
+                Ok(turn)
+            });
             if played.is_err() {
                 self.evaluate("__gameMcp.botStop()")?;
             }

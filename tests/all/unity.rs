@@ -156,7 +156,7 @@ fn a_session_sends_the_right_commands_and_cleans_up() {
     assert_eq!(report.nonfinite, ["hero.x"]);
     assert_eq!(report.errors, ["NullReferenceException: hero"]);
     assert_eq!(shots.len(), 1);
-    assert_eq!(shots[0].png, b"PNG");
+    assert_eq!(shots[0].bytes, b"PNG");
 
     let log = unity.log();
     let eval_for =

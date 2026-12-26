@@ -1,0 +1,26 @@
+# What `game-mcp test examples/arena` checks. Words: `game-mcp guide team`.
+
+[game]
+bot = "../bots/arena.js"
+width = 800
+height = 450
+
+[[check]]
+name = "It starts and looks right"
+script = "press:Enter step:60 look shot:start"
+
+[[check]]
+name = "The bot plays without a broken number"
+script = "press:Enter step:30 watch:-enemies,-bolts bot:1200" # a new enemy takes the body of a fallen one
+
+[[check]]
+name = "On a phone"
+script = "layout press:Enter step:30 layout shot:start"
+width = 390
+height = 844
+touch = true
+
+[[check]]
+name = "Chance does not break it"
+script = "press:Enter bot:600"
+seeds = 3
