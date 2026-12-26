@@ -24,6 +24,9 @@ pub struct Recipe {
     /// How dark corners and undersides are painted, 0 to 1.
     #[serde(default = "shade")]
     pub shade: f32,
+    /// How far each part goes to a deeper colour from its top to its bottom, 0 to 1.
+    #[serde(default = "fade")]
+    pub fade: f32,
     pub parts: Vec<Part>,
     /// One material for each part, so a game can treat leaves and trunk apart. Without it all parts share one,
     /// which is faster to draw.
@@ -247,6 +250,9 @@ fn triangles() -> usize {
 fn shade() -> f32 {
     0.6
 }
+fn fade() -> f32 {
+    0.6
+}
 fn rough() -> f32 {
     0.8
 }
@@ -266,10 +272,9 @@ impl Recipe {
             (50..=100_000).contains(&self.triangles),
             "triangles must be from 50 to 100000"
         );
-        ensure!(
-            (0.0..=1.0).contains(&self.shade),
-            "shade must be from 0 to 1"
-        );
+        for (name, share) in [("shade", self.shade), ("fade", self.fade)] {
+            ensure!((0.0..=1.0).contains(&share), "{name} must be from 0 to 1");
+        }
         ensure!(!self.parts.is_empty(), "a model needs at least one part");
         ensure!(self.parts.len() <= 60, "at most 60 parts");
         let mut before = HashSet::new();

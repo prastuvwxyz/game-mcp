@@ -35,6 +35,15 @@ struct Placed {
     path: Vec<(Point, f32)>,
 }
 
+/// How far two shapes that melt together stand out beyond both, when one ends this far (`apart`) from the other.
+fn swell(apart: f32, blend: f32) -> f32 {
+    if apart.abs() < blend {
+        blend / 4.0 * (1.0 - apart.abs() / blend).powi(2)
+    } else {
+        0.0
+    }
+}
+
 impl Solid {
     pub fn new(part: &Part) -> Result<Self> {
         let own = linear(colour(&part.colour)?);
@@ -66,8 +75,12 @@ impl Solid {
                         ]
                     } else {
                         [
-                            [0, 1, 2].map(|k| low[k].min(from[k])),
-                            [0, 1, 2].map(|k| high[k].max(to[k])),
+                            [0, 1, 2].map(|k| {
+                                low[k].min(from[k]) - swell(low[k] - from[k], placed.shape.blend)
+                            }),
+                            [0, 1, 2].map(|k| {
+                                high[k].max(to[k]) + swell(high[k] - to[k], placed.shape.blend)
+                            }),
                         ]
                     }
                 });

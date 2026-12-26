@@ -78,7 +78,9 @@ Naming `leg` moves both like a mirror; name `leg_L` and `leg_R` with `late` 0 an
 - A blade is what two very large balls share (`keep`): sharp all round, thick in the middle. Its outline is a third `keep`. A bowl or a shield is a ball with a slightly shifted one cut out.
 - Few large bumps, not many even ones: from game distance even folds look like stripes.
 - A shape that ends inside another is right. Two faces in the same place flicker: let one stand out by a millimetre or more.
-- Corners and undersides are already painted darker (`shade`), so it does not float even without shadows.
+- Already done for you: corners and undersides are darker (`shade`, 0.6), and each part goes from its colour at the top to a deeper one at its foot, red to purple, yellow to orange, green to teal (`fade`, 0.6). So give a part its light colour. That is what the best free packs do instead of a detailed texture.
+- Thicker than real: a grip as wide as a hand is long, a blade like a plank, a staff with a head as large as a fist or two. Thin things vanish on a phone.
+- Triangles that good packs use: a small item 250 to 800, a weapon 400 to 1900, a monster 1800 to 5000.
 
 ## In the game
 

@@ -499,11 +499,12 @@ fn a_made_model_is_clean_with_its_bones_clips_and_picture() {
     let recipe = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/models/bat.json");
     let made = game_mcp::adapter::files::model::make(Path::new(recipe), &file).unwrap();
     assert_eq!(made.findings, []);
-    assert_eq!(made.about.clips, ["Bite", "Fly"]);
+    assert_eq!(made.about.clips, ["Bite", "Die", "Fly"]);
     assert!(made.picture.exists());
     let checked = Check::new(vec![file], Budget::WEB).unwrap().run().unwrap();
     assert!(checked.is_clean(), "{:?}", checked.findings);
-    assert_eq!(checked.parts[0].bones, made.about.parts.len());
+    // One for each part, and one more for each wing and ear, which bend.
+    assert_eq!(checked.parts[0].bones, made.about.parts.len() + 4);
 }
 
 #[test]

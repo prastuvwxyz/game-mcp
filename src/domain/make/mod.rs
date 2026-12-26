@@ -30,6 +30,10 @@ const NEAR: f32 = 0.08;
 /// A surface may lie this far from the shape in the recipe, as a share of the size of its part.
 const FAR: f32 = 0.03;
 
+/// What is left of each colour at the foot of a part. Less green than red and blue: red goes to purple, yellow to
+/// orange, green to teal, as painters do it, and not only darker.
+const DEEP: Point = [0.42, 0.28, 0.5];
+
 /// Faces closer than this share of the model fight for the same pixels from game distance.
 const SAME_PLACE: f32 = 0.0008;
 
@@ -130,11 +134,21 @@ impl Recipe {
         // A loop: a part looks up its parent among the ones before it.
         for (index, part) in self.parts.iter().enumerate() {
             let (solid, step) = (&solids[index], nets[index].1);
+            let heights = || light[index].points.iter().map(|p| p[1]);
+            let (foot, top) = (
+                heights().fold(f32::INFINITY, f32::min),
+                heights().fold(f32::NEG_INFINITY, f32::max),
+            );
             let corners = light[index].corners(
                 part.flat,
                 step * 3.0,
                 |p| solid.normal(p, step * 0.1),
-                |p, normal| self.shaded(&solids, index, p, normal, size * NEAR),
+                |p, normal| {
+                    let light = self.shaded(&solids, index, p, normal, size * NEAR);
+                    let down = (top - p[1]) / (top - foot).max(1e-6);
+                    let deep = self.fade * down.clamp(0.0, 1.0);
+                    [0, 1, 2].map(|k| light[k] * (1.0 - deep * (1.0 - DEEP[k])))
+                },
             );
             let off = off(&light[index], solid);
             let own = Side::of(part.pivot()[0]);
@@ -478,9 +492,50 @@ mod tests {
     }
 
     #[test]
+    fn a_part_goes_to_a_deeper_colour_at_its_foot() {
+        let made = |fade: f32| {
+            made(&format!(
+                r##"{{"triangles": 400, "shade": 0, "fade": {fade}, "parts": [{{"name": "a", "colour": "#e8c040",
+                    "shapes": [{{"form": "ball", "size": [1, 1, 1]}}]}}]}}"##
+            ))
+        };
+        let ends = |made: &Made| {
+            let piece = &made.pieces[0];
+            let mut all: Vec<_> = piece.points.iter().zip(&piece.colours).collect();
+            all.sort_by(|a, b| a.0[1].total_cmp(&b.0[1]));
+            (*all[0].1, *all[all.len() - 1].1)
+        };
+        let (foot, top) = ends(&made(1.0));
+        assert!(foot[0] < top[0] * 0.55, "{foot:?} {top:?}");
+        assert!(
+            foot[1] / foot[0] < top[1] / top[0] * 0.8,
+            "yellow goes to orange"
+        );
+        let (foot, top) = ends(&made(0.0));
+        assert_eq!(foot, top);
+    }
+
+    #[test]
+    fn shapes_that_melt_together_are_closed_where_they_swell() {
+        // Four balls that end at the same height: they swell below and above all of them.
+        let balls: Vec<_> = [[0.2, 0.0], [-0.2, 0.0], [0.0, 0.2], [0.0, -0.2]]
+            .iter()
+            .map(|[x, z]| {
+                format!(r#"{{"form": "ball", "at": [{x}, 0, {z}], "size": [0.5, 0.5, 0.5], "blend": 0.4}}"#)
+            })
+            .collect();
+        let made = made(&format!(
+            r##"{{"triangles": 800, "parts": [{{"name": "a", "colour": "#ffffff", "shapes": [{}]}}]}}"##,
+            balls.join(", ")
+        ));
+        assert!(made.about().size[1] > 0.55, "{:?}", made.about().size);
+        assert!(closed(&made.pieces[0]));
+    }
+
+    #[test]
     fn a_cover_lies_on_top_only() {
         let made = made(
-            r##"{"triangles": 300, "shade": 0, "parts": [{"name": "rock", "colour": "#ff0000",
+            r##"{"triangles": 300, "shade": 0, "fade": 0, "parts": [{"name": "rock", "colour": "#ff0000",
                 "cover": {"colour": "#0000ff"}, "shapes": [{"form": "ball", "size": [1, 1, 1]}]}]}"##,
         );
         let piece = &made.pieces[0];
