@@ -10,7 +10,7 @@ use std::{
 
 use anyhow::Result;
 
-use super::{REPORT, own_folder};
+use super::{REPORT, write_own};
 use crate::domain::{report::Outcome, suite::file_name};
 
 const STYLE: &str = "body{font:16px/1.5 system-ui,sans-serif;max-width:1100px;margin:32px auto;padding:0 20px;color:#1d2433;background:#fff}
@@ -23,20 +23,19 @@ figure{margin:0;flex:0 1 340px}img{max-width:100%;max-height:420px;border:1px so
 /// Writes `report/index.html` with its pictures, and returns it with the short text. On GitHub the text is
 /// also shown on the page of the run.
 pub fn write(folder: &Path, outcomes: &[Outcome]) -> Result<(PathBuf, String)> {
-    let folder = own_folder(folder, REPORT)?;
-    fs::create_dir_all(&folder)?;
     let mut page = String::new();
     // A loop, not a map: each check writes its pictures and may fail.
     for outcome in outcomes {
-        page += &section(&folder, outcome)?;
+        page += &section(folder, outcome)?;
     }
     let head = headline(outcomes);
-    let file = folder.join("index.html");
-    fs::write(
-        &file,
+    let file = write_own(
+        folder,
+        &Path::new(REPORT).join("index.html"),
         format!(
             "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width'><title>{head}</title><style>{STYLE}</style><h1>{head}</h1>{page}</html>"
-        ),
+        )
+        .as_bytes(),
     )?;
     let text = short(outcomes);
     if let Some(summary) = env::var_os("GITHUB_STEP_SUMMARY") {
@@ -97,7 +96,7 @@ fn section(folder: &Path, outcome: &Outcome) -> Result<String> {
         ] {
             let Some(png) = png else { continue };
             let file = format!("{name}-{}-{}.png", shot.name, &what[..3]);
-            fs::write(folder.join(&file), png)?;
+            write_own(folder, &Path::new(REPORT).join(&file), png)?;
             let (file, shot) = (escape(&file), escape(&shot.name));
             let _ = write!(
                 pictures,

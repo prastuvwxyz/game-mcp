@@ -5,7 +5,7 @@ use std::{env::consts::OS, fs, path::Path};
 
 use anyhow::{Context, Result};
 
-use super::{SNAPSHOTS, own_folder, picture};
+use super::{SNAPSHOTS, picture, write_own};
 use crate::domain::{
     compare::{Compared, compare},
     report::{Outcome, Pair},
@@ -14,16 +14,15 @@ use crate::domain::{
 
 /// Compares every shot of the checks. With `accept` the new ones become the agreed ones instead.
 pub fn check(folder: &Path, outcomes: &mut [Outcome], percent: f64, accept: bool) -> Result<()> {
-    let agreed = own_folder(folder, SNAPSHOTS)?.join(OS);
+    let agreed = Path::new(SNAPSHOTS).join(OS);
     // Loops, not maps: each step reads or writes a file and may fail.
     for outcome in outcomes {
         let of_check = agreed.join(file_name(&outcome.name)?);
         for shot in &outcome.shots {
-            let file = of_check.join(format!("{}.png", shot.name));
+            let inside = of_check.join(format!("{}.png", shot.name));
+            let file = folder.join(&inside);
             if accept {
-                fs::create_dir_all(&of_check)?;
-                fs::write(&file, &shot.png)
-                    .with_context(|| format!("could not write {}", file.display()))?;
+                write_own(folder, &inside, &shot.png)?;
                 outcome.notes.push(format!("accepted {}", file.display()));
                 continue;
             }

@@ -11,7 +11,7 @@ use anyhow::{Context, Result, ensure};
 use super::{
     TAPES,
     model::{Budget, Check as ModelCheck},
-    of_kinds, own_folder,
+    of_kinds, own_folder, write_own,
 };
 use crate::{
     domain::{
@@ -40,8 +40,7 @@ pub struct Checks {
 pub fn start(folder: &Path) -> Result<PathBuf> {
     let file = folder.join(FILE);
     ensure!(!file.exists(), "{} is there already", file.display());
-    fs::write(&file, first())?;
-    Ok(file)
+    write_own(folder, Path::new(FILE), first().as_bytes())
 }
 
 /// Reads the file in this folder. `only`: just the checks with these words in their name.
