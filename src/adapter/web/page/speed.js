@@ -134,7 +134,9 @@ async function speedOf(tools, withCauses) {
     try { redraw(); await done(); small = await saved(hide(it), Infinity); } finally { undo(); redraw(); await done(); }
     const many = it.things.length, name = many > 1 ? `${it.name} (${many} times)` : it.name, m = tools.materials(it.things[0])[0];
     const looks = [m.type, m.transparent && 'see-through', m.transmission > 0 && 'glass'].filter(Boolean).join(', ');
-    if (small < it.gain * SPEED.pixels) add(name, it.gain, `its pixels: ${looks}`, m.transparent ? 'less see-through area on top of each other; alphaTest instead of transparent' : 'a simpler material or shader, fewer textures and lights; draw it only where it is seen');
+    // 0: too small to tell. Then the whole picture says whether pixels are dear in this game.
+    const isPixels = small > 0 ? small < it.gain * SPEED.pixels : out.saves_at_half_size_ms > picture / 3;
+    if (isPixels) add(name, it.gain, `its pixels: ${looks}`, m.transparent ? 'less see-through area on top of each other; alphaTest instead of transparent' : 'a simpler material or shader, fewer textures and lights; draw it only where it is seen');
     else if (many >= 100 && it.triangles / many < 5000) add(name, it.gain, `${many} draw calls`, 'one InstancedMesh, or merge what never moves');
     else add(name, it.gain, `${it.triangles} triangles`, 'fewer triangles, and simpler ones far away: guide heavy');
   }

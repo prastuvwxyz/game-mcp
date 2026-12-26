@@ -1,11 +1,9 @@
 //! What makes a frame slow is planted here, and `speed` has to name it.
+//!
+//! These measure time, so other tests must not run beside them, nor wait for them. CI runs them last, one by one:
+//! `cargo test --test all -- --ignored --test-threads=1 --skip webgpu speed::`
 
-use std::{
-    fs,
-    path::Path,
-    process::Command,
-    sync::{Mutex, PoisonError},
-};
+use std::{fs, path::Path, process::Command};
 
 use serde_json::Value;
 
@@ -58,11 +56,8 @@ fn game(plant: &str, gpu: bool) -> tempfile::TempDir {
     folder
 }
 
-/// Once more when the machine was too busy to tell: other tests run at the same time.
+/// Once more when the machine was too busy to tell.
 fn speed(folder: &Path, more: &[&str]) -> Value {
-    // Two that measure at once would measure each other: there is one graphics card.
-    static CARD: Mutex<()> = Mutex::new(());
-    let _alone = CARD.lock().unwrap_or_else(PoisonError::into_inner);
     (0..4)
         .map(|_| speed_once(folder, more))
         .find(|found| found.get("busy").is_none())
@@ -99,21 +94,25 @@ fn first_cause(plant: &str, gpu: bool, what: &str, why: &str) {
 }
 
 #[test]
+#[ignore = "measures time, so alone"]
 fn too_many_triangles_are_named() {
     first_cause(TRIANGLES, false, "statue", "triangles");
 }
 
 #[test]
+#[ignore = "measures time, so alone"]
 fn too_many_draw_calls_are_named() {
     first_cause(DRAW_CALLS, false, "pebble (", "draw calls");
 }
 
 #[test]
+#[ignore = "measures time, so alone"]
 fn slow_rules_are_named() {
     first_cause(RULES, false, "rules", "own code");
 }
 
 #[test]
+#[ignore = "measures time, so alone"]
 fn shadows_are_named() {
     let found = speed(game(SHADOWS, false).path(), &[]);
     let causes = found["causes"].as_array().unwrap();
@@ -121,6 +120,7 @@ fn shadows_are_named() {
 }
 
 #[test]
+#[ignore = "measures time, so alone"]
 fn costly_pixels_are_named() {
     first_cause(
         PIXELS_GL,
@@ -132,11 +132,12 @@ fn costly_pixels_are_named() {
 
 #[test]
 fn a_broken_game_is_not_called_fast() {
-    let found = speed(game("console.error('no hero');", false).path(), &[]);
+    let found = speed_once(game("console.error('no hero');", false).path(), &[]);
     assert_eq!(found["errors"], serde_json::json!(["no hero"]), "{found:#}");
 }
 
 #[test]
+#[ignore = "measures time, so alone"]
 fn a_light_build_is_told_from_a_heavy_one() {
     let (heavy, light) = (game(TRIANGLES, false), game("", false));
     let found = speed(light.path(), &["--against", heavy.path().to_str().unwrap()]);
