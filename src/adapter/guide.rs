@@ -4,7 +4,7 @@ use std::{fs, io::Write, path::Path};
 
 use anyhow::{Context, Result};
 
-const TOPICS: [(&str, &str, &str); 42] = [
+const TOPICS: [(&str, &str, &str); 43] = [
     (
         "workflow",
         "from idea to a tested game, step by step",
@@ -117,7 +117,7 @@ const TOPICS: [(&str, &str, &str); 42] = [
     ),
     (
         "terrain",
-        "heights, tiles, standing on the ground",
+        "an island, hills or a canyon from a short recipe; heights, tiles, standing on the ground",
         include_str!("../../guide/terrain.md"),
     ),
     (
@@ -174,6 +174,11 @@ const TOPICS: [(&str, &str, &str); 42] = [
         "heavy",
         "heavy models, levels of detail, a large world within a limit of memory",
         include_str!("../../guide/heavy.md"),
+    ),
+    (
+        "kit/terrain.js",
+        "code: height, kind and free places on a terrain from `game-mcp terrain`",
+        include_str!("../../kit/terrain.js"),
     ),
     (
         "kit/world.js",

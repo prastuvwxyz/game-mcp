@@ -8,6 +8,7 @@ import { slide, platformer } from './move.js';
 import { follow, Spring, ease, Shake, HitStop } from './feel.js';
 import { random, loot, fairChance, hills, dungeon } from './make.js';
 import { readMap, readTiled, edges, pieces } from './map.js';
+import { loadTerrain } from './terrain.js';
 import { solve } from './solve.js';
 import { stat, damage, needed, gain, Effects, advance, saves } from './rpg.js';
 import { economy } from './economy.js';
@@ -21,6 +22,30 @@ const same = (what, got, want) => { checks++; if (JSON.stringify(got) !== JSON.s
 const near = (what, got, want, by = 1e-6) => { checks++; if (!(Math.abs(got - want) <= by)) failures.push(`${what}: got ${got}, want ${want}`); };
 const map = (...rows) => (x, y) => rows[y]?.[x] === '.';
 const length = path => path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - path[i].x, p.y - path[i].y), 0);
+
+// terrain: made by the tool just before, see tests/all/kit.rs
+{
+  const land = await loadTerrain('./island');
+  // The reader against the drawn mesh: the middle of every 50th triangle of a tile.
+  const file = await (await fetch('./island/-1_0.glb')).arrayBuffer(), view = new DataView(file), long = view.getUint32(12, true);
+  const json = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 20, long))), { attributes, indices } = json.meshes[0].primitives[0];
+  const start = i => 28 + long + json.bufferViews[json.accessors[i].bufferView].byteOffset;
+  let worst = 0;
+  for (let t = 0; t < 2048; t += 50) {
+    const middle = [0, 0, 0];
+    for (let k = 0; k < 3; k++) { const i = view.getUint16(start(indices) + (t * 3 + k) * 2, true); for (let n = 0; n < 3; n++) middle[n] += view.getFloat32(start(attributes.POSITION) + (i * 3 + n) * 4, true) / 3; }
+    worst = Math.max(worst, Math.abs(land.height(middle[0] - land.tile, middle[2]) - middle[1]));
+  }
+  near('terrain: stands on the drawn triangle', worst, 0, 1e-3);
+  for (const flat of land.flats) near(`terrain: the height of ${flat.name}`, land.height(flat.at[0], flat.at[2]), flat.at[1], 1e-3);
+  same('terrain: a path is a path', land.at(-10, 45).kind, 'path');
+  same('terrain: nothing beside it', [land.at(500, 0), land.name(9, 0), land.name(-2, 1)], [null, null, '-2_1']);
+  same('terrain: nobody stands in the sea', [land.free(-126, -126), land.free(-10, 45)], [false, true]);
+  const places = () => land.scatter({ count: 40, apart: 6, random: random(3) });
+  const trees = places();
+  same('terrain: scatters all, always the same', [trees.length, trees], [40, places()]);
+  same('terrain: only on grass and apart', [trees.every(p => land.at(p.x, p.z).kind === 'grass'), trees.every((p, i) => trees.every((q, j) => i === j || Math.hypot(p.x - q.x, p.z - q.z) >= 6))], [true, true]);
+}
 
 // path
 const wall = map('.....', '.###.', '...#.', '.#.#.', '...#.');

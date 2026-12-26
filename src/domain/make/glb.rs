@@ -103,8 +103,13 @@ pub fn write(made: &Made) -> Result<Vec<u8>> {
             json!({ "name": name, "pbrMetallicRoughness": {
                 "metallicRoughnessTexture": { "index": 0 } } })
         } else {
-            json!({ "name": name, "emissiveFactor": finish.glow, "pbrMetallicRoughness": {
-                "metallicFactor": finish.metal, "roughnessFactor": finish.rough } })
+            let mut material = json!({ "name": name, "emissiveFactor": finish.glow, "pbrMetallicRoughness": {
+                "metallicFactor": finish.metal, "roughnessFactor": finish.rough } });
+            if finish.clear > 0.0 {
+                material["alphaMode"] = json!("BLEND");
+                material["pbrMetallicRoughness"]["baseColorFactor"] = json!([1.0, 1.0, 1.0, 1.0 - finish.clear]);
+            }
+            material
         });
     }
 

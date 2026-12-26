@@ -1,0 +1,11 @@
+{ "size": 256, "seed": 11,
+  "hills": { "size": 95, "height": 34 },
+  "steps": { "height": 7, "open": 0.12 },
+  "flats": [
+    { "name": "camp", "at": [-70, 60], "radius": 14 },
+    { "name": "mine", "at": [60, -40], "radius": 11 },
+    { "name": "lookout", "at": [-50, -70], "radius": 8 }],
+  "paths": [
+    { "through": [[-70, 60], [-20, 40], [10, 0], [60, -40]], "width": 5 },
+    { "through": [[10, 0], [-20, -40], [-50, -70]] }],
+  "colours": { "grass": "#e6b06a", "cliff": "#c9774e", "path": "#f3d6a0" } }

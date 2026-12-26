@@ -10,7 +10,7 @@ use crate::{
         app, engine,
         files::{
             model::{self, Budget, Check},
-            picture,
+            picture, terrain,
         },
         guide,
         web::{server::StaticServer, tape::Recorder},
@@ -119,6 +119,16 @@ enum Command {
     /// Work on 3D models (.glb, .gltf), before they are in a game.
     #[command(subcommand)]
     Model(ModelCommand),
+    /// Make a terrain from a recipe: hills, cliffs, paths, water. See `guide terrain`.
+    ///
+    /// Writes into the folder: for each tile a .glb and a simpler .far.glb, terrain.json and terrain.bin for
+    /// kit/terrain.js, and preview.png. Exits 3 when a flat place cannot be reached on foot.
+    Terrain {
+        /// The recipe, a .json file.
+        recipe: PathBuf,
+        /// Where the tiles go. Tiles of an earlier terrain there are replaced.
+        folder: PathBuf,
+    },
     /// Draw an effect as a sheet of frames: one .png for any engine. Prints how to show it.
     Effect {
         kind: Kind,
@@ -352,6 +362,11 @@ pub fn run() -> Result<ExitCode> {
             let found = game.path(&walk)?;
             println!("{}", serde_json::to_string_pretty(&found)?);
             return Ok(clean(found.all_reached()));
+        }
+        Command::Terrain { recipe, folder } => {
+            let made = terrain::make(&recipe, &folder)?;
+            println!("{}", serde_json::to_string_pretty(&made)?);
+            return Ok(clean(made.findings.is_empty()));
         }
         Command::Effect {
             kind,

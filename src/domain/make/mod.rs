@@ -4,16 +4,20 @@
 
 mod bone;
 mod glb;
+mod land;
 mod mesh;
 mod recipe;
 mod solid;
+mod terrain;
 mod vector;
 mod view;
 
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 
+pub use land::Land;
 pub use recipe::Recipe;
+pub use terrain::{Data, Terrain};
 
 use self::{
     bone::{Bone, Skin, along, mirror},
@@ -67,6 +71,8 @@ struct Finish {
     rough: f32,
     /// The light it gives, for each colour.
     glow: Point,
+    /// How much one sees through it, 0 to 1.
+    clear: f32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -306,6 +312,7 @@ impl Finish {
             metal: part.metal,
             rough: part.rough,
             glow: solid::linear(super::effect::colour(&part.colour)?).map(|n| n * part.glow),
+            clear: 0.0,
         })
     }
 }

@@ -3,7 +3,7 @@
 use std::{fs, path::Path};
 
 use game_mcp::{
-    adapter::web::WebGame,
+    adapter::{files::terrain, web::WebGame},
     port::{Game, OpenOptions},
 };
 use serde_json::json;
@@ -22,6 +22,9 @@ fn the_kit_does_what_it_says() {
         let file = file.unwrap();
         fs::copy(file.path(), folder.path().join(file.file_name())).unwrap();
     }
+    let recipe = root.join("examples/terrains/island.json");
+    let made = terrain::make(&recipe, &folder.path().join("island")).unwrap();
+    assert_eq!((made.findings, made.tiles), (vec![], 16));
     let game = WebGame::open(folder.path().to_str().unwrap(), &OpenOptions::default()).unwrap();
     let (report, _) = game.play(&[]).unwrap();
     assert_eq!(report.errors, [""; 0]);
