@@ -152,7 +152,7 @@ function drawOver() {
 }
 
 // ---- Scenes
-let scene = 'title', duel = new Duel(seed), words = [];
+let scene = 'title', duel = new Duel(seed), words = [], ended = 0;
 const figures = new Map(), shake = new Shake({ far: 0.35 }), down = new Set(), hit = new Set(), stick = { id: null, x: 0, y: 0, dx: 0, dy: 0 };
 function clear() {
   for (const it of figures.values()) { it.all.traverse(o => o.geometry?.dispose()); it.own.forEach(m => m.dispose()); it.mark.geometry.dispose(); it.mark.material.dispose(); it.fill.material.dispose(); view.remove(it.all, it.mark, it.fill); }
@@ -175,7 +175,8 @@ function step() {
     if (said) words.push({ text: said[0], color: said[1], x: at.x, y: at.y, left: 40 });
   }
   words = words.filter(w => --w.left > 0);
-  scene = duel.scene === 'play' || duel.people.some(p => p.fighter.state === 'dead' && p.fighter.at < 40) ? 'play' : duel.scene;
+  // The last fall is seen before the words come. The rules stand still by then, so the page counts.
+  if (duel.scene === 'play') ended = 0; else if (++ended > 50) scene = duel.scene;
 }
 function draw() {
   for (const p of duel.people) if (!figures.has(p.id)) figures.set(p.id, figure(p.kind, p.id));
