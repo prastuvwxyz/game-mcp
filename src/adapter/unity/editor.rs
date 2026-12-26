@@ -14,6 +14,9 @@ use anyhow::{Context, Result, bail, ensure};
 use serde_json::Value;
 
 use super::*;
+/// Compile errors that are told in full.
+const MOST_ERRORS: usize = 10;
+
 pub(super) struct Editor {
     pub(super) cli: PathBuf,
     pub(super) project: PathBuf,
@@ -55,7 +58,14 @@ impl Editor {
         }
         self.cli(
             &["open"],
-            &["--batchmode", "--until-ready", "--timeout", START_TIMEOUT],
+            &[
+                "--batchmode",
+                "--until-ready",
+                "--timeout",
+                START_TIMEOUT,
+                // Else Unity ends at once when the project does not compile, and nobody says why.
+                "--args=-ignorecompilererrors",
+            ],
         )
         .context(
             "Unity did not start; is the project open in another Editor, or a licence missing?",
@@ -131,16 +141,27 @@ impl Editor {
 
     /// Loads changed scripts. An Editor without focus does not notice them by itself.
     pub(super) fn recompile(&self, timeout: Duration) -> Result<()> {
-        let mut state = self
-            .run(&["script", "recompile"], &[], RELOAD_TIMEOUT)
-            .context("the project does not compile")?;
+        let mut state = match self.run(&["script", "recompile"], &[], RELOAD_TIMEOUT) {
+            Ok(state) => state,
+            // A project that was broken already is an unknown error to Unity. Its console knows more.
+            Err(error) => {
+                let known = self.run(&["console", "get"], &["--level", "error"], timeout);
+                let known = compile_errors_in(&known.unwrap_or_default());
+                ensure!(
+                    known.as_array().is_none_or(Vec::is_empty),
+                    "the project does not compile:\n{}",
+                    compile_errors(&known)
+                );
+                return Err(error).context("the project does not compile");
+            }
+        };
         let id = state["operation"]["id"].as_str().map(str::to_owned);
         let started = Instant::now();
         loop {
             ensure!(
                 state["failed"] != true && state["status"] != "failed",
-                "the project does not compile: {}",
-                clip(&state["errors"].to_string())
+                "the project does not compile:\n{}",
+                compile_errors(&state["errors"])
             );
             if matches!(
                 state["status"].as_str(),
@@ -170,6 +191,30 @@ impl Editor {
             timeout,
         )
     }
+}
+
+/// The compile errors that the console holds, when the project is broken now.
+fn compile_errors_in(console: &Value) -> Value {
+    let entries = console["entries"].as_array().into_iter().flatten();
+    let messages = entries.filter_map(|it| it["message"].as_str());
+    messages
+        .filter(|it| console["groundTruth"]["compilationFailed"] == true && it.contains("error CS"))
+        .collect()
+}
+
+/// One line for each, as `file(line,column): error`. The first ones: later ones often come from them.
+fn compile_errors(errors: &Value) -> String {
+    let Some(all) = errors.as_array() else {
+        return clip(&errors.to_string());
+    };
+    let shown = all.iter().take(MOST_ERRORS);
+    let mut lines: Vec<String> = shown
+        .map(|it| clip(it.as_str().unwrap_or(&it.to_string())))
+        .collect();
+    if all.len() > MOST_ERRORS {
+        lines.push(format!("and {} more", all.len() - MOST_ERRORS));
+    }
+    lines.join("\n")
 }
 
 pub(super) fn find_cli() -> PathBuf {

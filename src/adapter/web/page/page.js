@@ -515,7 +515,7 @@
   }
 
   /** What the hook tells: everything in the state with an x and a y or z. For a bare canvas and for instances. */
-  function stateThings() {
+  function stateThings(state = window.game?.state) {
     const out = [], known = new Set();
     (function add(value, path, kind) {
       if (!value || typeof value !== 'object' || known.has(value) || out.length > 2000) return;
@@ -526,7 +526,7 @@
         return;
       }
       for (const [key, it] of Object.entries(value)) add(it, `${path}${path && '.'}${Array.isArray(value) && it?.id !== undefined ? `#${it.id}` : key}`, Array.isArray(value) ? path : key);
-    })(window.game?.state, '', '');
+    })(state, '', '');
     return out;
   }
 
@@ -541,20 +541,34 @@
     return paint.getImageData(0, 0, wide, high).data;
   }
 
+  /** Leaves out what has one of these names, with all its parts. An owner comes before its parts. */
+  function without(things, except) {
+    const out = new Set(), names = except.map(name => name.toLowerCase());
+    return things.filter(it => {
+      const isOut = out.has(it.parent) || names.some(name => it.name.toLowerCase().includes(name));
+      if (isOut) out.add(it.key);
+      return !isOut;
+    });
+  }
+
+  /** What another engine wrote down, step by step: `{ floor, full, steps: [{ things, state }] }`. */
+  function judgeSteps({ floor, full, steps }, except) {
+    const places = new Map();
+    const isMoving = steps.some(({ things }) => things.some(({ key, x, y, z }) => { const at = `${x},${y},${z}`, was = places.get(key); places.set(key, at); return was !== undefined && was !== at; }));
+    const all = isMoving ? it => it.things.map(one => ({ ...one, parent: one.parent ?? undefined })) : it => stateThings(it.state);
+    let now;
+    const watched = newMotion(() => without(all(now), except), null);
+    for (now of steps) watched.look();
+    const found = watched.end(isMoving ? floor : null);
+    return sayMotion({ ...found, full: found.full || full }, []);
+  }
+
   /** `picture` also draws every step and looks for a flash in it. `except`: names that may jump, as an arrow that shows the way. */
   function watchMotion(picture, except) {
-    const all = hasThree() ? threeThings : isFlat() ? flatThings : stateThings, names = except.map(name => name.toLowerCase());
-    const things = () => {
-      const out = new Set(); // with all their parts; an owner comes before its parts
-      return all().filter(it => {
-        const isOut = out.has(it.parent) || names.some(name => it.name.toLowerCase().includes(name));
-        if (isOut) out.add(it.key);
-        return !isOut;
-      });
-    };
+    const all = hasThree() ? threeThings : isFlat() ? flatThings : stateThings;
     if (all === stateThings && !hasHook()) throw new Error('nothing to watch: the game shows no objects; add a window.game hook with a state (guide: hook)');
     watchesPicture = picture;
-    motion = newMotion(things, picture ? smallPicture : null);
+    motion = newMotion(() => without(all(), except), picture ? smallPicture : null);
   }
 
   /** `hero`: a name or #id of what must stand out, or nothing. `except`: kinds of findings that are meant so. */
@@ -573,8 +587,12 @@
     motion = null; watchesPicture = false;
     let floor = null;
     if (hasThree()) main().scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.visible && sizeOf(o).size > 5) floor = Math.min(floor ?? Infinity, (o.geometry.boundingBox ?? (o.geometry.computeBoundingBox(), o.geometry.boundingBox)).clone().applyMatrix4(o.matrixWorld).min.y); });
-    const { steps, full, actors, elsewhere, findings, flashes } = watched.end(floor), crowds = [];
+    const crowds = [];
     if (hasThree()) main().scene.traverse(o => { if (o.isInstancedMesh && o.visible && o.instanceMatrix.version > 1) crowds.push(nameOf(o)); });
+    return sayMotion(watched.end(floor), crowds);
+  }
+
+  function sayMotion({ steps, full, actors, elsewhere, findings, flashes }, crowds) {
     if (flashes.length) {
       const [{ step, part, x, y }] = flashes, far = n => `${Math.round(n * 100)} %`;
       findings.push(`step ${step} (${(step / 60).toFixed(2)} s): ${far(part)} of the picture flashes for one step, around ${far(x)} from the left and ${far(y)} from the top${flashes.length > 1 ? ` (and ${flashes.length - 1} more)` : ''}`);
@@ -1119,7 +1137,7 @@
   };
 
   const api = {
-    expectInput, inputSeen: () => input, pad: (button, how) => (how === 'press' ? pads.press(button) : pads.hold(button, how === 'down')), stick: pads.stick, hooked, hasHook, tapeResult: () => player.result(), settle, clickPoint, canType, layout, hide, advance, look, watchMotion, endMotion, network, path, step, stepUnseen, inspect, set, measure, speed, redraw, brief, guess, careless, botKeys, botPlay, botStop,
+    expectInput, inputSeen: () => input, pad: (button, how) => (how === 'press' ? pads.press(button) : pads.hold(button, how === 'down')), stick: pads.stick, hooked, hasHook, tapeResult: () => player.result(), settle, clickPoint, canType, layout, hide, advance, look, watchMotion, endMotion, judgeSteps, network, path, step, stepUnseen, inspect, set, measure, speed, redraw, brief, guess, careless, botKeys, botPlay, botStop,
     /** A bot that forgot to `return` stands still, which looks like a game that does not work. */
     botNote: () => (botAnswer === 'none' ? 'the bot never returned anything, so no key was pressed: its code is the body of a function and must return the keys (guide: bot)' : null),
     ready: () => document.readyState === 'complete' && loading <= 0 && real.now() - changed > 400,

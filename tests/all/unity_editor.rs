@@ -10,7 +10,7 @@ use game_mcp::{
     domain::script::{parse, parse_with_bot},
     domain::walk::{Walk, Walker},
     port::{Look, OpenOptions},
-    usecase::measure,
+    usecase::{measure, sweep},
 };
 use serde_json::json;
 
@@ -109,4 +109,46 @@ fn a_bot_plays_the_same_in_unity_and_on_the_web() {
     assert_eq!((&unity.scene, &web.scene), (&json!("over"), &json!("over")));
     assert_eq!(unity.bot_steps, web.bot_steps);
     assert_eq!(unity.state["score"], web.state["score"]);
+}
+
+/// Three players on two engines: the careless one makes the same slips.
+#[test]
+#[ignore = "needs an open Unity Editor"]
+fn a_careless_player_and_a_watched_game_are_the_same_in_unity_and_on_the_web() {
+    let both = [
+        ("unity-arena", include_str!("../../examples/bots/arena.cs")),
+        ("arena", include_str!("../../examples/bots/arena.js")),
+    ];
+    let options = OpenOptions::default();
+    let [unity, web] = both.map(|(folder, bot)| {
+        let target = format!("{}/examples/{folder}", env!("CARGO_MANIFEST_DIR"));
+        let script = parse_with_bot("press:Enter step:1 bot:3600", Some(bot)).unwrap();
+        let open = |options: &OpenOptions| engine::open(&target, options);
+        let at_once = engine::at_once(&target);
+        let found = sweep::balance(open, at_once, &script, &options, 3, "over").unwrap();
+        let watched = parse_with_bot("press:Enter step:30 watch bot:600", Some(bot)).unwrap();
+        let report = open(&options).unwrap().play(&watched).unwrap().0;
+        assert!(report.is_clean(), "{report:?}");
+        let scenes = [found.skilled, found.careless, found.idle].map(|it| it.sweep.scenes);
+        (json!(scenes), report.watched)
+    });
+    assert_eq!(unity, web);
+
+    let plant = r#"var it = UnityEngine.GameObject.Find("Planted");
+        if (it == null) { it = UnityEngine.GameObject.CreatePrimitive(UnityEngine.PrimitiveType.Cube); it.name = "Planted"; memory["n"] = 0; }
+        int n = (int)memory["n"]; memory["n"] = n + 1;
+        if (n == 20) it.transform.position += UnityEngine.Vector3.right * 2;
+        return new string[0];"#;
+    let target = format!("{}/examples/unity-arena", env!("CARGO_MANIFEST_DIR"));
+    let script = parse_with_bot("press:Enter step:30 watch bot:300", Some(plant)).unwrap();
+    let report = engine::open(&target, &options)
+        .unwrap()
+        .play(&script)
+        .unwrap()
+        .0;
+    assert_eq!(report.failed.len(), 1, "{report:?}");
+    assert!(
+        report.failed[0].contains("Planted jumps 2 in one step"),
+        "{report:?}"
+    );
 }

@@ -15,10 +15,10 @@ namespace GameMcp
         static string _scene;
 
         /// <summary>Plays until the scene is another one, or for this many steps. Call again until `done`.</summary>
-        public static object Play(Func<object, string, Dictionary<string, object>, IEnumerable<string>> think, int steps, int every, bool first)
+        public static object Play(Func<object, string, Dictionary<string, object>, IEnumerable<string>> think, int steps, int every, bool first, bool careless = false)
         {
             IGame game = GameHook.Current;
-            if (first) _scene = game.Scene;
+            if (first) { _scene = game.Scene; Calm(); }
             var watch = System.Diagnostics.Stopwatch.StartNew();
             int played = 0;
             bool done = false;
@@ -26,9 +26,10 @@ namespace GameMcp
             {
                 while (!done && watch.Elapsed.TotalSeconds < Turn)
                 {
-                    Press(game, (think(game.State, game.Scene, Memory) ?? Array.Empty<string>()).ToList());
+                    List<string> keys = (think(game.State, game.Scene, Memory) ?? Array.Empty<string>()).ToList();
+                    Press(game, careless ? Late(keys) : keys);
                     int now = Math.Min(every, steps - played);
-                    game.Step(now);
+                    Motion.Step(game, now);
                     played += now;
                     done = played >= steps || game.Scene != _scene;
                 }
@@ -46,6 +47,36 @@ namespace GameMcp
         {
             Memory.Clear();
             Down.Clear();
+            Calm();
+            _luck = unchecked((uint)GameHook.Seed(1) * 0x9e3779b1u);
+        }
+
+        // A person who plays carelessly, as on the web: sees what the bot sees 0.3 s later, and at one change in
+        // five goes on with the old keys for half a second.
+        static readonly Queue<List<string>> Seen = new Queue<List<string>>();
+        static List<string> _did = new List<string>();
+        static int _slips;
+        static uint _luck;
+
+        static void Calm()
+        {
+            Seen.Clear();
+            _did = new List<string>();
+            _slips = 0;
+        }
+
+        static List<string> Late(List<string> keys)
+        {
+            Seen.Enqueue(keys);
+            if (Seen.Count <= 3) return _did;
+            List<string> now = Seen.Dequeue();
+            if (_slips > 0) { _slips--; return _did; }
+            if (!now.SequenceEqual(_did))
+            {
+                _luck = unchecked(_luck * 1664525u + 1013904223u);
+                if (_luck / 4294967296.0 < 0.2) { _slips = 4; return _did; }
+            }
+            return _did = now;
         }
 
         static void Press(IGame game, List<string> keys)
