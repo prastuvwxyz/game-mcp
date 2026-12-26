@@ -1,4 +1,4 @@
-//! Draws a game effect (lightning, slash, flame, burst) as one picture with all its frames.
+//! Draws a game effect (lightning, slash, flame, burst, hit, dust) as one picture with all its frames.
 //!
 //! A sheet of frames works in every engine and costs one textured square to show. The same recipe
 //! always gives the same picture.
@@ -30,6 +30,17 @@ pub enum Kind {
     Flame,
     /// A flash with a ring and sparks.
     Burst,
+    /// The star of a blow that lands: long points and a few sparks, over at once.
+    Hit,
+    /// Soft clouds from a foot that lands or runs. It does not glow.
+    Dust,
+}
+
+impl Kind {
+    /// Light is added to what is behind it; dust covers it.
+    fn glows(self) -> bool {
+        self != Self::Dust
+    }
 }
 
 /// What to draw.
@@ -48,12 +59,18 @@ pub struct Recipe {
 
 impl Recipe {
     pub fn new(kind: Kind) -> Self {
+        let (colours, frames, seconds) = match kind {
+            // A blow is read in a moment; a longer star looks like a flower.
+            Kind::Hit => (["#ffffff", "#ffe08a", "#ff8a2a"], 9, 0.18),
+            Kind::Dust => (["#fff3dc", "#c9ae84", "#7d6246"], 16, 0.6),
+            _ => (["#fff6d8", "#ffb020", "#e0301c"], 16, 0.5),
+        };
         Self {
             kind,
-            colours: ["#fff6d8", "#ffb020", "#e0301c"].map(Into::into).into(),
-            frames: 16,
+            colours: colours.map(Into::into).into(),
+            frames,
             size: 256,
-            seconds: 0.5,
+            seconds,
             seed: 1,
         }
     }
@@ -70,6 +87,8 @@ pub struct Sheet {
     pub size: u32,
     pub seconds: f32,
     pub looped: bool,
+    /// Show it with additive blending; without, with normal blending.
+    pub glows: bool,
 }
 
 /// All frames in one picture, 4 bytes for each pixel.
@@ -138,6 +157,7 @@ impl Recipe {
             size: self.size,
             seconds: self.seconds,
             looped: self.kind == Kind::Flame,
+            glows: self.kind.glows(),
         }
     }
 
@@ -167,6 +187,8 @@ impl Recipe {
                 match kind {
                     Kind::Lightning => lightning(&mut frame, time, number, self.seed),
                     Kind::Slash => slash(&mut frame, time, self.seed),
+                    Kind::Hit => hit(&mut frame, time, self.seed),
+                    Kind::Dust => dust(&mut frame, time, self.seed),
                     Kind::Burst | Kind::Flame => burst(&mut frame, time, self.seed),
                 }
             }
@@ -376,6 +398,84 @@ fn burst(frame: &mut Frame, time: f32, seed: u64) {
     }
 }
 
+fn hit(frame: &mut Frame, time: f32, seed: u64) {
+    let mut dice = Dice::new(seed, 0);
+    let grown = ease(time / 0.4);
+    // The points become thin before they become short, so the star snaps shut.
+    let thin = 1.0 - smooth(0.2, 1.0, time);
+    const POINTS: usize = 8;
+    let start = dice.between(0.0, TAU);
+    let points: [(f32, f32); POINTS] = std::array::from_fn(|i| {
+        let angle = start + (i as f32 + dice.between(-0.22, 0.22)) / POINTS as f32 * TAU;
+        let far = if i.is_multiple_of(2) {
+            dice.between(0.38, 0.46)
+        } else {
+            dice.between(0.17, 0.26)
+        };
+        (angle, far * (0.45 + 0.55 * grown))
+    });
+    frame.each(|[x, y]| {
+        let (x, y) = (x - 0.5, y - 0.5);
+        let core = 1.4 - x.hypot(y) / (0.085 * thin).max(1e-4) * 0.9;
+        points.iter().fold(core.max(0.0), |heat, (angle, far)| {
+            let along = (x * angle.cos() + y * angle.sin()) / far;
+            if !(0.0..1.0).contains(&along) {
+                return heat;
+            }
+            let aside = (y * angle.cos() - x * angle.sin()).abs();
+            let wide = 0.055 * thin * (1.0 - along).powf(1.4);
+            heat.max((1.0 - aside / wide.max(1e-4)) * 2.2 * (1.0 - along * 0.45))
+        }) * smooth(0.0, 0.15, thin)
+    });
+    for _ in 0..9 {
+        let angle = dice.between(0.0, TAU);
+        let far = dice.between(0.26, 0.45) * grown;
+        let [near, end] = [far * (0.72 + 0.25 * time), far]
+            .map(|r| [0.5 + angle.cos() * r, 0.5 + angle.sin() * r]);
+        let thick = 0.008 * thin;
+        frame.line(end, near, [thick, thick * 0.3], thin);
+    }
+}
+
+fn dust(frame: &mut Frame, time: f32, seed: u64) {
+    /// Where the ground is in a frame.
+    const GROUND: f32 = 0.88;
+    let mut dice = Dice::new(seed, 0);
+    let grown = 1.0 - (1.0 - time).powi(3);
+    let noise = Noise(seed);
+    // Away to both sides. Each cloud lives its own time and then shrinks: together they would only fade.
+    let clouds: [[f32; 3]; 14] = std::array::from_fn(|i| {
+        let side = if i.is_multiple_of(2) { 1.0 } else { -1.0 };
+        let out = ((i / 2) as f32 + dice.between(0.2, 0.9)) / 7.0;
+        let high = dice.between(0.02, 0.3) * (1.0 - out * 0.6);
+        let life = dice.between(0.7, 1.0);
+        let wide = dice.between(0.1, 0.17) * (1.1 - 0.4 * out);
+        let wide = wide * (0.5 + 0.5 * grown) * (1.0 - smooth(0.45 * life, life, time));
+        [
+            0.5 + side * (0.03 + out * 0.36 * grown),
+            GROUND - wide * 0.75 - high * grown,
+            wide,
+        ]
+    });
+    frame.each(|[x, y]| {
+        let rough = noise.at(x * 14.0, y * 14.0 + time * 2.0, 0) - 0.5;
+        // The nearest cloud gives the light, so each keeps its own round shape.
+        let (inside, light) = clouds
+            .iter()
+            .filter(|[.., wide]| *wide > 0.004)
+            .map(|[cx, cy, wide]| {
+                let (dx, dy) = ((x - cx) / wide, (y - cy) / wide);
+                (1.0 - dx.hypot(dy), 0.45 - dy * 0.85 - dx * 0.35)
+            })
+            .fold(
+                (f32::MIN, 0.0),
+                |best, one| if one.0 > best.0 { one } else { best },
+            );
+        let body = smooth(0.0, 0.16, inside + rough * 0.3) * smooth(GROUND + 0.04, GROUND, y);
+        body * (0.45 + 0.55 * light.clamp(0.0, 1.0))
+    });
+}
+
 /// Soft hills between random heights at whole places.
 struct Noise(u64);
 
@@ -432,7 +532,14 @@ pub(super) fn colour(text: &str) -> Result<Colour> {
 mod tests {
     use super::*;
 
-    const ALL: [Kind; 4] = [Kind::Lightning, Kind::Slash, Kind::Flame, Kind::Burst];
+    const ALL: [Kind; 6] = [
+        Kind::Lightning,
+        Kind::Slash,
+        Kind::Flame,
+        Kind::Burst,
+        Kind::Hit,
+        Kind::Dust,
+    ];
 
     fn small(kind: Kind) -> Recipe {
         Recipe {
@@ -481,8 +588,15 @@ mod tests {
         let steps = flame.windows(2).map(|pair| change(&pair[0], &pair[1]));
         let largest = steps.fold(0.0, f32::max);
         assert!(change(&flame[15], &flame[0]) <= largest * 1.2);
-        for kind in [Kind::Lightning, Kind::Slash, Kind::Burst] {
-            let last = &small(kind).heat()[15];
+        for kind in [
+            Kind::Lightning,
+            Kind::Slash,
+            Kind::Burst,
+            Kind::Hit,
+            Kind::Dust,
+        ] {
+            let frames = small(kind).heat();
+            let last = &frames[frames.len() - 1];
             assert!(change(last, &Frame::new(64)) < 0.01, "{kind:?}");
         }
     }
