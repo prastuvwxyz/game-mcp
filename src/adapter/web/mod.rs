@@ -57,6 +57,9 @@ const LOAD_TIMEOUT: Duration = Duration::from_secs(15);
 /// An MCP session may sit idle while the agent edits code; after this the browser is dropped.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(60 * 60);
 
+/// The smallest window, whatever the size of the page.
+const WINDOW: (u32, u32) = (800, 600);
+
 /// Software WebGL draws the same picture on every machine.
 const SAME_PICTURE: &[&str] = &[
     "--use-gl=angle",
@@ -193,7 +196,9 @@ impl WebGame {
         tape: Option<Tape>,
     ) -> Result<Self> {
         let browser = Browser::new(LaunchOptions {
-            window_size: Some((options.width, options.height)),
+            // Chrome makes no window smaller than about 500 pixels. With a smaller one asked for, a page that
+            // stands still now and then gave no picture. `resize` sets the size the page sees.
+            window_size: Some((options.width.max(WINDOW.0), options.height.max(WINDOW.1))),
             ignore_certificate_errors: false,
             idle_browser_timeout: IDLE_TIMEOUT,
             enable_gpu: options.gpu,
