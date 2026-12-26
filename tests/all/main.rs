@@ -2,6 +2,7 @@
 
 mod app;
 mod boundaries;
+mod combat;
 mod heavy;
 mod island;
 mod kit;
@@ -12,6 +13,7 @@ mod motion;
 mod nature;
 mod picture;
 mod player;
+mod sharp;
 mod speed;
 mod tape;
 mod terrain;

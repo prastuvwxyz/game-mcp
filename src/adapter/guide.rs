@@ -4,7 +4,7 @@ use std::{fs, io::Write, path::Path};
 
 use anyhow::{Context, Result};
 
-const TOPICS: [(&str, &str, &str); 43] = [
+const TOPICS: [(&str, &str, &str); 49] = [
     (
         "workflow",
         "from idea to a tested game, step by step",
@@ -201,6 +201,36 @@ const TOPICS: [(&str, &str, &str); 43] = [
         include_str!("../../kit/feel.js"),
     ),
     (
+        "combat",
+        "a fight that feels good and is fair: attack times, combo, parry, turns of the enemies, health; what to test",
+        include_str!("../../guide/combat.md"),
+    ),
+    (
+        "kit/fight.js",
+        "code: attacks as data, combo, block, parry, dodge, stun, in whole steps",
+        include_str!("../../kit/fight.js"),
+    ),
+    (
+        "kit/Fight.cs",
+        "code: the same fight rules in C# for Unity",
+        include_str!("../../kit/Fight.cs"),
+    ),
+    (
+        "kit/melee.js",
+        "code: who a blow touches, aim help, whose turn it is to attack, health in two layers, damage numbers",
+        include_str!("../../kit/melee.js"),
+    ),
+    (
+        "kit/Melee.cs",
+        "code: the same in C# for Unity",
+        include_str!("../../kit/Melee.cs"),
+    ),
+    (
+        "kit/combo.js",
+        "code: finds an endless combo and unfair moves before anyone plays",
+        include_str!("../../kit/combo.js"),
+    ),
+    (
         "kit/effects.js",
         "code: showing effect sheets, the trail behind a blade (three.js)",
         include_str!("../../kit/effects.js"),
@@ -275,7 +305,9 @@ mod tests {
         for (name, _, text) in TOPICS {
             assert!(list.contains(name));
             assert_eq!(read(name).unwrap(), text);
-            assert!(text.len() < 7000, "{name} is {} bytes", text.len());
+            // C# needs more words for the same.
+            let most = if name.ends_with(".cs") { 10_000 } else { 7000 };
+            assert!(text.len() < most, "{name} is {} bytes", text.len());
         }
         assert!(read("nope").unwrap_err().to_string().contains("online:"));
     }
