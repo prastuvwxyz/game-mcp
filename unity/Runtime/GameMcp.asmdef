@@ -16,9 +16,15 @@
             "name": "com.unity.inputsystem",
             "expression": "",
             "define": "GAME_MCP_INPUT"
+        },
+        {
+            "name": "com.unity.ugui",
+            "expression": "",
+            "define": "GAME_MCP_UGUI"
         }
     ],
     "references": [
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "UnityEngine.UI"
     ]
 }

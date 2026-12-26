@@ -3,6 +3,7 @@
     "com.prastuvwxyz.game-mcp": "file:../../../unity",
     "com.unity.modules.imgui": "1.0.0",
     "com.unity.modules.physics": "1.0.0",
-    "com.unity.pipeline": "1.2.0"
+    "com.unity.pipeline": "1.2.0",
+    "com.unity.ugui": "2.0.0"
   }
 }
