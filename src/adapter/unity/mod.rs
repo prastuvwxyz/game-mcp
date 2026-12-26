@@ -299,6 +299,29 @@ impl UnityGame {
                     }
                     self.resize(i64::from(*width), i64::from(*height))?;
                 }
+                Some(Action::Click(words)) => {
+                    // As an answer, or Unity wraps the words in a page of its own.
+                    let why = self.eval(&format!(
+                        "try {{ GameMcp.Ui.Click({}); return null; }} catch (System.SystemException e) {{ return e.Message; }}",
+                        json!(words)
+                    ))?;
+                    if let Some(why) = why.as_str() {
+                        bail!("{}", clip(why));
+                    }
+                }
+                Some(Action::Layout) => {
+                    let wrong = self.eval("return GameMcp.Ui.Layout();")?;
+                    checks.add_all("layout", serde_json::from_value(wrong)?);
+                }
+                Some(Action::Look { except, .. }) => {
+                    let except: Vec<String> =
+                        except.iter().map(|it| json!(it).to_string()).collect();
+                    let looked = self.eval(&format!(
+                        "return GameMcp.Realism.Check(new string[] {{ {} }});",
+                        except.join(", ")
+                    ))?;
+                    checks.add_looked(serde_json::from_value(looked)?, None, Vec::new());
+                }
                 Some(Action::Watch { except, .. }) => {
                     self.eval("GameMcp.Motion.Start();")?;
                     *self.watching.borrow_mut() = Some(except.clone());
@@ -389,6 +412,9 @@ fn ends_call(action: &Action) -> bool {
             | Action::Until(_)
             | Action::Watch { .. }
             | Action::WatchEnd
+            | Action::Click(_)
+            | Action::Layout
+            | Action::Look { .. }
     )
 }
 
@@ -406,13 +432,11 @@ impl Game for UnityGame {
                 Action::Move(..)
                     | Action::Drag(..)
                     | Action::Wheel(_)
-                    | Action::Click(_)
                     | Action::Type(_)
                     | Action::Touch { .. }
                     | Action::Lift(_)
                     | Action::Away(_)
-                    | Action::Layout
-                    | Action::Look { .. }
+                    | Action::Look { hero: Some(_), .. }
                     | Action::Watch { picture: true, .. }
                     | Action::Tape { .. }
                     | Action::Restart(_)
@@ -423,7 +447,7 @@ impl Game for UnityGame {
                     | Action::VideoEnd
                     | Action::Bot { live: true, .. }
             )),
-            "move, drag, wheel, click, type, touch, lift, away, layout, watch:picture, look, tape, reload, restart, video, pad, stick and a live bot work on the web only; in Unity use tap, press and hold"
+            "move, drag, wheel, type, touch, lift, away, watch:picture, look:<hero>, tape, reload, restart, video, pad, stick and a live bot work on the web only; in Unity use tap, click, press and hold"
         );
         let (mut shots, mut checks) = (Vec::new(), Checks::default());
         let ended = self.run(actions, &mut shots, &mut checks);

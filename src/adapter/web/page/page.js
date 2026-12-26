@@ -14,7 +14,11 @@
 
   // ---- What is still loading. Scripts and styles are covered by document.readyState.
   let loading = 0, changed = real.now();
-  const busy = by => { loading += by; changed = real.now(); };
+  /** Breaks since the last change. Not by the clock: a browser that is busy building the first picture is not at rest. */
+  let quiet = 0;
+  const BREAK = 20, AT_REST = 400 / BREAK;
+  (function rest() { quiet++; real.setTimeout(rest, BREAK); })();
+  const busy = by => { loading += by; changed = real.now(); quiet = 0; };
   const { fetch } = window;
   // ---- The network: counted for measure, and made slow or cut off for net:<ms> and net:offline.
   const traffic = { requests: 0, sockets: 0, sent: 0, received: 0, sent_bytes: 0, received_bytes: 0 };
@@ -1140,7 +1144,7 @@
     expectInput, inputSeen: () => input, pad: (button, how) => (how === 'press' ? pads.press(button) : pads.hold(button, how === 'down')), stick: pads.stick, hooked, hasHook, tapeResult: () => player.result(), settle, clickPoint, canType, layout, hide, advance, look, watchMotion, endMotion, judgeSteps, network, path, step, stepUnseen, inspect, set, measure, speed, redraw, brief, guess, careless, botKeys, botPlay, botStop,
     /** A bot that forgot to `return` stands still, which looks like a game that does not work. */
     botNote: () => (botAnswer === 'none' ? 'the bot never returned anything, so no key was pressed: its code is the body of a function and must return the keys (guide: bot)' : null),
-    ready: () => document.readyState === 'complete' && loading <= 0 && real.now() - changed > 400,
+    ready: () => document.readyState === 'complete' && loading <= 0 && quiet > AT_REST,
     parts: () => { try { return main(); } catch { return {}; } },
   };
   Object.defineProperty(window, '__gameMcp', { value: Object.freeze(api) });
