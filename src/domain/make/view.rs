@@ -15,6 +15,8 @@ const FINE: usize = 2;
 const GREY: Point = [0.16, 0.17, 0.19];
 /// Where the camera stands, in degrees around the model: front, half, side, back.
 const AROUND: [f32; 4] = [0.0, 40.0, 90.0, 180.0];
+/// How far the camera looks down, in degrees.
+const TILT: f32 = 14.0;
 /// Moments of a clip, as shares of it.
 const MOMENTS: [f32; 4] = [0.0, 0.25, 0.5, 0.75];
 /// The same for one that ends in another pose than it began.
@@ -23,22 +25,37 @@ const TO_THE_END: [f32; 4] = [0.0, 0.4, 0.7, 1.0];
 /// Corners of a piece at one moment: points and normals.
 type Posed = Vec<(Vec<Point>, Vec<Point>)>;
 
+/// A terrain from above, as a map, and from three sides.
+pub fn land(made: &Made) -> Drawn {
+    let rest = posed(made, None);
+    let views = [(0.0, 90.0), (0.0, 38.0), (120.0, 38.0), (240.0, 38.0)];
+    sheet(
+        made,
+        &views.map(|(around, tilt)| (rest.clone(), around, tilt)),
+    )
+}
+
 pub fn draw(made: &Made) -> Drawn {
     let rest = posed(made, None);
-    let mut views: Vec<(Posed, f32)> = AROUND.map(|a| (rest.clone(), a)).into();
+    let mut views: Vec<_> = AROUND.map(|a| (rest.clone(), a, TILT)).into();
     for (_, clip) in &made.clips {
         let moments = if clip.has(Wave::Stay) {
             TO_THE_END
         } else {
             MOMENTS
         };
-        views.extend(moments.map(|t| (posed(made, Some((clip, t))), 40.0)));
+        views.extend(moments.map(|t| (posed(made, Some((clip, t))), 40.0, TILT)));
     }
+    sheet(made, &views)
+}
+
+/// Four views in each row.
+fn sheet(made: &Made, views: &[(Posed, f32, f32)]) -> Drawn {
     // One frame for all views, or a jump would not be seen.
     let all = || {
         views
             .iter()
-            .flat_map(|(pose, _)| pose.iter().flat_map(|(points, _)| points))
+            .flat_map(|(pose, ..)| pose.iter().flat_map(|(points, _)| points))
     };
     let edge = |pick: fn(f32, f32) -> f32, from: f32| {
         [0, 1, 2].map(|k| all().map(|p| p[k]).fold(from, pick))
@@ -55,8 +72,8 @@ pub fn draw(made: &Made) -> Drawn {
     let rows = views.len() / 4;
     let (width, height) = (SIDE * 4, SIDE * rows);
     let mut pixels = vec![255; width * height * 4];
-    for (index, (pose, around)) in views.iter().enumerate() {
-        let view = one(made, pose, *around, middle, far);
+    for (index, (pose, around, tilt)) in views.iter().enumerate() {
+        let view = one(made, pose, [*around, *tilt], middle, far);
         let (left, top) = (index % 4 * SIDE, index / 4 * SIDE);
         for y in 0..SIDE {
             for x in 0..SIDE {
@@ -118,10 +135,10 @@ fn posed(made: &Made, moment: Option<(&Clip, f32)>) -> Posed {
 }
 
 /// Light in each pixel of one view.
-fn one(made: &Made, pose: &Posed, around: f32, middle: Point, far: f32) -> Vec<Point> {
+fn one(made: &Made, pose: &Posed, [around, tilt]: [f32; 2], middle: Point, far: f32) -> Vec<Point> {
     let side = SIDE * FINE;
     // Turn the model instead of the camera, then look a little down on it.
-    let (turn, tilt) = (rotation([0.0, -around, 0.0]), rotation([14.0, 0.0, 0.0]));
+    let (turn, tilt) = (rotation([0.0, -around, 0.0]), rotation([tilt, 0.0, 0.0]));
     let seen = |p: Point| apply(&tilt, apply(&turn, p));
     let scale = side as f32 * 0.47 / far;
     let mut depth = vec![f32::NEG_INFINITY; side * side];

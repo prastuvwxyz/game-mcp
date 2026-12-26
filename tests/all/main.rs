@@ -14,6 +14,7 @@ mod player;
 mod sharp;
 mod speed;
 mod tape;
+mod terrain;
 mod unity;
 mod unity_editor;
 mod web;

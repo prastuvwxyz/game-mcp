@@ -69,3 +69,7 @@ jobs:
           cargo test --locked -- --list | sed -n 's/: test$//p' | awk 'NR % 4 == ${{ matrix.part }}' | tee part.txt
           test -s part.txt
           xargs cargo test --locked -- --exact < part.txt
+      # These measure time: after the others, and one by one. WebGPU needs a graphics card.
+      - run: |
+          grep '^speed::' part.txt | grep -v -e webgpu -e broken > alone.txt || true
+          xargs -r cargo test --locked --test all -- --exact --ignored --test-threads=1 < alone.txt
