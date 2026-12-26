@@ -74,6 +74,65 @@ foreach (string kind in new[] { "sound", "dear", "free", "rich" })
     foreach (Buyer it in buyers) Console.WriteLine($"{it.Name} {string.Join(" ", it.Goals.Values.Select(at => at is double n ? Text(n) : "never"))} {Text(it.Played)} {it.Bought}");
 }
 
+{
+    var (dice, slots, queue, book) = (new Dice { Now = 5 }, new[] { 3, 5, 8, 5 }.Select(room => new Slot { Room = room }).ToList(), new List<Guest>(), new Book { Money = 100 });
+    var (items, values) = (new[] { "egg", "tea", "rice" }, new long[] { 1, 2, 5, 10, 20, 50 });
+    for (int n = 0; n < 1500; n++)
+    {
+        string item = dice.Pick(items);
+        int many = (int)(dice.Roll() * 7), sum = (int)(dice.Roll() * 120);
+        var did = new[] { Shelf.Put(slots, item, many), Shelf.Take(slots, dice.Pick(items), (int)(dice.Roll() * 6), dice.Roll() < 0.7), Shelf.Space(slots, item), Shelf.Count(slots, item) };
+        bool came = Queue.Join(queue, new Guest { Id = n, Patience = 1 + dice.Roll() * 9 }, 4);
+        var gone = Queue.Wait(queue, 1).Select(it => it.Id);
+        bool paid = book.Pay(sum, item);
+        if (!paid) book.Earn(sum, "sales");
+        if (n % 9 == 8) book.CloseDay(3);
+        Console.WriteLine($"{string.Join(" | ", did)} | {Bit(came)} | gone {string.Join(" ", gone)} | {string.Join(" ", queue.Select(it => it.Id))} | {Bit(paid)} | {book.Money} | {book.Day} | {string.Join(" ", book.Lines.Select(it => $"{it.Why} {it.Sum}"))} | {string.Join(" ", book.Past.Select(it => it.Money))} | {string.Join(" ", slots.Select(it => $"{(it.Item == "" ? "-" : it.Item)} {it.Count}"))} | {string.Join(" ", Book.Notes(sum, values))} | {string.Join(" ", Book.Handed(sum + 1, values))}");
+    }
+}
+
+foreach (string fault in new[] { "sound", "debt", "clock", "stuck", "error", "poor", "broken", "free" })
+{
+    var outside = new Dice { Now = 77 };
+    var game = new Simulation<Stand>
+    {
+        Start = seed => new Stand { Dice = new Dice { Now = seed + 1 } },
+        Step = (s, seconds) =>
+        {
+            if (s.Time >= 60) return;
+            s.Time += seconds;
+            if ((fault == "clock" ? outside : s.Dice).Roll() < seconds / 5) s.Waiting++;
+            if (fault == "free" && s.Time >= 60) s.Money += 500;
+            if (s.Time < 60) return;
+            long rent = fault == "poor" ? 500 : 10;
+            if (s.Money >= rent || fault == "debt") s.Money -= rent; else s.IsOver = true;
+            s.Waiting = 0;
+        },
+        Choices = s =>
+        {
+            var list = new List<Choice>();
+            if (s.Time < 60 && ((s.Waiting > 0 && s.Cups > 0) || fault == "error")) list.Add(new Choice { Id = "sell", Worth = 2 });
+            if (s.Money >= 5 && s.Cups < 20) list.Add(new Choice { Id = "buy", Worth = s.Cups < 5 ? 3 : 0 });
+            if (s.Time >= 60) list.Add(new Choice { Id = "next", Worth = 1, Must = true });
+            return s.Time >= 60 && fault == "stuck" && s.Day == 3 ? new List<Choice>() : list;
+        },
+        Act = (s, id) =>
+        {
+            if (id == "buy") { s.Money -= 5; s.Cups += 5; }
+            if (id == "sell") { if (s.Waiting == 0) throw new Exception("nobody there"); s.Cups--; s.Waiting--; s.Money += 3; }
+            if (id == "next") { s.Day++; s.Time = 0; }
+        },
+        Day = s => s.Day, Money = s => s.Money, IsOver = s => s.IsOver,
+        Save = s => JsonSerializer.Serialize(s, new JsonSerializerOptions { IncludeFields = true }), Load = text => JsonSerializer.Deserialize<Stand>(text, new JsonSerializerOptions { IncludeFields = true }),
+        Check = s => fault == "broken" && s.Cups > 8 ? new[] { "too many cups" } : new string[0],
+    };
+    var (problems, keepers) = Days.Play(game, days: 10, seed: 4, dayLong: 200);
+    foreach (string it in problems) Console.WriteLine($"{fault}: {it.Replace("UnityEngine.Random", "Math.random()")}");
+    foreach (Keeper it in keepers) Console.WriteLine($"{fault} {it.Name} {it.Days} {(it.IsOver ? "over" : "open")} {it.Actions} {string.Join(" ", it.Money)}");
+}
+
+sealed class Guest : IWaits { public int Id; public double Patience { get; set; } }
+sealed class Stand { public Dice Dice = new Dice(); public int Day = 1, Cups = 4, Waiting; public double Time; public long Money = 20; public bool IsOver; }
 sealed class Farm { public double Money = 5; public int[] Owned = new int[3]; public bool Gem; }
 sealed class Room { public string[] Rows = null; public Keys[] Keys = null; }
 sealed class Walk { public Room[] Input = null; }

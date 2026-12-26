@@ -4,7 +4,7 @@ use std::{fs, io::Write, path::Path};
 
 use anyhow::{Context, Result};
 
-const TOPICS: [(&str, &str, &str); 62] = [
+const TOPICS: [(&str, &str, &str); 67] = [
     (
         "workflow",
         "from idea to a tested game, step by step",
@@ -209,6 +209,31 @@ const TOPICS: [(&str, &str, &str); 62] = [
         "kit/Economy.cs",
         "code: the same in C#, for an Edit Mode test in Unity",
         include_str!("../../kit/Economy.cs"),
+    ),
+    (
+        "simulator",
+        "shop and job simulators: queue, shelves, money, the evening, upgrades; what works in Indonesia",
+        include_str!("../../guide/simulator.md"),
+    ),
+    (
+        "kit/shop.js",
+        "code: shelves with slots, a queue, whole coins and the book of the day",
+        include_str!("../../kit/shop.js"),
+    ),
+    (
+        "kit/Shop.cs",
+        "code: the same in C# for Unity",
+        include_str!("../../kit/Shop.cs"),
+    ),
+    (
+        "kit/days.js",
+        "code: four keepers play 30 days in a moment; finds where a game gets stuck, and saves that go wrong",
+        include_str!("../../kit/days.js"),
+    ),
+    (
+        "kit/Days.cs",
+        "code: the same in C#, for an Edit Mode test in Unity",
+        include_str!("../../kit/Days.cs"),
     ),
     (
         "kit/solve.js",

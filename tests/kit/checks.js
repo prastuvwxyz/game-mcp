@@ -16,6 +16,8 @@ import { sideOf, reaches, sweeps, aim as aimAt, Turns, Bar, Numbers } from './me
 import { advantage, endless, mistakes } from './combo.js';
 import { story, moves as fightMoves, starts as fightStarts } from './story.js';
 import { economy } from './economy.js';
+import * as shop_ from './shop.js';
+import { runs } from './stand.js';
 import * as THREE from './three.module.js';
 import { EffectSheet, Trail } from './effects.js';
 import { paper, direction } from './paper.js';
@@ -410,6 +412,28 @@ same('a turned tile', [tiled.turn(0, 0), tiled.turn(1, 0), tiled.turn(9, 9)], [0
 }
 const cut = pieces({ width: 40, height: 20 }, 16);
 same('pieces', [cut.length, cut.reduce((sum, p) => sum + p.width * p.height, 0)], [6, 800]);
+
+// shop: shelves, queue, book
+{
+  const { put, take, count, space, join, wait, newBook, earn, pay, closeDay, notes, handed } = shop_, slots = [{ item: 'tea', count: 2, room: 4 }, { item: null, count: 0, room: 3 }];
+  same('shelf: fills its own slot, then an empty one', [space(slots, 'tea'), put(slots, 'tea', 4), slots.map(it => it.count)], [5, 0, [4, 2]]);
+  same('shelf: what does not fit comes back', [put(slots, 'tea', 3), put(slots, 'egg', 1), count(slots, 'tea')], [2, 1, 7]);
+  same('shelf: takes no more than there is', [take(slots, 'tea', 9, false), slots.map(it => it.item)], [7, [null, null]]);
+  refused('half an egg', () => put(slots, 'egg', 0.5));
+  const queue = [];
+  same('queue: full is full', ['a', 'b', 'c'].map((id, i) => join(queue, { id, patience: 3 - i }, 2)), [true, true, false]);
+  same('queue: who had enough leaves, the others move up', [wait(queue, 2).map(it => it.id), queue.map(it => it.id)], [['b'], ['a']]);
+  const book = newBook(50); earn(book, 25, 'sales');
+  same('book: every coin has a reason', [pay(book, 80, 'rent'), pay(book, 70, 'rent'), book.money, book.lines], [false, true, 5, { sales: 25, rent: -70 }]);
+  same('book: a day ends', [closeDay(book).day, book.day, book.lines, book.past.length], [1, 2, {}, 1]);
+  refused('half a coin', () => earn(book, 0.5, 'sales')); refused('a coin less', () => pay(book, -5, 'rent'));
+  same('notes', [notes(88, [1, 2, 5, 10, 20, 50]), notes(3, [2]), handed(13, [5, 10, 50])], [[50, 20, 10, 5, 2, 1], null, [13, 15, 20, 50]]);
+  // days: a sound stand, and the same with one fault each
+  const words = { sound: null, debt: 'the money is -10', clock: 'a loaded game goes on differently', stuck: 'the day does not end', error: 'sell: nobody there', poor: 'the good keeper loses', broken: 'too many cups', free: 'doing nothing pays' };
+  const played = runs();
+  same('days: finds each fault', played.filter(it => (words[it.fault] ? !it.problems.join().includes(words[it.fault]) : it.problems.length)).map(it => `${it.fault}: ${it.problems}`), []);
+  same('days: who does nothing loses the shop', [played[0].keepers.idle.isOver, played[0].keepers.good.days], [true, 10]);
+}
 
 // economy: one that holds, and the same with one fault each
 const shop = ({ grow = 1.5, gain = 1.25, stops = Infinity, ends = Infinity, charge = 1, checks = true, gem = 0 } = {}) => {

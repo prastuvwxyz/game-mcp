@@ -222,6 +222,10 @@ The whole tool list is about 8 KB. Unity's own MCP mode lists 205 tools in 167 K
 
 ![Four stalls under bulbs, and two leather puppets on a lit screen above a hand of cards](examples/market/market.jpg)
 
+[`examples/shop`](examples/shop) is a corner shop seen from above: fill the bag, give change, decide who may pay later, and pay the rent in the evening. A test lets four keepers run it for thirty days in a moment (`kit/days.js`): the good one lives, who does nothing loses it, nobody gets stuck. Then it plays two days in the page, key by key. `guide simulator` explains it.
+
+![The shop with two shelves, a queue at the counter and a scooter outside, and the book in the evening](examples/shop/shop.jpg)
+
 ## The hook, optional
 
 An ordinary web game works as it is. game-mcp replaces the page's clock and random numbers, so time moves only on `step`, and finds the scene of three.js (r118 or later), PixiJS (7.3 or later) or Phaser (kept in `window.game`). The state is then the text on the page and the named objects.

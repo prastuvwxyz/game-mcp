@@ -11,6 +11,7 @@ For each: the core to build first, the state worth showing in the hook, and a ch
 | Idle (guide: idle) | one thing to buy, then five | money, rate, owned | kit/economy.js: days in a moment; no wall, no explosion |
 | Rhythm (guide: rhythm) | one lane, clicks instead of music | song time, combo, errors | a bot with no error gets everything |
 | RPG | stats, one fight, one quest, save | level, xp, gold, inventory, quests | finish the quest; save, reload, compare |
+| Shop, job simulator (guide: simulator) | one task for the hands, one day | day, money, stock, queue | kit/days.js: a bot keeps it for 30 days |
 | Racing | car on a flat road | speed, lap, position | `hold:KeyW step:600 expect:speed>20` |
 | Strategy, tower defence | economy of the first five minutes | gold, units, wave | `sweep`: does one opening always win? |
 | Survival, craft, open world | gather, craft, one night | hunger, inventory, day, loaded tiles | `measure` while walking: objects must not grow |

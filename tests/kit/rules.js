@@ -1,7 +1,9 @@
-// Movement, RPG and economy with random input, and what happened. The C# rules must tell the same.
+// Movement, RPG, economy and shop with random input, and what happened. The C# rules must tell the same.
 import { platformer } from './move.js';
 import { stat, damage, needed, gain, Effects, advance, saves } from './rpg.js';
 import { economy } from './economy.js';
+import * as shop from './shop.js';
+import { runs } from './stand.js';
 import { random } from './make.js';
 
 const short = n => n.toFixed(6).replace(/^-(0\.0+)$/, '$1');
@@ -66,3 +68,19 @@ export function shops() {
     return [...found.problems, ...Object.entries(found.buyers).map(([name, it]) => `${name} ${Object.values(it.goals).map(at => at ?? 'never').join(' ')} ${it.played} ${it.bought}`)];
   });
 }
+
+/** Shelves, a queue and a book, hit by random hands. */
+export function counter(seed, steps) {
+  const it = { dice: seed }, slots = [3, 5, 8, 5].map(room => ({ item: null, count: 0, room })), queue = [], book = shop.newBook(100), told = [], ITEMS = ['egg', 'tea', 'rice'], NOTES = [1, 2, 5, 10, 20, 50];
+  for (let n = 0; n < steps; n++) {
+    const item = shop.pick(it, ITEMS), many = Math.floor(shop.roll(it) * 7), sum = Math.floor(shop.roll(it) * 120);
+    const did = [shop.put(slots, item, many), shop.take(slots, shop.pick(it, ITEMS), Math.floor(shop.roll(it) * 6), shop.roll(it) < 0.7), shop.space(slots, item), shop.count(slots, item)];
+    const came = shop.join(queue, { id: n, patience: 1 + shop.roll(it) * 9 }, 4), gone = shop.wait(queue, 1).map(who => who.id);
+    const paid = shop.pay(book, sum, item);
+    if (!paid) shop.earn(book, sum, 'sales');
+    if (n % 9 === 8) shop.closeDay(book, 3);
+    told.push([...did, came ? 1 : 0, `gone ${gone.join(' ')}`, queue.map(who => who.id).join(' '), paid ? 1 : 0, book.money, book.day, Object.entries(book.lines).map(([why, all]) => `${why} ${all}`).join(' '), book.past.map(day => day.money).join(' '), slots.map(slot => `${slot.item ?? '-'} ${slot.count}`).join(' '), shop.notes(sum, NOTES).join(' '), shop.handed(sum + 1, NOTES).join(' ')].join(' | '));
+  }
+  return told;
+}
+export const stands = () => runs().flatMap(({ fault, problems, keepers }) => [...problems.map(it => `${fault}: ${it}`), ...Object.entries(keepers).map(([name, it]) => `${fault} ${name} ${it.days} ${it.isOver ? 'over' : 'open'} ${it.actions} ${it.money.join(' ')}`)]);
