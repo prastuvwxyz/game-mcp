@@ -37,7 +37,12 @@ export function choose(actions, me, current = null, stay = 0.1) {
   return best;
 }
 
-/** Can `me` see `it`: near enough, in front, and with nothing between? `me.angle` in radians, `field` the whole angle. */
+/**
+ * Can `me` see `it`: near enough, in front, and with nothing between? `me.angle` in radians, `field` the whole angle.
+ * @param {{ x: number, y: number, angle: number }} me
+ * @param {{ x: number, y: number }} it
+ * @param {{ range?: number, field?: number, blocked?: (me: any, it: any) => boolean }} [how]
+ */
 export function sees(me, it, { range = 10, field = Math.PI / 2, blocked = () => false } = {}) {
   const dx = it.x - me.x, dy = it.y - me.y;
   if (Math.hypot(dx, dy) > range) return false;

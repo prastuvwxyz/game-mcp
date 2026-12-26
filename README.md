@@ -31,14 +31,21 @@ It prints `scene`, `state`, `errors`, `nonfinite` (state values that are NaN or 
 |---|---|
 | `press:Enter` | Key down for one step. Keys are `KeyboardEvent.code` values |
 | `hold:ArrowRight`, `release:ArrowRight` | Key held until released |
-| `tap:640,360` | A real pointer press and release |
+| `tap:640,360` | A real pointer press and release; a finger with `--touch` |
+| `click:Start+game`, `click:#start` | Click what a person would call this; fails when it is covered, disabled or outside the screen. `+` is a space. Web only |
+| `type:Ann` | Write into the field that has the cursor, or press the keys when there is none, web only |
+| `touch:1,120,280`, `lift:1` | Finger 1 goes down, or moves when it is down; then up. Several fingers at once, web only |
 | `step:60` | Move the game 60 steps, usually one second |
 | `bot:3600` | Let a bot play until the scene changes, 3600 steps at most |
+| `bot:3600,live` | The same at normal speed, for a game with a server. With `--players 4`, all four play it together |
 | `move:x,y`, `drag:x1,y1,x2,y2`, `wheel:120` | Pointer, web only |
 | `size:390x844` | Another screen size |
 | `shot:name` | Screenshot |
+| `watch` | From here on, check everything that moves in every step: does it jump, rush, blink, tremble, fall out of the world, or stand in another of its kind? Told at `watch:end` or the end of the script. `watch:picture` also looks for flashes; `watch:-arrow` leaves out what may jump. Web only |
+| `layout` | Check the buttons, fields and words on the page: cut off, covered, on top of each other, too small. Web only |
 | `wait:500` | Let 500 real milliseconds pass at normal speed, for a game with a server |
 | `until:players>=2` | Run at normal speed until this holds, 10 seconds at most |
+| `away:3000` | The tab is hidden for 3 real seconds; with several players the others play on. Web only |
 | `player:2` | The next actions are the second player's (`--players 2`), web only |
 | `net:200`, `net:offline`, `net:online` | Slow or cut the network, web only |
 | `expect:score>=10` | Check the game at this point |
@@ -68,6 +75,7 @@ game-mcp measure examples/arena press:Enter --steps 300          # time, draw ca
 game-mcp play examples/arena press:Enter step:900 --seeds 20     # 20 seeds: who fails, how numbers spread
 game-mcp path examples/arena press:Enter step:60 --from hero --to enemies   # can it walk there?
 game-mcp serve examples/village                                  # play it yourself in a browser
+game-mcp app examples/village                                    # make it a Mac app, and open it
 game-mcp guide techniques                                        # short how-tos, and code to copy
 ```
 
@@ -85,7 +93,19 @@ game-mcp play examples/arena press:Enter step:1 bot:7200 --bot examples/bots/are
 
 `set` (over MCP) tries a value in the running game. What the game itself writes every frame is overwritten at once; change its source value instead.
 
-### Online games
+### Play it yourself
+
+```sh
+game-mcp app my-game
+```
+
+This makes `my-game/Build/<name>.app` and opens it: a window of its own, started with a double click, without a terminal, browser or Unity Editor. Run it again after a change. It works for a web game's folder and for a Unity project, on a Mac.
+
+- A web game takes a moment. The app holds a copy of the folder, without hidden files and `node_modules`.
+- A Unity game takes from 20 seconds to a few minutes. Close the project's Editor first. A project without scenes in its build list works too, if it has the game-mcp package.
+- The app is signed for your own Mac only. To give it to others, sign it with an Apple developer account.
+
+## Online games
 
 ```sh
 game-mcp play http://localhost:3000 --players 2 "until:players=2 player:2 hold:KeyD wait:1000 player:1 net:200 expect:others.0.x>0"
@@ -129,7 +149,7 @@ claude mcp add game -- game-mcp mcp
 | `model` | Check .glb and .gltf files: triangles, bones, textures, holes, a bad normal map, and whether parts fit one skeleton |
 | `guide` | Short how-tos and code to copy, read only when needed |
 
-The whole tool list is about 5.5 KB. Unity's own MCP mode lists 205 tools in 167 KB (measured with `unity mcp`, version 1.4.0, no filters).
+The whole tool list is about 8 KB. Unity's own MCP mode lists 205 tools in 167 KB (measured with `unity mcp`, version 1.4.0, no filters).
 
 ## Techniques and code to copy
 

@@ -5,7 +5,8 @@ export const follow = (now, goal, half, dt) => goal + (now - goal) * 2 ** (-dt /
 
 /** A spring that may overshoot: buttons, recoil, a squashed hero. `bounce` 0 none, near 1 a lot. */
 export class Spring {
-  constructor(value = 0, { speed = 4, bounce = 0.4 } = {}) { Object.assign(this, { value, goal: value, pace: 0, speed, bounce }); }
+  value = 0; goal = 0; pace = 0; speed = 4; bounce = 0.4;
+  constructor(value = 0, { speed = 4, bounce = 0.4 } = {}) { Object.assign(this, { value, goal: value, speed, bounce }); }
   update(dt) {
     const w = this.speed * 2 * Math.PI;
     for (let left = dt; left > 1e-9; left -= 1 / 240) { // short parts, so it can never explode
@@ -27,7 +28,8 @@ export const ease = {
 
 /** Shakes the camera. Add 0.2 for a hit, 0.6 for an explosion; the picture moves by the square, so small stays small. Offer a switch to turn it off. */
 export class Shake {
-  constructor({ far = 0.5, turn = 0.05, fade = 1.5 } = {}) { Object.assign(this, { far, turn, fade, trauma: 0, time: 0 }); }
+  far = 0.5; turn = 0.05; fade = 1.5; trauma = 0; time = 0;
+  constructor({ far = 0.5, turn = 0.05, fade = 1.5 } = {}) { Object.assign(this, { far, turn, fade }); }
   add(amount) { this.trauma = Math.min(1, this.trauma + amount); }
   update(dt) {
     this.time += dt;

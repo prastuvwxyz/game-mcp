@@ -1,0 +1,7 @@
+{
+    "name": "GameMcp.Editor",
+    "rootNamespace": "GameMcp",
+    "includePlatforms": [
+        "Editor"
+    ]
+}

@@ -1,6 +1,6 @@
 {
   "name": "com.prastuvwxyz.game-mcp",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "displayName": "game-mcp hook",
   "description": "Lets game-mcp play your game in the Unity Editor. Does nothing in a player build.",
   "unity": "6000.0",
