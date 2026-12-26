@@ -1,7 +1,7 @@
 // The page: figures that show what the rules do, input, the loop, and the window.game hook.
 
 import * as THREE from 'three';
-import { Shake } from './feel.js';
+import { Shake, follow } from './feel.js';
 import { random } from './make.js';
 import { Duel, HALF, SETS } from './rules.js';
 
@@ -85,35 +85,88 @@ function figure(kind, id) {
   const mark = mesh(view, `${id} mark`, new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.3, depthWrite: false }), 0, 0.03, 0), fill = mesh(view, `${id} fill`, mark.geometry, mark.material.clone(), 0, 0.035, 0);
   mark.castShadow = fill.castShadow = mark.receiveShadow = fill.receiveShadow = false;
   view.add(all);
-  return { all, body, arm, other, legs, own, mark, fill, marked: null, flash: 0, walk: 0, was: null };
+  const strip = new THREE.BufferGeometry(); strip.setAttribute('position', new THREE.BufferAttribute(new Float32Array(48), 3)); strip.setAttribute('color', new THREE.BufferAttribute(new Float32Array(64), 4));
+  strip.setIndex(Array.from({ length: 7 }, (_, i) => [0, 1, 2, 2, 1, 3].map(k => k + i * 2)).flat());
+  const fan = mesh(view, `${id} swoosh`, strip, new THREE.MeshBasicMaterial({ color: kind === 'hero' ? '#dff0ff' : '#ffd9b0', vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+  fan.frustumCulled = fan.castShadow = fan.receiveShadow = false;
+  return { all, body, arm, other, legs, own, mark, fill, fan, path: [], marked: null, flash: 0, kick: 0, walk: 0, was: null, time: id.length * 17, pose: [...REST], shield: [-0.4, -0.9], angle: null, pace: 0, fall: 0 };
 }
 const sector = (range, arc) => { const g = new THREE.CircleGeometry(range, 40, -Math.min(arc, Math.PI * 2) / 2, Math.min(arc, Math.PI * 2)); return g.rotateX(-Math.PI / 2); };
 
-const mix = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t)), quick = t => 1 - (1 - Math.max(0, Math.min(1, t))) ** 3;
-/** The arm by the state of the rules: [side, height] where it waits, and where it ends. */
-const SWINGS = { slash: [-1.9, 0.15, 1.5, -0.2], slash2: [1.7, 0.1, -1.5, 0.1], finish: [-0.3, 2.4, 0.1, -0.7], smash: [-0.2, 2.6, 0, -0.6], chop: [-0.5, 2.3, 0.2, -0.6], slam: [0, 2.8, 0, -0.9] };
-function pose(it, p) {
-  const f = p.fighter, { arm, other, body, all, legs } = it;
-  let side = 0.5, up = -0.7, lean = 0, lift = 0, shield = [-0.4, -0.9], roll = 0;
+const mix = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t)), out = t => 1 - (1 - Math.max(0, Math.min(1, t))) ** 3;
+/**
+ * A blow as three poses: drawn back, landed, and hanging after it. [side and height of the arm, twist of the body, lean, crouch, step of the legs].
+ * The whole body strikes: hips and shoulders turn first and the arm follows.
+ */
+const BLOWS = {
+  slash: [[-1.5, 0.35, -0.7, -0.12, 0.05, -0.35], [1.3, -0.15, 0.75, 0.22, 0.12, 0.55], [1.7, -0.45, 0.9, 0.2, 0.08, 0.5]],
+  slash2: [[1.7, 0.25, 0.85, -0.05, 0.08, -0.2], [-1.3, 0.1, -0.8, 0.22, 0.14, 0.6], [-1.7, 0.3, -0.95, 0.18, 0.08, 0.5]],
+  finish: [[-0.5, 2.7, -0.5, -0.4, -0.06, -0.5], [0.15, -0.55, 0.35, 0.6, 0.26, 0.85], [0.3, -0.95, 0.4, 0.55, 0.22, 0.8]],
+  smash: [[-0.4, 2.8, -0.6, -0.42, 0.02, -0.5], [0.05, -0.5, 0.35, 0.6, 0.24, 0.8], [0.2, -0.9, 0.4, 0.5, 0.2, 0.7]],
+  chop: [[-0.9, 2.5, -0.75, -0.35, 0.02, -0.4], [0.35, -0.4, 0.55, 0.45, 0.16, 0.65], [0.6, -0.8, 0.65, 0.4, 0.12, 0.55]],
+  slam: [[0, 2.9, 0, -0.45, -0.1, -0.3], [0, -0.75, 0, 0.7, 0.3, 0.4], [0, -0.95, 0, 0.62, 0.28, 0.4]],
+};
+const REST = [0.5, -0.75, 0, 0.05, 0.03, 0];
+/** Where the body wants to be now, and how fast it gets there: half the way in `half` steps. */
+function wanted(it, p) {
+  const f = p.fighter, shield = [-0.4, -0.9];
   if (f.phase) {
-    const m = f.moves[f.move], [a, b, c, d] = SWINGS[f.move];
-    if (f.phase === 'before') { const t = quick((f.at + 1) / m.before); side = mix(0.5, a, t); up = mix(-0.7, b, t); lean = -0.22 * t; }
-    else if (f.phase === 'active') { const t = (f.at - m.before + 1) / m.active; side = mix(a, c, t); up = mix(b, d, t); lean = mix(-0.22, 0.35, t); }
-    else { const t = (f.at - m.before - m.active) / Math.max(1, m.after); side = mix(c, 0.5, t * t); up = mix(d, -0.7, t * t); lean = 0.35 * (1 - t); }
-  } else if (f.state === 'block') { shield = [0.55, 0.15]; lean = 0.12; side = 1; }
-  else if (f.state === 'dodge') { roll = -Math.min(1, f.at / 18) * Math.PI * 2; lift = 0.1; }
-  else if (f.state === 'stun') { lean = -0.35; side = 1.3; up = 0.2; }
-  else if (f.state === 'open') { lean = 0.3 + Math.sin(f.at * 0.25) * 0.08; side = 1.1; up = -1.3; }
-  else if (f.state === 'dead') lean = -Math.min(1, f.at / 14) * 1.5;
-  arm.rotation.set(0, -side, up, 'YZX'); other.rotation.set(0, -shield[0], shield[1], 'YZX');
-  body.rotation.z = -lean; if (f.state === 'dead') { all.rotation.z = -lean; body.rotation.z = 0; } else all.rotation.z = roll;
-  const pace = it.was ? Math.hypot(p.x - it.was.x, p.y - it.was.y) : 0;
-  it.walk += pace * 4; it.was = { x: p.x, y: p.y };
-  const swing = Math.min(1, pace * 25) * 0.7; legs[0].rotation.z = Math.sin(it.walk) * swing; legs[1].rotation.z = -Math.sin(it.walk) * swing;
+    const m = f.moves[f.move], [back, land, hang] = BLOWS[f.move], t = f.at - m.before - m.active;
+    if (f.phase === 'before') return { pose: back, shield, half: Math.max(1.2, m.before * 0.2) };
+    if (f.phase === 'active') return { pose: land, shield, half: 0.7 };
+    // It hangs a moment, then comes back slowly: that is what makes a blow heavy.
+    return t < m.after * 0.4 ? { pose: hang, shield, half: 2.5 } : { pose: REST, shield, half: m.after * 0.16 };
+  }
+  const wave = Math.sin(it.time * 0.05);
+  return {
+    block: () => ({ pose: [1.1, -0.5, -0.45, 0.16, 0.13 + (f.at < f.window ? 0.03 : 0), -0.35], shield: [0.5, 0.2], half: 1.4 }),
+    dodge: () => ({ pose: [0.9, -0.9, 0, 0.7, 0.3, 0], shield: [0.7, -0.6], half: 1.5 }),
+    stun: () => ({ pose: [1.5, 0.5, f.at % 2 ? 0.5 : 0.42, -0.5, 0.1, -0.5], shield: [-1.1, 0.2], half: 1.2 }),
+    open: () => ({ pose: [1.2 + Math.sin(f.at * 0.2) * 0.15, -1.35, Math.sin(f.at * 0.13) * 0.3, 0.42 + Math.sin(f.at * 0.17) * 0.1, 0.16, 0.2], shield: [-0.9, -1.3], half: 4 }),
+    dead: () => ({ pose: [1.4, 0.3, 0.3, -0.3, 0.1, 0], shield: [-1.2, 0], half: 4 }),
+    free: () => ({ pose: [REST[0] + wave * 0.05, REST[1] + wave * 0.06, 0, 0.05, 0.03 + wave * 0.012, 0], shield, half: 3.5 }),
+  }[f.state]();
+}
+/** One step of 1/60 s of the picture. The rules say what happens; this only makes it look alive. */
+function animate(it, p) {
+  const f = p.fighter, { arm, other, body, all, legs } = it;
+  it.flash = Math.max(0, it.flash - 1); it.kick *= 0.86;
+  if (f.stop > 0) { all.position.x = p.x + (f.stop % 2 ? 0.035 : -0.035) * (f.state === 'stun' ? 1 : 0); return; } // frozen by the blow, and the victim shivers
+  it.time++;
+  const { pose, shield, half } = wanted(it, p), near = (a, b, h = half) => follow(a, b, h, 1);
+  it.pose = it.pose.map((v, i) => near(v, pose[i], i === 2 || i === 5 ? half * 0.6 : half)); // hips first, the arm after them
+  it.shield = it.shield.map((v, i) => near(v, shield[i]));
+  const turn = Math.atan2(Math.sin(p.angle - it.angle), Math.cos(p.angle - it.angle)); it.angle += turn * (f.phase === 'active' ? 1 : 0.28);
+  const dx = p.x - (it.was?.x ?? p.x), dy = p.y - (it.was?.y ?? p.y), pace = Math.hypot(dx, dy), ahead = dx * Math.cos(it.angle) + dy * Math.sin(it.angle);
+  it.was = { x: p.x, y: p.y }; it.pace = near(it.pace, f.state === 'free' || f.state === 'block' ? Math.min(1, pace / 0.07) : 0, 4);
+  it.walk += ahead < -0.005 ? -pace * 3.4 : pace * 3.4;
+  const [side, up, twist, lean, crouch, stride] = it.pose, swing = Math.sin(it.walk), bob = Math.abs(Math.cos(it.walk)) * 0.06 * it.pace;
+  arm.rotation.set(0, -side + swing * 0.35 * it.pace, up, 'YZX'); other.rotation.set(0, -it.shield[0] + swing * 0.35 * it.pace, it.shield[1], 'YZX');
+  body.rotation.set(turn * 0.25, -twist - swing * 0.14 * it.pace, -(lean + 0.16 * it.pace * Math.sign(ahead || 1) - it.kick), 'YXZ');
+  body.position.y = bob - crouch;
+  // Feet stay on the ground when the body sinks: the legs spread instead.
+  legs.forEach((leg, i) => { const way = i ? -1 : 1; leg.rotation.z = way * (swing * 0.75 * it.pace + stride * 0.75 + crouch * 0.6); leg.position.y = 0.52 - crouch * 0.5; });
+  let roll = 0, lift = 0, squash = 1 + Math.min(0.12, it.kick * 0.25);
+  if (f.state === 'dodge') { const t = out(f.at / 20); roll = -t * Math.PI * 2; lift = Math.sin(Math.min(1, f.at / 18) * Math.PI) * 0.16; squash = 0.86; }
+  it.fall = f.state === 'dead' ? Math.min(1, it.fall + 0.012 + it.fall * 0.13) : 0; // slow, then all at once
+  const bounce = it.fall === 1 && f.at < 34 ? Math.max(0, Math.sin((f.at - 20) * 0.45)) * 0.05 : 0, spin = roll + it.fall * 1.5, size = LOOKS[p.kind][3];
+  all.scale.set(size * squash, size * (2 - squash), size * squash);
+  all.rotation.set(0, -it.angle, spin, 'YZX');
   // A roll turns around the middle of the body, not around the feet.
-  all.position.set(p.x + Math.sin(roll) * 0.6 * Math.cos(p.angle), lift + (f.state === 'dodge' ? 0.6 - Math.cos(roll) * 0.6 : 0), p.y + Math.sin(roll) * 0.6 * Math.sin(p.angle));
-  all.rotation.order = 'YZX'; all.rotation.y = -p.angle;
-  it.flash = Math.max(0, it.flash - 1);
+  all.position.set(p.x + Math.sin(roll) * 0.6 * Math.cos(it.angle), lift + bounce + (roll ? 0.6 - Math.cos(roll) * 0.6 : it.fall * 0.2), p.y + Math.sin(roll) * 0.6 * Math.sin(it.angle));
+  swoosh(it, p);
+}
+/** The path of the blade as a fading fan, from where it was to where it is. */
+function swoosh(it, p) {
+  const f = p.fighter, at = it.path; it.arm.updateWorldMatrix(true, false);
+  if (f.phase === 'active' || (f.phase === 'after' && f.at < f.moves[f.move].before + f.moves[f.move].active + 2)) at.unshift([0.62, 1.42].map(x => it.arm.localToWorld(new THREE.Vector3(x, 0, 0)))); else at.pop();
+  if (at.length > 7) at.pop();
+  const { position, color } = it.fan.geometry.attributes, count = Math.max(0, at.length - 1);
+  at.forEach(([a, b], i) => { position.setXYZ(i * 2, a.x, a.y, a.z); position.setXYZ(i * 2 + 1, b.x, b.y, b.z); const k = (1 - i / 7) ** 2; color.setXYZW(i * 2, 1, 1, 1, 0); color.setXYZW(i * 2 + 1, 1, 1, 1, k * 0.85); });
+  position.needsUpdate = color.needsUpdate = true; it.fan.geometry.setDrawRange(0, count * 6); it.fan.visible = count > 0;
+}
+function pose(it, p) {
+  const f = p.fighter;
   for (const m of it.own) m.emissive.set(f.state === 'open' ? '#5a4a10' : '#ffffff').multiplyScalar(f.state === 'open' && !it.flash ? 1 : it.flash / 18);
 
   const m = f.phase === 'before' || f.phase === 'active' ? f.moves[f.move] : null, show = m && p.kind !== 'hero';
@@ -155,7 +208,7 @@ function drawOver() {
 let scene = 'title', duel = new Duel(seed), words = [], ended = 0;
 const figures = new Map(), shake = new Shake({ far: 0.35 }), down = new Set(), hit = new Set(), stick = { id: null, x: 0, y: 0, dx: 0, dy: 0 };
 function clear() {
-  for (const it of figures.values()) { it.all.traverse(o => o.geometry?.dispose()); it.own.forEach(m => m.dispose()); it.mark.geometry.dispose(); it.mark.material.dispose(); it.fill.material.dispose(); view.remove(it.all, it.mark, it.fill); }
+  for (const it of figures.values()) { it.all.traverse(o => o.geometry?.dispose()); it.own.forEach(m => m.dispose()); it.mark.geometry.dispose(); it.mark.material.dispose(); it.fill.material.dispose(); it.fan.geometry.dispose(); it.fan.material.dispose(); view.remove(it.all, it.mark, it.fill, it.fan); }
   figures.clear();
 }
 const axis = (minus, plus) => (plus.some(k => down.has(k)) ? 1 : 0) - (minus.some(k => down.has(k)) ? 1 : 0);
@@ -169,18 +222,26 @@ function step() {
   hit.clear();
   for (const b of duel.blows) {
     const to = figures.get(b.to), at = duel.people.find(p => p.id === b.to);
-    if (to && b.damage) to.flash = 8;
+    if (to && b.kind !== 'parry') { to.flash = b.damage ? 8 : 0; to.kick = b.damage ? 0.25 + b.stop * 0.03 : 0.15; }
     shake.add(b.kind === 'parry' ? 0.35 : 0.08 + b.stop * 0.03);
     const said = { block: ['Block', '#9cc7ff'], parry: ['Parry!', '#ffe27a'], break: ['Broken!', '#ff6b5e'] }[b.kind];
     if (said) words.push({ text: said[0], color: said[1], x: at.x, y: at.y, left: 40 });
   }
   words = words.filter(w => --w.left > 0);
+  live();
   // The last fall is seen before the words come. The rules stand still by then, so the page counts.
   if (duel.scene === 'play') ended = 0; else if (++ended > 50) scene = duel.scene;
 }
+function live() {
+  for (const p of duel.people) {
+    if (!figures.has(p.id)) figures.set(p.id, figure(p.kind, p.id));
+    const it = figures.get(p.id); it.angle ??= p.angle;
+    animate(it, p);
+  }
+}
 function draw() {
-  for (const p of duel.people) if (!figures.has(p.id)) figures.set(p.id, figure(p.kind, p.id));
-  for (const [id, it] of figures) { const p = duel.people.find(q => q.id === id); it.all.visible = Boolean(p); if (p) pose(it, p); else it.mark.visible = it.fill.visible = false; }
+  if (!figures.size) live();
+  for (const [id, it] of figures) { const p = duel.people.find(q => q.id === id); it.all.visible = Boolean(p); if (p) pose(it, p); else it.mark.visible = it.fill.visible = it.fan.visible = false; }
   const s = shake.update(1 / 60), back = Math.max(1, 1.35 / camera.aspect), { hero } = duel;
   camera.position.set(hero.x * 0.6 + s.x, 6.4 * back + s.y, 9.6 * back + hero.y * 0.6); camera.lookAt(hero.x * 0.6 + s.x, 0.7, hero.y * 0.6 - 0.6);
   renderer.render(view, camera); drawOver();

@@ -17,7 +17,7 @@ const BRUTE = { slam: { before: 44, active: 4, after: 44, level: 2, damage: 30, 
 export const SETS = { KNIGHT, RAIDER, BRUTE };
 const WAVES = [['raider', 'raider'], ['raider', 'raider', 'raider'], ['brute', 'raider', 'raider']];
 
-const body = (fighter, kind, x, y, angle) => ({ id: fighter.id, kind, fighter, x, y, angle, vx: 0, vy: 0, bar: new Bar(), rest: 0, side: 1, plan: null });
+const body = (fighter, kind, x, y, angle) => ({ id: fighter.id, kind, fighter, x, y, angle, vx: 0, vy: 0, goX: 0, goY: 0, bar: new Bar(), rest: 0, side: 1, plan: null });
 
 export class Duel {
   steps = 0; wave = 0; pause = 60; people = []; numbers = new Numbers(); turns = new Turns(2); blows = [];
@@ -76,7 +76,9 @@ export class Duel {
       if (f.state === 'dodge') me.angle = way;
     }
     if (f.stop > 0) return;
-    if (f.state === 'free' && long) { me.angle = way; me.x += Math.cos(way) * 0.075; me.y += Math.sin(way) * 0.075; }
+    const run = f.state === 'free' && long ? 0.078 : 0; // a tenth of a second to full speed, and to stand still
+    me.goX += ((run && Math.cos(way) * run) - me.goX) * 0.3; me.goY += ((run && Math.sin(way) * run) - me.goY) * 0.3;
+    if (f.state === 'free') { if (long) me.angle = way; me.x += me.goX; me.y += me.goY; } else if (f.state !== 'block') me.goX = me.goY = 0;
     if (f.state === 'block') { // looks at the nearest while it blocks
       const [near] = this.enemies.sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y));
       if (near) me.angle = Math.atan2(near.y - me.y, near.x - me.x);
