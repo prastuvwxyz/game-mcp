@@ -92,8 +92,10 @@ pub struct About {
 }
 
 impl Recipe {
-    pub fn read(text: &str) -> Result<Self> {
-        let recipe: Self = serde_json::from_str(text).context("the recipe is not right")?;
+    /// `triangles`: most of the whole model, in place of what the recipe says.
+    pub fn read(text: &str, triangles: Option<usize>) -> Result<Self> {
+        let mut recipe: Self = serde_json::from_str(text).context("the recipe is not right")?;
+        recipe.triangles = triangles.unwrap_or(recipe.triangles);
         recipe.check()?;
         Ok(recipe)
     }
@@ -166,13 +168,15 @@ impl Recipe {
             for (side, mirrored) in sides {
                 let place = |p: Point| mirror(p, mirrored);
                 let joints: Vec<_> = part.joints().into_iter().map(place).collect();
-                // A twin hangs on the same side of its parent, if the parent is a twin too, and on the nearest bone.
+                // A twin hangs on the same side of its parent, if the parent is a twin too, and on the nearest bone. A
+                // single part hangs on the side it is nearer to: a shield on one arm, a sword on the other.
                 let parent = part.parent.as_ref().and_then(|parent| {
                     let of = |chain: &&(&str, bool, usize, Vec<Point>)| chain.0 == parent;
                     chains
                         .iter()
                         .filter(of)
-                        .find(|chain| chain.1 == mirrored)
+                        .filter(|chain| !part.twin || chain.1 == mirrored)
+                        .min_by(|a, b| away(&a.3, joints[0]).total_cmp(&away(&b.3, joints[0])))
                         .or_else(|| chains.iter().find(of))
                         .map(|(_, _, first, all)| Skin::of(all, *first, joints[0]).main())
                 });
@@ -286,6 +290,14 @@ impl Recipe {
     }
 }
 
+/// How far a place is from the nearest joint.
+fn away(joints: &[Point], p: Point) -> f32 {
+    joints
+        .iter()
+        .map(|joint| vector::length(minus(*joint, p)))
+        .fold(f32::INFINITY, f32::min)
+}
+
 /// The farthest the middle of a triangle or of its sides is from the true shape, as a share of the part.
 fn off(mesh: &mesh::Mesh, solid: &Solid) -> f32 {
     let far = mesh
@@ -373,7 +385,7 @@ mod tests {
     use super::*;
 
     fn made(recipe: &str) -> Made {
-        Recipe::read(recipe).unwrap().make().unwrap()
+        Recipe::read(recipe, None).unwrap().make().unwrap()
     }
 
     /// Each edge is shared by two triangles that run along it in opposite ways: closed, and nowhere inside out.
@@ -394,7 +406,7 @@ mod tests {
     fn every_example_is_closed_within_its_triangles_and_true_to_its_recipe() {
         let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/models");
         let check = |path: &std::path::Path| {
-            let recipe = Recipe::read(&std::fs::read_to_string(path).unwrap()).unwrap();
+            let recipe = Recipe::read(&std::fs::read_to_string(path).unwrap(), None).unwrap();
             let made = recipe.make().unwrap();
             let about = made.about();
             assert!(about.triangles <= recipe.triangles, "{path:?} {about:?}");
@@ -540,6 +552,34 @@ mod tests {
     }
 
     #[test]
+    fn a_single_part_hangs_on_the_nearer_side_of_a_twin() {
+        let ball =
+            |x: f32| format!(r#"[{{"form": "ball", "at": [{x}, 0, 0], "size": [0.3, 0.3, 0.3]}}]"#);
+        let part = |name: &str, x: f32| {
+            format!(
+                r##"{{"name": "{name}", "parent": "arm", "joint": [{x}, 0, 0], "colour": "#ffffff", "shapes": {}}}"##,
+                ball(x)
+            )
+        };
+        let made = made(&format!(
+            r##"{{"parts": [{{"name": "arm", "twin": true, "joint": [0.5, 0, 0], "colour": "#ffffff", "shapes": {}}}, {}, {}],
+                "clips": {{"Go": {{"seconds": 1, "moves": [{{"part": "arm", "turn": [9, 0, 0]}}]}}}}}}"##,
+            ball(0.5),
+            part("shield", 0.7),
+            part("sword", -0.7)
+        ));
+        let bone = |name: &str| {
+            made.bones
+                .iter()
+                .position(|bone| bone.name == name)
+                .unwrap()
+        };
+        for (held, arm) in [("shield", "arm_L"), ("sword", "arm_R")] {
+            assert_eq!(made.bones[bone(held)].parent, Some(bone(arm)), "{held}");
+        }
+    }
+
+    #[test]
     fn a_cover_lies_on_top_only() {
         let made = made(
             r##"{"triangles": 300, "shade": 0, "fade": 0, "parts": [{"name": "rock", "colour": "#ff0000",
@@ -639,7 +679,7 @@ mod tests {
                 "nothing is left of part a",
             ),
         ] {
-            let error = Recipe::read(&recipe).and_then(|r| r.make().map(drop));
+            let error = Recipe::read(&recipe, None).and_then(|r| r.make().map(drop));
             let error = format!("{:#}", error.expect_err(&recipe));
             assert!(error.contains(why), "{error} should say {why}");
         }

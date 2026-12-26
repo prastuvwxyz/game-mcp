@@ -497,8 +497,12 @@ fn a_made_model_is_clean_with_its_bones_clips_and_picture() {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("bat.glb");
     let recipe = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/models/bat.json");
-    let made = game_mcp::adapter::files::model::make(Path::new(recipe), &file).unwrap();
+    let made = game_mcp::adapter::files::model::make(Path::new(recipe), &file, None).unwrap();
     assert_eq!(made.findings, []);
+    let far = folder.path().join("far.glb");
+    let far = game_mcp::adapter::files::model::make(Path::new(recipe), &far, Some(300)).unwrap();
+    assert!(far.about.triangles <= 300 && made.about.triangles > 300);
+    assert_eq!(far.about.clips, made.about.clips);
     assert_eq!(made.about.clips, ["Bite", "Die", "Fly"]);
     assert!(made.picture.exists());
     let checked = Check::new(vec![file], Budget::WEB).unwrap().run().unwrap();
@@ -525,7 +529,8 @@ fn a_made_model_over_its_triangles_is_told_and_leaves_a_texture_of_its_name_alon
     let texture = folder.path().join("balls.png");
     fs::write(&texture, "mine").unwrap();
     let made =
-        game_mcp::adapter::files::model::make(&recipe, &folder.path().join("balls.glb")).unwrap();
+        game_mcp::adapter::files::model::make(&recipe, &folder.path().join("balls.glb"), None)
+            .unwrap();
     assert!(
         made.findings
             .iter()
