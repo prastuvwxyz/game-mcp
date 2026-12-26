@@ -415,29 +415,93 @@
    ]
   },
   "Attack": {
-   "seconds": 0.6,
+   "seconds": 0.8,
    "moves": [
     {
      "part": "body",
-     "wave": "push",
+     "wave": "strike",
      "turn": [
-      -22,
+      16,
       0,
       0
      ],
      "shift": [
       0,
-      0.08,
-      0.2
+      -0.04,
+      0.32
      ]
     },
     {
      "part": "leg1",
-     "wave": "push",
+     "wave": "strike",
      "turn": [
       0,
       0,
-      50
+      -55
+     ]
+    },
+    {
+     "part": "fang",
+     "wave": "strike",
+     "turn": [
+      -30,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "Die": {
+   "seconds": 0.9,
+   "moves": [
+    {
+     "part": "body",
+     "wave": "stay",
+     "turn": [
+      0,
+      0,
+      180
+     ],
+     "shift": [
+      0,
+      0.1,
+      0
+     ]
+    },
+    {
+     "part": "leg1",
+     "wave": "stay",
+     "turn": [
+      0,
+      0,
+      -60
+     ]
+    },
+    {
+     "part": "leg2",
+     "wave": "stay",
+     "turn": [
+      0,
+      0,
+      -60
+     ]
+    },
+    {
+     "part": "leg3",
+     "wave": "stay",
+     "turn": [
+      0,
+      0,
+      -60
+     ]
+    },
+    {
+     "part": "leg4",
+     "wave": "stay",
+     "turn": [
+      0,
+      0,
+      -60
      ]
     }
    ]

@@ -4,6 +4,7 @@ use super::{
     Clip, Drawn, Made, Point, dot,
     glb::screen,
     minus,
+    recipe::Wave,
     vector::{apply, cross, length, rotation, unit},
 };
 
@@ -16,6 +17,8 @@ const GREY: Point = [0.16, 0.17, 0.19];
 const AROUND: [f32; 4] = [0.0, 40.0, 90.0, 180.0];
 /// Moments of a clip, as shares of it.
 const MOMENTS: [f32; 4] = [0.0, 0.25, 0.5, 0.75];
+/// The same for one that ends in another pose than it began.
+const TO_THE_END: [f32; 4] = [0.0, 0.4, 0.7, 1.0];
 
 /// Corners of a piece at one moment: points and normals.
 type Posed = Vec<(Vec<Point>, Vec<Point>)>;
@@ -24,7 +27,12 @@ pub fn draw(made: &Made) -> Drawn {
     let rest = posed(made, None);
     let mut views: Vec<(Posed, f32)> = AROUND.map(|a| (rest.clone(), a)).into();
     for (_, clip) in &made.clips {
-        views.extend(MOMENTS.map(|t| (posed(made, Some((clip, t))), 40.0)));
+        let moments = if clip.has(Wave::Stay) {
+            TO_THE_END
+        } else {
+            MOMENTS
+        };
+        views.extend(moments.map(|t| (posed(made, Some((clip, t))), 40.0)));
     }
     // One frame for all views, or a jump would not be seen.
     let all = || {

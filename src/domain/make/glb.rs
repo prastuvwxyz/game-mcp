@@ -8,13 +8,15 @@ use std::io::Cursor;
 use anyhow::{Context, Result};
 use serde_json::{Value, json};
 
-use super::{Finish, Made, Piece, Point, Pose, minus};
+use super::{Finish, Made, Piece, Point, Pose, minus, recipe::Wave};
 
 const FLOAT: u32 = 5126;
 const SHORT: u32 = 5123;
 const BYTE: u32 = 5121;
 /// Keys for each second of a clip.
 const RATE: f32 = 20.0;
+/// The same for a clip with a blow, which is over in a few hundredths.
+const FAST: f32 = 60.0;
 
 #[derive(Default)]
 struct Writer {
@@ -270,7 +272,8 @@ fn primitive(
 fn clips(file: &mut Writer, made: &Made) -> Value {
     let mut all = Vec::new();
     for (name, clip) in &made.clips {
-        let keys = ((clip.seconds * RATE).ceil() as usize).max(8);
+        let rate = if clip.has(Wave::Strike) { FAST } else { RATE };
+        let keys = ((clip.seconds * rate).ceil() as usize).max(8);
         let shares: Vec<f32> = (0..=keys).map(|k| k as f32 / keys as f32).collect();
         let times: Vec<[f32; 1]> = shares.iter().map(|t| [t * clip.seconds]).collect();
         let input = file.floats(&times, None);

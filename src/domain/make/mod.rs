@@ -77,6 +77,8 @@ pub struct About {
     /// Pairs of parts with a face in the same place, looking the same way. They flicker in a game.
     pub flicker: Vec<[String; 2]>,
     pub clips: Vec<String>,
+    /// The second at which the strike of a clip lands: for the sound, the spark and the damage.
+    pub lands: Vec<(String, f32)>,
 }
 
 impl Recipe {
@@ -352,6 +354,11 @@ impl Made {
                 .collect(),
             flicker: self.flicker.clone(),
             clips: self.clips.iter().map(|(name, _)| name.clone()).collect(),
+            lands: self
+                .clips
+                .iter()
+                .filter_map(|(name, clip)| Some((name.clone(), clip.lands()?)))
+                .collect(),
         }
     }
 
@@ -611,6 +618,28 @@ mod tests {
         };
         assert_eq!(flicker(1.0), [["box", "band"]]);
         assert!(flicker(1.05).is_empty());
+    }
+
+    #[test]
+    fn a_strike_winds_up_lands_when_it_says_and_comes_back() {
+        let clip = |moves: &str| -> Clip {
+            serde_json::from_str(&format!(r#"{{"seconds": 0.8, "moves": [{moves}]}}"#)).unwrap()
+        };
+        let strike = clip(r#"{"part": "arm", "wave": "strike"}"#);
+        let at = |time: f32| strike.moves[0].at(time);
+        assert!(at(0.0).abs() < 1e-6 && at(1.0).abs() < 1e-6);
+        assert!(at(0.35) < -0.3, "{}", at(0.35));
+        assert!((at(0.5) - 1.0).abs() < 1e-6 && (at(0.6) - 1.0).abs() < 1e-6);
+        assert!(at(0.49) < 0.95, "still fast just before it lands");
+        assert_eq!(strike.lands(), Some(0.4));
+        let two = clip(
+            r#"{"part": "a", "wave": "strike", "beats": 2, "late": 0.25}, {"part": "b", "wave": "strike"}"#,
+        );
+        assert!((two.lands().unwrap() - 0.3).abs() < 1e-6);
+        assert!((two.moves[0].at(0.375) - 1.0).abs() < 1e-6);
+        let fall = clip(r#"{"part": "arm", "wave": "stay"}"#);
+        assert_eq!((fall.moves[0].at(0.0), fall.moves[0].at(1.0)), (0.0, 1.0));
+        assert_eq!(fall.lands(), None);
     }
 
     #[test]

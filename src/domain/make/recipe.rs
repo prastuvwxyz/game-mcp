@@ -142,6 +142,29 @@ pub struct Clip {
     pub moves: Vec<Move>,
 }
 
+/// When a strike starts its blow and when it lands, and until when it stops there, as shares of a beat.
+const BLOW: f32 = 0.38;
+const LANDS: f32 = 0.5;
+const STOPS: f32 = 0.62;
+/// How far a strike goes the other way first.
+const WINDUP: f32 = 0.35;
+
+impl Clip {
+    /// The first moment a strike lands, in seconds: the time for the sound, the spark and the damage.
+    pub fn lands(&self) -> Option<f32> {
+        self.moves
+            .iter()
+            .filter(|step| step.wave == Wave::Strike)
+            .map(|step| (LANDS + step.late.rem_euclid(1.0)).rem_euclid(1.0) / step.beats)
+            .min_by(f32::total_cmp)
+            .map(|share| share * self.seconds)
+    }
+
+    pub fn has(&self, wave: Wave) -> bool {
+        self.moves.iter().any(|step| step.wave == wave)
+    }
+}
+
 /// One part goes there and back.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -174,15 +197,33 @@ pub enum Wave {
     Swing,
     /// To one side and back, soft at both ends.
     Push,
+    /// A blow: slowly a little the other way, at once to the far end, a short stop there, and back.
+    Strike,
+    /// To the far end, faster and faster, and there it stays: a fall, a lid that opens for good.
+    Stay,
 }
 
 impl Move {
-    /// From -1 to 1 for a swing, from 0 to 1 for a push. `time` is the share of the clip that is over.
+    /// From -1 to 1 for a swing, from 0 to 1 for the others; a strike first goes a little below 0. `time` is the share
+    /// of the clip that is over.
     pub fn at(&self, time: f32) -> f32 {
-        let turn = (time * self.beats - self.late) * std::f32::consts::TAU;
+        let beat = time * self.beats - self.late;
+        let turn = beat * std::f32::consts::TAU;
+        let soft = |from: f32, to: f32, x: f32| {
+            let n = ((x - from) / (to - from)).clamp(0.0, 1.0);
+            n * n * (3.0 - 2.0 * n)
+        };
         match self.wave {
             Wave::Swing => turn.sin(),
             Wave::Push => (1.0 - turn.cos()) / 2.0,
+            Wave::Strike => {
+                let beat = beat.rem_euclid(1.0);
+                let blow = ((beat - BLOW) / (LANDS - BLOW)).clamp(0.0, 1.0);
+                // Fastest where it lands: a blow that slows down before has no weight.
+                let there = -WINDUP * soft(0.0, BLOW * 0.8, beat) + (1.0 + WINDUP) * blow * blow;
+                there * (1.0 - soft(STOPS, 1.0, beat))
+            }
+            Wave::Stay => beat.clamp(0.0, 1.0).powi(2),
         }
     }
 }
@@ -256,6 +297,10 @@ impl Recipe {
                         && [step.beats, step.late].iter().all(|n| n.abs() <= 1000.0),
                     "clip {name}: a number that moves {} is too large",
                     step.part
+                );
+                ensure!(
+                    step.wave != Wave::Strike || step.beats > 0.0,
+                    "clip {name}: beats of a strike must be more than 0"
                 );
             }
         }
