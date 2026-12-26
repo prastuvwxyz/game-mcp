@@ -1,0 +1,63 @@
+{
+ "triangles": 350,
+ "parts": [
+  {
+   "name": "rock",
+   "colour": "#8d9096",
+   "rough": 0.95,
+   "flat": true,
+   "bumps": {
+    "size": 0.28,
+    "depth": 0.075,
+    "seed": 4
+   },
+   "shapes": [
+    {
+     "form": "ball",
+     "at": [
+      0,
+      0.26,
+      0
+     ],
+     "size": [
+      1.0,
+      0.72,
+      0.8
+     ]
+    },
+    {
+     "form": "ball",
+     "at": [
+      0.34,
+      0.16,
+      0.16
+     ],
+     "size": [
+      0.56,
+      0.48,
+      0.5
+     ],
+     "blend": 0.06
+    },
+    {
+     "form": "box",
+     "at": [
+      0,
+      -0.3,
+      0
+     ],
+     "size": [
+      4,
+      0.6,
+      4
+     ],
+     "cut": true
+    }
+   ],
+   "cover": {
+    "colour": "#6f9a44",
+    "from": 0.62
+   }
+  }
+ ]
+}

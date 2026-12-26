@@ -7,10 +7,16 @@ use std::{
 use super::mcp;
 use crate::{
     adapter::{
-        app, engine, guide,
+        app, engine,
+        files::{
+            model::{self, Budget, Check},
+            picture,
+        },
+        guide,
         web::{server::StaticServer, tape::Recorder},
     },
     domain::{
+        effect::{Kind, Recipe},
         script::{self, Action},
         walk::{Walk, Walker},
     },
@@ -18,7 +24,7 @@ use crate::{
     usecase::{measure, sweep},
 };
 use anyhow::{Context, Result};
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 use serde_json::json;
 
 /// Run, drive and inspect a web or Unity game, from a shell or over MCP.
@@ -100,6 +106,28 @@ enum Command {
         #[arg(long, default_value_t = OpenOptions::default().seed)]
         seed: u32,
     },
+    /// Work on 3D models (.glb, .gltf), before they are in a game.
+    #[command(subcommand)]
+    Model(ModelCommand),
+    /// Draw an effect as a sheet of frames: one .png for any engine. Prints how to show it.
+    Effect {
+        kind: Kind,
+        /// The .png to write.
+        file: PathBuf,
+        /// From the hot middle to the edge: '#ffffff,#40c0ff,#2040e0'.
+        #[arg(long, value_delimiter = ',')]
+        colours: Vec<String>,
+        #[arg(long)]
+        frames: Option<u32>,
+        /// Side of one frame, in pixels.
+        #[arg(long)]
+        size: Option<u32>,
+        #[arg(long)]
+        seconds: Option<f32>,
+        /// Another number gives another shape.
+        #[arg(long)]
+        seed: Option<u64>,
+    },
     /// Make a web or Unity game an app that starts with a double click, and open it. On a Mac only.
     App {
         folder: PathBuf,
@@ -120,6 +148,46 @@ enum Command {
     },
     /// Serve MCP over stdin and stdout.
     Mcp,
+}
+
+#[derive(Subcommand)]
+enum ModelCommand {
+    /// Make a light model from a recipe: a weapon, an item, a prop, a monster. See `guide make`.
+    ///
+    /// Writes the .glb and next to it a .preview.png of all sides and clips, then checks the model.
+    /// Exits 3 when something needs repair.
+    Make {
+        /// The recipe, a .json file.
+        recipe: PathBuf,
+        /// The .glb to write.
+        file: PathBuf,
+    },
+    /// Say what is in a model and what to repair: holes, bones, weights, textures, budget.
+    ///
+    /// Several files are the parts of one character: body, hair, armour. They share the triangle
+    /// budget and must share the skeleton. Exits 3 when something needs repair.
+    Check {
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// Whose budget to use.
+        #[arg(long = "for", value_enum, default_value_t = Target::Web)]
+        target: Target,
+        /// Most triangles, all files together.
+        #[arg(long)]
+        triangles: Option<usize>,
+        /// Most materials in one file.
+        #[arg(long)]
+        materials: Option<usize>,
+        /// Longest side of a texture, in pixels.
+        #[arg(long)]
+        texture: Option<u32>,
+    },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum Target {
+    Web,
+    Unity,
 }
 
 #[derive(Args)]
@@ -257,6 +325,31 @@ pub fn run() -> Result<ExitCode> {
             println!("{}", serde_json::to_string_pretty(&found)?);
             return Ok(clean(found.all_reached()));
         }
+        Command::Effect {
+            kind,
+            file,
+            colours,
+            frames,
+            size,
+            seconds,
+            seed,
+        } => {
+            let default = Recipe::new(kind);
+            let recipe = Recipe {
+                colours: Some(colours)
+                    .filter(|all| !all.is_empty())
+                    .unwrap_or(default.colours),
+                frames: frames.unwrap_or(default.frames),
+                size: size.unwrap_or(default.size),
+                seconds: seconds.unwrap_or(default.seconds),
+                seed: seed.unwrap_or(default.seed),
+                kind,
+            };
+            let drawn = recipe.draw()?;
+            picture::save(&drawn, &file)?;
+            let sheet = recipe.sheet(&drawn, file.display().to_string());
+            println!("{}", serde_json::to_string_pretty(&sheet)?);
+        }
         Command::Serve {
             folder,
             port,
@@ -284,6 +377,31 @@ pub fn run() -> Result<ExitCode> {
                 app::launch(&made)?;
             }
             println!("{}", made.display());
+        }
+        Command::Model(ModelCommand::Make { recipe, file }) => {
+            let made = model::make(&recipe, &file)?;
+            println!("{}", serde_json::to_string_pretty(&made)?);
+            return Ok(clean(made.findings.is_empty()));
+        }
+        Command::Model(ModelCommand::Check {
+            files,
+            target,
+            triangles,
+            materials,
+            texture,
+        }) => {
+            let default = match target {
+                Target::Web => Budget::WEB,
+                Target::Unity => Budget::UNITY,
+            };
+            let budget = Budget {
+                triangles: triangles.unwrap_or(default.triangles),
+                materials: materials.unwrap_or(default.materials),
+                texture: texture.unwrap_or(default.texture),
+            };
+            let checked = Check::new(files, budget)?.run()?;
+            println!("{}", serde_json::to_string_pretty(&checked)?);
+            return Ok(clean(checked.is_clean()));
         }
         Command::Guide {
             topic,

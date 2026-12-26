@@ -2,7 +2,7 @@
 
 pub mod app;
 pub mod engine;
-mod files;
+pub mod files;
 pub mod guide;
 mod pace;
 pub mod unity;

@@ -8,15 +8,19 @@ use std::{
 use anyhow::{Context, Result};
 use base64::{Engine, prelude::BASE64_STANDARD};
 use rmcp::{
-    ErrorData, ServiceExt,
-    handler::server::wrapper::Parameters,
+    ErrorData, ServerHandler, ServiceExt,
+    handler::server::{router::tool::ToolRouter, wrapper::Parameters},
     model::{CallToolResult, ContentBlock},
-    schemars, tool, tool_router,
+    schemars, tool, tool_handler, tool_router,
 };
 use serde::Deserialize;
 
 use crate::{
-    adapter::{app, engine, guide},
+    adapter::{
+        app, engine,
+        files::model::{Budget, Check},
+        guide,
+    },
     domain::{
         report::{Report, Shot},
         script,
@@ -132,6 +136,17 @@ struct SweepParams {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+struct ModelParams {
+    /// Paths. Several are the parts of one character.
+    files: Vec<PathBuf>,
+    /// The budget for Unity instead of the web.
+    unity: Option<bool>,
+    /// Most triangles, all files together.
+    triangles: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 struct GuideParams {
     /// workflow, techniques, genres, online, kit/path.js... Empty lists them.
     topic: Option<String>,
@@ -153,7 +168,22 @@ struct GameServer {
     game: Arc<Mutex<Slot>>,
 }
 
-#[tool_router(server_handler)]
+impl GameServer {
+    /// The tools without the line that names the JSON Schema version: it is the default of MCP, and every agent pays for it
+    /// once per tool in every conversation.
+    fn short_tools() -> ToolRouter<Self> {
+        let mut tools = Self::tool_router();
+        for route in tools.map.values_mut() {
+            Arc::make_mut(&mut route.attr.input_schema).remove("$schema");
+        }
+        tools
+    }
+}
+
+#[tool_handler(router = Self::short_tools())]
+impl ServerHandler for GameServer {}
+
+#[tool_router]
 impl GameServer {
     #[tool(
         description = "Open a web or Unity game paused at its first frame, closing any game already open. Open it again to load changed code. Needs no change to the game; with a window.game hook (guide: hook) the state is richer. Unity starts by itself when closed. Returns scene, state and errors."
@@ -309,6 +339,30 @@ impl GameServer {
                 params.seeds.unwrap_or(10),
             )?;
             said(serde_json::to_string(&sweep)?)
+        })
+        .await
+    }
+
+    #[tool(
+        description = "Check 3D model files (.glb, .gltf) before they go in a game: triangles, size, bones, textures, and what to repair."
+    )]
+    async fn model(
+        &self,
+        Parameters(params): Parameters<ModelParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run(move |_| {
+            let default = if params.unity.unwrap_or(false) {
+                Budget::UNITY
+            } else {
+                Budget::WEB
+            };
+            let budget = Budget {
+                triangles: params.triangles.unwrap_or(default.triangles),
+                ..default
+            };
+            said(serde_json::to_string(
+                &Check::new(params.files, budget)?.run()?,
+            )?)
         })
         .await
     }
