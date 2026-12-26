@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Lantern</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1d1836; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; }
+  #card, #told { position: fixed; color: #fff4dc; font: 600 18px/1.6 ui-rounded, system-ui, sans-serif; text-shadow: 0 2px 0 #1d1836, 0 0 14px #1d1836; pointer-events: none; white-space: pre-line; }
+  #card { inset: 0 0 34% 0; display: grid; place-content: center; text-align: center; }
+  #card b { font-size: 56px; line-height: 1.2; }
+  #told { left: 20px; top: 14px; font-size: 20px; }
+  .pad { position: fixed; bottom: 18px; display: none; gap: 12px; } #left { left: 14px; } #right { right: 14px; }
+  .pad button { width: 72px; height: 72px; border-radius: 50%; border: 2px solid #fff8; background: #fff2; color: #fff; font: 600 14px system-ui, sans-serif; }
+  @media (pointer: coarse) { .pad { display: flex; } }
+</style>
+<canvas></canvas>
+<div id="told"></div>
+<div id="card"></div>
+<div class="pad" id="left"><button data-key="ArrowLeft">Left</button><button data-key="ArrowDown">Down</button><button data-key="ArrowRight">Right</button></div>
+<div class="pad" id="right"><button data-key="KeyX">Dash</button><button data-key="Space">Jump</button></div>
+<script type="module" src="./main.js"></script>
+</html>

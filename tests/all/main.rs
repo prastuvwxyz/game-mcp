@@ -6,6 +6,7 @@ mod combat;
 mod heavy;
 mod island;
 mod kit;
+mod lantern;
 mod looking;
 mod mcp;
 mod model;
