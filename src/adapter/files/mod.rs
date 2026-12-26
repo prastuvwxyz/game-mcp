@@ -13,6 +13,7 @@ mod gltf;
 pub mod model;
 pub(crate) mod models;
 pub mod picture;
+pub mod terrain;
 
 /// The apps we make.
 pub(crate) const BUILD: &str = "Build";

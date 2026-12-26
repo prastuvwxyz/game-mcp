@@ -1,5 +1,53 @@
 # Terrain
 
+Two ways: let `game-mcp terrain` make a stylised one from a recipe, or write your own `height(x, z)` (from "Heights" on; textured and realistic: `kit/ground.js`).
+
+## Make one from a recipe
+
+`game-mcp terrain island.json my-game/island` writes tiles as .glb, in the colours of `game-mcp model make`, and the ground as numbers. Open `preview.png`: from above (front is below), then three sides. To copy from: `island.json`, `canyon.json` in `examples/terrains/`.
+
+```json
+{ "size": 256, "seed": 4, "water": 0, "island": 45,
+  "hills": { "size": 110, "height": 16 },
+  "steps": { "height": 5, "open": 0.3 },
+  "mounds": [{ "at": [-45, -50], "radius": 60, "height": 18 }],
+  "flats": [{ "name": "village", "at": [-10, 45], "radius": 15 }, { "name": "tower", "at": [-45, -50], "radius": 10 }],
+  "paths": [{ "through": [[-10, 45], [-40, 20], [-45, -50]], "width": 4 }] }
+```
+
+| Field | What it does |
+|---|---|
+| `size`, `tile`, `cell` | metres on a side: all, one tile (64), between two corners of the ground (2). 0, 0 is the middle |
+| `hills` | `size` from one hill to the next, and `height` |
+| `steps` | level ground with cliffs between. `open`: how much of the rims is a slope to walk up |
+| `mounds` | a hill, or with `height` below 0 a hole or lake |
+| `flats` | level places with a name: start, village, arena |
+| `paths` | through these places; a ramp where there is a cliff. At least one `cell` wide |
+| `water`, `island`, `snow` | the height of the water, how wide the shore of an island is, where snow begins |
+| `colours`, `flat` | grass, cliff, sand, path, snow, shallow, deep; facets everywhere |
+
+Begin with the places a player goes to and the paths between them, then hills. The finding `nobody can walk from start to tower` (exit code 3) needs a path or a larger `open`.
+
+In the game, with `kit/terrain.js`, `kit/world.js` and three.js:
+
+```js
+const land = await loadTerrain('./island/');
+const world = new World({ size: land.tile, near: 3, load, free, weigh: it => it?.bytes ?? 0, limit: 20e6 });
+async function load(x, z) {
+  const name = land.name(x, z);
+  if (!name) return null;
+  const { scene: tile } = await loader.loadAsync(`./island/${name}.glb`); // `${name}.far.glb`: a quarter of the triangles
+  tile.position.set(x * land.tile, 0, z * land.tile);
+  scene.add(tile);
+  return { tile, bytes: land.tiles[name].bytes };
+}
+hero.y = land.height(hero.x, hero.z);              // null beside the terrain
+if (!land.free(next.x, next.z)) stop();            // a cliff or deep water
+const trees = land.scatter({ count: 200, apart: 5, random }); // draw them with InstancedMesh or kit/lod.js
+```
+
+`land.at(x, z).kind` (grass, cliff, sand, path, snow) picks the sound of steps and the dust. The water ends with the last tile: lay a large plane in the colour `deep` a little below it, or hide the end in fog.
+
 ## Heights
 
 - One function `height(x, z)`, from noise with a seed or from an image. Mesh, collision, trees and enemies all ask it. Two sources drift apart, and feet sink in.

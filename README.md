@@ -132,6 +132,16 @@ game-mcp model make examples/models/chest.json chest.glb   # and chest.preview.p
 
 A recipe is a short JSON file: simple forms that melt into each other or cut each other, colours, and moves. Out comes a closed, light .glb with bones and clips, for any engine, in one or two seconds and without Blender. Everything in these pictures is made so; the recipes are in [`examples/models`](examples/models). `game-mcp guide make` explains how to write one. It is for weapons, items, props, plants and simple monsters, not for a hero with a face and hands.
 
+### Make a terrain
+
+```sh
+game-mcp terrain examples/terrains/island.json my-game/island   # tiles as .glb, and preview.png
+```
+
+![An island from a recipe: cliffs, a beach, a path up to the snow, with trees and stones made by `model make`](docs/terrain.jpg)
+
+Hills, cliffs, flat places, paths, water and snow from a few lines of JSON. Out come tiles for near and far that fit each other without gaps, and the ground as numbers: `kit/terrain.js` tells how high it is, what it is and where one can stand, on the same triangles that are drawn. It says when a place cannot be reached on foot. `game-mcp guide terrain` explains it.
+
 ### Check a 3D model
 
 ```sh

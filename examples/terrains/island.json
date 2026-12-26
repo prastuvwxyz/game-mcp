@@ -1,0 +1,12 @@
+{ "size": 256, "seed": 4, "water": 0, "island": 45,
+  "hills": { "size": 110, "height": 16 },
+  "steps": { "height": 5, "open": 0.3 },
+  "mounds": [{ "at": [-45, -50], "radius": 60, "height": 18 }, { "at": [38, 22], "radius": 26, "height": -12 }],
+  "flats": [
+    { "name": "village", "at": [-10, 45], "radius": 15 },
+    { "name": "tower", "at": [-45, -50], "radius": 10 },
+    { "name": "harbour", "at": [70, 50], "radius": 8 }],
+  "paths": [
+    { "through": [[-10, 45], [-40, 20], [-20, -15], [-45, -50]] },
+    { "through": [[-10, 45], [20, 60], [70, 50]] }],
+  "snow": 24 }
