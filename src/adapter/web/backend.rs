@@ -11,6 +11,8 @@ use std::{
 use anyhow::{Context, Result, ensure};
 use url::Url;
 
+use super::leash::Leash;
+
 const START_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Runs until it is dropped.
@@ -18,7 +20,7 @@ pub struct Backend {
     command: String,
     /// Where it answers when it is ready.
     address: (String, u16),
-    process: RefCell<Child>,
+    process: RefCell<(Leash, Child)>,
 }
 
 impl Backend {
@@ -39,7 +41,7 @@ impl Backend {
         let backend = Self {
             command: command.to_owned(),
             address,
-            process: RefCell::new(process),
+            process: RefCell::new(leashed(process)),
         };
         backend.wait_until_ready()?;
         Ok(backend)
@@ -47,21 +49,21 @@ impl Backend {
 
     /// As when it crashes: at once, without a goodbye.
     pub fn stop(&self) -> Result<()> {
-        let mut process = self.process.borrow_mut();
+        let (_, process) = &mut *self.process.borrow_mut();
         process.kill()?;
         process.wait()?;
         Ok(())
     }
 
     pub fn start_again(&self) -> Result<()> {
-        *self.process.borrow_mut() = run(&self.command)?;
+        *self.process.borrow_mut() = leashed(run(&self.command)?);
         self.wait_until_ready()
     }
 
     fn wait_until_ready(&self) -> Result<()> {
         let started = Instant::now();
         while !answers(&self.address) {
-            let ended = self.process.borrow_mut().try_wait()?;
+            let ended = self.process.borrow_mut().1.try_wait()?;
             ensure!(
                 ended.is_none(),
                 "the server ended at once: {}",
@@ -83,6 +85,10 @@ impl Drop for Backend {
         // It may have ended by itself.
         drop(self.stop());
     }
+}
+
+fn leashed(process: Child) -> (Leash, Child) {
+    (Leash::on(process.id()), process)
 }
 
 fn answers((host, port): &(String, u16)) -> bool {
