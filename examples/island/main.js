@@ -75,17 +75,18 @@ await Promise.all([plant('conifer', firs, 1.5), plant('tree', trees, 1.3), plant
 const things = [...firs.map(p => ({ ...p, wide: 0.45 })), ...trees.map(p => ({ ...p, wide: 0.4 })), ...rocks.map(p => ({ ...p, wide: 0.7 * p.size }))];
 const hides = firs.map(p => ({ ...p, wide: 3 * p.size }));
 async function put(name, x, z, { size = 1, turn = 0, wide = 0.5 } = {}) {
+  const at = { x: villageX + x, z: villageZ + z };
+  // Before the model is there: the rules go through these in order, and files do not always arrive in the same one.
+  things.push({ ...at, wide });
+  if (wide > 1) hides.push({ ...at, wide: wide + 1 });
   const it = await model(name);
-  it.position.set(villageX + x, land.height(villageX + x, villageZ + z), villageZ + z);
+  it.position.set(at.x, land.height(at.x, at.z), at.z);
   it.rotation.y = turn; it.scale.setScalar(size);
-  things.push({ x: it.position.x, z: it.position.z, wide });
-  if (wide > 1) hides.push({ x: it.position.x, z: it.position.z, wide: wide + 1 });
   scene.add(it);
 }
 await Promise.all([put('hut', -8, 4, { turn: 1.2, wide: 2.4 }), put('hut', 12, 2, { turn: -1.3, wide: 2.4 }), put('hut', -2, 14, { turn: 2.9, wide: 2.4 }), put('barrel', -4.6, 5.6), put('barrel', -4.9, 6.8, { turn: 2 }), put('lantern', 4.6, 1, { size: 1.6, wide: 0.3 }), put('lantern', -3, -5, { size: 1.6, wide: 0.3 })]);
 
 // ---- Who moves. Clips are set to the step of the rules, so a blow lands when it looks so.
-/** `clips`: what each state of a fighter shows; `beats`: at which share of a clip its blow begins to hurt. */
 class Actor {
   constructor({ scene: body, animations }, { size = 1, lift = 0 } = {}) {
     this.root = new THREE.Group();
@@ -159,7 +160,7 @@ function keys() {
   };
 }
 function update(dt) {
-  if (game.scene !== 'play' && pressed.has('Enter')) { pressed.clear(); begin(); return; }
+  if (game.canRestart && pressed.has('Enter')) { pressed.clear(); begin(); return; }
   game.step(keys());
   pressed.clear();
   for (const e of game.events) {
@@ -184,7 +185,7 @@ function animate(dt) {
   else if (f.state === 'dodge') hero.play('Jump', dt, { share: f.at / f.dodge.steps, blend: 0.06 });
   else if (f.state === 'stun') hero.play('Hit', dt, { share: f.at / f.left, blend: 0.05 });
   else if (f.state === 'dead') hero.play('Defeat', dt, { share: f.at / 90 });
-  else hero.play(me.speed > 0.045 ? 'Run' : me.speed > 0.006 ? 'Walk' : 'Idle', dt, { pace: me.speed > 0.045 ? me.speed / 0.075 * (look.run ?? 1) : me.speed > 0.006 ? me.speed / 0.022 : 1 });
+  else hero.play(me.speed > 0.045 ? 'Run' : me.speed > 0.006 ? 'Walk' : 'Idle', dt, { pace: me.speed > 0.045 ? me.speed / 0.075 : me.speed > 0.006 ? me.speed / 0.022 : 1 });
   if (me.speed > 0.06 && f.state === 'free' && game.steps % 16 === 0) effects.dust.show(at.set(me.x, me.y, me.z), { size: 0.7, low: true });
   if (f.state === 'dodge' && f.at === 1) effects.dust.show(at.set(me.x, me.y, me.z), { size: 1.4, low: true });
   for (const [id, actor] of foes) {
@@ -243,7 +244,7 @@ const press = (code, on) => { if (!on) held.delete(code); else if (!held.has(cod
 addEventListener('keydown', e => { if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (!e.repeat) press(e.code, true); });
 addEventListener('keyup', e => press(e.code, false));
 addEventListener('blur', () => held.clear());
-for (const button of document.querySelectorAll('[data-key]')) button.addEventListener('pointerdown', () => { pressed.add(button.dataset.key); if (game.scene !== 'play') pressed.add('Enter'); });
+for (const button of document.querySelectorAll('[data-key]')) button.addEventListener('pointerdown', () => { pressed.add(button.dataset.key); pressed.add('Enter'); });
 const ring = document.querySelector('#stick'), knob = ring.firstElementChild;
 const lean = e => {
   const box = ring.getBoundingClientRect(), x = (e.clientX - box.x) / box.width * 2 - 1, y = (e.clientY - box.y) / box.height * 2 - 1, long = Math.max(1, Math.hypot(x, y));

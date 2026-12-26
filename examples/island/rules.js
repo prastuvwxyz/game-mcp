@@ -18,7 +18,7 @@ export const toward = (a, b, most) => a + Math.max(-most, Math.min(most, turned(
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Island {
-  steps = 0; hasKey = false; opened = -1; events = []; look = -2.4;
+  steps = 0; over = 0; hasKey = false; opened = -1; events = []; look = -2.4;
   /** `land` is from kit/terrain.js, `things` are round: { x, z, wide }. Angles: 0 looks to +x, a quarter turn to +z. */
   constructor(land, things) {
     this.land = land;
@@ -33,11 +33,13 @@ export class Island {
   }
 
   get scene() { return this.hero.fighter.state === 'dead' ? 'lost' : this.opened >= 0 ? 'won' : 'play'; }
+  /** Not at once, or who still strikes when it ends never sees the end. */
+  get canRestart() { return this.over > 60; }
   get goal() {
-    if (this.scene === 'won') return 'The treasure is yours!';
-    if (this.scene === 'lost') return 'You fell. Press Enter to try again';
+    if (this.scene === 'won') return 'The treasure is yours! Once more: Enter, or any button';
+    if (this.scene === 'lost') return 'You fell. Try again: Enter, or any button';
     if (!this.hasKey) return 'Follow the path up to the snow. The golem has the key';
-    return far(this.hero, this.chest) < 2.2 ? 'Press E to open the chest' : 'You have the key. Open the chest behind the golem';
+    return far(this.hero, this.chest) < 2.2 ? 'Open the chest (E)' : 'You have the key. Open the chest behind the golem';
   }
 
   /** `keys`: { x, y } a direction on the screen up to length 1, and { attack, dodge, use }, true on the step they go down. */
@@ -45,7 +47,7 @@ export class Island {
     this.steps++;
     this.events = [];
     const { hero } = this, all = [hero, ...this.foes];
-    if (this.scene === 'play') this.#hero(keys); else hero.speed = 0;
+    if (this.scene === 'play') this.#hero(keys); else { hero.speed = 0; this.over++; }
     for (const foe of this.foes) this.#foe(foe);
     for (const it of all) it.fighter.step();
     for (const it of all) this.#move(it);

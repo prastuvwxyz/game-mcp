@@ -1,5 +1,5 @@
 #!/bin/sh
-# Makes everything the game shows, into made/. Needs only game-mcp; GAME_MCP names another one.
+# Makes everything the game shows, into made/. Needs only game-mcp; GAME_MCP is the full path of another one.
 set -eu
 cd "$(dirname "$0")"
 tool=${GAME_MCP:-game-mcp}

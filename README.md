@@ -82,7 +82,7 @@ game-mcp play examples/arena press:Enter step:900 --seeds 20     # 20 seeds: who
 game-mcp path examples/arena press:Enter step:60 --from hero --to enemies   # can it walk there?
 game-mcp serve examples/village                                  # play it yourself in a browser
 game-mcp serve examples/forest                                   # arrows walk, 1 to 4 time of day, R rain
-sh examples/island/make.sh && game-mcp serve examples/island         # makes its models first; WASD, J, Space, E
+sh examples/island/make.sh && game-mcp serve examples/island   # makes its models first; WASD, J, Space, E
 game-mcp serve examples/world                                    # arrows drive, Space faster, L levels of detail
 game-mcp app examples/village                                    # make it a Mac app, and open it
 game-mcp guide techniques                                        # short how-tos, and code to copy

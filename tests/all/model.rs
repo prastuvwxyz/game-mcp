@@ -499,6 +499,10 @@ fn a_made_model_is_clean_with_its_bones_clips_and_picture() {
     let recipe = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/models/bat.json");
     let made = game_mcp::adapter::files::model::make(Path::new(recipe), &file, None).unwrap();
     assert_eq!(made.findings, []);
+    let far = folder.path().join("far.glb");
+    let far = game_mcp::adapter::files::model::make(Path::new(recipe), &far, Some(300)).unwrap();
+    assert!(far.about.triangles <= 300 && made.about.triangles > 300);
+    assert_eq!(far.about.clips, made.about.clips);
     assert_eq!(made.about.clips, ["Bite", "Die", "Fly"]);
     assert!(made.picture.exists());
     let checked = Check::new(vec![file], Budget::WEB).unwrap().run().unwrap();
