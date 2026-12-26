@@ -1,0 +1,70 @@
+//! Which engine plays a target. The only place that knows them all.
+
+use std::path::{Path, PathBuf};
+
+use anyhow::{Result, ensure};
+
+use super::{
+    app,
+    unity::{self, UnityGame},
+    web::{Party, WebGame},
+};
+use crate::port::{Game, OpenOptions};
+
+/// Each web game is a browser drawing in software: more at once are not faster.
+const BROWSERS_AT_ONCE: usize = 4;
+
+/// Opens a Unity project, a web game's folder, a localhost URL, or a tape.
+pub fn open(target: &str, options: &OpenOptions) -> Result<Box<dyn Game>> {
+    ensure!(
+        options.players == 1 || !is_unity(target),
+        "several players work on the web only; in Unity use its Multiplayer Play Mode package"
+    );
+    if target.ends_with(".json") {
+        ensure!(options.players == 1, "a tape is of one player");
+        ensure!(
+            options.server.is_none(),
+            "a tape is of a game without a server"
+        );
+        return Ok(Box::new(WebGame::open_tape(Path::new(target), options)?));
+    }
+    Ok(if options.players != 1 {
+        Box::new(Party::open(target, options, options.players)?)
+    } else if is_unity(target) {
+        Box::new(UnityGame::open(Path::new(target), options)?)
+    } else {
+        Box::new(WebGame::open(target, options)?)
+    })
+}
+
+/// How many games of this target can run side by side: a Unity Editor plays one.
+pub fn at_once(target: &str) -> usize {
+    if is_unity(target) {
+        1
+    } else {
+        BROWSERS_AT_ONCE
+    }
+}
+
+/// Makes the game an app that a person starts with a double click, and returns its path.
+/// Without `out` it goes to `Build` in the game's folder.
+pub fn app(target: &str, out: Option<&Path>) -> Result<PathBuf> {
+    ensure!(cfg!(target_os = "macos"), "apps are made on a Mac only");
+    let game = Path::new(target);
+    ensure!(game.is_dir(), "{target} is not a folder with a game");
+    let out = match out {
+        Some(out) => out.to_owned(),
+        None => app::default_folder(game)?,
+    };
+    if is_unity(target) {
+        unity::build_app(game, &out)
+    } else {
+        app::pack(game, &out)
+    }
+}
+
+fn is_unity(target: &str) -> bool {
+    Path::new(target)
+        .join("ProjectSettings/ProjectVersion.txt")
+        .is_file()
+}
