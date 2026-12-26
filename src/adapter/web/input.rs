@@ -69,12 +69,28 @@ impl WebGame {
                 twist: None,
             })
             .collect();
-        self.page.call(Input::DispatchTouchEvent {
-            Type: what,
-            touch_points,
-            modifiers: None,
-            timestamp: None,
-        })?;
+        let kind = match what {
+            Touch::TouchStart => "touchstart",
+            Touch::TouchMove => "touchmove",
+            Touch::TouchEnd => "touchend",
+            Touch::TouchCancel => "touchcancel",
+        };
+        self.until_seen(kind, || {
+            self.page.call(Input::DispatchTouchEvent {
+                Type: what,
+                touch_points,
+                modifiers: None,
+                timestamp: None,
+            })?;
+            Ok(())
+        })
+    }
+
+    /// Sends something, and waits until the page has got the event `kind` of it.
+    pub(super) fn until_seen(&self, kind: &str, send: impl FnOnce() -> Result<()>) -> Result<()> {
+        self.evaluate(&format!("__gameMcp.expectInput('{kind}')"))?;
+        send()?;
+        self.evaluate("__gameMcp.inputSeen()")?;
         Ok(())
     }
 

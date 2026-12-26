@@ -55,7 +55,7 @@ Fog: Lighting window, Environment. Rain: Particle System (box above the camera, 
 | file | a `.glb` or `.gltf` that is cut off, lacks a file, or names an image wrongly | |
 | licence | | files without a line in `ASSETS.md`: file, from where, licence, date |
 
-For everything the format asks of a model: [glTF Validator](https://github.khronos.org/glTF-Validator/). Take several views: `look` sees only what the camera sees now. Whether it is beautiful, only a person can say.
+For everything the format asks of a model: [glTF Validator](https://github.khronos.org/glTF-Validator/). Take several views: `look` sees only what the camera sees now. Whether it is beautiful, only a person can say. Guide styles: which look; guide realistic: a natural place.
 
 - `inspect`: the line `look:` shows background, fog, tone mapping and passes; one object shows its material and textures.
 - `set`: `hero material.roughness 0.4`, `sun intensity 3`. Then `play` with `shot:a`.

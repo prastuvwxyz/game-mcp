@@ -4,7 +4,7 @@ use std::{fs, io::Write, path::Path};
 
 use anyhow::{Context, Result};
 
-const TOPICS: [(&str, &str, &str); 31] = [
+const TOPICS: [(&str, &str, &str); 38] = [
     (
         "workflow",
         "from idea to a tested game, step by step",
@@ -71,9 +71,44 @@ const TOPICS: [(&str, &str, &str); 31] = [
         include_str!("../../kit/map.js"),
     ),
     (
+        "styles",
+        "24 looks in 3D and 2D: how to make each, which fits the game, what looks cheap",
+        include_str!("../../guide/styles.md"),
+    ),
+    (
+        "realistic",
+        "a realistic place: ground, water, grass, trees, time of day, baked light, phones",
+        include_str!("../../guide/realistic.md"),
+    ),
+    (
         "kit/look.js",
         "code: rain and post-processing for three.js",
         include_str!("../../kit/look.js"),
+    ),
+    (
+        "kit/ground.js",
+        "code for WebGPURenderer: ground from layers of texture, still water",
+        include_str!("../../kit/ground.js"),
+    ),
+    (
+        "kit/grass.js",
+        "code for WebGPURenderer: wind, and grass that bends in it",
+        include_str!("../../kit/grass.js"),
+    ),
+    (
+        "kit/tree.js",
+        "code for WebGPURenderer: trees with leaves that move",
+        include_str!("../../kit/tree.js"),
+    ),
+    (
+        "kit/day.js",
+        "code for WebGPURenderer: sun, sky, fog and light for every hour",
+        include_str!("../../kit/day.js"),
+    ),
+    (
+        "kit/look-gpu.js",
+        "code for WebGPURenderer: rain and post-processing",
+        include_str!("../../kit/look-gpu.js"),
     ),
     (
         "light",

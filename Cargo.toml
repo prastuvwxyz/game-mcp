@@ -6,7 +6,7 @@ description = "Lets an AI agent play web and Unity games, from a shell or over M
 license = "MIT"
 repository = "https://github.com/prastuvwxyz/game-mcp"
 keywords = ["mcp", "gamedev", "threejs", "unity", "testing"]
-exclude = ["examples/*/vendor"]
+exclude = ["examples/*/vendor", "examples/forest/assets"]
 
 [dependencies]
 anyhow = "1.0.105"
