@@ -2,6 +2,8 @@
 import { findPath, straighten, clear, flowField } from './path.js';
 import { machine, choose, sees, arrive, separate, lead } from './ai.js';
 import { Space, Pool } from './space.js';
+import { World } from './world.js';
+import { lod, simpler } from './lod.js';
 import { slide, platformer } from './move.js';
 import { follow, Spring, ease, Shake, HitStop } from './feel.js';
 import { random, loot, fairChance, hills, dungeon } from './make.js';
@@ -301,5 +303,75 @@ same('a new swing starts anew', trail.past.length, 1);
 trail.update(0.11);
 same('it runs out', [trail.past.length, blade.drawRange.count], [0, 0]);
 
+// levels of detail
+{
+  const shape = () => new THREE.BoxGeometry(1, 1, 1), part = geometry => [{ geometry, material: new THREE.MeshBasicMaterial() }];
+  const half = simpler(THREE, { simplify: (index, places, stride, wanted) => [index.slice(0, wanted), 0] }, shape(), 0.5);
+  same('fewer triangles, the same corners', [half.index.count, half.attributes.position.count], [18, 24]);
+  const many = lod(THREE, { most: 5, levels: [{ parts: part(shape()), to: 10 }, { parts: part(half), to: 50 }] }), eye = new THREE.Vector3();
+  many.put('a', [{ x: 5, y: 0, z: 0 }, { x: 30, y: 0, z: 0 }, { x: 90, y: 0, z: 0 }]);
+  many.update(eye);
+  same('near, far, and out of sight', [...many.counts], [1, 1]);
+  same('nothing to do for a small move', many.update(eye.set(0.5, 0, 0)), false);
+  const levels = [15.5, 14.5, 15.5, 14.5].map(x => { many.update(eye.set(x, 0, 0)); return many.counts[0]; });
+  same('nothing flips to and fro at a border', levels, [0, 0, 0, 0]);
+  many.take('a'); many.update(eye);
+  same('taken away', [...many.counts], [0, 0]);
+  let told = '';
+  try { many.put('b', Array.from({ length: 6 }, () => ({ x: 0, y: 0, z: 0 }))); many.update(eye); } catch (error) { told = error.message; }
+  same('says when there are too many', told.includes('more than 5'), true);
+}
+
 window.failures = failures;
+// world
+{
+  const log = [], tiny = more => new World({ size: 10, near: 2, far: 3, atOnce: 99, load: (x, z) => { log.push(`+${x},${z}`); return { x, z }; }, free: ({ x, z }) => log.push(`-${x},${z}`), ...more });
+  const w = tiny();
+  same('nothing at first', w.has(5, 5), false);
+  w.update(5, 5);
+  same('the ground under the player', [w.has(5, 5), w.has(-5, 5), w.has(500, 5)], [true, true, false]);
+  same('a circle of tiles', w.tiles.length, 13);
+  const begun = log.length;
+  for (let i = 0; i < 50; i++) w.update(i % 2 ? 9.9 : 10.1, 5);
+  same('no tile comes and goes at a border', log.slice(begun).filter(it => it[0] === '-').length, 0);
+  w.update(1000, 5);
+  same('what is far is dropped', w.tiles.every(t => t.x > 90), true);
+  w.clear();
+  same('all is given back', [log.filter(it => it[0] === '+').length, w.tiles.length, w.weight], [log.filter(it => it[0] === '-').length, 0, 0]);
+
+  const one = tiny({ atOnce: 1 }), order = log.length;
+  for (let i = 0; i < 3; i++) one.update(5, 5, { x: 20, z: 0 });
+  same('under the player first, then ahead', [log[order], one.tiles.length, Number(log[order + 1].split(',')[0]) > 0], ['+0,0', 3, true]);
+
+  // A long random walk, with tiles of random weight: never above the limit, and always ground under the player.
+  let held = 0, worst = 0, gaps = 0, full = 0;
+  const rng = random(5), tight = new World({ size: 10, near: 3, far: 4, atOnce: 4, limit: 60, load: (x, z) => { const it = { weight: 1 + Math.abs((x * 7 + z * 13) % 6) }; held += it.weight; return it; }, free: it => { held -= it.weight; }, weigh: it => it.weight });
+  const at = { x: 0, z: 0 };
+  for (let i = 0; i < 4000; i++) {
+    at.x += rng.whole(-1, 3); at.z += rng.whole(-2, 2);
+    tight.update(at.x, at.z);
+    worst = Math.max(worst, held); full += tight.isFull;
+    if (!tight.has(at.x, at.z)) gaps++;
+    if (held !== tight.weight) failures.push(`counts ${tight.weight}, holds ${held}`);
+  }
+  same('never above the limit', worst <= 60, true);
+  same('always ground under the player', gaps, 0);
+  same('says that not everything fits', full > 0, true);
+
+  // Loading takes time: the player may have left, and a file may be missing.
+  const late = [], freed = [];
+  const slow = new World({ size: 10, near: 1, far: 2, atOnce: 99, limit: 100, weigh: () => 7, load: (x, z) => new Promise((done, fail) => late.push({ x, z, done, fail })), free: it => freed.push(it) });
+  slow.update(5, 5);
+  same('not there before it is loaded', slow.has(5, 5), false);
+  const [first] = late.splice(0);
+  slow.update(500, 5);
+  first.done('too late');
+  late[0].fail(new Error('404'));
+  late[1].done('there');
+  await new Promise(done => setTimeout(done, 0));
+  same('what arrives too late is given back', freed, ['too late']);
+  same('says what could not be loaded', slow.failed.map(it => it.error), ['404']);
+  same('counts only what is there', slow.tiles.length, 1);
+}
+
 window.game = { scene: 'done', state: { checks, failures }, press() {}, hold() {}, step() {} };

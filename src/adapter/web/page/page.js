@@ -600,6 +600,8 @@
     const result = { size: world.max.clone().sub(world.min) };
     if (!camera) return result;
     camera.updateMatrixWorld();
+    // To its nearest part: a tile of ground or a merged model often has its own 0 far away.
+    result.away = world.distanceToPoint(camera.getWorldPosition(camera.position.clone()));
     const m = camera.matrixWorld.clone().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(o.matrixWorld).elements;
     const corners = [];
     for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
@@ -669,9 +671,8 @@
 
   /** Textures, fog, particles and passes that make a picture wrong or slow. */
   function appearance(renders) {
-    const { scene, camera } = main(), out = [], { fog, background } = scene;
+    const { scene, camera } = main(), out = [], { fog, background } = scene, told = new Set();
     let seen = 0, hidden = 0, drops = 0;
-    const eye = camera?.getWorldPosition(camera.position.clone()), told = new Set();
     scene.traverse(o => {
       for (let up = o; up; up = up.parent) if (!up.visible) return;
       if (o.isPoints) drops += o.geometry.attributes.position?.count ?? 0;
@@ -680,8 +681,9 @@
         for (const kind of ['map', 'emissiveMap']) if (m[kind]?.isTexture && m[kind].colorSpace === '' && !m[kind].isRenderTargetTexture && !m[kind].isDataTexture) told.add(`${nameOf(o)}: its ${kind} is a picture of colours without a color space, so it looks pale; set texture.colorSpace = THREE.SRGBColorSpace`);
         for (const kind of ['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[kind]?.colorSpace === 'srgb') told.add(`${nameOf(o)}: its ${kind} holds numbers, not colours, so the light on it is wrong; set texture.colorSpace = THREE.NoColorSpace`);
       }
-      if (fog && eye && o.isMesh && !o.isInstancedMesh && materials(o).some(m => m.fog !== false) && !place(o, camera)?.outside) {
-        const far = o.getWorldPosition(o.position.clone()).distanceTo(eye);
+      const where = fog && camera && o.isMesh && !o.isInstancedMesh && materials(o).some(m => m.fog !== false) ? place(o, camera) : null;
+      if (where && !where.outside) {
+        const far = where.away;
         const thick = fog.isFogExp2 ? 1 - Math.exp(-((fog.density * far) ** 2)) : (far - fog.near) / (fog.far - fog.near);
         seen++;
         if (thick > 0.95) hidden++;

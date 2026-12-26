@@ -19,7 +19,7 @@ Starting points from practice, not laws. Test on the weakest phone you support.
 - **step_ms** is the time of your code and of handing work to the GPU. Pictures are drawn in software here, so it says nothing about the frame rate of a real GPU; compare before and after on the same machine. High max with low median: something big happens now and then, such as loading or garbage collection.
 - **before and after**: what grows and never shrinks is a leak. Measure 600 steps to be sure.
 - **draw_calls** too high: InstancedMesh for repeats, merge what never moves, one atlas, fewer materials. Unity: SRP Batcher, static batching, GPU instancing.
-- **triangles** too high: see `heaviest`. LOD, simpler models far away, terrain in tiles.
+- **triangles** too high: see `heaviest`. guide heavy.
 - **network**: guide online.
 
 ## The usual causes, in the order to try
@@ -30,7 +30,7 @@ Starting points from practice, not laws. Test on the weakest phone you support.
 4. Too many pixels: pixel ratio at most 2, fewer full-screen effects, less transparent overlap.
 5. Shadows: one light, a smaller map, bake the rest.
 6. Work that need not be done each step: spread path finding and AI over several steps.
-7. Loading: compress meshes (Draco or Meshopt) and textures (KTX2; ASTC in Unity), load the next level while playing.
+7. Loading (guide heavy): compress meshes (Draco or Meshopt) and textures (KTX2; ASTC in Unity), load the next level while playing.
 
 ## Reliable
 
