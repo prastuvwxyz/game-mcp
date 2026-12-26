@@ -2,7 +2,7 @@
 
 import { Shake, Spring, follow } from './feel.js';
 import { STEP, flies, start, step, world } from './rules.js';
-import { TILE, paintHero, paintLevel, paintSky, sheet } from './look.js';
+import { TILE, paintHero, paintLevel, paintSky, sheet } from './paint.js';
 
 const params = new URLSearchParams(location.search), canvas = document.querySelector('canvas'), screen = canvas.getContext('2d');
 const card = document.querySelector('#card'), told = document.querySelector('#told'), level = paintLevel();
@@ -74,6 +74,24 @@ function play() {
 }
 
 // ---- Picture
+/** The keeper with the scarf, feet at (x, y) of `on`. Returns where the lantern is. */
+function heroPicture(on, x, y) {
+  const { hero } = game, [ox, oy] = [x - Math.round(px(hero.x + hero.w / 2)), y - Math.round(py(hero.y))];
+  on.lineCap = 'round'; on.strokeStyle = '#e8643c';
+  scarf.forEach((p, i) => { if (!i) return; const q = scarf[i - 1]; on.lineWidth = 4 - i * 0.35; on.beginPath(); on.moveTo(Math.round(q.x + ox), Math.round(q.y + oy)); on.lineTo(Math.round(p.x + ox), Math.round(p.y + oy)); on.stroke(); });
+  on.save(); on.translate(x, y); on.scale(hero.face * squash.value, 2 - squash.value);
+  const lamp = paintHero(on, { ...hero, dashing: hero.dashing > 0, canDash: hero.canDash !== false, time: steps, stride });
+  on.restore();
+  return { x: x + lamp.x * hero.face, y: y + lamp.y };
+}
+// The same game with depth: key V, or ?deep. Loaded only then, so the flat game stays small.
+let deep = null, built = null;
+async function turn(isDeep) {
+  if (isDeep && !built) { const { Deep } = await import('./depth.js'); built ??= new Deep(); }
+  deep = isDeep ? built : null;
+  built?.show(isDeep);
+  fit();
+}
 const glow = (x, y, far, strength) => { const light = shade.createRadialGradient(x, y, 0, x, y, far); light.addColorStop(0, `rgba(0,0,0,${strength})`); light.addColorStop(0.45, `rgba(0,0,0,${strength * 0.55})`); light.addColorStop(1, 'rgba(0,0,0,0)'); shade.fillStyle = light; shade.fillRect(x - far, y - far, far * 2, far * 2); };
 const halo = (x, y, far, color) => { const light = pen.createRadialGradient(x, y, 0, x, y, far); light.addColorStop(0, color); light.addColorStop(1, `${color.slice(0, 7)}00`); pen.globalCompositeOperation = 'lighter'; pen.fillStyle = light; pen.fillRect(x - far, y - far, far * 2, far * 2); pen.globalCompositeOperation = 'source-over'; };
 function moveCamera() {
@@ -85,6 +103,7 @@ function moveCamera() {
   camera.x = Math.max(0, Math.min(level.width - WIDE, camera.x)); camera.y = Math.min(level.height - TALL, camera.y);
 }
 function draw() {
+  if (deep) { deep.draw({ game, steps, bits, ghosts, shadow, eye: { x: camera.x + WIDE / 2, y: camera.y + TALL * 0.62 }, hero: heroPicture, jolt: shake.update(STEP) }); words(); return; }
   const { hero } = game, jolt = shake.update(STEP), cx = Math.round(camera.x + jolt.x), cy = Math.round(camera.y + jolt.y), at = (x, y) => [Math.round(px(x) - cx), Math.round(py(y) - cy)];
   pen.drawImage(sky.sky, 0, 0);
   for (const { row, speed } of sky.hills) { const x = -Math.round(cx * speed) % row.width, y = Math.round((level.height - TALL - cy) * speed * 0.3); pen.drawImage(row, x, y); pen.drawImage(row, x + row.width, y); }
@@ -100,19 +119,18 @@ function draw() {
   });
   for (const it of ghosts) { const [x, y] = at(it.x + 0.3, it.y); pen.globalAlpha = it.left / 24; pen.save(); pen.translate(x, y); pen.scale(it.face, 1); pen.drawImage(shadow, -14, -26); pen.restore(); pen.globalAlpha = 1; }
   if (!game.gone) {
-    pen.lineCap = 'round'; pen.strokeStyle = '#e8643c'; scarf.forEach((p, i) => { if (!i) return; const q = scarf[i - 1]; pen.lineWidth = 4 - i * 0.35; pen.beginPath(); pen.moveTo(Math.round(q.x - cx), Math.round(q.y - cy)); pen.lineTo(Math.round(p.x - cx), Math.round(p.y - cy)); pen.stroke(); });
-    const [x, y] = at(hero.x + hero.w / 2, hero.y);
-    pen.save(); pen.translate(x, y); pen.scale(hero.face * squash.value, 2 - squash.value);
-    const lamp = paintHero(pen, { ...hero, dashing: hero.dashing > 0, canDash: hero.canDash !== false, time: steps, stride });
-    pen.restore(); const lx = x + lamp.x * hero.face, ly = y + lamp.y; glow(lx, ly, 84 + Math.sin(steps * 0.13) * 3, 1); halo(lx, ly, 20, '#ffc96a88');
+    const [x, y] = at(hero.x + hero.w / 2, hero.y), lamp = heroPicture(pen, x, y), lx = lamp.x, ly = lamp.y; glow(lx, ly, 84 + Math.sin(steps * 0.13) * 3, 1); halo(lx, ly, 20, '#ffc96a88');
   }
   for (const it of bits) { pen.globalAlpha = Math.min(1, it.life / it.most * 1.6); pen.fillStyle = it.color; pen.fillRect(Math.round(it.x - cx), Math.round(it.y - cy), it.size, it.size); } pen.globalAlpha = 1;
   glow(dx + 8, dy - 12, 46, 0.8);
   pen.drawImage(dark, 0, 0);
   screen.imageSmoothingEnabled = false; screen.drawImage(small, 0, 0, canvas.width, canvas.height);
+  words();
+}
+function words() {
   const count = game.found.filter(Boolean).length;
   write(told, scene === 'title' ? '' : `Fireflies ${count} of ${flies.length}`);
-  write(card, { title: '<b>Lantern</b>\nArrows or WASD: walk     Space: jump     X or Shift: dash\nDown and jump: drop through a plank\n\nEnter or tap', play: '', won: `<b>${count === flies.length ? 'All home' : 'Home'}</b>\n${count} of ${flies.length} fireflies, ${(game.steps * STEP).toFixed(1)} s, ${game.falls} ${game.falls === 1 ? 'fall' : 'falls'}\n\nEnter or tap: again` }[scene]);
+  write(card, { title: '<b>Lantern</b>\nArrows or WASD: walk     Space: jump     X or Shift: dash\nDown and jump: drop through a plank     V: flat or deep\n\nEnter or tap', play: '', won: `<b>${count === flies.length ? 'All home' : 'Home'}</b>\n${count} of ${flies.length} fireflies, ${(game.steps * STEP).toFixed(1)} s, ${game.falls} ${game.falls === 1 ? 'fall' : 'falls'}\n\nEnter or tap: again` }[scene]);
 }
 const written = new Map(), write = (box, text) => { if (written.get(box) !== text) { written.set(box, text); box.innerHTML = text; } };
 function drawDoor(x, y) {
@@ -130,9 +148,9 @@ function fit() {
   const ratio = Math.min(devicePixelRatio, 2); canvas.width = innerWidth * ratio; canvas.height = innerHeight * ratio;
   const zoom = Math.max(1, Math.round(Math.max(canvas.width / 320, canvas.height / 224)));
   WIDE = Math.ceil(canvas.width / zoom); TALL = Math.min(level.height, Math.ceil(canvas.height / zoom));
-  [small, pen] = sheet(WIDE, TALL); [dark, shade] = sheet(WIDE, TALL); sky = paintSky(WIDE, TALL); camera = null; moveCamera(); draw();
+  [small, pen] = sheet(WIDE, TALL); [dark, shade] = sheet(WIDE, TALL); sky = paintSky(WIDE, TALL); deep?.fit(); camera = null; moveCamera(); draw();
 }
-function tick() { play(); moveCamera(); }
+function tick() { if (hit.delete('KeyV')) turn(!deep); play(); moveCamera(); }
 
 // ---- Input
 const wake = () => { audio ??= params.get('manual') === '1' ? null : new AudioContext(); };
@@ -146,6 +164,7 @@ for (const button of document.querySelectorAll('button')) {
 }
 addEventListener('resize', fit);
 fit();
+if (params.has('deep')) await turn(true);
 
 if (params.get('manual') !== '1') {
   let last = performance.now(), owed = 0;
@@ -158,7 +177,7 @@ if (params.get('manual') !== '1') {
 }
 window.game = {
   get scene() { return scene; },
-  get state() { const { hero } = game; return { x: +hero.x.toFixed(2), y: +hero.y.toFixed(2), ground: Boolean(hero.ground), canDash: hero.canDash !== false, fireflies: game.found.filter(Boolean).length, falls: game.falls, steps: game.steps }; },
+  get state() { const { hero } = game; return { view: deep ? 'deep' : 'flat', x: +hero.x.toFixed(2), y: +hero.y.toFixed(2), ground: Boolean(hero.ground), canDash: hero.canDash !== false, fireflies: game.found.filter(Boolean).length, falls: game.falls, steps: game.steps }; },
   press(code) { hit.add(code); },
   hold(code, on) { if (on) down.add(code); else down.delete(code); },
   step(n = 1) { for (let i = 0; i < n; i++) tick(); draw(); },

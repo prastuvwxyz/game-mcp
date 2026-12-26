@@ -4,7 +4,7 @@ use std::{fs, io::Write, path::Path};
 
 use anyhow::{Context, Result};
 
-const TOPICS: [(&str, &str, &str); 49] = [
+const TOPICS: [(&str, &str, &str); 51] = [
     (
         "workflow",
         "from idea to a tested game, step by step",
@@ -39,6 +39,16 @@ const TOPICS: [(&str, &str, &str); 49] = [
         "2d",
         "sprites, pixels, layers, cameras",
         include_str!("../../guide/2d.md"),
+    ),
+    (
+        "2.5d",
+        "a side view with depth, drawn figures in a 3D world, isometric: which one, rules, code",
+        include_str!("../../guide/2.5d.md"),
+    ),
+    (
+        "kit/paper.js",
+        "code: drawn figures that stand in a 3D world, with light, shadow and 4 or 8 directions; three.js",
+        include_str!("../../kit/paper.js"),
     ),
     (
         "scene",

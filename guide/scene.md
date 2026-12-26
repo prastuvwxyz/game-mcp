@@ -14,7 +14,7 @@ A **scene** is everything in one place at one time: map, things, lights, camera,
 | Work for one figure | hours | days |
 | Tools | Tiled or LDtk for maps, Aseprite for sprites | Blender for models, Unity or code for scenes |
 
-2D rules with a 3D picture are often the best start: the map is flat data, only the drawing has height. `examples/village` draws one map both ways (key V).
+2D rules with a 3D picture are often the best start: the map is flat data, only the drawing has height. `examples/village` draws one map both ways (key V). In between lies 2.5D: guide 2.5d.
 
 ## The map is data
 

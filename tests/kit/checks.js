@@ -18,6 +18,7 @@ import { story, moves as fightMoves, starts as fightStarts } from './story.js';
 import { economy } from './economy.js';
 import * as THREE from './three.module.js';
 import { EffectSheet, Trail } from './effects.js';
+import { paper, direction } from './paper.js';
 import { Predict, Others, changed, limit } from './net.js';
 
 const failures = [];
@@ -543,6 +544,28 @@ window.failures = failures;
   same('what arrives too late is given back', freed, ['too late']);
   same('says what could not be loaded', slow.failed.map(it => it.error), ['404']);
   same('counts only what is there', slow.tiles.length, 1);
+}
+
+// paper: drawn figures in a 3D world
+{
+  const at = { x: 3, z: 4 }, east = { x: 13, z: 4 }, south = { x: 3, z: 14 }, turn = Math.PI / 4;
+  const seen = (angle, eye, count) => { const { row, isFlipped } = direction(angle, at, eye, count); return isFlipped ? -row : row; };
+  same('8 directions, seen from +z', [2, 1, 0, -1, -2, -3, 4, 3].map((_, i) => seen(i * turn, south)), [2, 1, 0, -1, -2, -3, 4, 3]);
+  same('4 directions, seen from +x', [0, 1, 2, 3].map(i => seen(i * 2 * turn, east, 4)), [0, -1, 2, 1]);
+  same('many turns are the same', seen(2 * turn + 20 * Math.PI, south), 0);
+  const front = direction(2 * turn, at, south);
+  same('stays a little past the border', direction(1.4 * turn, at, south, 8, front) === front, true);
+  same('and then changes', direction(1.3 * turn, at, south, 8, front).row, 1);
+  const back = direction(6 * turn, at, south);
+  same('stays past the back too', [direction(5.4 * turn, at, south, 8, back) === back, direction(6.6 * turn, at, south, 8, back) === back], [true, true]);
+
+  const picture = document.createElement('canvas'); picture.width = 40; picture.height = 20;
+  const hero = paper(THREE, { picture, columns: 4, rows: 2, width: 2, height: 2, feet: 0.25 }), { geometry } = hero.object, uv = () => Array.from(geometry.attributes.uv.array);
+  hero.show(1, 1); same('one frame of the sheet', uv(), [0.25, 0.5, 0.5, 0.5, 0.25, 0, 0.5, 0]);
+  hero.show(1, 1, true); same('the same frame flipped', uv(), [0.5, 0.5, 0.25, 0.5, 0.5, 0, 0.25, 0]);
+  geometry.computeBoundingBox(); same('stands on its feet', [geometry.boundingBox.min.y, geometry.boundingBox.max.y], [-0.5, 1.5]);
+  hero.object.position.set(1, 0, 1); hero.face({ position: { x: 5, y: 30, z: 1 } }); near('turns to the camera, upright', hero.object.rotation.y, Math.PI / 2); same('does not lean', [hero.object.rotation.x, hero.object.rotation.z], [0, 0]);
+  hero.dispose();
 }
 
 window.game = { scene: 'done', state: { checks, failures }, press() {}, hold() {}, step() {} };
