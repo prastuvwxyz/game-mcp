@@ -62,7 +62,7 @@ const TOPICS: [(&str, &str, &str); 32] = [
     ),
     (
         "effect",
-        "lightning, slash, flame, burst: draw one as a sheet of frames, show it, make it hit",
+        "hit, dust, slash, lightning, flame, burst: draw one as a sheet of frames, show it; the trail of a blade",
         include_str!("../../guide/effect.md"),
     ),
     (
