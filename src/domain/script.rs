@@ -26,6 +26,21 @@ pub enum Net {
     Offline,
 }
 
+/// What a button of a gamepad does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pad {
+    /// Down for one step.
+    Press,
+    Down,
+    Up,
+}
+
+/// The browser's standard gamepad, with the names of an Xbox one.
+const BUTTONS: [&str; 17] = [
+    "a", "b", "x", "y", "lb", "rb", "lt", "rt", "back", "start", "ls", "rs", "up", "down", "left",
+    "right", "home",
+];
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
     /// The key goes down for one step.
@@ -51,6 +66,10 @@ pub enum Action {
     Drag((f64, f64), (f64, f64)),
     /// Turn the wheel; a positive number scrolls down.
     Wheel(f64),
+    /// A button of the gamepad, by its place in the browser's standard list.
+    Pad(usize, Pad),
+    /// Move a stick of the gamepad, 0 left and 1 right, and leave it there. Down is positive.
+    Stick(usize, (f64, f64)),
     /// Change the size of the screen, in pixels.
     Size(u32, u32),
     /// Advance the game this many fixed steps.
@@ -176,6 +195,14 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
             ensure!(turn.is_finite(), "use wheel:<pixels>");
             Action::Wheel(turn)
         }
+        "pad" => pad(value).with_context(|| {
+            format!(
+                "use pad:<button>, pad:<button>,down or pad:<button>,up; buttons are {}",
+                BUTTONS.join(" ")
+            )
+        })?,
+        "stick" => stick(value)
+            .context("use stick:left,<x>,<y> or stick:right,…, from -1 to 1; down is positive")?,
         "size" => {
             let sides = value
                 .split_once('x')
@@ -250,7 +277,7 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
         },
         "expect" => Action::Expect(Expect::parse(value)?),
         _ => bail!(
-            "unknown action; use press, hold, release, tap, click, type, touch, lift, move, drag, wheel, size, step, bot, wait, until, away, player, net, reload, keep, restart, layout, watch, look, tape, shot, video or expect"
+            "unknown action; use press, hold, release, tap, click, type, touch, lift, move, drag, wheel, pad, stick, size, step, bot, wait, until, away, player, net, reload, keep, restart, layout, watch, look, tape, shot, video or expect"
         ),
     })
 }
@@ -262,6 +289,30 @@ fn steps(value: &str) -> Result<u32> {
         "the count must be 1 to {MAX_STEPS}"
     );
     Ok(steps)
+}
+
+fn pad(value: &str) -> Option<Action> {
+    let (name, how) = value.split_once(',').unwrap_or((value, "press"));
+    let how = match how {
+        "press" => Pad::Press,
+        "down" => Pad::Down,
+        "up" => Pad::Up,
+        _ => return None,
+    };
+    let button = BUTTONS.iter().position(|it| *it == name)?;
+    Some(Action::Pad(button, how))
+}
+
+fn stick(value: &str) -> Result<Action> {
+    let (side, at) = value.split_once(',').context("no place")?;
+    let side = ["left", "right"].iter().position(|it| *it == side);
+    let (x, y) = at.split_once(',').context("two numbers are needed")?;
+    let (x, y): (f64, f64) = (x.parse()?, y.parse()?);
+    ensure!(
+        x.abs() <= 1.0 && y.abs() <= 1.0,
+        "a stick goes from -1 to 1"
+    );
+    Ok(Action::Stick(side.context("no such stick")?, (x, y)))
 }
 
 /// `picture`, and `-name` for what may jump.
@@ -470,6 +521,11 @@ mod tests {
             "shot:../x",
             "video",
             "video:a/b",
+            "pad:q",
+            "pad:a,hold",
+            "stick:left",
+            "stick:middle,0,0",
+            "stick:left,2,0",
             "shot:a/b",
             "expect:score",
             "drag:1,2,3",

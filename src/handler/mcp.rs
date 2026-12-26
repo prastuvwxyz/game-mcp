@@ -55,14 +55,14 @@ struct OpenParams {
 struct PlayParams {
     /// Actions separated by spaces. Time moves only on step, usually 60 a second.
     /// Keys: press:Enter hold:KeyD release:KeyD (KeyboardEvent.code). Pointer: tap:x,y; web only: move:x,y
-    /// drag:x1,y1,x2,y2 wheel:dy touch:finger,x,y (down, or moved) lift:finger. Page, web only:
+    /// drag:x1,y1,x2,y2 wheel:dy touch:finger,x,y (down, or moved) lift:finger pad:a stick:left,x,y (gamepad; guide: feel). Page, web only:
     /// click:Start+game (its words or #id; + is a space) type:Ann layout (buttons
     /// cut off, covered, too small?) watch (does anything jump, rush, blink
-    /// or overlap from here on? also watch:picture, watch:-arrow) look:hero (is the picture right, does hero stand out? guide: look). Time: step:60, or for online games wait:500 (real ms) and
+    /// or overlap from here on? also watch:picture, watch:-arrow) look:hero (is the picture right? guide: look). Time: step:60, or for online games wait:500 (real ms) and
     /// until:players>=2 (real time, 10 s at most). Look: shot:name size:390x844.
     /// Check: expect:score>=10, a path in the state (hero.hp, enemies.length) or scene, with = != > >= < <=.
     /// Online, web only: away:3000 (tab hidden, real ms) player:2 (the next actions are theirs) net:200 (ms of lag) net:offline net:online.
-    /// keep:gold remembers, a later keep:gold fails if it changed (players added up). reload (web only): the page anew, saves stay.
+    /// keep:gold twice fails if it changed in between (players added up). reload (web only): the page anew, saves stay.
     /// With a tape open: tape. Empty reads the state only.
     script: String,
     /// Code that plays at `bot:<most steps>` in the script until the scene changes (`bot:600,live` at normal

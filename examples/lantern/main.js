@@ -1,6 +1,7 @@
 // The page: camera, light, dust, sound, input, the loop, and the window.game hook.
 
 import { Shake, Spring, follow } from './feel.js';
+import { Input } from './input.js';
 import { STEP, flies, start, step, world } from './rules.js';
 import { TILE, paintHero, paintLevel, paintSky, sheet } from './paint.js';
 
@@ -12,7 +13,11 @@ ink.translate(14, 26); paintHero(ink, { ground: false, vx: 7, vy: 0, dashing: tr
 let pen, small, sky, WIDE = 0, TALL = 0, dark, shade;
 
 let scene = 'title', game = start(), steps = 0, camera = null, bits = [], ghosts = [], scarf = [], stride = 0, look = 0;
-const squash = new Spring(1, { speed: 5, bounce: 0.35 }), shake = new Shake({ far: 5 }), down = new Set(), hit = new Set();
+const squash = new Spring(1, { speed: 5, bounce: 0.35 }), shake = new Shake({ far: 5 });
+const input = new Input({
+  left: ['ArrowLeft', 'KeyA', 'pad:left'], right: ['ArrowRight', 'KeyD', 'pad:right'], up: ['ArrowUp', 'KeyW', 'pad:up'], down: ['ArrowDown', 'KeyS', 'pad:down'],
+  jump: ['Space', 'KeyZ', 'KeyK', 'pad:a'], dash: ['KeyX', 'ShiftLeft', 'ShiftRight', 'KeyL', 'pad:x', 'pad:rb', 'pad:rt'], start: ['Enter', 'Tap', 'pad:start', 'pad:a'], deep: ['KeyV', 'pad:y'],
+});
 squash.goal = 1;
 const px = x => x * TILE, py = y => (world.height - y) * TILE;
 
@@ -43,15 +48,15 @@ function show(now, hero) {
 
 function play() {
   if (scene !== 'play') {
-    if (hit.has('Enter') || hit.has('Tap') || (scene === 'title' && hit.has('Space'))) { game = start(); scene = 'play'; bits = []; ghosts = []; scarf = []; camera = null; }
-    hit.clear(); steps++; return;
+    if (input.pressed('start') || (scene === 'title' && input.pressed('jump'))) { game = start(); scene = 'play'; bits = []; ghosts = []; scarf = []; camera = null; }
+    steps++; return;
   }
-  const on = (...codes) => codes.some(code => down.has(code)), pressed = (...codes) => codes.some(code => hit.has(code)), wasFell = game.gone > 0;
+  const stick = input.stick('left'), wasFell = game.gone > 0;
   const now = step(game, {
-    x: on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA'), y: on('ArrowUp', 'KeyW') - on('ArrowDown', 'KeyS'),
-    jump: pressed('Space', 'KeyZ', 'KeyK'), held: on('Space', 'KeyZ', 'KeyK'), dash: pressed('KeyX', 'ShiftLeft', 'ShiftRight', 'KeyL'),
+    x: stick.x || input.held('right') - input.held('left'), y: Math.abs(stick.y) > 0.5 ? -Math.sign(stick.y) : input.held('up') - input.held('down'),
+    jump: input.pressed('jump'), held: input.held('jump'), dash: input.pressed('dash'),
   });
-  hit.clear(); steps++;
+  steps++;
   const { hero } = game; show(now, hero);
   if (wasFell && !game.gone) { scarf = []; squash.value = 0.6; }
   stride += Math.abs(hero.vx) * STEP * 3.4;
@@ -150,17 +155,17 @@ function fit() {
   WIDE = Math.ceil(canvas.width / zoom); TALL = Math.min(level.height, Math.ceil(canvas.height / zoom));
   [small, pen] = sheet(WIDE, TALL); [dark, shade] = sheet(WIDE, TALL); sky = paintSky(WIDE, TALL); deep?.fit(); camera = null; moveCamera(); draw();
 }
-function tick() { if (hit.delete('KeyV')) turn(!deep); play(); moveCamera(); }
+function tick() { input.read(); if (input.pressed('deep')) turn(!deep); play(); input.end(); moveCamera(); }
 
 // ---- Input
 const wake = () => { audio ??= params.get('manual') === '1' ? null : new AudioContext(); };
-addEventListener('keydown', e => { if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); if (!e.repeat) { wake(); down.add(e.code); hit.add(e.code); } });
-addEventListener('keyup', e => down.delete(e.code));
-addEventListener('blur', () => down.clear());
-addEventListener('pointerdown', () => { wake(); if (scene !== 'play') hit.add('Tap'); });
+addEventListener('keydown', e => { if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); if (!e.repeat) { wake(); input.key(e.code, true); } });
+addEventListener('keyup', e => input.key(e.code, false));
+addEventListener('blur', () => input.clear());
+addEventListener('pointerdown', () => { wake(); if (scene !== 'play') input.hit.add('Tap'); });
 for (const button of document.querySelectorAll('button')) {
-  button.addEventListener('pointerdown', e => { e.preventDefault(); down.add(button.dataset.key); hit.add(button.dataset.key); });
-  for (const end of ['pointerup', 'pointercancel', 'pointerleave']) button.addEventListener(end, () => down.delete(button.dataset.key));
+  button.addEventListener('pointerdown', e => { e.preventDefault(); input.key(button.dataset.key, true); });
+  for (const end of ['pointerup', 'pointercancel', 'pointerleave']) button.addEventListener(end, () => input.key(button.dataset.key, false));
 }
 addEventListener('resize', fit);
 fit();
@@ -178,7 +183,7 @@ if (params.get('manual') !== '1') {
 window.game = {
   get scene() { return scene; },
   get state() { const { hero } = game; return { view: deep ? 'deep' : 'flat', x: +hero.x.toFixed(2), y: +hero.y.toFixed(2), ground: Boolean(hero.ground), canDash: hero.canDash !== false, fireflies: game.found.filter(Boolean).length, falls: game.falls, steps: game.steps }; },
-  press(code) { hit.add(code); },
-  hold(code, on) { if (on) down.add(code); else down.delete(code); },
+  press(code) { input.hit.add(code); },
+  hold(code, on) { if (on) input.down.add(code); else input.down.delete(code); },
   step(n = 1) { for (let i = 0; i < n; i++) tick(); draw(); },
 };

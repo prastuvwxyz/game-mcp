@@ -13,7 +13,10 @@ use game_mcp::{
     adapter::engine, adapter::web::server::StaticServer, adapter::web::tape::Recorder,
     domain::report::Report, domain::script::parse, port::OpenOptions,
 };
-use headless_chrome::{Browser, LaunchOptions, Tab, protocol::cdp::Input};
+use headless_chrome::{
+    Browser, LaunchOptions, Tab,
+    protocol::cdp::{Input, Page},
+};
 use tempfile::TempDir;
 
 /// Uses all that could make two plays differ: dice, dates, timers, a file loaded on the way, saves, a
@@ -23,17 +26,18 @@ const GAME: &str = r##"<!doctype html><meta charset=utf-8><title>Tape</title><sc
 <canvas></canvas><div id=box></div><input id=name><label><input type=checkbox id=hard>hard</label><button id=go>Go</button>
 <script>const inside = document.querySelector('#box').attachShadow({ mode: 'closed' }); inside.innerHTML = '<input type=password>'; window.hidden_field = inside.querySelector('input');</script>
 <script type=module>
-const held = new Set(), s = { scene: 'name', name: '', hard: false, x: 0, v: 0, angle: 0, dice: 0, ticks: 0, late: 0, clicks: 0, wide: innerWidth, loaded: -1, best: Number(localStorage.best ?? 0), at: 0, stamp: 0, n: 0 };
+const held = new Set(), s = { scene: 'name', name: '', hard: false, x: 0, v: 0, angle: 0, dice: 0, ticks: 0, late: 0, clicks: 0, wide: innerWidth, pads: 0, fired: 0, loaded: -1, best: Number(localStorage.best ?? 0), at: 0, stamp: 0, n: 0 };
 addEventListener('keydown', e => { if (e.target.id === 'box') return; held.add(e.code); s.stamp = e.timeStamp; });
 addEventListener('keyup', e => held.delete(e.code));
 addEventListener('resize', () => { s.wide = innerWidth; });
+addEventListener('gamepadconnected', e => { s.pads += 1 + e.gamepad.index; });
 document.querySelector('#hard').onchange = e => { s.hard = e.target.checked; };
 document.querySelector('#go').onclick = () => { s.name = document.querySelector('#name').value; s.scene = 'play'; s.at = Date.now(); setTimeout(() => { s.late = s.n; }, 0); fetch('level.json').then(r => r.json()).then(l => { s.loaded = s.n; s.v = l.v; }); };
 const canvas = document.querySelector('canvas');
 canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); s.clicks++; };
 canvas.onpointermove = e => { if (canvas.hasPointerCapture(e.pointerId)) s.angle += e.movementX * 0.01; };
 setInterval(() => { s.ticks++; }, 130);
-function update(dt) { if (s.scene !== 'play') return; s.n++; s.v += ((held.has('KeyD') ? 9 : 0) - s.v * 1.3) * dt; s.x += Math.sin(s.angle + s.x) * s.v * dt * SPEED + Math.random() * 0.01; s.dice = Math.random(); }
+function update(dt) { if (s.scene !== 'play') return; s.n++; const pad = navigator.getGamepads()[0]; if (pad) { s.angle += pad.axes[0] * dt * 0.1; s.fired += pad.buttons[0].pressed; } s.v += ((held.has('KeyD') ? 9 : 0) - s.v * 1.3) * dt; s.x += Math.sin(s.angle + s.x) * s.v * dt * SPEED + Math.random() * 0.01; s.dice = Math.random(); }
 let last = performance.now(), rest = 0;
 requestAnimationFrame(function loop(now) { rest += Math.min(0.1, (now - last) / 1000); last = now; for (; rest >= 1 / 60; rest -= 1 / 60) update(1 / 60); requestAnimationFrame(loop); });
 window.game = { get scene() { return s.scene; }, get state() { return s; }, press() {}, hold() {}, step() {} };
@@ -72,6 +76,14 @@ impl Person {
         })
         .unwrap();
         let tab = browser.new_tab().unwrap();
+        // In place of a gamepad that is plugged in.
+        tab.call_method(Page::AddScriptToEvaluateOnNewDocument {
+            source: "navigator.getGamepads = () => [window.held_pad ?? null]".to_owned(),
+            world_name: None,
+            include_command_line_api: None,
+            run_immediately: None,
+        })
+        .unwrap();
         tab.navigate_to(&format!("{}?level=1&api_key=hush-3", server.url()))
             .unwrap();
         let person = Self {
@@ -148,6 +160,14 @@ impl Person {
             .unwrap();
     }
 
+    /// The lowest button, and how far the left stick is pushed to the right.
+    fn pad(&self, button: u32, x: f64) {
+        let pad = format!(
+            "held_pad = {{ index: 0, buttons: [{{ value: {button} }}], axes: [{x}, 0, 0, 0] }}"
+        );
+        self.tab.evaluate(&pad, false).unwrap();
+    }
+
     fn plays(&self) {
         use Input::DispatchMouseEventTypeOption as Mouse;
         let pause = |ms| thread::sleep(Duration::from_millis(ms));
@@ -159,6 +179,7 @@ impl Person {
         self.tab.find_element("label").unwrap().click().unwrap();
         self.tab.find_element("#go").unwrap().click().unwrap();
         wait_for("the level", || self.sees("game.state.loaded >= 0"));
+        self.pad(1, 0.734);
         self.key("KeyD", true);
         self.mouse(Mouse::MousePressed, 300.0, 300.0, true);
         for i in 0..20 {
@@ -173,6 +194,7 @@ impl Person {
         self.mouse(Mouse::MouseReleased, 433.0, 300.0, false);
         self.key("F8", true);
         self.key("F8", false);
+        self.pad(0, -0.2);
         pause(700);
         self.key("KeyD", false);
         self.tab
@@ -260,6 +282,9 @@ fn a_tape_comes_out_the_same_every_time() {
     assert!(state["x"].as_f64().unwrap() > 0.1, "{state}");
     assert!(state["angle"].as_f64().unwrap() > 1.0, "{state}");
     assert!(state["wide"].as_u64().unwrap() < 900, "{state}");
+    // The gamepad was plugged in once, and its button was held for a while.
+    assert_eq!(state["pads"], 1, "{state}");
+    assert!(state["fired"].as_u64().unwrap() > 5, "{state}");
 
     // Shortly before the bug, and on from there.
     let early = play(&tape, "tape:1");

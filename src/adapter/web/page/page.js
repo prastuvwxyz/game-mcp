@@ -357,6 +357,7 @@
     }
   }
 
+  const pads = newPads();
   const { port1, port2 } = new MessageChannel();
   /** Lets promises and messages of the game run, as they do between two real frames. */
   const breathe = () => new Promise(done => { port1.onmessage = done; port2.postMessage(0); });
@@ -410,6 +411,8 @@
       last = real.now();
       // A little early is on time: a screen's frames are never exactly 1/60 s.
       for (; owed >= FRAME - 3; owed -= FRAME) {
+        const change = pads.look();
+        if (change) recorder.pads(change);
         await frame();
         endFrame();
         recorder.look();
@@ -422,6 +425,7 @@
     for (let i = 1; i <= count; i++) {
       skipping = !drawAll && !watchesPicture && i < count;
       try { await frame(); } finally { skipping = false; }
+      pads.release();
       const drew = drawn.length > 0;
       motion?.look();
       endFrame();
@@ -431,6 +435,15 @@
 
   /** Moves a game with a hook. While it is watched, one step at a time, and only the last one is drawn. */
   function advance(count) {
+    if (pads.isPressed()) {
+      advanceBy(1);
+      pads.release();
+      if (count === 1) return;
+      count--;
+    }
+    advanceBy(count);
+  }
+  function advanceBy(count) {
     if (!motion) { window.game.step(count); endFrame(); return; }
     const outer = skipping;
     try {
@@ -1106,13 +1119,13 @@
   };
 
   const api = {
-    expectInput, inputSeen: () => input, hooked, hasHook, tapeResult: () => player.result(), settle, clickPoint, canType, layout, hide, advance, look, watchMotion, endMotion, network, path, step, stepUnseen, inspect, set, measure, speed, redraw, brief, guess, careless, botKeys, botPlay, botStop,
+    expectInput, inputSeen: () => input, pad: (button, how) => (how === 'press' ? pads.press(button) : pads.hold(button, how === 'down')), stick: pads.stick, hooked, hasHook, tapeResult: () => player.result(), settle, clickPoint, canType, layout, hide, advance, look, watchMotion, endMotion, network, path, step, stepUnseen, inspect, set, measure, speed, redraw, brief, guess, careless, botKeys, botPlay, botStop,
     /** A bot that forgot to `return` stands still, which looks like a game that does not work. */
     botNote: () => (botAnswer === 'none' ? 'the bot never returned anything, so no key was pressed: its code is the body of a function and must return the keys (guide: bot)' : null),
     ready: () => document.readyState === 'complete' && loading <= 0 && real.now() - changed > 400,
     parts: () => { try { return main(); } catch { return {}; } },
   };
   Object.defineProperty(window, '__gameMcp', { value: Object.freeze(api) });
-  if (tape) player = newPlayer(tape, { read: valuesNow });
+  if (tape) player = newPlayer(tape, { read: valuesNow, pads });
   if (recording) record();
 })();

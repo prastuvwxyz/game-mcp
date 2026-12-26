@@ -8,6 +8,7 @@ pub(crate) const PAGE: &str = concat!(
     include_str!("page/motion.js"),
     include_str!("page/picture.js"),
     include_str!("page/speed.js"),
+    include_str!("page/pad.js"),
     include_str!("page/tape.js"),
     include_str!("page/page.js"),
     "})();"

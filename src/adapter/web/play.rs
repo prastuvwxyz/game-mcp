@@ -18,7 +18,7 @@ use crate::{
     },
     domain::{
         report::{Checks, Format, Shot, clip},
-        script::{Action, Net},
+        script::{Action, Net, Pad},
     },
 };
 use anyhow::{Context, Result, ensure};
@@ -130,6 +130,17 @@ impl WebGame {
                     self.until_seen("wheel", || {
                         self.pointer(Mouse::MouseWheel, (at(0), at(1)), false, *turn)
                     })?;
+                }
+                Action::Pad(button, how) => {
+                    let how = match how {
+                        Pad::Press => "press",
+                        Pad::Down => "down",
+                        Pad::Up => "up",
+                    };
+                    self.evaluate(&format!("__gameMcp.pad({button}, '{how}')"))?;
+                }
+                Action::Stick(side, (x, y)) => {
+                    self.evaluate(&format!("__gameMcp.stick({side}, {x}, {y})"))?;
                 }
                 Action::Size(width, height) => {
                     self.resize(*width, *height)?;

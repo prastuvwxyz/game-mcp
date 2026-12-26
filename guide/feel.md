@@ -35,7 +35,9 @@ A flash, a freeze of 0.05 s, a push back, a sound with slightly changing pitch, 
 
 ## Input
 
-- Read actions ("jump"), not keys. Then keyboard, gamepad and touch come almost free, and players can change them.
+- Read actions ("jump"), not keys. Then keyboard, gamepad and touch come almost free, and players can change them: `kit/input.js`. In Unity the Input System does it.
+- Gamepad: the browser never calls you, so ask in every step. It shows a gamepad only after its first button. A stick needs a dead middle of about 0.2. The lowest button confirms, start pauses, and every menu works without a mouse. Show "A" or "Space", whichever was used last.
+- Check: `pad:start step:30 stick:left,1,0 step:60 expect:x>4 pad:a step:5`. `pad:rt,down` stays down until `pad:rt,up`; a stick stays where it is put.
 - Touch: buttons of 48 px or more, a stick that starts where the thumb lands, nothing under the thumbs or behind the notch.
 - Check: open with `touch`, `size:390x844 layout shot:upright size:844x390 layout shot:wide`, and two thumbs at once: `touch:1,90,700 touch:1,130,700 touch:2,330,760 step:30 lift:2 lift:1`. What is drawn inside the canvas, `layout` cannot see: look at the shot.
 
