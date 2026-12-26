@@ -89,7 +89,7 @@ fn literal(text: &str) -> Value {
 }
 
 /// `scene` is the scene. Everything else is a path in the state, with `length` for the size of a list.
-fn find(scene: &Value, state: &Value, path: &str) -> Option<Value> {
+pub(crate) fn find(scene: &Value, state: &Value, path: &str) -> Option<Value> {
     if path == "scene" {
         return Some(scene.clone());
     }

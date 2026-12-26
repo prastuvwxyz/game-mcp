@@ -40,6 +40,9 @@ enum Command {
         /// Play the script with this many seeds, starting at --seed, and print how they differ.
         #[arg(long, conflicts_with = "players")]
         seeds: Option<u32>,
+        /// The scene of a won game. With --seeds: also play with a careless and an idle bot, and compare.
+        #[arg(long, requires = "seeds")]
+        win: Option<String>,
     },
     /// Run a script, then print the scene as a tree, or the object that --find names.
     Inspect {
@@ -194,8 +197,21 @@ fn run() -> Result<ExitCode> {
         Command::Play {
             game,
             seeds: Some(seeds),
+            win,
             ..
         } => {
+            if let Some(win) = win {
+                let balance = sweep::balance(
+                    |options| engine::open(&game.target, options),
+                    engine::at_once(&game.target),
+                    &game.actions()?,
+                    &game.options(),
+                    seeds,
+                    &win,
+                )?;
+                println!("{}", serde_json::to_string_pretty(&balance)?);
+                return Ok(clean(balance.is_clean()));
+            }
             let sweep = sweep::run(
                 |options| engine::open(&game.target, options),
                 engine::at_once(&game.target),

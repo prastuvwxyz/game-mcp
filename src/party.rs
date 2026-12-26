@@ -128,9 +128,11 @@ impl Game for Party {
                     self.current.set(number - 1);
                 }
                 // Players share a server, so bots always play at its speed.
-                Action::Bot { code, steps, .. } => {
+                Action::Bot {
+                    code, steps, skill, ..
+                } => {
                     let games: Vec<&WebGame> = self.players.iter().collect();
-                    checks.bot_played(live_bots(&games, code, *steps)?);
+                    checks.bot_played(live_bots(&games, code, *skill, *steps)?);
                 }
                 // The others play on.
                 Action::Away(time) => {
@@ -146,6 +148,14 @@ impl Game for Party {
                     backend.start_again()?;
                 }
                 Action::Step(count) => self.step(*count)?,
+                Action::Keep(path) => {
+                    let texts: Vec<String> = self
+                        .players
+                        .iter()
+                        .map(WebGame::read)
+                        .collect::<Result<_>>()?;
+                    checks.keep(path, &texts)?;
+                }
                 Action::Wait(time) => {
                     self.live(*time, None, || Ok(false))?;
                 }

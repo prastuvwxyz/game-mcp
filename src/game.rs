@@ -1,12 +1,18 @@
 //! What every engine offers: play a script, get a report and pictures.
 
-use std::time::{Duration, Instant};
+use std::{
+    collections::BTreeMap,
+    time::{Duration, Instant},
+};
 
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::{expect::Expect, script::Action};
+use crate::{
+    expect::{self, Expect},
+    script::Action,
+};
 
 /// A state larger than this is cut, to protect the agent's context.
 const MAX_STATE_CHARS: usize = 20_000;
@@ -361,6 +367,8 @@ impl Report {
 /// What a script found so far.
 #[derive(Debug, Default)]
 pub(crate) struct Checks {
+    /// What `keep` remembers, by path.
+    kept: BTreeMap<String, Value>,
     pub bot_steps: Option<u32>,
     pub watched: Vec<String>,
     pub passed: usize,
@@ -397,6 +405,42 @@ impl Checks {
         self.watched.extend(other.watched.into_iter().map(named));
     }
 
+    /// Remembers the value at `path`, or compares it with what was remembered. `texts` is the JSON of every
+    /// player's hook; numbers of several players are added up.
+    pub fn keep(&mut self, path: &str, texts: &[String]) -> Result<()> {
+        let values: Vec<Value> = texts
+            .iter()
+            .map(|text| {
+                let report: Value = serde_json::from_str(text)?;
+                expect::find(&report["scene"], &report["state"], path)
+                    .with_context(|| format!("keep:{path}: there is no {path}"))
+            })
+            .collect::<Result<_>>()?;
+        let numbers: Option<Vec<f64>> = values.iter().map(Value::as_f64).collect();
+        let now = match (numbers, values.as_slice()) {
+            (_, [one]) => one.clone(),
+            (Some(numbers), _) => json!(numbers.iter().sum::<f64>()),
+            (None, _) => values.into(),
+        };
+        let Some(before) = self.kept.get(path) else {
+            self.kept.insert(path.to_owned(), now);
+            return Ok(());
+        };
+        let same = match (before.as_f64(), now.as_f64()) {
+            (Some(a), Some(b)) => (a - b).abs() <= 1e-9 * a.abs().max(1.0),
+            _ => *before == now,
+        };
+        let wrong = (!same).then(|| {
+            clip(&format!(
+                "keep:{path}: it was {}, and is {}",
+                short(before),
+                short(&now)
+            ))
+        });
+        self.add(wrong);
+        Ok(())
+    }
+
     pub fn bot_played(&mut self, steps: u32) {
         *self.bot_steps.get_or_insert(0) += steps;
     }
@@ -422,6 +466,10 @@ pub(crate) fn clip_all(items: Vec<String>) -> Vec<String> {
         .take(MAX_LIST_ITEMS)
         .map(|text| clip(text))
         .collect()
+}
+
+fn short(value: &Value) -> String {
+    value.to_string().chars().take(120).collect()
 }
 
 pub(crate) fn clip(text: &str) -> String {

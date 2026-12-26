@@ -277,3 +277,35 @@ fn an_expect_sees_a_state_too_big_to_report() {
     assert_eq!(report.state["truncated"], true);
     assert_eq!(report.failed, [""; 0]);
 }
+
+/// Won by jumping over what comes; the good player sees it in time.
+const JUMPER: &str = "game.state = { at: 0, air: 0, next: 60 + Number(new URLSearchParams(location.search).get('seed')) }; let jump = false;
+    game.press = () => { jump = true; };
+    game.step = function (n) { for (; n--;) { const s = this.state; if (this.scene !== 'play') return;
+        s.at++; if (jump && !s.air) s.air = 20; jump = false; if (s.air) s.air--;
+        if (s.at === s.next) { if (!s.air && !window.harmless) this.scene = 'lost'; else s.next += 60; }
+        if (s.at === 600) this.scene = 'won'; } };";
+const JUMPS: &str = "return state.next - state.at < 12 ? ['Space'] : []";
+
+#[test]
+fn a_game_that_wins_itself_is_told() {
+    let balance = |body: &str| {
+        let folder = page(body);
+        game_mcp::sweep::balance(
+            |options| Ok(Box::new(WebGame::open(path(&folder), options)?)),
+            4,
+            &with_bot("bot:900", JUMPS),
+            &OpenOptions::default(),
+            8,
+            "won",
+        )
+        .unwrap()
+    };
+    let good = balance(JUMPER);
+    assert_eq!((good.skilled.won, good.idle.won), (8, 0));
+    assert!(good.careless.won < 4, "careless won {}", good.careless.won);
+    assert!(good.is_clean() && good.notes.is_empty(), "{:?}", good.notes);
+    let easy = balance(&format!("window.harmless = true; {JUMPER}"));
+    assert_eq!(easy.problems, ["doing nothing wins 8 of 8"]);
+    assert_eq!(easy.notes.len(), 1);
+}

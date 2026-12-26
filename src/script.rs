@@ -7,6 +7,17 @@ use crate::expect::Expect;
 /// Ten minutes of play at 60 steps a second. A bigger number is almost always a typo.
 pub const MAX_STEPS: u32 = 36_000;
 
+/// How well the bot plays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Skill {
+    /// As its code says.
+    Skilled,
+    /// Reacts late, and goes on with the wrong key now and then.
+    Careless,
+    /// Presses nothing.
+    Idle,
+}
+
 /// How the network behaves for the game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Net {
@@ -50,6 +61,7 @@ pub enum Action {
         steps: u32,
         /// At 60 steps a second of real time, for a game with a server.
         live: bool,
+        skill: Skill,
     },
     /// The tab is hidden for this many real milliseconds, and the game stands still.
     Away(u32),
@@ -75,6 +87,10 @@ pub enum Action {
         mark: Option<usize>,
         free: bool,
     },
+    /// The page is loaded again, as when a person comes back: only what the game saved is still there.
+    Reload,
+    /// The first time, remember this value; from then on it must stay. With several players, their sum.
+    Keep(String),
     /// The game's server crashes, and is started again after this many real milliseconds.
     Restart(u32),
     /// Say what was wrong with the movement. The end of the script does so too.
@@ -100,6 +116,18 @@ pub fn parse_with_bot(script: &str, bot: Option<&str>) -> Result<Vec<Action>> {
         bot.is_none() || actions.iter().any(|a| matches!(a, Action::Bot { .. })),
         "a bot was given but never plays; add bot:<steps> to the script"
     );
+    let kept = |path: &str| {
+        let same = |a: &&Action| matches!(a, Action::Keep(it) if it == path);
+        actions.iter().filter(same).count()
+    };
+    if let Some(Action::Keep(path)) = actions
+        .iter()
+        .find(|action| matches!(action, Action::Keep(path) if kept(path) == 1))
+    {
+        bail!(
+            "keep:{path} stands there once, so nothing is compared; write it again later in the same script"
+        );
+    }
     Ok(actions)
 }
 
@@ -161,6 +189,7 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
                     .to_owned(),
                 steps: steps(count).context("use bot:<most steps> or bot:<most steps>,live")?,
                 live,
+                skill: Skill::Skilled,
             }
         }
         "watch" => match value {
@@ -168,6 +197,17 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
             _ => watch(value)?,
         },
         "tape" => tape(value).context("use tape, tape:<number of the bug>, or tape:free")?,
+        "reload" => {
+            ensure!(value.is_empty(), "reload takes nothing");
+            Action::Reload
+        }
+        "keep" => {
+            ensure!(
+                !value.is_empty() && !value.contains(['<', '>', '=', '!']),
+                "use keep:<path>, such as keep:hero.gold"
+            );
+            Action::Keep(value.to_owned())
+        }
         "restart" if value.is_empty() => Action::Restart(1000),
         "restart" => Action::Restart(milliseconds(value).context("use restart:<milliseconds>")?),
         "wait" => Action::Wait(milliseconds(value).context("use wait:<milliseconds>")?),
@@ -206,7 +246,7 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
         }
         "expect" => Action::Expect(Expect::parse(value)?),
         _ => bail!(
-            "unknown action; use press, hold, release, tap, click, type, touch, lift, move, drag, wheel, size, step, bot, wait, until, away, player, net, restart, layout, watch, tape, shot or expect"
+            "unknown action; use press, hold, release, tap, click, type, touch, lift, move, drag, wheel, size, step, bot, wait, until, away, player, net, reload, keep, restart, layout, watch, tape, shot or expect"
         ),
     })
 }
@@ -334,7 +374,7 @@ mod tests {
         );
         assert_eq!(
             parse(
-                "click:Masuk+ke+desa click:#go type:a%2Bb&c=d touch:2,3,4 lift:2 away:800 layout watch watch:picture,-arrow watch:end tape tape:2,free restart restart:50"
+                "click:Masuk+ke+desa click:#go type:a%2Bb&c=d touch:2,3,4 lift:2 away:800 layout watch watch:picture,-arrow watch:end tape tape:2,free restart restart:50 keep:hero.gold reload keep:hero.gold"
             )
             .unwrap(),
             [
@@ -355,6 +395,9 @@ mod tests {
                 Action::Tape { mark: Some(2), free: true },
                 Action::Restart(1000),
                 Action::Restart(50),
+                Action::Keep("hero.gold".into()),
+                Action::Reload,
+                Action::Keep("hero.gold".into()),
             ]
         );
         assert_eq!(parse("  ").unwrap(), []);
@@ -369,6 +412,7 @@ mod tests {
                 code: "return []".into(),
                 steps: 600,
                 live: false,
+                skill: Skill::Skilled,
             }
         );
         assert!(matches!(
@@ -377,6 +421,7 @@ mod tests {
         ));
         assert!(parse("bot:600").is_err());
         assert!(bot("step:1").is_err());
+        assert!(parse("keep:gold reload keep:god").is_err());
         assert!(bot("bot").is_err() && bot("bot:0").is_err());
     }
 
