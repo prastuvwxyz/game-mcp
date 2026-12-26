@@ -19,6 +19,7 @@ mod sharp;
 mod shop;
 mod speed;
 mod tape;
+mod team;
 mod terrain;
 mod unity;
 mod unity_editor;

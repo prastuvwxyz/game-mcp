@@ -56,6 +56,20 @@ impl Default for Look {
     }
 }
 
+/// One check of a game, ready to be played.
+#[derive(Debug)]
+pub struct Case {
+    pub name: String,
+    /// A folder, an address or a tape.
+    pub target: String,
+    pub actions: Vec<Action>,
+    pub options: OpenOptions,
+    /// Play it with so many seeds.
+    pub seeds: Option<u32>,
+    /// The scene of a won game.
+    pub win: Option<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct OpenOptions {
     /// How many play together, each in a browser of its own.

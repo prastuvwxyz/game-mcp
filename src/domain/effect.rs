@@ -92,6 +92,7 @@ pub struct Sheet {
 }
 
 /// All frames in one picture, 4 bytes for each pixel.
+#[derive(Debug, PartialEq)]
 pub struct Drawn {
     pub width: u32,
     pub height: u32,

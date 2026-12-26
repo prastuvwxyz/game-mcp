@@ -21,6 +21,7 @@ serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 tempfile = "3.27.0"
 tokio = { version = "1.55.0", features = ["rt", "macros"] }
+toml = { version = "1.1.8", default-features = false, features = ["parse", "serde", "std"] }
 # Already in the tree through headless_chrome.
 tungstenite = "0.29.0"
 url = "2.5.9"

@@ -13,14 +13,21 @@ mod gltf;
 pub mod model;
 pub(crate) mod models;
 pub mod picture;
+pub mod report;
+pub mod snapshots;
+pub mod suite;
 pub mod terrain;
 
 /// The apps we make.
 pub(crate) const BUILD: &str = "Build";
 /// What people played.
 pub(crate) const TAPES: &str = "tapes";
+/// Pictures a team has agreed on.
+pub(crate) const SNAPSHOTS: &str = "snapshots";
+/// What `game-mcp test` found.
+pub(crate) const REPORT: &str = "report";
 /// Not the game's own, or made from it.
-const PASSED_OVER: [&str; 10] = [
+const PASSED_OVER: [&str; 12] = [
     "android",
     "ios",
     "node_modules",
@@ -31,6 +38,8 @@ const PASSED_OVER: [&str; 10] = [
     "target",
     "shots",
     TAPES,
+    SNAPSHOTS,
+    REPORT,
 ];
 const MOST_FILES: usize = 2000;
 

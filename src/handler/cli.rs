@@ -10,18 +10,19 @@ use crate::{
         app, engine,
         files::{
             model::{self, Budget, Check},
-            picture, terrain,
+            picture, report, snapshots, suite, terrain,
         },
         guide,
         web::{server::StaticServer, tape::Recorder},
     },
     domain::{
         effect::{Kind, Recipe},
+        report::Outcome,
         script::{self, Action},
         walk::{Walk, Walker},
     },
     port::{Game, Look, OpenOptions},
-    usecase::{measure, speed, sweep},
+    usecase::{measure, speed, sweep, test},
 };
 use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -53,6 +54,23 @@ enum Command {
         /// The scene of a won game. With --seeds: also play with a careless and an idle bot, and compare.
         #[arg(long, requires = "seeds")]
         win: Option<String>,
+    },
+    /// Check a game as its game-mcp.toml says, and write a report with pictures. See `guide team`.
+    ///
+    /// One command for every person and for CI. Exits 0 when all checks passed, 3 when not.
+    Test {
+        /// The folder with the game-mcp.toml.
+        #[arg(default_value = ".")]
+        folder: PathBuf,
+        /// Only the checks with this in their name.
+        #[arg(long, default_value = "")]
+        only: String,
+        /// The new pictures are right: keep them, to compare with from now on.
+        #[arg(long)]
+        accept: bool,
+        /// Write a first game-mcp.toml, and check nothing.
+        #[arg(long)]
+        start: bool,
     },
     /// Run a script, then print the scene as a tree, or the object that --find names.
     Inspect {
@@ -313,6 +331,30 @@ pub fn run() -> Result<ExitCode> {
             return Ok(clean(sweep.clean == sweep.runs));
         }
         Command::Play { game, out, .. } => return play(&game, &out),
+        Command::Test {
+            folder,
+            start: true,
+            ..
+        } => println!("{}", suite::start(&folder)?.display()),
+        Command::Test {
+            folder,
+            only,
+            accept,
+            ..
+        } => {
+            let checks = suite::open(&folder, &only)?;
+            let at_once = if checks.one_by_one {
+                1
+            } else {
+                engine::at_once(&checks.target)
+            };
+            let mut outcomes = test::run(engine::open, at_once, &checks.cases);
+            snapshots::check(&folder, &mut outcomes, checks.percent, accept)?;
+            outcomes.extend(checks.models());
+            let (page, text) = report::write(&folder, &outcomes)?;
+            println!("{text}\n{}", page.display());
+            return Ok(clean(outcomes.iter().all(Outcome::is_clean)));
+        }
         Command::Inspect {
             game,
             find,
