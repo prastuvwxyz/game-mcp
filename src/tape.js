@@ -97,7 +97,8 @@ function valuesOf(state) {
 
 /** By its name, or because it looks like a signed login. Tapes are kept with the code, and secrets are not. */
 const SECRET = /token|secret|passw|auth(?!ors?\b)|session|jwt|api.?key|credential|cookie/i;
-const isSecret = (name, value) => SECRET.test(name) || /eyJ[\w-]+\.[\w-]+\./.test(value) || [...value.matchAll(/([^"\\]+)\\*"\s*:/g)].some(([, key]) => SECRET.test(key)); // also the names inside saved JSON
+/** Its name, the names inside it (JSON, a query, a form), a signed login, or one of the plainest words anywhere in it. When in doubt it is a secret. */
+const isSecret = (name, value) => SECRET.test(name) || /eyJ[\w-]+\.[\w-]+\.|token|secret|passw|jwt/i.test(value) || [...value.matchAll(/([\w.-]+)["'\\]*\s*[:=]/g)].some(([, key]) => SECRET.test(key));
 
 /** The part of the page that takes the keys, also inside closed components, which `closed` knows. */
 function whoTypes(event, closed) {
@@ -119,6 +120,13 @@ function newRecorder({ seed, played, read, realTime }) {
     const root = attachShadow.call(this, options);
     if (options?.mode === 'closed') closed.set(this, root);
     return root;
+  };
+  // A component whose closed root came with the page's HTML asks for it here.
+  const { attachInternals } = HTMLElement.prototype;
+  HTMLElement.prototype.attachInternals = function () {
+    const internals = attachInternals.call(this);
+    if (internals.shadowRoot) closed.set(this, internals.shadowRoot);
+    return internals;
   };
   const events = [], marks = [], checks = [], began = performance.now();
   const start = {
