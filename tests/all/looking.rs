@@ -574,6 +574,8 @@ fn the_village_is_seen_through_its_post_processing() {
     };
     look("fog #5f7184 from 9 to 27");
     look("post-processing 3 passes");
+    play(&game, "step:3");
+    look("post-processing 3 passes"); // of the last picture, not of all three
     look("tone mapping ACESFilmic");
     let shot = |script: &str| game.play(&parse(script).unwrap()).unwrap().1[0].png.clone();
     let before = shot("shot:a");

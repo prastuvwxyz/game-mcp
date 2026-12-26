@@ -293,9 +293,10 @@
     }
   }
 
-  /** Remembers what this frame drew, for a frame that draws nothing. */
+  /** Remembers what this frame drew, for a frame that draws nothing. Several pictures begin alike: only the last one counts. */
   function endFrame() {
-    if (drawn.length) views = drawn;
+    const [first] = drawn;
+    if (first) views = drawn.slice(drawn.findLastIndex(v => !v.depth && v.scene === first.scene && v.camera === first.camera && v.target === first.target));
     drawn = [];
   }
 
@@ -1072,14 +1073,14 @@
     if (!hooked() && !isTaped) await step(1);
   }
 
-  /** Chrome says a wheel has turned before the page knows. `expectWheel` listens, `wheelSeen` waits for it, but not for ever. */
-  let wheel = Promise.resolve();
-  const expectWheel = () => {
-    wheel = new Promise(done => { addEventListener('wheel', () => done(), { capture: true, once: true, passive: true }); real.setTimeout(done, 1000); });
+  /** Chrome says a wheel has turned or a finger has moved before the page knows. `expectInput` listens, `inputSeen` waits for it, but not for ever. */
+  let input = Promise.resolve();
+  const expectInput = kind => {
+    input = new Promise(done => { addEventListener(kind, () => done(), { capture: true, once: true, passive: true }); real.setTimeout(done, 1000); });
   };
 
   const api = {
-    expectWheel, wheelSeen: () => wheel, hooked, hasHook, tapeResult: () => player.result(), settle, clickPoint, canType, layout, hide, advance, look, watchMotion, endMotion, network, path, step, stepUnseen, inspect, set, measure, redraw, brief, guess, careless, botKeys, botPlay, botStop,
+    expectInput, inputSeen: () => input, hooked, hasHook, tapeResult: () => player.result(), settle, clickPoint, canType, layout, hide, advance, look, watchMotion, endMotion, network, path, step, stepUnseen, inspect, set, measure, redraw, brief, guess, careless, botKeys, botPlay, botStop,
     ready: () => document.readyState === 'complete' && loading <= 0 && real.now() - changed > 400,
     parts: () => { try { return main(); } catch { return {}; } },
   };
