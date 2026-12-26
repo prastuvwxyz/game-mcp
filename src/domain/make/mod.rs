@@ -99,7 +99,7 @@ impl Recipe {
         for ((mesh, _), part) in nets.iter().zip(&self.parts) {
             ensure!(
                 !mesh.triangles.is_empty(),
-                "nothing is left of part {}: its cuts take all of it, or it is too thin for its length",
+                "nothing is left of part {}: a `cut` or `keep` takes all of it, or it is too thin for its length",
                 part.name
             );
         }
