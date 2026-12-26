@@ -69,6 +69,14 @@ pub enum Action {
         picture: bool,
         except: Vec<String>,
     },
+    /// Play the tape to its end, or shortly before the bug with this number. Unless `free`, the game must
+    /// be as it was when it was recorded.
+    Tape {
+        mark: Option<usize>,
+        free: bool,
+    },
+    /// The game's server crashes, and is started again after this many real milliseconds.
+    Restart(u32),
     /// Say what was wrong with the movement. The end of the script does so too.
     WatchEnd,
     /// Take a screenshot under this name.
@@ -159,6 +167,9 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
             "end" => Action::WatchEnd,
             _ => watch(value)?,
         },
+        "tape" => tape(value).context("use tape, tape:<number of the bug>, or tape:free")?,
+        "restart" if value.is_empty() => Action::Restart(1000),
+        "restart" => Action::Restart(milliseconds(value).context("use restart:<milliseconds>")?),
         "wait" => Action::Wait(milliseconds(value).context("use wait:<milliseconds>")?),
         "away" => Action::Away(milliseconds(value).context("use away:<milliseconds>")?),
         "layout" => {
@@ -195,7 +206,7 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
         }
         "expect" => Action::Expect(Expect::parse(value)?),
         _ => bail!(
-            "unknown action; use press, hold, release, tap, click, type, touch, lift, move, drag, wheel, size, step, bot, wait, until, away, player, net, layout, watch, shot or expect"
+            "unknown action; use press, hold, release, tap, click, type, touch, lift, move, drag, wheel, size, step, bot, wait, until, away, player, net, restart, layout, watch, tape, shot or expect"
         ),
     })
 }
@@ -220,6 +231,17 @@ fn watch(value: &str) -> Result<Action> {
         }
     }
     Ok(Action::Watch { picture, except })
+}
+
+fn tape(value: &str) -> Result<Action> {
+    let (mut mark, mut free) = (None, false);
+    for part in value.split(',').filter(|part| !part.is_empty()) {
+        match part {
+            "free" => free = true,
+            _ => mark = Some(part.parse()?),
+        }
+    }
+    Ok(Action::Tape { mark, free })
 }
 
 fn milliseconds(value: &str) -> Result<u32> {
@@ -312,7 +334,7 @@ mod tests {
         );
         assert_eq!(
             parse(
-                "click:Masuk+ke+desa click:#go type:a%2Bb&c=d touch:2,3,4 lift:2 away:800 layout watch watch:picture,-arrow watch:end"
+                "click:Masuk+ke+desa click:#go type:a%2Bb&c=d touch:2,3,4 lift:2 away:800 layout watch watch:picture,-arrow watch:end tape tape:2,free restart restart:50"
             )
             .unwrap(),
             [
@@ -329,6 +351,10 @@ mod tests {
                 Action::Watch { picture: false, except: vec![] },
                 Action::Watch { picture: true, except: vec!["arrow".into()] },
                 Action::WatchEnd,
+                Action::Tape { mark: None, free: false },
+                Action::Tape { mark: Some(2), free: true },
+                Action::Restart(1000),
+                Action::Restart(50),
             ]
         );
         assert_eq!(parse("  ").unwrap(), []);
@@ -390,6 +416,8 @@ mod tests {
             "layout:x",
             "watch:x",
             "watch:-",
+            "tape:x",
+            "restart:0",
         ] {
             assert!(parse(bad).is_err(), "{bad} should be rejected");
         }

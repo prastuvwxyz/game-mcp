@@ -42,6 +42,8 @@ It prints `scene`, `state`, `errors`, `nonfinite` (state values that are NaN or 
 | `size:390x844` | Another screen size |
 | `shot:name` | Screenshot |
 | `watch` | From here on, check everything that moves in every step: does it jump, rush, blink, tremble, fall out of the world, or stand in another of its kind? Told at `watch:end` or the end of the script. `watch:picture` also looks for flashes; `watch:-arrow` leaves out what may jump. Web only |
+| `restart`, `restart:3000` | The game's server crashes and comes back after so many real milliseconds; start it with `--server "<command>"`. Web only |
+| `tape`, `tape:1` | Play a recording to its end, or to two seconds before its first marked bug. Fails when the game is not as it was; `tape:free` does not compare. See `guide tape`. Web only |
 | `layout` | Check the buttons, fields and words on the page: cut off, covered, on top of each other, too small. Web only |
 | `wait:500` | Let 500 real milliseconds pass at normal speed, for a game with a server |
 | `until:players>=2` | Run at normal speed until this holds, 10 seconds at most |

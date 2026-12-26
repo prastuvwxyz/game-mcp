@@ -5,6 +5,9 @@
   const real = {
     now: performance.now.bind(performance),
     setTimeout: window.setTimeout.bind(window),
+    frame: window.requestAnimationFrame.bind(window),
+    date: Date.now,
+    fetch: window.fetch?.bind(window),
   };
   const round = n => (Number.isFinite(n) ? Math.round(n * 1000) / 1000 : String(n));
   const xyz = v => `${round(v.x)},${round(v.y)},${round(v.z)}`;
@@ -258,6 +261,10 @@
   const FRAME = 1000 / 60;
   let now = 0, order = 0;
   const frames = new Map(), timers = new Map();
+  /** Set while a person is recorded or played back: then nothing may depend on real time. */
+  const recording = Boolean(window.__gameMcpRecord) && window === window.top, tape = window.__gameMcpTape, isTaped = recording || Boolean(tape);
+  delete window.__gameMcpTape; // it holds saves; nothing else in the page needs it
+  let played = 0, player = null;
   if (seed !== undefined) {
     const start = Date.UTC(2026, 0, 1), RealDate = Date;
     window.Date = class extends RealDate {
@@ -272,13 +279,18 @@
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
+    if (isTaped) {
+      crypto.getRandomValues = list => { const bytes = new Uint8Array(list.buffer, list.byteOffset, list.byteLength); bytes.forEach((_, i) => { bytes[i] = Math.random() * 256; }); return list; };
+      crypto.randomUUID = () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ (Math.floor(Math.random() * 16) >> (c / 4))).toString(16));
+      Object.defineProperty(Event.prototype, 'timeStamp', { configurable: true, get: () => now });
+    }
     window.requestAnimationFrame = run => { frames.set(++order, run); return order; };
     window.cancelAnimationFrame = id => frames.delete(id);
     const later = repeat => (run, ms = 0, ...args) => {
       if (typeof run !== 'function') throw new TypeError('a timer needs a function');
       const wait = Math.max(repeat ? 1 : 0, Number(ms) || 0), id = ++order;
       timers.set(id, { run, args, due: now + wait, every: repeat ? wait : 0 });
-      if (wait === 0) real.setTimeout(runTimers); // "right after this" is not a matter of time
+      if (wait === 0 && !(isTaped && played)) real.setTimeout(runTimers); // "right after this" is not a matter of time
       return id;
     };
     window.setTimeout = later(false);
@@ -305,16 +317,61 @@
   /** Lets promises and messages of the game run, as they do between two real frames. */
   const breathe = () => new Promise(done => { port1.onmessage = done; port2.postMessage(0); });
 
+  /** What a person waits for: with a tape, a file must arrive in the same frame every time. */
+  async function arrived() {
+    for (let i = 0; i < 1000 && (loading > 0 || real.now() - changed < 50); i++) await new Promise(done => real.setTimeout(done, 10));
+  }
+
   async function frame() {
+    player?.act(played);
+    if (isTaped) await arrived(); // also what those acts asked for
+    played++;
     now += FRAME;
     runTimers();
     const due = [...frames.values()];
     frames.clear();
     for (const run of due) guarded(run, now);
     await breathe();
+    player?.look(played);
   }
 
-  const hooked = () => ['press', 'hold', 'step'].every(name => typeof window.game?.[name] === 'function');
+  const hasHook = () => ['press', 'hold', 'step'].every(name => typeof window.game?.[name] === 'function');
+  /** Moved by its hook. With a tape a game runs its own loop, as it did for the person. */
+  const hooked = () => !isTaped && hasHook();
+
+  // ---- A person's play, for tape.js
+  function valuesNow() {
+    try { return valuesOf(stateNow()); } catch { return {}; } // before the first scene is there
+  }
+  function stateNow() {
+    if (hasHook()) return { scene: window.game.scene, ...window.game.state };
+    const things = hasThree() ? threeThings() : isFlat() ? flatThings() : [];
+    return Object.fromEntries(things.filter(it => it.parent === undefined).map((it, i) => [`${i} ${it.name.replace(/^#\S+ /, '')}`, { x: it.x, y: it.y, z: it.z }]));
+  }
+
+  /** Runs the game at normal speed for a person. */
+  async function record() {
+    const address = new URL(location.href);
+    if (!address.searchParams.has('seed')) {
+      address.searchParams.set('seed', seed);
+      history.replaceState(history.state, '', address);
+    }
+    const recorder = newRecorder({ seed, played: () => played, read: valuesNow, realTime: Object.assign(run => real.setTimeout(run), { date: real.date, fetch: real.fetch }) });
+    while (!api.ready()) await new Promise(done => real.setTimeout(done, 50));
+    recorder.show();
+    let last = real.now(), owed = FRAME;
+    for (;;) {
+      await new Promise(real.frame);
+      owed = Math.min(owed + real.now() - last, 6 * FRAME); // a stall never fast-forwards the game
+      last = real.now();
+      // A little early is on time: a screen's frames are never exactly 1/60 s.
+      for (; owed >= FRAME - 3; owed -= FRAME) {
+        await frame();
+        endFrame();
+        recorder.look();
+      }
+    }
+  }
 
   async function step(count, drawAll = false) {
     if (hooked()) { advance(count); return; }
@@ -426,7 +483,7 @@
         return !isOut;
       });
     };
-    if (all === stateThings && !hooked()) throw new Error('nothing to watch: the game shows no objects; add a window.game hook with a state (guide: hook)');
+    if (all === stateThings && !hasHook()) throw new Error('nothing to watch: the game shows no objects; add a window.game hook with a state (guide: hook)');
     watchesPicture = picture;
     motion = newMotion(things, picture ? smallPicture : null);
   }
@@ -945,13 +1002,15 @@
   /** Waits, in real time, until the page has answered a new size. */
   async function settle() {
     await new Promise(done => real.setTimeout(done, 150));
-    if (!hooked()) await step(1);
+    if (!hooked() && !isTaped) await step(1);
   }
 
   const api = {
-    hooked, settle, clickPoint, canType, layout, hide, advance, watchMotion, endMotion, network, path, step, stepUnseen, inspect, set, measure, redraw, brief, guess, botKeys, botPlay, botStop,
+    hooked, hasHook, tapeResult: () => player.result(), settle, clickPoint, canType, layout, hide, advance, watchMotion, endMotion, network, path, step, stepUnseen, inspect, set, measure, redraw, brief, guess, botKeys, botPlay, botStop,
     ready: () => document.readyState === 'complete' && loading <= 0 && real.now() - changed > 400,
     parts: () => { try { return main(); } catch { return {}; } },
   };
   Object.defineProperty(window, '__gameMcp', { value: Object.freeze(api) });
+  if (tape) player = newPlayer(tape, { read: valuesNow });
+  if (recording) record();
 })();

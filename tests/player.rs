@@ -226,3 +226,35 @@ fn a_graphics_context_that_comes_back_is_no_error() {
     assert_eq!(errors(true), [""; 0]);
     assert_eq!(errors(false), ["WebGL context lost"]);
 }
+
+#[test]
+fn the_server_crashes_and_comes_back() {
+    // game-mcp itself is the server here.
+    let folder = page(
+        "",
+        "let was = 'up'; setInterval(async () => { const now = await fetch('index.html').then(() => 'up', () => 'down'); if (now !== was) log(was = now); }, 60)",
+    );
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let url = format!("http://127.0.0.1:{port}/");
+    let options = OpenOptions {
+        server: Some(format!(
+            "'{}' serve '{}' --port {port}",
+            env!("CARGO_BIN_EXE_game-mcp"),
+            folder.path().display()
+        )),
+        ..OpenOptions::default()
+    };
+    let game = engine::open(&url, &options).unwrap();
+    let taken = engine::open(&url, &options).err().unwrap();
+    assert!(format!("{taken:#}").contains("answers at"), "{taken:#}");
+    let script = "wait:200 restart:500 wait:500";
+    let report = game.play(&parse(script).unwrap()).unwrap().0;
+    assert_eq!(log(&report), ["down", "up"]);
+    drop(game);
+    assert!(std::net::TcpStream::connect(("127.0.0.1", port)).is_err());
+    assert!(error(&folder, "restart").contains("nothing to restart"));
+}

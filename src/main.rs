@@ -13,6 +13,7 @@ use game_mcp::{
     script::{self, Action},
     serve::StaticServer,
     sweep,
+    tape::Recorder,
 };
 use serde_json::json;
 
@@ -85,6 +86,12 @@ enum Command {
         folder: PathBuf,
         #[arg(long, default_value_t = 8000)]
         port: u16,
+        /// Record what the person does in tapes/, to play it again as a test; see `guide tape`.
+        #[arg(long)]
+        record: bool,
+        /// The random seed of a recording.
+        #[arg(long, default_value_t = OpenOptions::default().seed)]
+        seed: u32,
     },
     /// Make a web or Unity game an app that starts with a double click, and open it. On a Mac only.
     App {
@@ -130,6 +137,10 @@ struct GameArgs {
     /// A touch screen, as on a phone, web only.
     #[arg(long)]
     touch: bool,
+    /// The command that starts the game's own server, for `restart` in the script. The target is then its
+    /// localhost URL, web only.
+    #[arg(long)]
+    server: Option<String>,
 }
 
 impl GameArgs {
@@ -152,6 +163,7 @@ impl GameArgs {
             height: self.height,
             players: self.players,
             touch: self.touch,
+            server: self.server.clone(),
             ..OpenOptions::default()
         }
     }
@@ -234,8 +246,17 @@ fn run() -> Result<ExitCode> {
             println!("{}", serde_json::to_string_pretty(&found)?);
             return Ok(clean(found.all_reached()));
         }
-        Command::Serve { folder, port } => {
-            let server = StaticServer::start(&folder, port)?;
+        Command::Serve {
+            folder,
+            port,
+            record,
+            seed,
+        } => {
+            let server = if record {
+                StaticServer::recording(&folder, port, Recorder::new(&folder, seed, replayed)?)?
+            } else {
+                StaticServer::start(&folder, port)?
+            };
             println!("{}  (Ctrl+C stops it)", server.url());
             loop {
                 std::thread::park();
@@ -264,6 +285,23 @@ fn run() -> Result<ExitCode> {
         Command::Mcp => mcp::serve()?,
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// Plays a new tape once and says if the game came out the same.
+fn replayed(tape: &Path) -> String {
+    let played = || {
+        let target = tape.to_str().context("the path is not UTF-8")?;
+        let script = script::parse("tape")?;
+        engine::open(target, &OpenOptions::default())?.play(&script)
+    };
+    let said = match played() {
+        Ok((report, _)) if report.failed.is_empty() => "it plays the same".to_owned(),
+        Ok((report, _)) => format!("but it plays differently: {}", report.failed.join("; ")),
+        Err(error) => format!("but it could not be played: {error:#}"),
+    };
+    let said = format!("saved {}, {said}", tape.display());
+    println!("{said}");
+    said
 }
 
 fn clean(yes: bool) -> ExitCode {
