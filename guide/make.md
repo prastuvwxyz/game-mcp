@@ -9,6 +9,12 @@
 3. Is the silhouette clear at the size it has in the game? Only then add small things.
 4. Repair what `findings` says. Exit code 3 means there is something.
 
+| Finding | What to do |
+|---|---|
+| away from the recipe | more `triangles`, more `detail` for that part, or a simpler other part |
+| a face in the same place | let one part stand out a little; else it flickers |
+| edges shared by more than two triangles | two shapes touch in a line: let them overlap or keep them apart |
+
 Nine to copy from are in `examples/models/`: sword, potion, chest, rock, tree, conifer, bush, slime, bat.
 
 ```json

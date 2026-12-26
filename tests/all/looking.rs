@@ -6,7 +6,6 @@ use std::{
     path::Path,
     sync::{Arc, Mutex},
     thread,
-    time::Duration,
 };
 
 use game_mcp::{
@@ -557,9 +556,10 @@ fn the_village_is_seen_through_its_post_processing() {
             "copy kit/{file} again"
         );
     }
-    // Every pass is drawn by the processor on a machine without a graphics card: slow, not stuck.
+    // Small: the processor draws it, four passes for every step.
     let options = OpenOptions {
-        call_timeout: Duration::from_secs(60),
+        width: 640,
+        height: 360,
         ..OpenOptions::default()
     };
     let game = WebGame::open(VILLAGE, &options).unwrap();

@@ -30,6 +30,8 @@ jobs:
             ~/.cargo/registry
             target
           key: lint-${{ hashFiles('rust-version.txt', 'Cargo.toml', 'Cargo.lock') }}
+          # Cargo builds again what does not fit; without this one changed line builds all libraries.
+          restore-keys: lint-
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
   libraries:
@@ -60,6 +62,7 @@ jobs:
             ~/.cargo/registry
             target
           key: test-${{ hashFiles('rust-version.txt', 'Cargo.toml', 'Cargo.lock') }}
+          restore-keys: test-
       - run: cargo test --locked --no-run
       # Every fourth test of the whole list, so a new test is always in one part.
       - run: |

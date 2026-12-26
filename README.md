@@ -118,6 +118,16 @@ game-mcp play http://localhost:3000 --players 2 "until:players=2 player:2 hold:K
 
 Each player has a browser of its own. Up to 8; for hundreds, let bots talk to your server (`game-mcp guide online`).
 
+### Make a 3D model
+
+```sh
+game-mcp model make examples/models/chest.json chest.glb   # and chest.png: all sides, and its clips
+```
+
+![Trees, slimes, a bat, a chest, a sword and potions, each made from a recipe](docs/models.jpg)
+
+A recipe is a short JSON file: simple forms that melt into each other or cut each other, colours, and moves. Out comes a closed, light .glb with bones and clips, for any engine, in one or two seconds and without Blender. Everything in this picture is made so; the recipes are in [`examples/models`](examples/models). `game-mcp guide make` explains how to write one. It is for weapons, items, props, plants and simple monsters, not for a hero with a face and hands.
+
 ### Check a 3D model
 
 ```sh
