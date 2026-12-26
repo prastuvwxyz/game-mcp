@@ -1,6 +1,6 @@
 # Feel, and everyone can play
 
-Tested code: `kit/feel.js`, `kit/move.js`. Numbers are starting points; use `set` and let someone play.
+Tested code: `kit/feel.js`, `kit/move.js` (Unity: `kit/Move.cs`). Numbers are starting points; use `set` and let someone play.
 
 ## Moving
 
@@ -46,6 +46,7 @@ Pictures of single moments hide what is wrong between them. Let a bot play and l
 - "jumps": moved without a way there. Come in from one side, fade, or hide it while it moves.
 - "rushes": slides to a new place at a speed it never has, as after dying or from the server. Put it there at once.
 - "same spot": two of a kind in one place look like one. Push them apart, or start them side by side.
+- "feet slide": the legs walk slower or faster than the body goes. `action.timeScale = speed / speedOfTheClip`; the finding says both. Only for bones named foot or ankle; ice and conveyor belts are meant so.
 - "blinks" for a step or two: made anew, or a wrong limit of a list. "trembles": two rules push it back and forth.
 - Silence is no proof: small slips stay unseen, and a mistake must happen while you watch. Play long, and more than once.
 - It knows things by their names and sizes: name what moves. Instances and what is painted inside a shader it cannot see.

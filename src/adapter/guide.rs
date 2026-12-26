@@ -4,7 +4,7 @@ use std::{fs, io::Write, path::Path};
 
 use anyhow::{Context, Result};
 
-const TOPICS: [(&str, &str, &str); 59] = [
+const TOPICS: [(&str, &str, &str); 62] = [
     (
         "workflow",
         "from idea to a tested game, step by step",
@@ -206,6 +206,11 @@ const TOPICS: [(&str, &str, &str); 59] = [
         include_str!("../../kit/economy.js"),
     ),
     (
+        "kit/Economy.cs",
+        "code: the same in C#, for an Edit Mode test in Unity",
+        include_str!("../../kit/Economy.cs"),
+    ),
+    (
         "kit/solve.js",
         "code: finds the keys that win a level, or that none were found; for platformers and puzzles",
         include_str!("../../kit/solve.js"),
@@ -244,6 +249,11 @@ const TOPICS: [(&str, &str, &str); 59] = [
         "kit/move.js",
         "code: collision with tiles, slopes, one-way floors, platform jump, dash",
         include_str!("../../kit/move.js"),
+    ),
+    (
+        "kit/Move.cs",
+        "code: the same movement in C# for Unity",
+        include_str!("../../kit/Move.cs"),
     ),
     (
         "kit/feel.js",
@@ -294,6 +304,11 @@ const TOPICS: [(&str, &str, &str); 59] = [
         "kit/rpg.js",
         "code: stats, levels, effects, quests, saves with versions",
         include_str!("../../kit/rpg.js"),
+    ),
+    (
+        "kit/Rpg.cs",
+        "code: the same in C# for Unity",
+        include_str!("../../kit/Rpg.cs"),
     ),
     (
         "kit/net.js",

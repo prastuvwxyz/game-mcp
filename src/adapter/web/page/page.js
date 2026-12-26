@@ -463,12 +463,24 @@
     return it;
   }
 
+  /** The feet of what holds a skeleton, by the names of its bones: LeftFoot, foot_l, DEF-foot.R. Helpers for posing are no feet. */
+  const feet = new WeakMap(), spot = o => { const e = o.matrixWorld.elements; return { x: e[12], y: e[13], z: e[14] }; };
+  function feetOf(root) {
+    if (root.isBone || !root.children.some(c => c.isBone)) return undefined;
+    if (!feet.has(root)) {
+      const all = [];
+      root.traverse(o => { if (o.isBone && /foot|ankle/i.test(o.name) && !/ik|pole|ctrl|control|target|end$/i.test(o.name)) all.push(o); });
+      feet.set(root, all.length >= 2 ? all.filter(o => !all.includes(o.parent)) : null);
+    }
+    return feet.get(root)?.map(spot);
+  }
+
   function threeThings() {
     const out = [], { scene } = main();
     (function add(o, parent) {
       const e = o.matrixWorld.elements;
       if (!o.visible || Math.abs(e[0]) + Math.abs(e[1]) + Math.abs(e[2]) < 1e-4) return;
-      if (o !== scene && !o.isLight && !o.isCamera) out.push({ key: o.id, parent, name: `#${o.id} ${nameOf(o)}`, kind: o.name ? stem(o.name) : alike(o), ...sizeOf(o), x: e[12], y: e[13], z: e[14], turn: [o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w] });
+      if (o !== scene && !o.isLight && !o.isCamera) out.push({ key: o.id, parent, name: `#${o.id} ${nameOf(o)}`, kind: o.name ? stem(o.name) : alike(o), ...sizeOf(o), x: e[12], y: e[13], z: e[14], turn: [o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w], feet: feetOf(o) });
       for (const child of o.children) add(child, o.id);
     })(scene);
     return out;
