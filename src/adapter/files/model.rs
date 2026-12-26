@@ -156,14 +156,16 @@ pub fn make(recipe: &Path, file: &Path) -> Result<Written> {
     );
     let text = fs::read_to_string(recipe)
         .with_context(|| format!("could not read {}", recipe.display()))?;
-    let made = Recipe::read(&text)?.make()?;
+    let recipe = Recipe::read(&text)?;
+    let made = recipe.make()?;
     let bytes = made.glb()?;
     fs::write(file, &bytes).with_context(|| format!("could not write {}", file.display()))?;
-    let picture = file.with_extension("png");
+    // Not the plain name: a texture of the game may be called that.
+    let picture = file.with_extension("preview.png");
     picture::save(&made.picture(), &picture)?;
     let about = made.about();
     let budget = Budget {
-        triangles: about.triangles,
+        triangles: recipe.triangles,
         materials: usize::MAX,
         ..Budget::WEB
     };

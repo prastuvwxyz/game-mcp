@@ -154,7 +154,7 @@ enum Command {
 enum ModelCommand {
     /// Make a light model from a recipe: a weapon, an item, a prop, a monster. See `guide make`.
     ///
-    /// Writes the .glb and next to it a picture of all sides and clips, then checks the model.
+    /// Writes the .glb and next to it a .preview.png of all sides and clips, then checks the model.
     /// Exits 3 when something needs repair.
     Make {
         /// The recipe, a .json file.

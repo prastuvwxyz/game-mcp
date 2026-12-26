@@ -9,7 +9,7 @@ mod solid;
 mod vector;
 mod view;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 
 pub use recipe::Recipe;
@@ -96,6 +96,13 @@ impl Recipe {
             .iter()
             .map(|solid| surface(solid.low, solid.high, |p| solid.distance(p)))
             .collect();
+        for ((mesh, _), part) in nets.iter().zip(&self.parts) {
+            ensure!(
+                !mesh.triangles.is_empty(),
+                "nothing is left of part {}: its cuts take all of it, or it is too thin for its length",
+                part.name
+            );
+        }
         let dense = nets
             .iter()
             .zip(&solids)
@@ -539,8 +546,38 @@ mod tests {
                 ),
                 "no part is called",
             ),
+            (
+                format!(
+                    r##"{{"parts": [{{"name": "leg", "twin": true, "colour": "#ffffff", {ball}}}, {{"name": "leg_L", "colour": "#ffffff", {ball}}}]}}"##
+                ),
+                "two parts are called leg_L",
+            ),
+            (
+                format!(
+                    r##"{{"parts": [{{"name": "a", "colour": "#ffffff", {ball}}}], "clips": {{"Go": {{"seconds": 1, "moves": [{{"part": "a", "stretch": [1e39, 0, 0]}}]}}}}}}"##
+                ),
+                "too large",
+            ),
+            (part(&format!(r#""joint": [1e39, 0, 0], {ball}"#)), "joint"),
+            (
+                part(&format!(
+                    r#""bumps": {{"size": 1e-12, "depth": 0.1}}, {ball}"#
+                )),
+                "bumps",
+            ),
+            (
+                part(r#""shapes": [{"form": "limb", "to": [1e39, 0, 0], "size": [1, 1]}]"#),
+                "at and to",
+            ),
+            (
+                part(
+                    r#""shapes": [{"form": "ball", "size": [1, 1, 1]}, {"form": "box", "size": [3, 3, 3], "cut": true}]"#,
+                ),
+                "nothing is left of part a",
+            ),
         ] {
-            let error = format!("{:#}", Recipe::read(&recipe).map(drop).expect_err(&recipe));
+            let error = Recipe::read(&recipe).and_then(|r| r.make().map(drop));
+            let error = format!("{:#}", error.expect_err(&recipe));
             assert!(error.contains(why), "{error} should say {why}");
         }
     }
@@ -563,7 +600,8 @@ mod tests {
 
     #[test]
     fn surfaces_that_almost_touch_stay_apart_and_closed() {
-        // Cubes that almost meet in an edge or a corner. Exactly in an edge they share it, and the check says so.
+        // Cubes that almost meet in an edge or a corner. Exactly in an edge they share it, and a bridge
+        // thinner than the net gets triangles without area; `model check` finds both.
         for at in [
             "[0.95, 0.95, 0]",
             "[1.004, 1.004, 0]",
