@@ -86,6 +86,7 @@ sh examples/island/make.sh && game-mcp serve examples/island   # makes its model
 game-mcp serve examples/world                                    # arrows drive, Space faster, L levels of detail
 game-mcp serve examples/duel                                     # WASD, J attack, U heavy, K block, L dodge
 game-mcp serve examples/lantern                                  # arrows, Space jump, X dash, V flat or deep
+game-mcp serve examples/market                                   # four stalls: puzzle, cards, idle, rhythm
 game-mcp app examples/village                                    # make it a Mac app, and open it
 game-mcp guide techniques                                        # short how-tos, and code to copy
 ```
@@ -216,6 +217,10 @@ The whole tool list is about 8 KB. Unity's own MCP mode lists 205 tools in 167 K
 ![A keeper with a lantern on a hill at dusk, and dashing over a pit](examples/lantern/lantern.jpg)
 
 ![The same level with depth: blocks of earth, planks, fire and a forest behind](examples/lantern/deep.jpg)
+
+[`examples/market`](examples/market) is a night market with four stalls, one for each kind of game that lives by its rules: crates to push, a shadow play with cards, a satay stand that earns while you are away, and a gong to hit on the beat. Tests prove that every room can be solved, let a bot play 300 games of cards to see which card wins too often, and play three days of the satay stand in a moment. `guide puzzle`, `cards`, `idle` and `rhythm` explain how.
+
+![Four stalls under bulbs, and two leather puppets on a lit screen above a hand of cards](examples/market/market.jpg)
 
 ## The hook, optional
 

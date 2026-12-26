@@ -1,5 +1,5 @@
 // Plays the economy of a game for days in a moment, with buyers of several kinds: finds dead ends and money that piles up.
-// guide balance shows how to give it a game: { start, earn, away?, money, offers, buy, goals }.
+// guide balance shows how to give it a game: { start, earn, away?, copy?, money, offers, buy, goals }.
 
 const RICH = 10, RICH_FOR = 600, MOST_BUYS = 100, WALL = 8;
 
@@ -25,7 +25,7 @@ const BUYERS = {
 const dice = seed => { let a = seed % 2147483646 + 1; return () => (a = a * 48271 % 2147483647) / 2147483647; };
 const minutes = seconds => Math.round(seconds / 6) / 10;
 
-function play(game, choose, pays, { days, visits, minutes: long, stuck, seed }) {
+function play(game, choose, pays, { days, visits, minutes: long, stuck, seed, most }) {
   const state = game.start(), random = dice(seed), problems = new Map(), reached = {}, tried = new Set(), paid = new Set();
   const goals = Object.entries(game.goals), visit = Math.round(long * 60), total = days * visits * visit;
   let second = 0, bought = 0, lastBuy = 0, rich = 0;
@@ -46,16 +46,16 @@ function play(game, choose, pays, { days, visits, minutes: long, stuck, seed }) 
     game.earn(state, 1);
     second++;
     const money = game.money(state);
-    const odd = !Number.isFinite(money) ? money : money > Number.MAX_SAFE_INTEGER ? 'above 2^53, use bigger units,' : money < 0 ? 'below zero' : null;
+    const odd = !Number.isFinite(money) ? money : money > most ? `above ${most === Number.MAX_SAFE_INTEGER ? '2^53, use bigger units,' : most}` : money < 0 ? 'below zero' : null;
     if (odd !== null) { tell('number', `the money is ${odd} ${now()}`); break; }
     const wrong = sale().find(it => !(it.price > 0 && it.price < Infinity));
     if (wrong) { tell('wrong', `${wrong.id} costs ${wrong.price}`); break; }
     for (const it of sale()) {
       if (it.price <= money || tried.has(it.id)) continue;
       tried.add(it.id);
-      const copy = structuredClone(state);
+      const copy = (game.copy ?? structuredClone)(state), before = JSON.stringify(copy);
       try { game.buy(copy, it.id); } catch { /* a refusal */ }
-      if (JSON.stringify(copy) !== JSON.stringify(state)) tell(`unpaid ${it.id}`, `${it.id} costs ${it.price}, and a player with ${money} can buy it`);
+      if (JSON.stringify(copy) !== before) tell(`unpaid ${it.id}`, `${it.id} costs ${it.price}, and a player with ${money} can buy it`);
     }
     if (pays) for (const it of game.offers(state).filter(it => it.real && !paid.has(it.id))) { paid.add(it.id); buy(it); }
     let buys = 0;
@@ -94,12 +94,12 @@ function merged(buyers) {
 
 /**
  * Times are minutes of play, null for a goal that was not reached. What is told is a place to look at, not a law.
- * `stuck`: minutes without a purchase. The same `seed` gives the same result.
+ * `stuck`: minutes without a purchase. `most`: money above it is told; an idle game that need not count single coins may take 1e300. The same `seed` gives the same result.
  */
-export function economy(game, { days = 7, visits = 3, minutes: long = 20, stuck = 30, seed = 1 } = {}) {
+export function economy(game, { days = 7, visits = 3, minutes: long = 20, stuck = 30, seed = 1, most = Number.MAX_SAFE_INTEGER } = {}) {
   if (!(days > 0 && visits > 0 && long > 0 && visits * long <= 1440)) throw new Error('days, visits and minutes must fit in a day');
   if (!Object.keys(game.goals ?? {}).length) throw new Error('give at least one goal');
-  const options = { days, visits, minutes: long, stuck, seed }, buyers = Object.fromEntries(Object.entries(BUYERS).map(([name, choose]) => [name, play(game, choose, false, options)]));
+  const options = { days, visits, minutes: long, stuck, seed, most }, buyers = Object.fromEntries(Object.entries(BUYERS).map(([name, choose]) => [name, play(game, choose, false, options)]));
   const free = Object.values(buyers);
   if (game.offers(game.start()).some(it => it.real)) buyers.payer = play(game, BUYERS.greedy, true, options);
   const problems = merged(buyers), last = Object.keys(game.goals).at(-1);

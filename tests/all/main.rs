@@ -8,6 +8,7 @@ mod island;
 mod kit;
 mod lantern;
 mod looking;
+mod market;
 mod mcp;
 mod model;
 mod motion;
