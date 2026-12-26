@@ -14,6 +14,7 @@ pub mod model;
 pub mod party;
 pub mod script;
 pub mod serve;
+mod shade;
 pub mod sweep;
 pub mod unity;
 pub mod web;

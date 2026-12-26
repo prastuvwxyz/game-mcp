@@ -10,7 +10,10 @@ use std::{
 use anyhow::{Context, Result, bail, ensure};
 use serde::Serialize;
 
-use crate::gltf::{Gltf, IDENTITY, Matrix, Primitive, Skin, Texture, times};
+use crate::{
+    gltf::{Gltf, IDENTITY, Matrix, Primitive, Skin, Texture, times},
+    shade::{Map, Relief, Relieved, relief},
+};
 
 type Point = [f32; 3];
 
@@ -21,7 +24,7 @@ const SHEET: f32 = 0.25;
 /// How far a joint may sit from the same joint in another part, as a share of the model.
 const JOINT_DRIFT: f32 = 0.01;
 /// The attributes of a vertex that are read.
-const READ: [&str; 3] = ["POSITION", "JOINTS_0", "WEIGHTS_0"];
+const READ: [&str; 5] = ["POSITION", "NORMAL", "TEXCOORD_0", "JOINTS_0", "WEIGHTS_0"];
 /// Elements of all data that is read, counted again for each node that shows the mesh.
 const MAX_NUMBERS: usize = 20_000_000;
 /// How many names or places a finding lists.
@@ -116,6 +119,8 @@ pub struct Part {
     pub pieces: usize,
     pub materials: usize,
     pub textures: Vec<Texture>,
+    /// What each normal map does to the light.
+    pub relief: Vec<Relief>,
     /// Lowest and highest corner in the rest pose, y up. Feet on the ground: y starts at 0.
     pub low: Point,
     pub high: Point,
@@ -148,6 +153,8 @@ impl Model {
         let mut unweighted = 0;
         let mut textured_without_uv = false;
         let mut materials = HashSet::new();
+        let mut reliefs = Vec::new();
+        let mut lit = HashSet::new();
         let mut seen_joints = HashSet::new();
         let mut joints = Vec::new();
         for &(node, at) in &placed {
@@ -171,12 +178,16 @@ impl Model {
                 None => None,
             };
             let mut welded = HashMap::new();
-            for primitive in &gltf.mesh(mesh)?.primitives {
+            for (number, primitive) in gltf.mesh(mesh)?.primitives.iter().enumerate() {
                 let shape = Shape::read(&gltf, primitive, at, bones.as_deref())?;
                 unweighted += shape.unweighted;
                 textured_without_uv |= gltf.has_texture(primitive)?
                     && !primitive.attributes.contains_key("TEXCOORD_0");
                 materials.insert(primitive.material);
+                // One mesh shown twice has one normal map.
+                if lit.insert((mesh, number)) {
+                    reliefs.extend(shape.relief(&gltf, primitive)?);
+                }
                 surface.add(&shape, &mut welded);
             }
         }
@@ -191,6 +202,7 @@ impl Model {
                 pieces: surface.pieces(),
                 materials: materials.len(),
                 textures: gltf.textures()?,
+                relief: reliefs,
                 low,
                 high,
                 bones: joints.len(),
@@ -251,6 +263,25 @@ impl Model {
             say(
                 "a textured mesh has no UV map".into(),
                 "unwrap it and bake the texture again",
+            );
+        }
+        let worst = |of: fn(&Relief) -> f32| self.part.relief.iter().map(of).fold(0.0, f32::max);
+        let facets = worst(|relief| relief.facets);
+        if facets >= Relief::FACETS {
+            say(
+                format!(
+                    "the normal map shows the triangles: the light jumps {facets} degrees at their edges"
+                ),
+                "bake it again with smooth shading on both meshes, and without a flat or split normal on the light one",
+            );
+        }
+        let dents = worst(|relief| relief.dents);
+        if dents >= Relief::DENTS {
+            say(
+                format!(
+                    "the normal map is pitted: {dents} of 1000 pixels are dents in a smooth surface"
+                ),
+                "smooth the dense mesh, shorten the ray distance of the bake, and bake overlapping pieces apart",
             );
         }
         if self.unweighted > 0 {
@@ -457,6 +488,34 @@ impl Shape {
             triangles,
             unweighted,
         })
+    }
+}
+
+impl Shape {
+    /// `None` without a normal map that can be read, or without what it needs.
+    fn relief(&self, gltf: &Gltf, primitive: &Primitive) -> Result<Option<Relief>> {
+        let attribute = |name| primitive.attributes.get(name).copied();
+        let (Some(normals), Some(uv)) = (attribute("NORMAL"), attribute("TEXCOORD_0")) else {
+            return Ok(None);
+        };
+        let Some(map) = gltf.normal_map(primitive)? else {
+            return Ok(None);
+        };
+        let Some(map) = Map::read(&map)? else {
+            return Ok(None);
+        };
+        let (normals, uv) = (gltf.reals(normals)?, gltf.reals(uv)?);
+        ensure!(
+            normals.len() == self.stored.len() && uv.len() == self.stored.len(),
+            "some vertices have no normal or no place on the texture"
+        );
+        let mesh = Relieved {
+            points: &self.stored,
+            normals: &normals,
+            uv: &uv,
+            triangles: &self.triangles,
+        };
+        Ok(relief(&mesh, &map))
     }
 }
 

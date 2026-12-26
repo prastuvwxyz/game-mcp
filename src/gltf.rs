@@ -62,6 +62,8 @@ struct Document {
     #[serde(default)]
     images: Vec<Image>,
     #[serde(default)]
+    textures: Vec<Picture>,
+    #[serde(default)]
     animations: Vec<Animation>,
     #[serde(default)]
     accessors: Vec<Accessor>,
@@ -172,7 +174,7 @@ pub struct Skin {
 #[serde(rename_all = "camelCase")]
 struct Material {
     pbr_metallic_roughness: Option<Surface>,
-    normal_texture: Option<IgnoredAny>,
+    normal_texture: Option<Used>,
 }
 
 #[derive(Deserialize)]
@@ -187,6 +189,22 @@ struct Image {
     name: Option<String>,
     uri: Option<String>,
     buffer_view: Option<usize>,
+}
+
+/// Which texture a material uses, and with which UV map.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Used {
+    index: usize,
+    #[serde(default)]
+    tex_coord: usize,
+    extensions: Option<IgnoredAny>,
+}
+
+/// A texture: a picture with a way to repeat it.
+#[derive(Deserialize)]
+struct Picture {
+    source: Option<usize>,
 }
 
 #[derive(Deserialize)]
@@ -330,6 +348,29 @@ impl Gltf {
             .as_ref()
             .is_some_and(|surface| surface.base_color_texture.is_some());
         Ok(colour || material.normal_texture.is_some())
+    }
+
+    /// The bytes of the normal map, if it is in the file or beside it and lies on the first UV map as is.
+    pub fn normal_map(&self, primitive: &Primitive) -> Result<Option<Vec<u8>>> {
+        let Some(material) = primitive.material else {
+            return Ok(None);
+        };
+        let material = at(&self.document.materials, material, "material")?;
+        let Some(used) = &material.normal_texture else {
+            return Ok(None);
+        };
+        if used.tex_coord != 0 || used.extensions.is_some() {
+            return Ok(None);
+        }
+        let Some(source) = at(&self.document.textures, used.index, "texture")?.source else {
+            return Ok(None);
+        };
+        let image = at(&self.document.images, source, "picture")?;
+        Ok(match (&image.uri, image.buffer_view) {
+            (Some(uri), _) => Some(read_uri(uri, &self.file)?),
+            (None, Some(view)) => Some(self.view(view)?.to_vec()),
+            (None, None) => None,
+        })
     }
 
     /// Every node of the scene, by number, with its place in the world. A list instead of

@@ -293,7 +293,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Check 3D model files (.glb, .gltf) before they go in a game: triangles, size, bones, textures, and what to repair: holes, weights, parts that do not fit one skeleton."
+        description = "Check 3D model files (.glb, .gltf) before they go in a game: triangles, size, bones, textures, and what to repair: holes, weights, bad normal maps, parts that do not fit one skeleton."
     )]
     async fn model(
         &self,
