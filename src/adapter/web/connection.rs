@@ -99,9 +99,12 @@ impl Connection {
                 Ok(Message::Text(text)) => text,
                 Ok(Message::Close(_)) => bail!("Chrome closed the page"),
                 Ok(_) => continue,
-                // The deadline decides.
+                // Out of time, or a signal came while waiting, such as a child that ended. The deadline decides.
                 Err(Error::Io(error))
-                    if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) =>
+                    if matches!(
+                        error.kind(),
+                        ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted
+                    ) =>
                 {
                     continue;
                 }

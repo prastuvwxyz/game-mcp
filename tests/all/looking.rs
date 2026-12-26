@@ -556,7 +556,13 @@ fn the_village_is_seen_through_its_post_processing() {
             "copy kit/{file} again"
         );
     }
-    let game = WebGame::open(VILLAGE, &OpenOptions::default()).unwrap();
+    // Small: the processor draws it, four passes for every step.
+    let options = OpenOptions {
+        width: 640,
+        height: 360,
+        ..OpenOptions::default()
+    };
+    let game = WebGame::open(VILLAGE, &options).unwrap();
     let look = |name: &str| {
         let tree = game
             .inspect(&Look {
