@@ -90,7 +90,7 @@ export class Duel {
 
   #enemy(it) {
     const f = it.fighter, { hero } = this, dx = hero.x - it.x, dy = hero.y - it.y, far = Math.hypot(dx, dy) || 1e-9;
-    if (f.state === 'stun' || f.state === 'open') { this.turns.give(it.id); it.rest = Math.max(it.rest, 15); }
+    if (f.state === 'stun' || f.state === 'open') { this.turns.give(it.id); it.plan = null; it.rest = Math.max(it.rest, 15); }
     if (f.state !== 'free' || f.stop > 0) return;
     if (this.turns.has(it.id) && it.plan === 'done') { this.turns.give(it.id); it.plan = null; it.rest = 50 + this.rng.whole(0, 50); }
     it.angle = Math.atan2(dy, dx);

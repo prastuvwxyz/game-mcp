@@ -2,6 +2,7 @@
 
 mod app;
 mod boundaries;
+mod combat;
 mod heavy;
 mod kit;
 mod looking;

@@ -188,7 +188,8 @@ function bar(x, y, w, h, now, late, color) {
 function drawOver() {
   pen.setTransform(over.width / innerWidth, 0, 0, over.height / innerHeight, 0, 0); pen.clearRect(0, 0, innerWidth, innerHeight);
   const { hero, wave } = duel, wide = Math.min(320, innerWidth - 40), playing = scene === 'play';
-  card.innerHTML = { title: '<b>Duel</b>\nWASD or arrows: move\nJ attack, three in a row   U heavy   K block   L dodge\nOrange: block it. Late, it is a parry.   Red: dodge.\n\nEnter or tap', play: '', won: '<b>Won</b>\nEnter or tap', lost: '<b>Lost</b>\nEnter or tap' }[scene];
+  const text = { title: '<b>Duel</b>\nWASD or arrows: move\nJ attack, three in a row   U heavy   K block   L dodge\nOrange: block it. Late, it is a parry.   Red: dodge.\n\nEnter or tap', play: '', won: '<b>Won</b>\nEnter or tap', lost: '<b>Lost</b>\nEnter or tap' }[scene];
+  if (text !== told) card.innerHTML = told = text;
   if (!playing) return;
   bar(20, 20, wide, 16, hero.bar.now, hero.bar.late, '#4fd07a'); bar(20, 44, wide * 0.6, 6, hero.fighter.guard / hero.fighter.most.guard, 0, '#7db4ff');
   pen.textAlign = 'left'; pen.fillStyle = '#fff'; pen.font = '600 15px system-ui, sans-serif'; pen.fillText(`Wave ${Math.max(1, Math.min(3, wave))} of 3`, 20, 74);
@@ -205,7 +206,7 @@ function drawOver() {
 }
 
 // ---- Scenes
-let scene = 'title', duel = new Duel(seed), words = [], ended = 0;
+let scene = 'title', duel = new Duel(seed), words = [], ended = 0, told = null;
 const figures = new Map(), shake = new Shake({ far: 0.35 }), down = new Set(), hit = new Set(), stick = { id: null, x: 0, y: 0, dx: 0, dy: 0 };
 function clear() {
   for (const it of figures.values()) { it.all.traverse(o => o.geometry?.dispose()); it.own.forEach(m => m.dispose()); it.mark.geometry.dispose(); it.mark.material.dispose(); it.fill.material.dispose(); it.fan.geometry.dispose(); it.fan.material.dispose(); view.remove(it.all, it.mark, it.fill, it.fan); }

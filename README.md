@@ -83,6 +83,7 @@ game-mcp path examples/arena press:Enter step:60 --from hero --to enemies   # ca
 game-mcp serve examples/village                                  # play it yourself in a browser
 game-mcp serve examples/forest                                   # arrows walk, 1 to 4 time of day, R rain
 game-mcp serve examples/world                                    # arrows drive, Space faster, L levels of detail
+game-mcp serve examples/duel                                     # WASD, J attack, U heavy, K block, L dodge
 game-mcp app examples/village                                    # make it a Mac app, and open it
 game-mcp guide techniques                                        # short how-tos, and code to copy
 ```
@@ -188,7 +189,7 @@ The whole tool list is about 8 KB. Unity's own MCP mode lists 205 tools in 167 K
 
 `game-mcp guide kit/path.js --copy-to my-game/kit` puts a file in your game. `game-mcp guide` lists short pages: build workflow, genres, online, 2D, light, terrain, optimisation, and `techniques`, which says what solves which problem and when you do not need it.
 
-[`kit/`](kit) has the code for the common ones, in plain JavaScript without dependencies, each file on its own: path finding and flow fields, enemy states and sight, platform movement, camera and hit feel, seeded worlds and loot, RPG stats and saves, online prediction, maps from text or Tiled, rain and post-processing. The rules are tested in a real browser.
+[`kit/`](kit) has the code for the common ones, in plain JavaScript without dependencies, each file on its own: path finding and flow fields, enemy states and sight, platform movement, combat, camera and hit feel, seeded worlds and loot, RPG stats and saves, online prediction, maps from text or Tiled, rain and post-processing. The rules are tested in a real browser.
 
 [`examples/village`](examples/village) is one map drawn flat and in 3D, and the look of a scene built up in eight stages. Keys 1 to 8, V for 2D. The pages `guide scene` and `guide look` explain them.
 
@@ -199,6 +200,10 @@ The whole tool list is about 8 KB. Unity's own MCP mode lists 205 tools in 167 K
 ![The forest in the morning light, in the evening, in rain, and its light version](examples/forest/forest.jpg)
 
 [`examples/world`](examples/world) is four square kilometres that never hold more than 20 MB of tiles, with trees that get simpler the further away they are: 0.4 million triangles instead of 27. `guide heavy` explains it.
+
+[`examples/duel`](examples/duel) is a fight against three waves, with combo, parry, dodge and heavy blows. `guide combat` explains it. Its rules, `kit/fight.js` and `kit/melee.js`, are there in C# for Unity too, and a test plays both side by side.
+
+![Left a parry at the last moment, right the blows after it](examples/duel/duel.jpg)
 
 ## The hook, optional
 

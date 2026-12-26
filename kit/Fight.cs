@@ -10,10 +10,9 @@ namespace Kit
     public sealed class Level { public int Stun, Block, Stop; }
 
     /// <summary>When a move may end early, and into what. On: "hit", "touch" (a block too) or "any".</summary>
-    [Serializable] public sealed class Cancel { public int From, To; public string On = "hit"; public Dictionary<string, string> Into = new Dictionary<string, string>(); }
+    public sealed class Cancel { public int From, To; public string On = "hit"; public Dictionary<string, string> Into = new Dictionary<string, string>(); }
 
-    /// <summary>One attack as data. Before is what the victim sees coming. Guard and Poise: -1 takes the usual.</summary>
-    [Serializable]
+    /// <summary>One attack as data. Before is what the victim sees coming. Guard and Poise: -1 takes the usual. Write moves in code: the Inspector cannot keep the dictionary in Cancel.</summary>
     public sealed class Move
     {
         public int Before, Active = 1, After, Level, Damage, Armour, Guard = -1, Poise = -1, Open = 40;
