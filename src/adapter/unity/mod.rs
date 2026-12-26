@@ -4,7 +4,7 @@
 //! repository's `unity/` folder, which holds the `GameHook` the game installs itself in.
 
 use std::{
-    cell::Cell,
+    cell::{Cell, RefCell},
     fs,
     path::{Path, PathBuf},
     time::{Duration, Instant},
@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 
 use crate::{
     adapter::pace::{BOT_EVERY, REAL_TIME_LIMIT, bot_turns, real_time},
+    adapter::web::{STEPS, judge_steps},
     domain::{
         report::{Checks, Format, Report, Shot, clip, clip_all, cut_text, failed},
         script::{Action, Skill},
@@ -54,6 +55,8 @@ pub struct UnityGame {
     frames: bool,
     /// The Game view's size before a `size` action, to put back on close.
     size_before: Cell<Option<(i64, i64)>>,
+    /// What may move as it likes, while the game is watched.
+    watching: RefCell<Option<Vec<String>>>,
 }
 
 impl UnityGame {
@@ -99,6 +102,7 @@ impl UnityGame {
             ticked_before: status["autoTick"] == true,
             frames: false,
             size_before: Cell::new(None),
+            watching: RefCell::default(),
         };
         // An Editor without focus stops updating; this keeps it going.
         game.command(&["editor", "set_auto_tick"], &["--enabled", "true"])?;
@@ -243,7 +247,8 @@ impl UnityGame {
 impl UnityGame {
     /// Several actions in one call: each call starts a process.
     fn send(&self, part: &[Action]) -> Result<()> {
-        let calls: String = part.iter().filter_map(call).collect();
+        let watched = self.watching.borrow().is_some();
+        let calls: String = part.iter().filter_map(|it| call(it, watched)).collect();
         if calls.is_empty() {
             return Ok(());
         }
@@ -258,15 +263,86 @@ impl UnityGame {
         Ok(())
     }
 
+    /// Runs the actions, without a report and without an end to what is watched.
+    fn run(&self, actions: &[Action], shots: &mut Vec<Shot>, checks: &mut Checks) -> Result<()> {
+        // A loop, not a map: every part changes the game and may fail.
+        for part in actions.split_inclusive(ends_call) {
+            self.send(part)?;
+            match part.last() {
+                Some(Action::Shot(name)) => shots.push(Shot {
+                    name: name.clone(),
+                    format: Format::Png,
+                    bytes: self.screenshot()?,
+                }),
+                Some(Action::Bot {
+                    code, steps, skill, ..
+                }) => {
+                    checks.bot_played(self.bot(code, *skill, *steps)?);
+                }
+                Some(Action::Keep(path)) => checks.keep(path, &[self.read()?])?,
+                Some(Action::Expect(expect)) => checks.add(failed(expect, &self.read()?)?),
+                Some(Action::Wait(time)) => {
+                    real_time(*time, |steps| self.step(steps), || Ok(false))?;
+                }
+                Some(Action::Until(expect)) => {
+                    let check = || failed(expect, &self.read()?);
+                    real_time(
+                        REAL_TIME_LIMIT,
+                        |steps| self.step(steps),
+                        || Ok(check()?.is_none()),
+                    )?;
+                    checks.add(check()?);
+                }
+                Some(Action::Size(width, height)) => {
+                    if self.size_before.get().is_none() {
+                        self.size_before.set(Some(self.size()?));
+                    }
+                    self.resize(i64::from(*width), i64::from(*height))?;
+                }
+                Some(Action::Watch { except, .. }) => {
+                    self.eval("GameMcp.Motion.Start();")?;
+                    *self.watching.borrow_mut() = Some(except.clone());
+                }
+                Some(Action::WatchEnd) => {
+                    ensure!(
+                        self.watching.borrow().is_some(),
+                        "nothing is watched; use watch first"
+                    );
+                    self.end_watch(checks)?;
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Says what was wrong with the movement, when it was watched.
+    fn end_watch(&self, checks: &mut Checks) -> Result<()> {
+        let Some(except) = self.watching.take() else {
+            return Ok(());
+        };
+        let folder = tempfile::tempdir()?;
+        let file = folder.path().join(STEPS);
+        let file = file.to_str().context("the temp folder is not UTF-8")?;
+        self.eval(&format!("GameMcp.Motion.End({});", json!(file)))?;
+        checks.add_watched(judge_steps(folder.path(), &except)?);
+        Ok(())
+    }
+
     fn step(&self, count: u32) -> Result<()> {
         self.send(&[Action::Step(count)])
     }
 
-    fn bot(&self, code: &str, steps: u32) -> Result<u32> {
+    fn bot(&self, code: &str, skill: Skill, steps: u32) -> Result<u32> {
+        let (code, careless) = match skill {
+            Skill::Skilled => (code, ""),
+            Skill::Careless => (code, ", true"),
+            Skill::Idle => ("return null;", ""),
+        };
         bot_turns(steps, |left, first| {
             let turn = self
                 .eval(&format!(
-                    "return GameMcp.Bot.Play((state, scene, memory) => {{ {code}\n }}, {left}, {BOT_EVERY}, {first});"
+                    "return GameMcp.Bot.Play((state, scene, memory) => {{ {code}\n }}, {left}, {BOT_EVERY}, {first}{careless});"
                 ))
                 .context("the bot failed")?;
             Ok(serde_json::from_value(turn)?)
@@ -311,6 +387,8 @@ fn ends_call(action: &Action) -> bool {
             | Action::Size(..)
             | Action::Wait(_)
             | Action::Until(_)
+            | Action::Watch { .. }
+            | Action::WatchEnd
     )
 }
 
@@ -335,8 +413,7 @@ impl Game for UnityGame {
                     | Action::Away(_)
                     | Action::Layout
                     | Action::Look { .. }
-                    | Action::Watch { .. }
-                    | Action::WatchEnd
+                    | Action::Watch { picture: true, .. }
                     | Action::Tape { .. }
                     | Action::Restart(_)
                     | Action::Reload
@@ -345,55 +422,13 @@ impl Game for UnityGame {
                     | Action::Stick(..)
                     | Action::VideoEnd
                     | Action::Bot { live: true, .. }
-                    | Action::Bot {
-                        skill: Skill::Careless,
-                        ..
-                    }
             )),
-            "move, drag, wheel, click, type, touch, lift, away, layout, watch, look, tape, reload, restart, video, pad, stick and a live or careless bot work on the web only; in Unity use tap, press and hold"
+            "move, drag, wheel, click, type, touch, lift, away, layout, watch:picture, look, tape, reload, restart, video, pad, stick and a live bot work on the web only; in Unity use tap, press and hold"
         );
         let (mut shots, mut checks) = (Vec::new(), Checks::default());
-        // A loop, not a map: every part changes the game and may fail.
-        for part in actions.split_inclusive(ends_call) {
-            self.send(part)?;
-            match part.last() {
-                Some(Action::Shot(name)) => shots.push(Shot {
-                    name: name.clone(),
-                    format: Format::Png,
-                    bytes: self.screenshot()?,
-                }),
-                Some(Action::Bot {
-                    code, steps, skill, ..
-                }) => {
-                    let code = match skill {
-                        Skill::Idle => "return null;",
-                        _ => code,
-                    };
-                    checks.bot_played(self.bot(code, *steps)?);
-                }
-                Some(Action::Keep(path)) => checks.keep(path, &[self.read()?])?,
-                Some(Action::Expect(expect)) => checks.add(failed(expect, &self.read()?)?),
-                Some(Action::Wait(time)) => {
-                    real_time(*time, |steps| self.step(steps), || Ok(false))?;
-                }
-                Some(Action::Until(expect)) => {
-                    let check = || failed(expect, &self.read()?);
-                    real_time(
-                        REAL_TIME_LIMIT,
-                        |steps| self.step(steps),
-                        || Ok(check()?.is_none()),
-                    )?;
-                    checks.add(check()?);
-                }
-                Some(Action::Size(width, height)) => {
-                    if self.size_before.get().is_none() {
-                        self.size_before.set(Some(self.size()?));
-                    }
-                    self.resize(i64::from(*width), i64::from(*height))?;
-                }
-                _ => {}
-            }
-        }
+        let ended = self.run(actions, &mut shots, &mut checks);
+        // After an error too, or the next script would still be watched.
+        ended.and(self.end_watch(&mut checks))?;
         let mut report = Report::parse(&self.read()?)?.with(checks);
         report.errors = self.errors()?;
         Ok((report, shots))
@@ -489,12 +524,13 @@ impl Drop for UnityGame {
 }
 
 /// The C# for one action. Key codes are letters and digits only (see `script`), so they need no escaping.
-fn call(action: &Action) -> Option<String> {
+fn call(action: &Action, watched: bool) -> Option<String> {
     Some(match action {
         Action::Press(code) => format!("game.Press(\"{code}\"); "),
         Action::Hold(code) => format!("game.Hold(\"{code}\", true); "),
         Action::Release(code) => format!("game.Hold(\"{code}\", false); "),
         Action::Tap(x, y) => format!("game.Tap({x}f, {y}f); "),
+        Action::Step(count) if watched => format!("GameMcp.Motion.Step(game, {count}); "),
         Action::Step(count) => format!("game.Step({count}); "),
         _ => return None,
     })

@@ -3,8 +3,9 @@
 use std::{
     cell::{Cell, RefCell},
     collections::BTreeMap,
+    env,
     ffi::OsStr,
-    path::Path,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
@@ -48,6 +49,8 @@ pub mod server;
 pub mod tape;
 mod video;
 
+mod judge;
+pub(crate) use judge::{STEPS, judge_steps};
 pub use party::Party;
 
 /// After its own limit Chrome gets this long to say that it stopped the code.
@@ -78,6 +81,19 @@ const REAL_CARD: &[&str] = &[
     "--enable-unsafe-swiftshader",
     "--hide-scrollbars",
 ];
+
+/// Chrome without the part for windows, when it is installed and nobody chose another with CHROME. The same
+/// pictures, a quicker start, and on a Mac no icon that comes and goes in the Dock.
+fn without_window() -> Option<PathBuf> {
+    if env::var_os("CHROME").is_some() {
+        return None;
+    }
+    env::split_paths(&env::var_os("PATH")?)
+        .map(|folder| folder.join("chrome-headless-shell"))
+        .find(|file| file.is_file())
+        // Its own files are beside the program, not beside a link to it.
+        .and_then(|file| file.canonicalize().ok())
+}
 
 /// Collects what the page complains about, from before its first script runs.
 const COLLECT_ERRORS: &str = r"(() => {
@@ -199,6 +215,7 @@ impl WebGame {
         tape: Option<Tape>,
     ) -> Result<Self> {
         let browser = Browser::new(LaunchOptions {
+            path: without_window(),
             // Chrome makes no window smaller than about 500 pixels. With a smaller one asked for, a page that
             // stands still now and then gave no picture. `resize` sets the size the page sees.
             window_size: Some((options.width.max(WINDOW.0), options.height.max(WINDOW.1))),

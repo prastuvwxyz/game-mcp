@@ -69,10 +69,11 @@ namespace GameMcp
         static void Begin()
         {
             Current = null;
-            Bot.Forget();
+            Motion.Forget();
             Manual = UnityEditor.SessionState.GetBool(ArmedKey, false);
             _seed = UnityEditor.SessionState.GetInt(SeedKey, 0);
             Disarm();
+            Bot.Forget();
             if (!Manual || !UnityEditor.SessionState.GetBool(FramesKey, false)) return;
             // No hook: time is frames, and the Editor waits between them.
             Current = new FrameGame();

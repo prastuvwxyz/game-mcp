@@ -12,7 +12,7 @@ A screenshot does not prove a game works, and real time makes every run differen
 
 ## Install
 
-Needs Rust. Web games need Chrome or Chromium. Unity games need Unity 6 and the [Unity CLI](https://docs.unity.com/en-us/unity-cli).
+Needs Rust. Web games need Chrome or Chromium; with [`chrome-headless-shell`](https://googlechromelabs.github.io/chrome-for-testing/) on the PATH it starts quicker, and no icon comes and goes in the Dock of a Mac. Unity games need Unity 6 and the [Unity CLI](https://docs.unity.com/en-us/unity-cli).
 
 ```sh
 cargo install --git https://github.com/prastuvwxyz/game-mcp

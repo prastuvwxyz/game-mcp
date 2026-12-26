@@ -230,6 +230,20 @@ fn code_that_does_not_compile_is_reported_before_play_mode() {
     assert!(!unity.log().iter().any(|line| line.contains("playmode")));
 }
 
+/// Unity calls it an unknown error when nothing has changed since; only its console says what is wrong.
+#[test]
+fn a_project_that_was_broken_before_says_why() {
+    let unity = FakeUnity::new(
+        r#""script recompile "*) echo 'Unknown error' >&2; exit 1 ;;
+"console get"*) echo '{"entries":[{"message":"Assets/A.cs(4,31): error CS1061: no positon"},{"message":"old news"},{"message":"Assets/A.cs(5,1): error CS0029: no int"}],"groundTruth":{"compilationFailed":true}}' ;;"#,
+    );
+    let error = format!("{:#}", unity.open().err().unwrap());
+    assert_eq!(
+        error,
+        "the project does not compile:\nAssets/A.cs(4,31): error CS1061: no positon\nAssets/A.cs(5,1): error CS0029: no int"
+    );
+}
+
 #[test]
 fn a_game_that_breaks_while_starting_reports_its_own_error() {
     let unity = FakeUnity::new(r#"*"Current != null"*) echo false ;;"#);
