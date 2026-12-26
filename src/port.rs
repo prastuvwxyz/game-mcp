@@ -28,6 +28,10 @@ pub trait Game: Send {
     /// Plays `steps` steps and reports time, draw calls, growth and what looks wrong.
     fn measure(&self, steps: u32) -> Result<Value>;
 
+    /// How long one frame takes until the graphics card is done, for a game opened with `gpu`. With `causes`,
+    /// also what takes the time.
+    fn speed(&self, causes: bool) -> Result<Value>;
+
     /// Runs code inside the game: JavaScript on the web, C# in Unity.
     fn eval(&self, code: &str) -> Result<String>;
 }
@@ -62,6 +66,8 @@ pub struct OpenOptions {
     pub height: u32,
     /// Web only: the screen can be touched, as on a phone, and `tap` and `click` use a finger.
     pub touch: bool,
+    /// Web only: draw with the graphics card of this machine. Fast, but no two machines draw the same picture.
+    pub gpu: bool,
     /// Web only: a command that starts the game's own server, for `restart`.
     pub server: Option<String>,
     /// How long one call into the game may run, so an endless loop in the game ends as an error.
@@ -76,6 +82,7 @@ impl Default for OpenOptions {
             width: 1280,
             height: 720,
             touch: false,
+            gpu: false,
             server: None,
             call_timeout: Duration::from_secs(20),
         }

@@ -57,6 +57,23 @@ const LOAD_TIMEOUT: Duration = Duration::from_secs(15);
 /// An MCP session may sit idle while the agent edits code; after this the browser is dropped.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(60 * 60);
 
+/// Software WebGL draws the same picture on every machine.
+const SAME_PICTURE: &[&str] = &[
+    "--use-gl=angle",
+    "--use-angle=swiftshader-webgl",
+    "--enable-unsafe-swiftshader",
+    "--hide-scrollbars",
+];
+/// The graphics card of this machine. Without one Chrome draws in software, and the page can tell.
+const REAL_CARD: &[&str] = &[
+    #[cfg(target_os = "macos")]
+    "--use-angle=metal",
+    "--ignore-gpu-blocklist",
+    "--enable-unsafe-webgpu",
+    "--enable-unsafe-swiftshader",
+    "--hide-scrollbars",
+];
+
 /// Collects what the page complains about, from before its first script runs.
 const COLLECT_ERRORS: &str = r"(() => {
   const errors = window.__gameMcpErrors = [];
@@ -179,15 +196,11 @@ impl WebGame {
             window_size: Some((options.width, options.height)),
             ignore_certificate_errors: false,
             idle_browser_timeout: IDLE_TIMEOUT,
-            // Software WebGL draws the same picture on every machine.
-            args: [
-                "--use-gl=angle",
-                "--use-angle=swiftshader-webgl",
-                "--enable-unsafe-swiftshader",
-                "--hide-scrollbars",
-            ]
-            .map(OsStr::new)
-            .to_vec(),
+            enable_gpu: options.gpu,
+            args: if options.gpu { REAL_CARD } else { SAME_PICTURE }
+                .iter()
+                .map(OsStr::new)
+                .collect(),
             ..LaunchOptions::default()
         })
         .context("could not start Chrome; install Chrome or Chromium, or set CHROME to its path")?;
@@ -428,11 +441,15 @@ impl WebGame {
         };
         // Chrome stops endless code by itself, but then never answers when the code came after an
         // `await`, and never stops waiting for a promise. So the wait ends here too.
+        let started = Instant::now();
         let reply = match self.page.call_within(ask, limit + ANSWER_GRACE) {
-            Err(error) if error.is::<NoAnswer>() => {
-                self.page.call(Runtime::TerminateExecution(None))?;
+            // Code that Chrome stopped itself comes back as no more than "Internal error".
+            Err(error) if error.is::<NoAnswer>() || started.elapsed() >= limit => {
+                if error.is::<NoAnswer>() {
+                    self.page.call(Runtime::TerminateExecution(None))?;
+                }
                 bail!(
-                    "no answer within {} seconds: an endless loop, a promise that never ends, or too much for one call. Open the game again",
+                    "no answer within {} seconds: an endless loop, a promise that never ends, or too much for one call, such as a heavy scene drawn without the graphics card (gpu). Open the game again",
                     limit.as_secs()
                 );
             }
@@ -504,6 +521,11 @@ impl Game for WebGame {
         let answer = answer?;
         let text = answer.as_str().context("the page returned no text")?;
         Ok(serde_json::from_str(text)?)
+    }
+
+    fn speed(&self, causes: bool) -> Result<Value> {
+        let text = self.whole_text(&format!("__gameMcp.speed({causes}).then(JSON.stringify)"))?;
+        Ok(serde_json::from_str(&text)?)
     }
 
     fn eval(&self, code: &str) -> Result<String> {

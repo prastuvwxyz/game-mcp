@@ -242,6 +242,10 @@ impl Game for Party {
         self.current().measure(steps)
     }
 
+    fn speed(&self, causes: bool) -> Result<Value> {
+        self.current().speed(causes)
+    }
+
     fn eval(&self, code: &str) -> Result<String> {
         self.current().eval(code)
     }

@@ -7,4 +7,5 @@ mod random;
 pub mod report;
 pub mod script;
 pub mod shade;
+pub mod speed;
 pub mod walk;
