@@ -1,47 +1,45 @@
 # Effects: a sheet of frames
 
-`game-mcp effect slash slash.png`, in a shell, draws all frames of one effect in one .png and prints `columns`, `rows`, `frames`, `seconds` and `looped`. In the game it is one square with one texture: cheap on a phone, the same in every engine.
+`game-mcp effect slash slash.png`, in a shell, draws all frames of one effect in one .png and prints `columns`, `rows`, `frames`, `seconds`, `looped` and `glows`. In the game it is one square with one texture: cheap on a phone, the same in every engine.
 
 | Kind | For | Loops |
 |---|---|---|
 | lightning | A strike from the sky, a shock between two points (turn and stretch it) | no |
 | slash | The trail of a sword or a claw | no |
 | flame | Torch, burning ground, a hot fist | yes |
-| burst | Hit, explosion, a thing picked up | no |
+| burst | Explosion, a thing picked up | no |
+| hit | A blow that lands | no |
+| dust | A foot that lands, runs or stops; a heavy fall | no |
 
 Colours go from the hot middle to the edge: `--colours '#ffffff,#ffe45c,#ff7a1a'`. Take them from the character, so an effect says who did it. The middle is nearly white, or it does not look hot.
 
 ## Show it
 
-three.js:
+three.js, with `kit/effects.js` (`game-mcp guide kit/effects.js --copy-to .`). All that use one sheet cost one draw call:
 
 ```js
-const sheet = { columns: 4, rows: 4, frames: 16, seconds: 0.5, looped: false }; // as printed
-const map = new THREE.TextureLoader().load('slash.png');
-map.colorSpace = THREE.SRGBColorSpace;
-map.repeat.set(1 / sheet.columns, 1 / sheet.rows);
-map.generateMipmaps = false; // small copies would mix the frames
-map.minFilter = THREE.LinearFilter;
-const effect = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthWrite: false, blending: THREE.AdditiveBlending }));
-
-function show(age) { // seconds since it began; false when it is over
-  let frame = Math.floor((age / sheet.seconds) * sheet.frames);
-  if (sheet.looped) frame %= sheet.frames;
-  if (frame >= sheet.frames) return (effect.visible = false);
-  map.offset.set((frame % sheet.columns) / sheet.columns, 1 - (Math.floor(frame / sheet.columns) + 1) / sheet.rows);
-  return (effect.visible = true);
-}
+import { EffectSheet, Trail } from './effects.js';
+const hits = new EffectSheet(THREE, await new THREE.TextureLoader().loadAsync('hit.png'), sheet); // sheet: as printed
+scene.add(hits.mesh);
+hits.show(contact, { size: 1.5, turn: Math.random() * 6 }); // another turn each time, or hits look like stamps
+dust.show(foot, { size: 1.2, low: true });                  // stands on the ground
+slashes.show(middle, { size: 2, facing: swing });           // lies in the plane of the swing
+hits.update(dt, camera);                                    // each frame, after the camera moved
 ```
 
-Two at once: `map.clone()` for each, as the place in the sheet belongs to the texture.
+A swing: a `Trail` follows the real blade, so it always fits the animation. The slash sheet is for claws, for 2D, and for a blow without a blade.
 
-A Sprite always faces the camera: right for burst and flame. A slash belongs in the plane of the swing: use a Mesh with a PlaneGeometry and `side: THREE.DoubleSide`.
+```js
+const trail = new Trail(THREE, { color: '#ffd27a' });
+scene.add(trail.mesh);
+trail.update(dt, active ? grip : null, active ? point : null); // both ends of the edge, in the world
+```
 
-Unity: Particle System with Texture Sheet Animation (tiles = columns x rows), one particle, lifetime = seconds, shader Particles/Unlit, Additive. Import the texture without mip maps.
+Unity: Particle System with Texture Sheet Animation (tiles = columns x rows), one particle, lifetime = seconds, shader Particles/Unlit, Additive when it `glows`, else Alpha. Import the texture without mip maps.
 
 ## Make it hit
 
 - Start it on the frame of the contact, not of the key. Then stop the game for 0.05 s and push the enemy back: guide feel.
-- Additive light is lost on a bright ground. There, use normal blending.
-- One strong shape is read faster than five. Layer two at most: slash, then burst where it lands.
+- Additive light is lost on a bright ground, and takes its colour. There, use normal blending: `glows: false`.
+- One strong shape is read faster than five. Layer two at most: the trail, then a hit where it lands.
 - An effect is over in 0.2 to 0.6 s. If it hides the next attack of the enemy, make it smaller.
