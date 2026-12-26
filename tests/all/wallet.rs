@@ -167,8 +167,18 @@ fn twenty_at_once_and_a_killed_server_change_nothing() {
     let mut text = fs::read_to_string(&journal).unwrap();
     text += r#"{"act":"refun"#;
     fs::write(&journal, text).unwrap();
+    let server = start(port, &journal);
+    assert_eq!(ask(port, "/api/me", "", &json!({})), before);
+
+    // What is not an object harms nobody, and what comes after the half line is kept too.
+    assert!(ask(port, "/api/buy", "", &json!([1]))["error"].is_string());
+    let wish = json!({ "thing": "scarf", "id": "k2" });
+    assert_eq!(ask(port, "/api/buy", "", &wish)["again"], false);
+    let before = ask(port, "/api/me", "", &json!({}));
+    drop(server);
     let _server = start(port, &journal);
     assert_eq!(ask(port, "/api/me", "", &json!({})), before);
+    assert_eq!(before["owned"].as_array().unwrap().len(), 2);
 }
 
 #[test]

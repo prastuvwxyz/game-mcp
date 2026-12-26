@@ -13,9 +13,10 @@ mod wallet;
 use std::{
     env,
     error::Error,
-    fs::{self, File, OpenOptions},
+    fs::{File, OpenOptions},
     io::{BufRead, BufReader, Read, Write},
     net::{TcpListener, TcpStream},
+    process,
     sync::Mutex,
     thread,
     time::Duration,
@@ -81,17 +82,24 @@ fn apply(wallet: &mut Wallet, act: &Value) -> Result<Done, Refusal> {
 impl Shop {
     fn open(path: &str, secret: String) -> Result<Self, Box<dyn Error>> {
         let mut wallet = Wallet::default();
-        for line in fs::read_to_string(path).unwrap_or_default().lines() {
-            // A crash can cut the last line; it was never answered.
-            let Ok(act) = serde_json::from_str(line) else {
-                break;
-            };
+        let mut journal = OpenOptions::new()
+            .create(true)
+            .read(true)
+            .append(true)
+            .open(path)?;
+        let mut text = String::new();
+        journal.read_to_string(&mut text)?;
+        // A crash can cut the last line. It was never answered, and has to go: the next one would stick to it.
+        let whole = text.rfind('\n').map_or(0, |end| end + 1);
+        journal.set_len(whole as u64)?;
+        // Any other line that cannot be read is damage, and a person has to look.
+        for line in text[..whole].lines() {
+            let act = serde_json::from_str(line)?;
             apply(&mut wallet, &act).map_err(|it| it.to_string())?;
         }
         if !wallet.audit() {
             return Err("the balances are not the sum of the entries".into());
         }
-        let journal = OpenOptions::new().create(true).append(true).open(path)?;
         Ok(Self {
             wallet,
             journal,
@@ -104,9 +112,12 @@ impl Shop {
         let done = apply(&mut self.wallet, act)?;
         if done == Done::Now {
             // Without the line the act would be gone after a restart: better no server than a wrong one.
-            writeln!(self.journal, "{act}")
-                .and_then(|()| self.journal.sync_data())
-                .expect("the journal can be written");
+            let line = format!("{act}\n");
+            let written = self.journal.write_all(line.as_bytes());
+            if let Err(error) = written.and_then(|()| self.journal.sync_data()) {
+                eprintln!("the journal cannot be written: {error}");
+                process::exit(1);
+            }
         }
         Ok(json!({ "again": done == Done::Before }))
     }
@@ -131,6 +142,8 @@ impl Shop {
             act
         };
         match path {
+            // A page of another site can post here too, but not with a header of its own.
+            _ if player.is_empty() && !path.starts_with("/hook/") => Err(Refusal::NoSuchOrder),
             "/api/me" => Ok(self.me(player)),
             "/api/order" => self.act(&act("order")),
             "/api/buy" => self.act(&act("buy")),
@@ -208,7 +221,10 @@ fn respond(mut stream: TcpStream, shop: &Mutex<Shop>) -> Result<(), Box<dyn Erro
     let (status, kind, text) = if let Some(file) = FILES.iter().find(|it| it.0 == path) {
         ("200 OK", file.1, file.2.to_owned())
     } else {
-        let body = serde_json::from_slice(&body).unwrap_or_else(|_| json!({}));
+        let body = serde_json::from_slice(&body)
+            .ok()
+            .filter(Value::is_object)
+            .unwrap_or_else(|| json!({}));
         let answer = shop
             .lock()
             .expect("no act panics")
