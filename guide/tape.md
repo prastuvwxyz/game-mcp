@@ -30,5 +30,5 @@ After a change of speed or level the person's keys lead somewhere else. Record a
 - Real time in the rules: a video, `audio.currentTime`, a worker that answers when it likes. Count steps.
 - A server: its answers are not on the tape. Record the game without one, or use `bot:<steps>,live` (guide: online).
 - Another browser: Safari calculates `Math.sin` a little differently.
-- IndexedDB starts empty; `localStorage` is on the tape, so do not hand on a tape made with a real login. What is written into a password field is not recorded.
+- IndexedDB starts empty. `localStorage` is on the tape, but not what is named or looks like a login, token or secret, and no keys pressed in a password field. That is a guess, and other words you type **are** on it: play with a test account, and look into a tape before you hand it on.
 - A gamepad is not recorded yet.

@@ -21,12 +21,13 @@ use tempfile::TempDir;
 
 /// Uses all that could make two plays differ: dice, dates, timers, a file loaded on the way, saves, a
 /// written name, a held key, a dragged pointer, the window's size, and movement whose errors add up.
-const GAME: &str = r"<!doctype html><meta charset=utf-8><title>Tape</title><link rel=icon href='data:,'>
+const GAME: &str = r##"<!doctype html><meta charset=utf-8><title>Tape</title><script>localStorage.best ??= 7; localStorage.login_token ??= 'hush-1'; localStorage.user ??= '{"passwd":"hush-2"}';</script><link rel=icon href='data:,'>
 <style>body{margin:0}canvas{position:fixed;inset:0;width:100vw;height:100vh}#name,#go,label{position:fixed;top:60px;left:20px}#go{top:100px}label{top:140px}</style>
-<canvas></canvas><input id=name><label><input type=checkbox id=hard>hard</label><button id=go>Go</button>
+<canvas></canvas><div id=box></div><input id=name><label><input type=checkbox id=hard>hard</label><button id=go>Go</button>
+<script>document.querySelector('#box').attachShadow({ mode: 'open' }).innerHTML = '<input type=password>';</script>
 <script type=module>
 const held = new Set(), s = { scene: 'name', name: '', hard: false, x: 0, v: 0, angle: 0, dice: 0, ticks: 0, late: 0, clicks: 0, wide: innerWidth, loaded: -1, best: Number(localStorage.best ?? 0), at: 0, stamp: 0, n: 0 };
-addEventListener('keydown', e => { held.add(e.code); s.stamp = e.timeStamp; });
+addEventListener('keydown', e => { if (e.target.id === 'box') return; held.add(e.code); s.stamp = e.timeStamp; });
 addEventListener('keyup', e => held.delete(e.code));
 addEventListener('resize', () => { s.wide = innerWidth; });
 document.querySelector('#hard').onchange = e => { s.hard = e.target.checked; };
@@ -39,7 +40,7 @@ function update(dt) { if (s.scene !== 'play') return; s.n++; s.v += ((held.has('
 let last = performance.now(), rest = 0;
 requestAnimationFrame(function loop(now) { rest += Math.min(0.1, (now - last) / 1000); last = now; for (; rest >= 1 / 60; rest -= 1 / 60) update(1 / 60); requestAnimationFrame(loop); });
 window.game = { get scene() { return s.scene; }, get state() { return s; }, press() {}, hold() {}, step() {} };
-</script>";
+</script>"##;
 
 fn game() -> TempDir {
     let folder = tempfile::tempdir().unwrap();
@@ -74,7 +75,7 @@ impl Person {
         })
         .unwrap();
         let tab = browser.new_tab().unwrap();
-        tab.navigate_to(&format!("{}?level=1", server.url()))
+        tab.navigate_to(&format!("{}?level=1&api_key=hush-3", server.url()))
             .unwrap();
         let person = Self {
             tab,
@@ -84,6 +85,13 @@ impl Person {
         // The recorder shows itself when the game has loaded.
         wait_for("the recorder", || {
             person.sees("document.documentElement.children.length > 2")
+        });
+        // Once more, so what the game has saved is there when the recording begins.
+        person.tab.reload(false, None).unwrap();
+        wait_for("the recorder again", || {
+            person.sees(
+                "performance.navigation.type === 1 && document.documentElement.children.length > 2",
+            )
         });
         person
     }
@@ -146,6 +154,14 @@ impl Person {
     fn plays(&self) {
         use Input::DispatchMouseEventTypeOption as Mouse;
         let pause = |ms| thread::sleep(Duration::from_millis(ms));
+        self.tab
+            .evaluate(
+                "document.querySelector('#box').shadowRoot.querySelector('input').focus()",
+                false,
+            )
+            .unwrap();
+        self.key("KeyZ", true);
+        self.key("KeyZ", false);
         self.tab.find_element("#name").unwrap().click().unwrap();
         self.tab.send_character("Ann B").unwrap();
         self.tab.find_element("label").unwrap().click().unwrap();
@@ -210,6 +226,12 @@ fn a_tape_comes_out_the_same_every_time() {
     person.plays();
     let tape = person.saves(game.path());
     drop(person);
+    let text = fs::read_to_string(&tape).unwrap();
+    assert!(text.contains("level=1") && text.contains("KeyD"));
+    assert!(text.contains("[\"best\",\"7\"]"), "the save is missing");
+    for secret in ["hush", "KeyZ"] {
+        assert!(!text.contains(secret), "{secret} is on the tape");
+    }
 
     // Ten times, four at once: a busy computer must make no difference.
     let states: Vec<String> = (0..10)

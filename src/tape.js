@@ -95,24 +95,33 @@ function valuesOf(state) {
   return out;
 }
 
+/** By its name, or because it looks like a signed login. Tapes are kept with the code, and secrets are not. */
+const isSecret = (name, value) => /token|secret|passw|auth|session|jwt|api.?key|credential|cookie/i.test(name) || /eyJ[\w-]+\.[\w-]+\./.test(value) || /token|secret|passw|"jwt/i.test(value);
+
+function addressNow() {
+  const url = new URL(location.href);
+  for (const [name, value] of [...url.searchParams]) if (isSecret(name, value)) url.searchParams.delete(name);
+  return url.pathname + url.search + (isSecret(url.hash, url.hash) ? '' : url.hash);
+}
+
 /** `read` gives the values now, `played` the frames so far. */
 function newRecorder({ seed, played, read, realTime }) {
   const events = [], marks = [], checks = [], began = performance.now();
   const start = {
-    path: location.pathname + location.search + location.hash,
+    path: addressNow(),
     seed, width: innerWidth, height: innerHeight, touch: navigator.maxTouchPoints > 0,
     saves: savesNow(),
   };
   let known = {}, isOn = true, label = null, ours = null, buttons = [];
 
   function savesNow() {
-    const saves = Object.entries({ ...localStorage });
+    const saves = Object.entries({ ...localStorage }).filter(([key, value]) => !isSecret(key, value));
     return JSON.stringify(saves).length > TAPE.saves ? [] : saves;
   }
   const note = event => {
     if (!isOn || !event.isTrusted || event.target === ours) return;
     const { type, target } = event;
-    if (type.startsWith('key') && target.type === 'password') return;
+    if (type.startsWith('key') && event.composedPath().some(it => it.type === 'password')) return;
     if ((type === 'blur' || type === 'focus') && target !== window) return; // focusin tells that
     if ((type === 'input' || type === 'change') && !target.matches?.(WRITTEN)) return; // the click does that
     if (type === 'click' && target.labels && clicked && [...target.labels].includes(clicked)) return; // the click on its label does that

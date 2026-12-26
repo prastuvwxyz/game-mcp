@@ -262,7 +262,8 @@
   let now = 0, order = 0;
   const frames = new Map(), timers = new Map();
   /** Set while a person is recorded or played back: then nothing may depend on real time. */
-  const recording = Boolean(window.__gameMcpRecord), tape = window.__gameMcpTape, isTaped = recording || Boolean(tape);
+  const recording = Boolean(window.__gameMcpRecord) && window === window.top, tape = window.__gameMcpTape, isTaped = recording || Boolean(tape);
+  delete window.__gameMcpTape; // it holds saves; nothing else in the page needs it
   let played = 0, player = null;
   if (seed !== undefined) {
     const start = Date.UTC(2026, 0, 1), RealDate = Date;

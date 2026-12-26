@@ -147,7 +147,12 @@ impl WebGame {
     pub fn open_tape(file: &Path, options: &OpenOptions) -> Result<Self> {
         let (tape, game) = Tape::open(file)?;
         let server = StaticServer::start(&game, 0)?;
-        let url = Url::parse(&server.url())?.join(&tape.path)?;
+        let base = Url::parse(&server.url())?;
+        let url = base.join(&tape.path)?;
+        ensure!(
+            url.origin() == base.origin(),
+            "the tape's address leaves the game"
+        );
         let options = OpenOptions {
             seed: tape.seed,
             width: tape.width,
@@ -205,7 +210,12 @@ impl WebGame {
             game.touch_screen()?;
         }
         if let Some(playing) = &game.tape {
-            let tape = format!("window.__gameMcpTape = {};", playing.tape.json());
+            // Not for a frame of another site inside the game.
+            let tape = format!(
+                "if (window === window.top && location.origin === {}) window.__gameMcpTape = {};",
+                json!(url.origin().ascii_serialization()),
+                playing.tape.json()
+            );
             game.load_driven(url, options.seed, &tape)?;
             return Ok(game);
         }

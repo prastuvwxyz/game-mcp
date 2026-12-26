@@ -5,6 +5,7 @@
 use std::{
     collections::HashSet,
     fs,
+    io::Write,
     path::{Path, PathBuf},
     sync::{Mutex, PoisonError},
 };
@@ -13,7 +14,7 @@ use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::{app, page::PAGE};
+use crate::{app, page::PAGE, script::check_size};
 
 /// Where tapes go inside the game's folder.
 pub const FOLDER: &str = "tapes";
@@ -63,9 +64,18 @@ impl Tape {
             tape.version
         );
         ensure!(
-            tape.path.starts_with('/') && !tape.path.starts_with("//"),
+            tape.path.starts_with('/')
+                && !tape.path.starts_with("//")
+                && !tape.path.contains(|c: char| c == '\\' || c.is_control()),
             "its address is not a path"
         );
+        check_size(tape.width, tape.height)?;
+        // A loop, not a map: each check may fail. `next_size` passes over a size that is no size.
+        let mut from = 0;
+        while let Some((i, _, (width, height))) = tape.next_size(from) {
+            check_size(width, height)?;
+            from = i + 1;
+        }
         tape.text = text;
         Ok(tape)
     }
@@ -92,8 +102,8 @@ impl Tape {
             .iter()
             .enumerate()
             .skip(after)
-            .find(|(_, (_, kind, ..))| kind == "resize")
-            .and_then(|(i, (step, _, _, size))| {
+            .filter(|(_, (_, kind, ..))| kind == "resize")
+            .find_map(|(i, (step, _, _, size))| {
                 let side = |name: &str| size[name].as_u64().and_then(|n| u32::try_from(n).ok());
                 Some((i, *step, (side("width")?, side("height")?)))
             })
@@ -169,7 +179,7 @@ impl Recorder {
                 file.display()
             );
             fs::create_dir_all(&self.folder)?;
-            fs::write(&file, body)?;
+            write_private(&file, &body)?;
             made.insert(file.clone());
         }
         Ok(if done {
@@ -178,6 +188,16 @@ impl Recorder {
             String::new()
         })
     }
+}
+
+/// For this user only: a tape holds what the game saved in the browser.
+fn write_private(file: &Path, text: &str) -> Result<()> {
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(file)?.write_all(text.as_bytes())?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -204,6 +224,10 @@ mod tests {
             ("\"version\":1", "\"version\":2"),
             ("/?seed=1", "//example.com/"),
             ("/?seed=1", "https://example.com/"),
+            ("/?seed=1", r"/\\example.com/"),
+            ("/?seed=1", r"/\t/example.com/"),
+            ("\"width\":800", "\"width\":99999"),
+            ("\"width\":400", "\"width\":99999"),
         ] {
             assert!(Tape::parse(TAPE.replace(from, to)).is_err(), "{to}");
         }
