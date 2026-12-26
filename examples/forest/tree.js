@@ -1,4 +1,4 @@
-// Broad-leaved trees made in code: a trunk that splits, and cards with leaves. Pass THREE ('three/webgpu') and TSL.
+// Broad-leaved trees made in code: a trunk that splits, and cards with leaves, for WebGPURenderer. Pass THREE from 'three/webgpu' and TSL from 'three/tsl'.
 
 /** A cluster of leaves, painted once. */
 function leaves(THREE, random, { size = 256, colours = ['#3f5a1f', '#4d6b26', '#5c7a2e', '#6b8a38'] } = {}) {
@@ -18,19 +18,19 @@ function leaves(THREE, random, { size = 256, colours = ['#3f5a1f', '#4d6b26', '#
   return picture;
 }
 
-/** One kind of tree. `spots` are { x, y, z, scale, turn }. Returns a trunk and a crown, one draw each. */
-export function trees(THREE, TSL, { spots, tall = 7, blow, bark = '#5b4a39', random = Math.random, cards = 620 }) {
-  const { attribute, cameraViewMatrix, color, float, mix, mx_noise_float, positionLocal, texture, uv, vec3, vec4, modelWorldMatrix, positionGeometry } = TSL;
+/** One kind of tree; another `random` and `tall` make another kind. `cards`, `leaf` (their size) and `light` are for phones. `spots` are { x, y, z, scale, turn }. Returns a trunk and a crown, one draw each. */
+export function trees(THREE, TSL, { spots, tall = 7, blow, bark = '#5b4a39', random = Math.random, cards = 620, leaf: big = 1, light = false }) {
+  const { attribute, color, float, mix, mx_noise_float, normalViewGeometry, positionGeometry, positionLocal, texture, uv, vec3 } = TSL;
   const at = [], normal = [], index = [], tips = [], v = (x, y, z) => new THREE.Vector3(x, y, z);
   const branch = (from, way, long, thick, level) => {
-    const rings = 4, sides = level ? 5 : 8, side = v(way.z, 0, -way.x).lengthSq() < 0.001 ? v(1, 0, 0) : v(way.z, 0, -way.x).normalize(), other = side.clone().cross(way).normalize(), first = at.length / 3;
+    const rings = level === 2 && light ? 2 : 4, sides = level === 2 && light ? 3 : level ? 5 : 8, side = v(way.z, 0, -way.x).lengthSq() < 0.001 ? v(1, 0, 0) : v(way.z, 0, -way.x).normalize(), other = side.clone().cross(way).normalize(), first = at.length / 3;
     let p = from.clone(), go = way.clone();
     for (let r = 0; r <= rings; r++) {
       const t = r / rings, w = thick * (1 - t * 0.55) * (level === 0 && r === 0 ? 1.55 : 1);
       for (let s = 0; s < sides; s++) { const a = s / sides * 6.283, n = side.clone().multiplyScalar(Math.cos(a)).addScaledVector(other, Math.sin(a)); at.push(p.x + n.x * w, p.y + n.y * w, p.z + n.z * w); normal.push(n.x, n.y, n.z); }
       if (r) for (let s = 0; s < sides; s++) { const a = first + (r - 1) * sides + s, b = first + (r - 1) * sides + (s + 1) % sides; index.push(a, a + sides, b, b, a + sides, b + sides); }
       if (r < rings) { go = go.clone().add(v((random() - 0.5) * 0.35, level ? 0.1 : 0.05, (random() - 0.5) * 0.35)).normalize(); p = p.clone().addScaledVector(go, long / rings); }
-      if (level === 2 && r > 1) tips.push(p.clone());
+      if (level === 2 && r > rings / 2 - 1) tips.push(p.clone());
     }
     if (level === 2) return;
     const sprouts = level ? 4 : 8;
@@ -42,7 +42,7 @@ export function trees(THREE, TSL, { spots, tall = 7, blow, bark = '#5b4a39', ran
   const middle = tips.reduce((a, b) => a.add(b), v(0, 0, 0)).divideScalar(tips.length), far = Math.max(...tips.map(t => t.distanceTo(middle)));
   const lat = [], ln = [], luv = [], shade = [];
   for (let i = 0; i < cards; i++) {
-    const c = tips[Math.floor(random() * tips.length)].clone().add(v(random() - 0.5, random() - 0.5, random() - 0.5).multiplyScalar(tall * 0.09)), s = tall * (0.075 + random() * 0.05);
+    const c = tips[Math.floor(random() * tips.length)].clone().add(v(random() - 0.5, random() - 0.5, random() - 0.5).multiplyScalar(tall * 0.09)), s = tall * big * (0.075 + random() * 0.05);
     const x = v(random() - 0.5, (random() - 0.5) * 0.5, random() - 0.5).normalize(), y = v(random() - 0.5, random() * 0.9 + 0.2, random() - 0.5).cross(x).normalize();
     // Lit as one round crown, not as hundreds of flat cards.
     const out = c.clone().sub(middle), deep = Math.min(1, out.length() / far), n = out.normalize().add(v(0, 0.35, 0)).normalize();
@@ -56,7 +56,7 @@ export function trees(THREE, TSL, { spots, tall = 7, blow, bark = '#5b4a39', ran
   trunk.colorNode = mix(color(bark).mul(0.55), color(bark).mul(1.25), grain);
   const picture = texture(leaves(THREE, random), uv());
   leaf.colorNode = picture.rgb.mul(attribute('shade', 'float')).mul(mx_noise_float(attribute('place', 'vec3').mul(1.7)).mul(0.28).add(1));
-  leaf.normalNode = TSL.normalViewGeometry; // not turned round for the back of a card
+  leaf.normalNode = normalViewGeometry; // not turned round for the back of a card
   leaf.opacityNode = picture.a;
   leaf.emissiveNode = picture.rgb.mul(attribute('shade', 'float')).mul(0.05);
   if (blow) { const sway = up => blow(attribute('place', 'vec3'), up).mul(0.55); trunk.positionNode = positionLocal.add(sway(positionGeometry.y.div(tall).max(0))); leaf.positionNode = positionLocal.add(sway(positionGeometry.y.div(tall).max(0))).add(blow(attribute('place', 'vec3').add(positionGeometry.mul(3)), float(0.4)).mul(0.5)); }

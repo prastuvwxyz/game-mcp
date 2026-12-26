@@ -14,7 +14,7 @@ const MOMENTS = [
 
 /** `sky` is an equirectangular picture for the bright hours; `turn` where its sun stands, in degrees. */
 export function day(THREE, TSL, scene, { sky, turn = 0, shadow = 2048, reach = 28 } = {}) {
-  const { color, dot, equirectUV, float, fog, densityFogFactor, max, mix, normalWorld, positionWorldDirection, pow, smoothstep, texture, uniform } = TSL;
+  const { densityFogFactor, dot, equirectUV, fog, max, mix, positionWorldDirection, pow, smoothstep, texture, uniform } = TSL;
   const top = uniform(new THREE.Color()), low = uniform(new THREE.Color()), glow = uniform(new THREE.Color()), thick = uniform(0.01), clouds = uniform(0), to = uniform(new THREE.Vector3(0, 1, 0));
   const light = new THREE.DirectionalLight('#fff', 1);
   light.name = 'sun';
@@ -36,13 +36,15 @@ export function day(THREE, TSL, scene, { sky, turn = 0, shadow = 2048, reach = 2
   const mixed = { a: new THREE.Color(), b: new THREE.Color() };
   return {
     sun: light,
-    /** `centre` is whom the shadow follows. */
-    set(hour, centre = { x: 0, y: 0, z: 0 }) {
+    /** `centre` is whom the shadow follows, `grey` 0 to 1 a sky full of rain. */
+    set(hour, centre = { x: 0, y: 0, z: 0 }, grey = 0) {
       const h = ((hour % 24) + 24) % 24, i = Math.max(1, MOMENTS.findIndex(m => m.hour >= h)), a = MOMENTS[i - 1], b = MOMENTS[i], t = (h - a.hour) / (b.hour - a.hour);
       const n = key => a[key] + (b[key] - a[key]) * t, c = (key, out) => out.copy(mixed.a.set(a[key])).lerp(mixed.b.set(b[key]), t);
       c('top', top.value); c('low', low.value); c('sun', light.color); glow.value.copy(light.color).multiplyScalar(n('bright') / 4);
       thick.value = n('fog'); clouds.value = n('clouds');
-      light.intensity = n('bright');
+      light.intensity = n('bright') * (1 - grey * 0.8);
+      const dull = mixed.a.set('#8d98a3').multiplyScalar(0.15 + n('air') * 0.45); // the air of rain has no colour
+      top.value.lerp(dull, grey * 0.9); low.value.lerp(dull, grey * 0.8); glow.value.multiplyScalar(1 - grey); clouds.value *= 1 - grey; thick.value += grey * 0.012;
       const high = n('up') * Math.PI / 180, round = turn * Math.PI / 180;
       to.value.set(Math.cos(high) * Math.cos(round), Math.sin(high), Math.cos(high) * Math.sin(round));
       light.target.position.set(centre.x, centre.y, centre.z);
