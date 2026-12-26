@@ -25,6 +25,7 @@ import { resolver, roll, shuffle, draw as drawCards, worth } from './cards.js';
 import { prove, answers } from './prove.js';
 import { Big, price, affordable } from './big.js';
 import { songClock, tempo, Judge, lateness, Ahead } from './beat.js';
+import { Input, BUTTONS } from './input.js';
 import { Predict, Others, changed, limit } from './net.js';
 
 const failures = [];
@@ -33,6 +34,30 @@ const same = (what, got, want) => { checks++; if (JSON.stringify(got) !== JSON.s
 const near = (what, got, want, by = 1e-6) => { checks++; if (!(Math.abs(got - want) <= by)) failures.push(`${what}: got ${got}, want ${want}`); };
 const map = (...rows) => (x, y) => rows[y]?.[x] === '.';
 const length = path => path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - path[i].x, p.y - path[i].y), 0);
+
+// input: keys and a gamepad that is held here
+{
+  const held = { index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: BUTTONS.map(() => ({ value: 0 })) }, real = navigator.getGamepads;
+  navigator.getGamepads = () => [null, held];
+  const input = new Input({ jump: ['Space', 'pad:a'], fire: ['KeyF', 'pad:rt'] }), step = () => { input.read(); const now = [input.pressed('jump'), input.held('jump')]; input.end(); return now; };
+  held.buttons[0].value = 1;
+  same('input: a button that stays down is pressed once', [step(), step()], [[true, true], [false, true]]);
+  same('input: the gamepad was used last', input.used, 'pad');
+  held.buttons[0].value = 0;
+  same('input: and is up again', step(), [false, false]);
+  input.key('Space', true); input.key('Space', false);
+  same('input: a key that was down between two steps counts', step(), [true, false]);
+  same('input: the keyboard was used last', input.used, 'keys');
+  held.axes = [0.15, 0.1, 0, 0]; input.read();
+  same('input: an old stick is at rest', input.stick('left'), { x: 0, y: 0 });
+  held.axes = [0.8, -0.8, 0, 0]; input.read();
+  near('input: a corner is not faster', Math.hypot(...Object.values(input.stick('left'))), 1);
+  held.axes = [0, 0, 0.21, 0]; input.read();
+  near('input: from the edge of the middle it begins slowly', input.stick('right').x, 0.0133, 0.001);
+  input.bind('fire', ['Space']); input.key('Space', true);
+  same('input: a key does one thing', [input.held('fire'), input.held('jump')], [true, false]);
+  navigator.getGamepads = real;
+}
 
 // terrain: made by the tool just before, see tests/all/kit.rs
 {

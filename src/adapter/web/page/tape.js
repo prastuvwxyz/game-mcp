@@ -166,6 +166,9 @@ function newRecorder({ seed, played, read, realTime }) {
     }, { capture: true, passive: false });
   }
 
+  // The game is told by our own event, in the frame that is on the tape.
+  for (const type of ['gamepadconnected', 'gamepaddisconnected']) addEventListener(type, event => { if (event.isTrusted) event.stopImmediatePropagation(); }, true);
+
   const today = realTime.date(), name = new Date(today - new Date(today).getTimezoneOffset() * 60_000).toISOString().slice(0, 19).replace('T', '-').replaceAll(':', '');
   let sending = Promise.resolve();
   function save(isDone) {
@@ -204,6 +207,8 @@ function newRecorder({ seed, played, read, realTime }) {
 
   return {
     show,
+    /** What the gamepads say from this frame on. */
+    pads(list) { if (isOn) events.push([played(), 'gamepad', 'window', list]); },
     /** After every frame. */
     look() {
       const now = played();
@@ -218,7 +223,7 @@ function newRecorder({ seed, played, read, realTime }) {
 }
 
 /** The other way round: gives the events back in their frames, and compares. */
-function newPlayer(tape, { read }) {
+function newPlayer(tape, { read, pads }) {
   let next = 0, check = 0, compared = 0, different = null;
   const known = {}, holds = new Map();
   localStorage.clear();
@@ -238,6 +243,7 @@ function newPlayer(tape, { read }) {
       for (; next < tape.events.length && tape.events[next][0] <= played; next++) {
         const [, type, spot, detail] = tape.events[next];
         if (type === 'resize') continue;
+        if (type === 'gamepad') { pads.set(detail); continue; }
         again(type, spot, detail);
         if (type === 'pointerup' || type === 'pointercancel') holds.delete(detail.pointerId);
       }

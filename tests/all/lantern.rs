@@ -16,7 +16,7 @@ const ROOT: &str = env!("CARGO_MANIFEST_DIR");
 fn every_firefly_of_the_lantern_can_be_brought_home() {
     let folder = tempfile::tempdir().unwrap();
     for file in [
-        "move.js", "map.js", "make.js", "feel.js", "paper.js", "look.js",
+        "move.js", "map.js", "make.js", "feel.js", "paper.js", "look.js", "input.js",
     ] {
         let kit = fs::read_to_string(Path::new(ROOT).join("kit").join(file)).unwrap();
         let copy = fs::read_to_string(Path::new(ROOT).join("examples/lantern").join(file)).unwrap();
@@ -102,6 +102,22 @@ fn thorns_send_the_keeper_back_to_the_last_fire() {
     // Straight on, without a jump, into the first pit.
     let script = "press:Enter step:1 hold:ArrowRight step:400 release:ArrowRight step:60 \
                   expect:falls>=1 expect:x<38 expect:ground=true";
+    let report = game.play(&parse(script).unwrap()).unwrap().0;
+    assert!(report.is_clean(), "{report:?}");
+}
+
+#[test]
+fn the_lantern_is_played_with_a_gamepad() {
+    let options = OpenOptions {
+        width: 320,
+        height: 180,
+        ..OpenOptions::default()
+    };
+    let game = WebGame::open(&format!("{ROOT}/examples/lantern"), &options).unwrap();
+    // A stick that hardly moves is at rest; a press is one step long.
+    let script = "pad:start step:30 stick:left,0.1,0 step:30 expect:x=2.2 stick:left,1,0 step:40 expect:x>4 \
+                  expect:ground=true pad:a,down step:10 expect:ground=false pad:a,up step:40 expect:ground=true \
+                  pad:a step:3 expect:ground=false stick:left,0,0 step:60 expect:ground=true expect:scene=play";
     let report = game.play(&parse(script).unwrap()).unwrap().0;
     assert!(report.is_clean(), "{report:?}");
 }

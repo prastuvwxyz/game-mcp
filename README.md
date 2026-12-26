@@ -230,6 +230,8 @@ The whole tool list is about 8 KB. Unity's own MCP mode lists 205 tools in 167 K
 
 ![The fox with scarf, hat and lantern, the things and packs for sale, and the book of what came in and went out](examples/wallet/wallet.jpg)
 
+A gamepad works too: `pad:a`, `stick:left,1,0`, and it is on a person's tape. `kit/input.js` turns keys, gamepad and screen buttons into actions; `examples/lantern` uses it.
+
 ## One command for a team, and for CI
 
 `game-mcp test <folder>` runs the checks in [`game-mcp.toml`](examples/arena/game-mcp.toml): scripts, bots, seeds, recorded tapes, budgets of models. It compares pictures with the ones the team agreed on, and writes `report/index.html` with before, now and the difference in red, and short videos where a script says `video:<name>`. On GitHub the short text stands on the page of the run. `guide team` has the workflow file.

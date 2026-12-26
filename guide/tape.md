@@ -31,4 +31,4 @@ After a change of speed or level the person's keys lead somewhere else. Record a
 - A server: its answers are not on the tape. Record the game without one, or use `bot:<steps>,live` (guide: online).
 - Another browser: Safari calculates `Math.sin` a little differently.
 - IndexedDB starts empty. `localStorage` is on the tape, but not what is named or looks like a login, token or secret, and no keys pressed in a password field. That is a guess, and other words you type **are** on it: play with a test account, and look into a tape before you hand it on.
-- A gamepad is not recorded yet.
+- A gamepad is on the tape, looked at once a frame and rounded to 0.01. The game must ask `navigator.getGamepads()` in every frame, not keep an old answer.
