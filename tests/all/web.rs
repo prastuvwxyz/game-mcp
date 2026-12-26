@@ -1,6 +1,12 @@
 //! Drives real games in a real Chrome. Each test owns its browser, so they run in parallel.
 
-use std::{fs, path::Path};
+use std::{
+    fs,
+    path::Path,
+    process::{Command, Stdio},
+    thread,
+    time::{Duration, Instant},
+};
 
 use game_mcp::{
     adapter::web::WebGame,
@@ -56,7 +62,7 @@ fn the_same_seed_and_script_replay_exactly() {
 fn time_stands_still_between_scripts() {
     let game = WebGame::open(ARENA, &OpenOptions::default()).unwrap();
     let (before, _) = game.play(&parse("press:Enter step:30").unwrap()).unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(300));
+    thread::sleep(Duration::from_millis(300));
     assert_eq!(game.play(&[]).unwrap().0, before);
 }
 
@@ -81,7 +87,7 @@ fn page_problems_are_reported() {
          addEventListener('load', () => document.body.append(Object.assign(new Image(), { src: 'gone.png' })));",
     );
     let game = WebGame::open(path(&folder), &OpenOptions::default()).unwrap();
-    std::thread::sleep(std::time::Duration::from_millis(300));
+    thread::sleep(Duration::from_millis(300));
     let (report, _) = game.play(&[]).unwrap();
     assert_eq!(report.nonfinite, ["hero.x"]);
     let errors = report.errors.join("\n");
@@ -97,7 +103,7 @@ fn page_problems_are_reported() {
 fn a_throwing_step_is_an_error_and_an_endless_one_ends() {
     let folder = page("game.step = n => { if (n === 1) throw new Error('boom'); for (;;); };");
     let options = OpenOptions {
-        call_timeout: std::time::Duration::from_secs(1),
+        call_timeout: Duration::from_secs(1),
         ..OpenOptions::default()
     };
     let game = WebGame::open(path(&folder), &options).unwrap();
@@ -111,13 +117,13 @@ fn a_throwing_step_is_an_error_and_an_endless_one_ends() {
 fn code_that_never_answers_ends_as_an_error() {
     let folder = page("");
     let options = OpenOptions {
-        call_timeout: std::time::Duration::from_secs(1),
+        call_timeout: Duration::from_secs(1),
         ..OpenOptions::default()
     };
     let game = WebGame::open(path(&folder), &options).unwrap();
     // After an await, Chrome stops the loop but never says so.
     for code in ["await 0; for (;;);", "await new Promise(() => {});"] {
-        let started = std::time::Instant::now();
+        let started = Instant::now();
         let error = format!("{:#}", game.eval(code).unwrap_err());
         assert!(error.contains("no answer within 1 seconds"), "{error}");
         assert!(started.elapsed().as_secs() < 10, "{code}");
@@ -181,7 +187,7 @@ fn a_bot_reacts_and_stops_when_the_scene_changes() {
         ("for (;;);", "the bot failed"),
     ] {
         let options = OpenOptions {
-            call_timeout: std::time::Duration::from_secs(3),
+            call_timeout: Duration::from_secs(3),
             ..OpenOptions::default()
         };
         let game = WebGame::open(path(&folder), &options).unwrap();
@@ -235,7 +241,7 @@ fn a_game_that_leaves_localhost_is_refused() {
     let folder = page("game.step = () => { location.href = 'about:blank' };");
     let game = WebGame::open(path(&folder), &OpenOptions::default()).unwrap();
     let _ = game.play(&parse("step:1").unwrap());
-    std::thread::sleep(std::time::Duration::from_millis(500));
+    thread::sleep(Duration::from_millis(500));
     let error = format!("{:#}", game.play(&parse("shot:a").unwrap()).unwrap_err());
     assert!(error.contains("left localhost"), "{error}");
     assert!(!error.contains("about:"), "{error}");
@@ -309,4 +315,50 @@ fn a_game_that_wins_itself_is_told() {
     let easy = balance(&format!("window.harmless = true; {JUMPER}"));
     assert_eq!(easy.problems, ["doing nothing wins 8 of 8"]);
     assert_eq!(easy.notes.len(), 1);
+}
+
+#[cfg(unix)]
+#[test]
+fn chrome_and_the_server_end_when_game_mcp_is_killed() {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("index.html"), "<p>Hello</p>").unwrap();
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let program = env!("CARGO_BIN_EXE_game-mcp");
+    let server = format!(
+        "'{program}' serve '{}' --port {port}",
+        folder.path().display()
+    );
+    let mut game = Command::new(program)
+        .args(["play", &format!("http://127.0.0.1:{port}/"), "wait:30000"])
+        .args(["--server", &server])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let run = |name: &str, args: &[&str]| Command::new(name).args(args).output().unwrap();
+    let within = |what: &str, holds: &dyn Fn() -> bool| {
+        let begun = Instant::now();
+        while !holds() {
+            assert!(begun.elapsed().as_secs() < 15, "{what}");
+            thread::sleep(Duration::from_millis(100));
+        }
+    };
+    let id = game.id().to_string();
+    let children = || String::from_utf8(run("pgrep", &["-P", &id]).stdout).unwrap();
+    // The server, Chrome, and a leash for each.
+    within("it did not start", &|| children().lines().count() >= 4);
+    let started = children();
+
+    game.kill().unwrap();
+    game.wait().unwrap();
+
+    within("something is left behind", &|| {
+        started
+            .lines()
+            .all(|child| !run("kill", &["-0", child]).status.success())
+    });
 }

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Large world</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #9db7cc; }
+  canvas { display: block; position: fixed; inset: 0; }
+  #label { position: fixed; top: 14px; left: 18px; color: #fff; font: 600 15px/1.5 system-ui, sans-serif; text-shadow: 0 1px 3px #000; white-space: pre; pointer-events: none; }
+</style>
+<div id="label"></div>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<script type="module" src="./main.js"></script>
+</html>

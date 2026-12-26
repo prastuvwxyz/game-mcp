@@ -2,6 +2,7 @@
 
 mod app;
 mod boundaries;
+mod heavy;
 mod kit;
 mod looking;
 mod mcp;
