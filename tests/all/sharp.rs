@@ -169,27 +169,32 @@ fn a_fight_in_c_sharp_is_the_same_as_in_javascript() {
 }
 
 #[test]
-fn movement_rpg_and_economy_in_c_sharp_are_the_same_as_in_javascript() {
+fn movement_rpg_economy_and_shop_in_c_sharp_are_the_same_as_in_javascript() {
     let told = both(
         &[
             "kit/move.js",
             "kit/rpg.js",
             "kit/economy.js",
             "kit/make.js",
+            "kit/shop.js",
+            "kit/days.js",
+            "tests/kit/stand.js",
             "tests/kit/rules.js",
         ],
-        "import { walk as rooms, hero as heroes, kept, shops } from './rules.js';
-         const walk = rooms(5, 40, 300), hero = heroes(9, 1500), story = { walk, hero, told: [...walk.told, ...hero.told, ...kept(), ...shops().flat()] };",
+        "import { walk as rooms, hero as heroes, kept, shops, counter, stands } from './rules.js';
+         const walk = rooms(5, 40, 300), hero = heroes(9, 1500), story = { walk, hero, told: [...walk.told, ...hero.told, ...kept(), ...shops().flat(), ...counter(5, 1500), ...stands()] };",
         &[
             "kit/Move.cs",
             "kit/Rpg.cs",
             "kit/Economy.cs",
+            "kit/Shop.cs",
+            "kit/Days.cs",
             "tests/kit/Rules.cs",
         ],
     );
     if let Some((sharp, script)) = told {
         // The faults of the four shops are told, or the comparison proves little.
-        for word in ["took", "can buy it", "piles up", "unread"] {
+        for word in ["took", "can buy it", "piles up", "unread", "nobody there"] {
             assert!(script.iter().any(|it| it.contains(word)), "{word}");
         }
         same(&sharp, &script);

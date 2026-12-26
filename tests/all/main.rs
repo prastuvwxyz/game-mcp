@@ -16,6 +16,7 @@ mod nature;
 mod picture;
 mod player;
 mod sharp;
+mod shop;
 mod speed;
 mod tape;
 mod terrain;
