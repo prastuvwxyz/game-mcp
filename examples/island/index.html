@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>The golem's key</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #a9d4ee; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; position: fixed; inset: 0; }
+  #top { position: fixed; top: 16px; left: 18px; right: 18px; color: #fff; font: 600 16px/1.4 system-ui, sans-serif; text-shadow: 0 1px 3px #0009; pointer-events: none; }
+  #bar { width: 220px; max-width: 45vw; height: 14px; border-radius: 8px; background: #0006; border: 2px solid #fff; overflow: hidden; margin-bottom: 8px; }
+  #bar div { height: 100%; background: #ef4a4a; }
+  #help { position: fixed; bottom: 14px; left: 18px; color: #fffd; font: 500 13px system-ui, sans-serif; text-shadow: 0 1px 2px #0009; pointer-events: none; }
+  .touch { display: none; position: fixed; bottom: 26px; border-radius: 50%; border: 2px solid #fffb; background: #0003; color: #fff; font: 600 14px system-ui, sans-serif; }
+  @media (pointer: coarse) { .touch { display: grid; place-items: center; } #help { display: none; } }
+  #stick { left: 26px; width: 120px; height: 120px; } #stick div { width: 48px; height: 48px; border-radius: 50%; background: #fffa; }
+  #attack { right: 26px; width: 88px; height: 88px; } #dodge { right: 126px; width: 64px; height: 64px; } #use { right: 38px; bottom: 128px; width: 64px; height: 64px; }
+</style>
+<div id="top"><div id="bar"><div></div></div><span id="goal">Loading</span></div>
+<div id="help">WASD or arrows: run &nbsp; Shift: walk &nbsp; J: strike, twice for two &nbsp; Space: dodge &nbsp; E: open</div>
+<div id="stick" class="touch"><div></div></div>
+<div id="attack" class="touch" data-key="KeyJ">Strike</div><div id="dodge" class="touch" data-key="Space">Dodge</div><div id="use" class="touch" data-key="KeyE">Open</div>
+<script type="importmap">{ "imports": { "three": "./made/vendor/three.module.js" } }</script>
+<script type="module" src="./main.js"></script>
+</html>

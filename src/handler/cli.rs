@@ -181,6 +181,9 @@ enum ModelCommand {
         recipe: PathBuf,
         /// The .glb to write.
         file: PathBuf,
+        /// Most triangles, in place of what the recipe says: a simpler one for far away.
+        #[arg(long)]
+        triangles: Option<usize>,
     },
     /// Say what is in a model and what to repair: holes, bones, weights, textures, budget.
     ///
@@ -421,8 +424,12 @@ pub fn run() -> Result<ExitCode> {
             }
             println!("{}", made.display());
         }
-        Command::Model(ModelCommand::Make { recipe, file }) => {
-            let made = model::make(&recipe, &file)?;
+        Command::Model(ModelCommand::Make {
+            recipe,
+            file,
+            triangles,
+        }) => {
+            let made = model::make(&recipe, &file, triangles)?;
             println!("{}", serde_json::to_string_pretty(&made)?);
             return Ok(clean(made.findings.is_empty()));
         }

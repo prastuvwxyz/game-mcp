@@ -1031,10 +1031,11 @@
 
   // ---- A bot: code that looks at the state and says which keys are down.
   const memory = {}, down = new Set();
-  let botScene = null;
+  let botScene = null, botAnswer = null;
   function botKeys(bot) {
     const { scene, state } = hooked() ? window.game : { state: guess() };
-    const keys = [bot(JSON.parse(JSON.stringify(state ?? null)), scene ?? null, memory) ?? []].flat();
+    const answer = bot(JSON.parse(JSON.stringify(state ?? null)), scene ?? null, memory), keys = [answer ?? []].flat();
+    botAnswer = botAnswer === 'some' || answer !== undefined ? 'some' : 'none';
     if (!keys.every(key => typeof key === 'string' && /^[a-z0-9]+$/i.test(key))) throw new Error(`the bot must return key codes such as ['ArrowRight'], or nothing; it returned ${JSON.stringify(brief(keys))}`);
     return [...new Set(keys)];
   }
@@ -1091,6 +1092,8 @@
 
   const api = {
     expectInput, inputSeen: () => input, hooked, hasHook, tapeResult: () => player.result(), settle, clickPoint, canType, layout, hide, advance, look, watchMotion, endMotion, network, path, step, stepUnseen, inspect, set, measure, speed, redraw, brief, guess, careless, botKeys, botPlay, botStop,
+    /** A bot that forgot to `return` stands still, which looks like a game that does not work. */
+    botNote: () => (botAnswer === 'none' ? 'the bot never returned anything, so no key was pressed: its code is the body of a function and must return the keys (guide: bot)' : null),
     ready: () => document.readyState === 'complete' && loading <= 0 && real.now() - changed > 400,
     parts: () => { try { return main(); } catch { return {}; } },
   };

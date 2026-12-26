@@ -47,6 +47,7 @@ Every shape: `turn` in degrees, `blend` (metres it melts into the ones before it
 - `twin` makes arms, legs, wings, ears and eyes in pairs, called `wing_L` and `wing_R`.
 - `parent` and `joint`: what it hangs on, and the point it turns around.
 - `bend`: more places after the joint where the part bends, in order: `"joint": [0, 0.1, 0], "bend": [[0, 0.4, 0], [0, 0.7, 0.1]]`. The surface stays in one piece. Use it for knees, elbows, necks, tails, tongues; without it a limb is a stick on a hinge. A child hangs on the nearest bone.
+- `--triangles 240` makes the same recipe simpler, for far away or in crowds.
 - `detail` above 1 gives a part more triangles. `split` on the model: a material for each part, so wind can move only the leaves.
 
 ## Clips

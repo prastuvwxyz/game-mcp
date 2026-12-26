@@ -111,17 +111,23 @@ fn respond(
     let mut words = request.split(' ');
     let (method, target) = (words.next(), words.next().unwrap_or("/"));
     // The Host check keeps a web page from reading the folder through a rebound DNS name.
-    let ours = host == Some(addr.to_string());
+    // `localhost` cannot be rebound: browsers never ask a name server for it.
+    let ours = [addr.to_string(), format!("localhost:{}", addr.port())]
+        .into_iter()
+        .find(|name| host.as_ref() == Some(name));
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
     let (status, mime, body) = match (method, recorder) {
-        (Some("GET"), Some(recorder)) if ours && path == Recorder::SCRIPT => (
+        (Some("GET"), Some(recorder)) if ours.is_some() && path == Recorder::SCRIPT => (
             "200 OK",
             "text/javascript; charset=utf-8",
             recorder.script().into_bytes(),
         ),
         // Only the game's own page may write.
         (Some("POST"), Some(recorder))
-            if ours && path == Recorder::TAPE && origin == Some(format!("http://{addr}")) =>
+            if path == Recorder::TAPE
+                && ours
+                    .as_ref()
+                    .is_some_and(|name| origin == Some(format!("http://{name}"))) =>
         {
             ensure!(length <= Recorder::LARGEST, "the tape is too long");
             let mut tape = String::new();
@@ -135,7 +141,7 @@ fn respond(
                 ),
             }
         }
-        (Some("GET"), _) if ours => match resolve(root, target) {
+        (Some("GET"), _) if ours.is_some() => match resolve(root, target) {
             Some(file) => {
                 let (mime, body) = (mime(&file), std::fs::read(&file)?);
                 let body = match (recorder, String::from_utf8(body)) {
@@ -264,7 +270,15 @@ mod tests {
             stream.read_to_string(&mut reply).unwrap();
             reply
         };
-        assert!(ask(&server.addr.to_string()).starts_with("HTTP/1.1 200"));
-        assert!(ask("evil.example").starts_with("HTTP/1.1 404"));
+        let port = server.addr.port();
+        for ours in [server.addr.to_string(), format!("localhost:{port}")] {
+            assert!(ask(&ours).starts_with("HTTP/1.1 200"), "{ours}");
+        }
+        for foreign in [
+            "evil.example".to_owned(),
+            format!("localhost.evil.example:{port}"),
+        ] {
+            assert!(ask(&foreign).starts_with("HTTP/1.1 404"), "{foreign}");
+        }
     }
 }

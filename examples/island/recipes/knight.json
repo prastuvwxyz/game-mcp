@@ -1,0 +1,1480 @@
+{
+ "triangles": 5000,
+ "parts": [
+  {
+   "name": "body",
+   "colour": "#3f7fd0",
+   "rough": 0.8,
+   "joint": [
+    0,
+    0.6,
+    0
+   ],
+   "bend": [
+    [
+     0,
+     0.82,
+     0
+    ]
+   ],
+   "shapes": [
+    {
+     "form": "limb",
+     "at": [
+      0,
+      0.66,
+      0
+     ],
+     "size": [
+      0.44,
+      0.5
+     ],
+     "to": [
+      0,
+      0.96,
+      0
+     ]
+    },
+    {
+     "form": "ball",
+     "at": [
+      0,
+      0.52,
+      0
+     ],
+     "size": [
+      0.56,
+      0.34,
+      0.46
+     ],
+     "blend": 0.1
+    },
+    {
+     "form": "cylinder",
+     "at": [
+      0,
+      0.36,
+      0
+     ],
+     "size": [
+      0.8,
+      0.3,
+      0.7
+     ],
+     "cut": true
+    }
+   ]
+  },
+  {
+   "name": "belt",
+   "colour": "#6b4630",
+   "parent": "body",
+   "joint": [
+    0,
+    0.62,
+    0
+   ],
+   "shapes": [
+    {
+     "form": "ring",
+     "at": [
+      0,
+      0.64,
+      0
+     ],
+     "size": [
+      0.54,
+      0.1,
+      0.54
+     ]
+    }
+   ]
+  },
+  {
+   "name": "buckle",
+   "colour": "#f0b93c",
+   "metal": 0.7,
+   "rough": 0.35,
+   "parent": "belt",
+   "joint": [
+    0,
+    0.64,
+    0.25
+   ],
+   "shapes": [
+    {
+     "form": "box",
+     "at": [
+      0,
+      0.64,
+      0.265
+     ],
+     "size": [
+      0.13,
+      0.12,
+      0.06
+     ],
+     "round": 0.02
+    }
+   ]
+  },
+  {
+   "name": "plate",
+   "colour": "#c3cddb",
+   "metal": 0.55,
+   "rough": 0.4,
+   "parent": "body",
+   "joint": [
+    0,
+    0.95,
+    0
+   ],
+   "shapes": [
+    {
+     "form": "ball",
+     "at": [
+      0,
+      0.93,
+      0.02
+     ],
+     "size": [
+      0.56,
+      0.4,
+      0.48
+     ]
+    },
+    {
+     "form": "box",
+     "at": [
+      0,
+      0.68,
+      0
+     ],
+     "size": [
+      0.8,
+      0.2,
+      0.8
+     ],
+     "cut": true
+    }
+   ]
+  },
+  {
+   "name": "head",
+   "colour": "#c3cddb",
+   "metal": 0.55,
+   "rough": 0.38,
+   "parent": "body",
+   "joint": [
+    0,
+    1.1,
+    0
+   ],
+   "detail": 1.5,
+   "shapes": [
+    {
+     "form": "ball",
+     "at": [
+      0,
+      1.36,
+      0
+     ],
+     "size": [
+      0.6,
+      0.62,
+      0.6
+     ]
+    },
+    {
+     "form": "cylinder",
+     "at": [
+      0,
+      1.2,
+      0
+     ],
+     "size": [
+      0.56,
+      0.22,
+      0.56
+     ],
+     "top": 0.94,
+     "blend": 0.06
+    },
+    {
+     "form": "box",
+     "at": [
+      0,
+      1.38,
+      0.3
+     ],
+     "size": [
+      0.42,
+      0.075,
+      0.3
+     ],
+     "cut": true,
+     "round": 0.02
+    },
+    {
+     "form": "box",
+     "at": [
+      0,
+      1.24,
+      0.3
+     ],
+     "size": [
+      0.06,
+      0.26,
+      0.2
+     ],
+     "cut": true,
+     "round": 0.02
+    },
+    {
+     "form": "ball",
+     "at": [
+      0,
+      1.4,
+      -0.01
+     ],
+     "size": [
+      0.075,
+      0.68,
+      0.7
+     ],
+     "blend": 0.03
+    }
+   ]
+  },
+  {
+   "name": "inside",
+   "colour": "#1b1f2c",
+   "parent": "head",
+   "joint": [
+    0,
+    1.3,
+    0
+   ],
+   "shapes": [
+    {
+     "form": "ball",
+     "at": [
+      0,
+      1.32,
+      0
+     ],
+     "size": [
+      0.52,
+      0.5,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "name": "eye",
+   "colour": "#ffe27a",
+   "glow": 0.9,
+   "twin": true,
+   "parent": "head",
+   "joint": [
+    0.09,
+    1.38,
+    0.2
+   ],
+   "shapes": [
+    {
+     "form": "ball",
+     "at": [
+      0.095,
+      1.38,
+      0.235
+     ],
+     "size": [
+      0.085,
+      0.07,
+      0.05
+     ]
+    }
+   ]
+  },
+  {
+   "name": "plume",
+   "colour": "#d8413c",
+   "parent": "head",
+   "joint": [
+    0,
+    1.64,
+    0.05
+   ],
+   "bend": [
+    [
+     0,
+     1.86,
+     -0.12
+    ]
+   ],
+   "shapes": [
+    {
+     "form": "limb",
+     "at": [
+      0,
+      1.62,
+      0.06
+     ],
+     "size": [
+      0.1,
+      0.2
+     ],
+     "to": [
+      0,
+      1.88,
+      -0.1
+     ]
+    },
+    {
+     "form": "limb",
+     "at": [
+      0,
+      1.88,
+      -0.1
+     ],
+     "size": [
+      0.2,
+      0.05
+     ],
+     "to": [
+      0,
+      1.7,
+      -0.46
+     ],
+     "through": [
+      [
+       0,
+       1.92,
+       -0.32
+      ]
+     ],
+     "blend": 0.05
+    }
+   ]
+  },
+  {
+   "name": "cape",
+   "colour": "#d8413c",
+   "parent": "body",
+   "joint": [
+    0,
+    1.04,
+    -0.2
+   ],
+   "bend": [
+    [
+     0,
+     0.75,
+     -0.3
+    ],
+    [
+     0,
+     0.5,
+     -0.36
+    ]
+   ],
+   "shapes": [
+    {
+     "form": "box",
+     "at": [
+      0,
+      0.7,
+      -0.3
+     ],
+     "size": [
+      0.62,
+      0.76,
+      0.07
+     ],
+     "turn": [
+      14,
+      0,
+      0
+     ],
+     "round": 0.03,
+     "top": 0.62
+    }
+   ]
+  },
+  {
+   "name": "arm",
+   "colour": "#3f7fd0",
+   "twin": true,
+   "parent": "body",
+   "joint": [
+    -0.31,
+    1.0,
+    0
+   ],
+   "bend": [
+    [
+     -0.45,
+     0.8,
+     0.02
+    ]
+   ],
+   "shapes": [
+    {
+     "form": "limb",
+     "at": [
+      -0.31,
+      1.0,
+      0
+     ],
+     "size": [
+      0.2,
+      0.17
+     ],
+     "to": [
+      -0.45,
+      0.8,
+      0.02
+     ]
+    },
+    {
+     "form": "limb",
+     "at": [
+      -0.45,
+      0.8,
+      0.02
+     ],
+     "size": [
+      0.17,
+      0.15
+     ],
+     "to": [
+      -0.46,
+      0.6,
+      0.17
+     ],
+     "blend": 0.05
+    }
+   ]
+  },
+  {
+   "name": "shoulder",
+   "colour": "#c3cddb",
+   "metal": 0.55,
+   "rough": 0.4,
+   "twin": true,
+   "parent": "arm",
+   "joint": [
+    -0.31,
+    1.0,
+    0
+   ],
+   "shapes": [
+    {
+     "form": "ball",
+     "at": [
+      -0.35,
+      1.03,
+      0
+     ],
+     "size": [
+      0.3,
+      0.25,
+      0.32
+     ]
+    },
+    {
+     "form": "box",
+     "at": [
+      -0.35,
+      0.88,
+      0
+     ],
+     "size": [
+      0.5,
+      0.14,
+      0.5
+     ],
+     "cut": true
+    }
+   ]
+  },
+  {
+   "name": "glove",
+   "colour": "#6b4630",
+   "twin": true,
+   "parent": "arm",
+   "joint": [
+    -0.46,
+    0.6,
+    0.17
+   ],
+   "shapes": [
+    {
+     "form": "ball",
+     "at": [
+      -0.46,
+      0.6,
+      0.17
+     ],
+     "size": [
+      0.2,
+      0.2,
+      0.21
+     ]
+    }
+   ]
+  },
+  {
+   "name": "leg",
+   "colour": "#39415a",
+   "twin": true,
+   "joint": [
+    -0.14,
+    0.56,
+    0
+   ],
+   "bend": [
+    [
+     -0.15,
+     0.32,
+     0.02
+    ]
+   ],
+   "shapes": [
+    {
+     "form": "limb",
+     "at": [
+      -0.14,
+      0.54,
+      0
+     ],
+     "size": [
+      0.22,
+      0.19
+     ],
+     "to": [
+      -0.15,
+      0.32,
+      0.02
+     ]
+    },
+    {
+     "form": "limb",
+     "at": [
+      -0.15,
+      0.32,
+      0.02
+     ],
+     "size": [
+      0.19,
+      0.17
+     ],
+     "to": [
+      -0.15,
+      0.14,
+      0
+     ],
+     "blend": 0.04
+    }
+   ]
+  },
+  {
+   "name": "boot",
+   "colour": "#6b4630",
+   "twin": true,
+   "parent": "leg",
+   "joint": [
+    -0.15,
+    0.14,
+    0
+   ],
+   "shapes": [
+    {
+     "form": "ball",
+     "at": [
+      -0.155,
+      0.1,
+      0.06
+     ],
+     "size": [
+      0.24,
+      0.22,
+      0.36
+     ]
+    },
+    {
+     "form": "limb",
+     "at": [
+      -0.15,
+      0.12,
+      -0.01
+     ],
+     "size": [
+      0.22,
+      0.24
+     ],
+     "to": [
+      -0.15,
+      0.24,
+      0
+     ],
+     "blend": 0.05
+    },
+    {
+     "form": "box",
+     "at": [
+      -0.15,
+      -0.1,
+      0
+     ],
+     "size": [
+      0.6,
+      0.2,
+      0.8
+     ],
+     "cut": true
+    }
+   ]
+  },
+  {
+   "name": "sword",
+   "colour": "#dfe7f2",
+   "metal": 0.7,
+   "rough": 0.3,
+   "parent": "arm",
+   "joint": [
+    -0.46,
+    0.6,
+    0.17
+   ],
+   "shapes": [
+    {
+     "form": "box",
+     "at": [
+      -0.47,
+      0.887,
+      0.544
+     ],
+     "size": [
+      0.15,
+      0.72,
+      0.045
+     ],
+     "turn": [
+      52.5,
+      0,
+      0
+     ],
+     "round": 0.01
+    },
+    {
+     "form": "box",
+     "at": [
+      -0.47,
+      1.155,
+      0.893
+     ],
+     "size": [
+      0.15,
+      0.18,
+      0.045
+     ],
+     "turn": [
+      52.5,
+      0,
+      0
+     ],
+     "top": 0.08
+    }
+   ]
+  },
+  {
+   "name": "hilt",
+   "colour": "#f0b93c",
+   "metal": 0.7,
+   "rough": 0.35,
+   "parent": "sword",
+   "joint": [
+    -0.46,
+    0.6,
+    0.17
+   ],
+   "shapes": [
+    {
+     "form": "box",
+     "at": [
+      -0.47,
+      0.675,
+      0.27
+     ],
+     "size": [
+      0.34,
+      0.075,
+      0.09
+     ],
+     "turn": [
+      52.5,
+      0,
+      0
+     ],
+     "round": 0.03
+    },
+    {
+     "form": "ball",
+     "at": [
+      -0.46,
+      0.5,
+      0.04
+     ],
+     "size": [
+      0.11,
+      0.11,
+      0.11
+     ]
+    },
+    {
+     "form": "limb",
+     "at": [
+      -0.46,
+      0.52,
+      0.06
+     ],
+     "size": [
+      0.07,
+      0.07
+     ],
+     "to": [
+      -0.47,
+      0.68,
+      0.27
+     ]
+    }
+   ]
+  },
+  {
+   "name": "shield",
+   "colour": "#3f7fd0",
+   "rough": 0.6,
+   "parent": "arm",
+   "joint": [
+    0.46,
+    0.62,
+    0.17
+   ],
+   "shapes": [
+    {
+     "form": "cylinder",
+     "at": [
+      0.5,
+      0.72,
+      0.27
+     ],
+     "size": [
+      0.62,
+      0.07,
+      0.66
+     ],
+     "turn": [
+      90,
+      0,
+      0
+     ],
+     "round": 0.02
+    }
+   ]
+  },
+  {
+   "name": "rim",
+   "colour": "#c3cddb",
+   "metal": 0.6,
+   "rough": 0.4,
+   "parent": "shield",
+   "joint": [
+    0.46,
+    0.62,
+    0.17
+   ],
+   "shapes": [
+    {
+     "form": "ring",
+     "at": [
+      0.5,
+      0.72,
+      0.29
+     ],
+     "size": [
+      0.66,
+      0.075,
+      0.7
+     ],
+     "turn": [
+      90,
+      0,
+      0
+     ]
+    },
+    {
+     "form": "ball",
+     "at": [
+      0.5,
+      0.72,
+      0.32
+     ],
+     "size": [
+      0.2,
+      0.2,
+      0.12
+     ]
+    }
+   ]
+  }
+ ],
+ "clips": {
+  "Idle": {
+   "seconds": 2.2,
+   "moves": [
+    {
+     "part": "body",
+     "stretch": [
+      0.015,
+      -0.015,
+      0.015
+     ],
+     "turn": [
+      2,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "head",
+     "late": 0.06,
+     "turn": [
+      -2,
+      3,
+      0
+     ]
+    },
+    {
+     "part": "arm",
+     "late": 0.08,
+     "turn": [
+      3,
+      0,
+      2
+     ]
+    },
+    {
+     "part": "cape",
+     "late": 0.1,
+     "trail": 0.1,
+     "turn": [
+      4,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "plume",
+     "late": 0.12,
+     "trail": 0.1,
+     "turn": [
+      5,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "Walk": {
+   "seconds": 0.9,
+   "moves": [
+    {
+     "part": "leg_L",
+     "turn": [
+      24,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "leg_R",
+     "late": 0.5,
+     "turn": [
+      24,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "leg_L_2",
+     "late": 0.2,
+     "turn": [
+      -16,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "leg_R_2",
+     "late": 0.7,
+     "turn": [
+      -16,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "body",
+     "turn": [
+      0,
+      6,
+      2
+     ]
+    },
+    {
+     "part": "body",
+     "shift": [
+      0,
+      0.02,
+      0
+     ],
+     "beats": 2
+    },
+    {
+     "part": "arm_L",
+     "late": 0.5,
+     "turn": [
+      12,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "arm_R",
+     "turn": [
+      10,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "head",
+     "late": 0.04,
+     "turn": [
+      0,
+      -5,
+      0
+     ]
+    },
+    {
+     "part": "cape",
+     "late": 0.1,
+     "trail": 0.1,
+     "turn": [
+      8,
+      0,
+      3
+     ]
+    },
+    {
+     "part": "plume",
+     "late": 0.12,
+     "trail": 0.1,
+     "beats": 2,
+     "turn": [
+      8,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "Run": {
+   "seconds": 0.56,
+   "moves": [
+    {
+     "part": "leg_L",
+     "turn": [
+      46,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "leg_R",
+     "late": 0.5,
+     "turn": [
+      46,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "leg_L_2",
+     "wave": "push",
+     "late": 0.25,
+     "turn": [
+      38,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "leg_R_2",
+     "wave": "push",
+     "late": 0.75,
+     "turn": [
+      38,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "body",
+     "turn": [
+      5,
+      10,
+      3
+     ]
+    },
+    {
+     "part": "body",
+     "shift": [
+      0,
+      0.045,
+      0
+     ],
+     "beats": 2
+    },
+    {
+     "part": "arm_L",
+     "late": 0.5,
+     "turn": [
+      30,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "arm_R",
+     "turn": [
+      22,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "head",
+     "late": 0.04,
+     "turn": [
+      -3,
+      -8,
+      0
+     ]
+    },
+    {
+     "part": "cape",
+     "late": 0.1,
+     "trail": 0.1,
+     "beats": 2,
+     "turn": [
+      14,
+      0,
+      4
+     ]
+    },
+    {
+     "part": "plume",
+     "late": 0.12,
+     "trail": 0.1,
+     "beats": 2,
+     "turn": [
+      14,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "Attack": {
+   "seconds": 0.8,
+   "moves": [
+    {
+     "part": "body",
+     "wave": "strike",
+     "back": 0.9,
+     "turn": [
+      14,
+      48,
+      0
+     ]
+    },
+    {
+     "part": "arm_R",
+     "wave": "strike",
+     "back": 1.0,
+     "late": 0.02,
+     "trail": 0.02,
+     "turn": [
+      -58,
+      46,
+      20
+     ]
+    },
+    {
+     "part": "sword",
+     "wave": "strike",
+     "back": 0.7,
+     "late": 0.03,
+     "turn": [
+      24,
+      40,
+      0
+     ]
+    },
+    {
+     "part": "arm_L",
+     "wave": "strike",
+     "late": 0.02,
+     "turn": [
+      14,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "leg_R",
+     "wave": "strike",
+     "back": 0.1,
+     "turn": [
+      -24,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "leg_L",
+     "wave": "strike",
+     "back": 0.1,
+     "turn": [
+      18,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "head",
+     "wave": "strike",
+     "back": 0.9,
+     "late": 0.01,
+     "turn": [
+      0,
+      -30,
+      0
+     ]
+    },
+    {
+     "part": "cape",
+     "wave": "strike",
+     "late": 0.05,
+     "trail": 0.03,
+     "turn": [
+      22,
+      0,
+      10
+     ]
+    },
+    {
+     "part": "plume",
+     "wave": "strike",
+     "late": 0.05,
+     "trail": 0.03,
+     "turn": [
+      20,
+      0,
+      8
+     ]
+    }
+   ]
+  },
+  "Attack2": {
+   "seconds": 0.8,
+   "moves": [
+    {
+     "part": "body",
+     "wave": "strike",
+     "back": 0.8,
+     "turn": [
+      16,
+      -52,
+      0
+     ]
+    },
+    {
+     "part": "arm_R",
+     "wave": "strike",
+     "back": 0.9,
+     "late": 0.02,
+     "trail": 0.02,
+     "turn": [
+      -62,
+      -60,
+      -10
+     ]
+    },
+    {
+     "part": "sword",
+     "wave": "strike",
+     "back": 0.6,
+     "late": 0.03,
+     "turn": [
+      24,
+      -46,
+      0
+     ]
+    },
+    {
+     "part": "leg_L",
+     "wave": "strike",
+     "back": 0.1,
+     "turn": [
+      -24,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "leg_R",
+     "wave": "strike",
+     "back": 0.1,
+     "turn": [
+      18,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "head",
+     "wave": "strike",
+     "back": 0.8,
+     "late": 0.01,
+     "turn": [
+      0,
+      34,
+      0
+     ]
+    },
+    {
+     "part": "cape",
+     "wave": "strike",
+     "late": 0.05,
+     "trail": 0.03,
+     "turn": [
+      22,
+      0,
+      -10
+     ]
+    },
+    {
+     "part": "plume",
+     "wave": "strike",
+     "late": 0.05,
+     "trail": 0.03,
+     "turn": [
+      20,
+      0,
+      -8
+     ]
+    }
+   ]
+  },
+  "Jump": {
+   "seconds": 0.7,
+   "moves": [
+    {
+     "part": "body",
+     "wave": "push",
+     "turn": [
+      20,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "body",
+     "shift": [
+      0,
+      0.22,
+      0
+     ],
+     "wave": "push"
+    },
+    {
+     "part": "leg",
+     "wave": "push",
+     "turn": [
+      -46,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "leg_L_2",
+     "wave": "push",
+     "turn": [
+      60,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "leg_R_2",
+     "wave": "push",
+     "turn": [
+      60,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "arm",
+     "wave": "push",
+     "turn": [
+      24,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "cape",
+     "wave": "push",
+     "late": 0.05,
+     "trail": 0.05,
+     "turn": [
+      40,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "plume",
+     "wave": "push",
+     "late": 0.05,
+     "turn": [
+      25,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "Hit": {
+   "seconds": 0.45,
+   "moves": [
+    {
+     "part": "body",
+     "wave": "push",
+     "turn": [
+      -22,
+      -14,
+      0
+     ]
+    },
+    {
+     "part": "head",
+     "wave": "push",
+     "late": 0.04,
+     "turn": [
+      -18,
+      10,
+      0
+     ]
+    },
+    {
+     "part": "arm",
+     "wave": "push",
+     "late": 0.03,
+     "turn": [
+      -26,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "cape",
+     "wave": "push",
+     "late": 0.06,
+     "turn": [
+      -14,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "Defeat": {
+   "seconds": 1.4,
+   "moves": [
+    {
+     "part": "body",
+     "wave": "stay",
+     "turn": [
+      -84,
+      0,
+      8
+     ]
+    },
+    {
+     "part": "body",
+     "shift": [
+      0,
+      -0.38,
+      -0.2
+     ],
+     "wave": "stay"
+    },
+    {
+     "part": "leg",
+     "wave": "stay",
+     "turn": [
+      -78,
+      0,
+      0
+     ]
+    },
+    {
+     "part": "leg",
+     "shift": [
+      0,
+      -0.42,
+      -0.05
+     ],
+     "wave": "stay"
+    },
+    {
+     "part": "arm",
+     "wave": "stay",
+     "late": 0.05,
+     "turn": [
+      -30,
+      0,
+      -30
+     ]
+    },
+    {
+     "part": "head",
+     "wave": "stay",
+     "late": 0.05,
+     "turn": [
+      10,
+      16,
+      0
+     ]
+    }
+   ]
+  }
+ }
+}

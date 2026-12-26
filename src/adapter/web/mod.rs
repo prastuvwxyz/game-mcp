@@ -110,7 +110,7 @@ const READ_REPORT: &str = r"(() => {
   const state = hooked ? window.game.state : __gameMcp.guess();
   walk(state, '');
   return JSON.stringify({ scene: hooked ? window.game.scene ?? null : null, state: state ?? null,
-    note: hooked ? null : 'no window.game: state is the text on the page and the named objects',
+    note: hooked ? __gameMcp.botNote() : 'no window.game: state is the text on the page and the named objects',
     nonfinite, errors: window.__gameMcpErrors ?? [] });
 })()";
 

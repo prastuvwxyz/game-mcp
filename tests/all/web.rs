@@ -181,6 +181,15 @@ fn a_bot_reacts_and_stops_when_the_scene_changes() {
         (report.bot_steps, &report.state["x"]),
         (Some(20), &(-20).into())
     );
+    for (bot, is_told) in [
+        ("bot = () => ['ArrowLeft']", true),
+        ("if (state.x < -99) return 'ArrowLeft'", true),
+        ("return []", false),
+    ] {
+        let (report, _) = open(1).play(&with_bot("bot:12", bot)).unwrap();
+        let note = report.note.unwrap_or_default();
+        assert_eq!(note.contains("never returned"), is_told, "{bot}: {note}");
+    }
     for (bot, expected) in [
         ("throw new Error('oh no')", "oh no"),
         ("return [1]", "must return key codes"),
