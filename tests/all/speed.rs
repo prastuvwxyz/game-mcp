@@ -14,25 +14,25 @@ const GAME: &str = r#"<!doctype html><link rel=icon href=data:,><style>body{marg
 <script type=importmap>{"imports":{"three":"./vendor/ENTRY","three/tsl":"./vendor/three.tsl.js","three/webgpu":"./vendor/three.webgpu.js"}}</script>
 <script type=module>
 import * as THREE from 'three';
-const renderer = new THREE.RENDERER(); renderer.setSize(innerWidth, innerHeight); document.body.append(renderer.domElement); await renderer.init?.();
+const renderer = new THREE.KIND(); renderer.setSize(innerWidth, innerHeight); document.body.append(renderer.domElement); await renderer.init?.();
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 100); camera.position.set(0, 2, 8);
 const sun = new THREE.DirectionalLight('#fff', 2); sun.position.set(3, 6, 4); scene.add(sun, new THREE.AmbientLight('#fff', 1));
 const add = (name, geometry, material = new THREE.MeshLambertMaterial({ color: '#8a6' })) => { const it = new THREE.Mesh(geometry, material); it.name = name; scene.add(it); return it; };
 add('floor', new THREE.PlaneGeometry(20, 20).rotateX(-Math.PI / 2)); add('hero', new THREE.BoxGeometry(1, 1, 1)).position.y = 0.5;
 let rules = () => {};
+// A graphics card does in no time what keeps a processor busy for long, so each gets its own amount.
+const gl = document.createElement('canvas').getContext('webgl2'), soft = /swiftshader|llvmpipe/i.test(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL));
 PLANT
 const step = () => { rules(); renderer.render(scene, camera); };
 step();
 window.game = { scene: 'play', get state() { return {}; }, press() {}, hold() {}, step };
 </script>"#;
 
-const TRIANGLES: &str =
-    "add('statue', new THREE.SphereGeometry(1, 1500, 1000)).position.set(2, 1, 0);";
-const DRAW_CALLS: &str = "const pebble = new THREE.BoxGeometry(0.02, 0.02, 0.02); for (let i = 0; i < 1500; i++) add('pebble', pebble).position.set((i % 100) / 12 - 4, 0.1, -Math.floor(i / 100) / 12);";
+const TRIANGLES: &str = "add('statue', new THREE.SphereGeometry(1, ...(soft ? [300, 200] : [1500, 1000]))).position.set(2, 1, 0);";
+const DRAW_CALLS: &str = "const pebble = new THREE.BoxGeometry(0.02, 0.02, 0.02); for (let i = 0; i < (soft ? 400 : 1500); i++) add('pebble', pebble).position.set((i % 100) / 12 - 4, 0.1, -Math.floor(i / 100) / 12);";
 const RULES: &str = "let sum = 0; rules = () => { const end = performance.now() + 25; while (performance.now() < end) sum += Math.sqrt(sum + 1); };";
 const SHADOWS: &str = "renderer.shadowMap.enabled = true; sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const crowd = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 100, 80), new THREE.MeshLambertMaterial(), 60); crowd.name = 'crowd'; crowd.castShadow = true; for (let i = 0; i < 60; i++) crowd.setMatrixAt(i, new THREE.Matrix4().makeTranslation(i % 10 - 5, 0.2, -Math.floor(i / 10))); scene.add(crowd);";
-/// A graphics card does in no time what keeps a processor busy for long.
-const PIXELS_GL: &str = "const gl = renderer.getContext(), soft = /swiftshader|llvmpipe/i.test(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)); add('mist', new THREE.PlaneGeometry(9, 6), new THREE.ShaderMaterial({ transparent: true, fragmentShader: `void main() { float a = gl_FragCoord.x; for (int i = 0; i < ${soft ? 300 : 20000}; i++) a = sin(a * 1.3 + 0.1); gl_FragColor = vec4(1.0, 1.0, 1.0, 0.1 + 0.01 * a); }` })).position.set(0, 2, 3);";
+const PIXELS_GL: &str = "add('mist', new THREE.PlaneGeometry(9, 6), new THREE.ShaderMaterial({ transparent: true, fragmentShader: `void main() { float a = gl_FragCoord.x; for (int i = 0; i < ${soft ? 300 : 20000}; i++) a = sin(a * 1.3 + 0.1); gl_FragColor = vec4(1.0, 1.0, 1.0, 0.1 + 0.01 * a); }` })).position.set(0, 2, 3);";
 const PIXELS_GPU: &str = "const { Fn, Loop, float, screenCoordinate, sin } = await import('three/tsl'); add('mist', new THREE.PlaneGeometry(9, 6), new THREE.MeshBasicNodeMaterial({ transparent: true, opacityNode: Fn(() => { const a = float(screenCoordinate.x).toVar(); Loop(900, () => { a.assign(sin(a.mul(1.3).add(0.1))); }); return a.mul(0.01).add(0.1); })() })).position.set(0, 2, 3);";
 
 fn game(plant: &str, gpu: bool) -> tempfile::TempDir {
@@ -44,7 +44,7 @@ fn game(plant: &str, gpu: bool) -> tempfile::TempDir {
     };
     let page = GAME
         .replace("ENTRY", entry)
-        .replace("RENDERER", renderer)
+        .replace("THREE.KIND", &format!("THREE.{renderer}"))
         .replace("PLANT", plant);
     fs::write(folder.path().join("index.html"), page).unwrap();
     let vendor = folder.path().join("vendor");
@@ -105,7 +105,7 @@ fn too_many_triangles_are_named() {
 
 #[test]
 fn too_many_draw_calls_are_named() {
-    first_cause(DRAW_CALLS, false, "pebble (1500 times)", "1500 draw calls");
+    first_cause(DRAW_CALLS, false, "pebble (", "draw calls");
 }
 
 #[test]
@@ -149,7 +149,7 @@ fn a_light_build_is_told_from_a_heavy_one() {
 #[ignore = "needs a graphics card"]
 fn webgpu_is_timed_too() {
     first_cause(TRIANGLES, true, "statue", "triangles");
-    first_cause(DRAW_CALLS, true, "pebble (1500 times)", "1500 draw calls");
+    first_cause(DRAW_CALLS, true, "pebble (", "draw calls");
     first_cause(PIXELS_GPU, true, "mist", "its pixels");
     first_cause(RULES, true, "rules", "own code");
 }

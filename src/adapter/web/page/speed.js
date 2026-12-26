@@ -109,7 +109,10 @@ async function speedOf(tools, withCauses) {
     kinds.set(kind, it);
   });
   const all = [...kinds.values()], first = (by, count) => all.toSorted((a, b) => by(b) - by(a)).slice(0, count);
-  const tried = all.length <= SPEED.kinds ? first(it => it.triangles, all.length) : [...new Set([...first(it => it.triangles, 6), ...first(it => it.things.length, 5), ...first(it => it.area, 5)])];
+  const triangles = first(it => it.triangles, 6), often = first(it => it.things.length, 5), large = first(it => it.area, 5);
+  // The likely ones first, as a slow game leaves no time for all.
+  const likely = out.saves_at_half_size_ms > picture / 3 ? [...large, ...triangles, ...often] : [...triangles, ...often, ...large];
+  const tried = [...new Set([...likely, ...all.length <= SPEED.kinds ? all : []])];
   const hide = ({ things }) => () => {
     const masks = things.map(o => o.layers.mask);
     for (const o of things) o.layers.mask = 0; // not `visible`: its children stay
