@@ -10,6 +10,10 @@ import { random, loot, fairChance, hills, dungeon } from './make.js';
 import { readMap, readTiled, edges, pieces } from './map.js';
 import { solve } from './solve.js';
 import { stat, damage, needed, gain, Effects, advance, saves } from './rpg.js';
+import { Fighter, exchange, LEVELS } from './fight.js';
+import { sideOf, reaches, sweeps, aim as aimAt, Turns, Bar, Numbers } from './melee.js';
+import { advantage, endless, mistakes } from './combo.js';
+import { story, moves as fightMoves, starts as fightStarts } from './story.js';
 import { economy } from './economy.js';
 import * as THREE from './three.module.js';
 import { EffectSheet, Trail } from './effects.js';
@@ -47,6 +51,74 @@ for (let seed = 1; seed <= 60; seed++) {
   const short = straighten(free, path);
   same(`straight is not longer ${seed}`, length(short) <= length(path) + 1e-9, true);
   same(`straight stays free ${seed}`, short.slice(1).every((p, i) => clear(free, short[i], p)), true);
+}
+
+// fight: every number of the data, measured by playing it
+const duel = (a = {}, b = {}) => [new Fighter({ id: 'a', moves: fightMoves, starts: fightStarts, ...a }), new Fighter({ id: 'b', moves: fightMoves, starts: fightStarts, ...b })];
+const beat = (pair, touch = 'front') => { for (const f of pair) f.step(); return exchange(pair, (from, to) => (from.id === 'a' || touch === 'both') && (touch === 'both' ? 'front' : touch)); };
+const until = (pair, holds, touch, most = 400) => { let n = 0; while (!holds() && n < most) { beat(pair, touch); n++; } return n; };
+for (const [name, button] of [['slash', 'light'], ['smash', 'heavy'], ['grab', 'grab']]) {
+  const move = fightMoves[name], pair = duel(), [a] = pair, phases = { before: 0, active: 0, after: 0 };
+  a.press(button);
+  while (a.phase) { phases[a.phase]++; beat(pair, false); }
+  same(`${name} lasts as its data says`, phases, { before: move.before, active: move.active, after: move.after });
+  const again = duel(), hits = []; again[0].press(button);
+  for (let i = 0; i < 90; i++) hits.push(...beat(again));
+  same(`${name} hits once`, hits.map(h => [h.kind, h.damage, h.push]), [['hit', move.damage, move.push ?? 0]]);
+  for (const kind of ['hit', 'block']) {
+    if (move.unblockable && kind === 'block') continue;
+    const race = duel({}, { parry: 0, guard: 999 }); race[1].guarding = kind === 'block'; beat(race, false); race[0].press(button);
+    until(race, () => race[1].stop > 0);
+    const wait = f => (f.state === 'free' || (f.state === 'block' && f.at >= f.left));
+    let first = [0, 0]; for (let n = 1; n < 90; n++) { beat(race, false); race.forEach((f, i) => { if (!first[i] && wait(f)) first[i] = n; }); }
+    same(`${name}: who acts first after a ${kind}`, first[1] - first[0], advantage(move, LEVELS, kind));
+  }
+}
+for (const [early, works] of [[8, true], [10, false]]) { // steps before the end of the move
+  const pair = duel(), [a] = pair; a.press('heavy');
+  until(pair, () => a.at === 40 - early, false); a.press('light'); until(pair, () => a.move !== 'smash', false);
+  same(`a button ${early} steps early`, a.move === 'slash', works);
+}
+const safe = []; for (let at = 0; at < 26; at++) { const pair = duel(), [a, b] = pair; b.press('dodge'); b.at = at - 1; Object.assign(a, { state: 'attack', move: 'slash', at: 5 }); if (!beat(pair).length) safe.push(at); }
+same('a dodge is safe as long as it says', [safe[0], safe.at(-1), safe.length], [2, 13, 12]);
+const parried = tapped => { let n = 0; for (let wait = 0; wait < 30; wait++) { const pair = duel(), [a, b] = pair; if (tapped) { b.guarding = true; beat(pair, false); b.guarding = false; beat(pair, false); } b.guarding = true; for (let i = 0; i < wait; i++) beat(pair, false); Object.assign(a, { state: 'attack', move: 'slash', at: 5 }); if (beat(pair)[0]?.kind === 'parry') n++; } return n; };
+same('a parry needs timing, and tapping halves it', [parried(false), parried(true)], [10, 5]);
+const both = duel(); for (const f of both) f.press('light'); let traded = []; while (!traded.length) traded = beat(both, 'both');
+same('both hurt in the same step', traded.map(t => t.to), ['b', 'a']);
+const chain = duel(), said = []; for (let i = 0; i < 120; i++) { if (i % 3 === 0) chain[0].press('light'); said.push(...beat(chain).map(h => `${h.move} ${h.damage}`)); if (said.length === 3) break; }
+same('a combo of three, each a tenth less', said, ['slash 8', 'slash2 8', 'finish 12']);
+const wall3 = duel({}, { guard: 50, parry: 0 }); wall3[1].guarding = true; const kinds = []; for (let i = 0; i < 200; i++) { wall3[0].press('heavy'); kinds.push(...beat(wall3).map(h => h.kind)); if (kinds.length === 2) break; }
+same('blocking for ever breaks', kinds, ['block', 'break']);
+same('no block from behind, none against a grab', ['back', 'front'].map((side, i) => { const pair = duel({}, { parry: 0 }); pair[1].guarding = true; beat(pair, false); pair[0].press(['light', 'grab'][i]); let got = []; while (!got.length) got = beat(pair, side); return got[0].kind; }), ['hit', 'hit']);
+same('a heavy body is not stopped at once', (() => { const pair = duel({}, { poise: 40 }), out = []; for (let i = 0; i < 200 && out.length < 3; i++) { pair[0].press('light'); out.push(...beat(pair).map(h => h.kind)); } return out.slice(0, 3); })(), ['armour', 'armour', 'hit']);
+same('a combo that ends', endless(fightMoves, fightStarts, LEVELS), null);
+const jab = { jab: { before: 3, active: 2, after: 5, level: 0, damage: 1 } };
+same('one that does not', endless(jab, { light: 'jab' }, LEVELS), ['jab']);
+same('and it is true', (() => { const pair = duel({ moves: jab, starts: { light: 'jab' } }, { hp: 9999 }); let most = 0; for (let i = 0; i < 900; i++) { pair[0].press('light'); beat(pair); most = Math.max(most, pair[1].combo); } return most > 50; })(), true);
+same('what is wrong with it', mistakes(jab, { light: 'jab' }, LEVELS, { sign: 24 }).length, 2);
+same('buttons that lead nowhere', (() => { try { duel({ moves: { x: { before: 1, active: 1, after: 1, level: 0, damage: 1, cancel: { from: 0, to: 1, on: 'any', into: { light: 'y' } } } } }); return 'made'; } catch (e) { return e.message; } })(), 'move x: no move y');
+const fought = story(7, 4000).told.join('\n');
+same('a long fight has everything in it', ['hit', 'block', 'parry', 'break', 'armour', 'last'].filter(it => !fought.includes(` ${it}`)), []);
+
+// melee
+{
+const me = { x: 0, y: 0, angle: 0 };
+same('in the arc, beside it, behind, too far', [[1, 0], [0, 1.2], [-1, 0], [3, 0]].map(([x, y]) => reaches(me, { x, y, angle: Math.PI })), ['front', false, false, false]);
+same('from behind', reaches(me, { x: 1, y: 0, angle: 0 }), 'back');
+same('across the seam of the circle', sideOf({ x: -1, y: -0.1 }, { x: 0, y: 0, angle: Math.PI - 0.1 }), 'front');
+same('a fast blade skips nobody', [sweeps([0, 0, 0, 2], [3, 0, 3, 2], { x: 1.5, y: 1 }, 0.2), sweeps([0, 0, 0, 2], [3, 0, 3, 2], { x: 1.5, y: 2.5 }, 0.2), sweeps([1, 1, 1, 1], [1, 1, 1, 1], { x: 1.1, y: 1 }, 0.2)], [true, false, true]);
+const [ahead2, aside] = [{ x: 2, y: 0.4 }, { x: 0.8, y: 0.9 }], aimed = aimAt(me, [me, aside, ahead2, { x: -1, y: 0 }]);
+same('goes for the one in front', aimed.target === ahead2, true);
+near('turns towards it', aimed.angle, Math.atan2(0.4, 2));
+same('nobody there', aimAt(me, [me]), { target: null, angle: 0 });
+const turns = new Turns(2, 5); same('two at once', ['a', 'b', 'c'].map(id => turns.ask(id, 5)), [true, true, false]);
+turns.begin('a'); same('a better place takes a turn not begun', [turns.ask('c', 1), turns.has('a'), turns.has('b')], [true, true, false]);
+for (let i = 0; i < 5; i++) turns.step(); same('a lost turn comes back', turns.taken, 0);
+const life = new Bar(); life.set(0.5); same('health falls at once', [life.now, life.late], [0.5, 1]);
+for (let i = 0; i < 24; i++) life.step(); same('the rest waits', life.late, 1); for (let i = 0; i < 60; i++) life.step(); same('and follows', life.late, 0.5);
+life.set(0.8); same('healing shows at once', life.late, 0.8);
+const shown = new Numbers(2); shown.add('x', 5); shown.add('x', 7); shown.add('y', 1); same('close hits are one number', shown.all.map(n => [n.to, n.amount, n.hits]), [['x', 12, 2], ['y', 1, 1]]);
+shown.add('z', 1); same('never more than fit', shown.all.map(n => n.to), ['y', 'z']); for (let i = 0; i < 45; i++) shown.step(); same('they go away', shown.all.length, 0);
 }
 
 // ai

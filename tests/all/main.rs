@@ -11,6 +11,7 @@ mod motion;
 mod nature;
 mod picture;
 mod player;
+mod sharp;
 mod speed;
 mod tape;
 mod unity;

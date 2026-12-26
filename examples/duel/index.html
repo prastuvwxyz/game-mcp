@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Duel</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1f2e; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; } #over { position: fixed; inset: 0; pointer-events: none; }
+  #card { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; white-space: pre-line; color: #fff; font: 600 20px/1.5 system-ui, sans-serif; text-shadow: 0 2px 8px #000; pointer-events: none; }
+  #card b { font-size: 52px; line-height: 1.2; }
+  #buttons { position: fixed; right: 14px; bottom: 18px; display: none; grid-template-columns: repeat(2, 76px); gap: 12px; }
+  #buttons button { height: 76px; border-radius: 50%; border: 2px solid #ffffff88; background: #ffffff22; color: #fff; font: 600 14px system-ui, sans-serif; }
+  @media (pointer: coarse) { #buttons { display: grid; } }
+</style>
+<canvas id="over"></canvas>
+<div id="card"></div>
+<div id="buttons"><button data-key="KeyL">Dodge</button><button data-key="KeyU">Heavy</button><button data-key="KeyK">Block</button><button data-key="KeyJ">Attack</button></div>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<script type="module" src="./main.js"></script>
+</html>
