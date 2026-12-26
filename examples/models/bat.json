@@ -462,7 +462,7 @@
    "moves": [
     {
      "part": "body",
-     "wave": "push",
+     "wave": "strike",
      "turn": [
       32,
       0,
@@ -476,7 +476,7 @@
     },
     {
      "part": "wing",
-     "wave": "push",
+     "wave": "strike",
      "turn": [
       0,
       -40,

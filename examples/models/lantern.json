@@ -1,0 +1,108 @@
+{
+ "triangles": 1400,
+ "parts": [
+  {
+   "name": "frame",
+   "colour": "#39404f",
+   "metal": 0.6,
+   "rough": 0.4,
+   "shapes": [
+    {
+     "form": "cylinder",
+     "at": [
+      0,
+      0.04,
+      0
+     ],
+     "size": [
+      0.3,
+      0.08,
+      0.3
+     ],
+     "sides": 6
+    },
+    {
+     "form": "cylinder",
+     "at": [
+      0,
+      0.44,
+      0
+     ],
+     "size": [
+      0.34,
+      0.14,
+      0.34
+     ],
+     "sides": 6,
+     "top": 0.25
+    },
+    {
+     "form": "limb",
+     "at": [
+      0.12,
+      0.06,
+      0
+     ],
+     "size": [
+      0.022,
+      0.022
+     ],
+     "to": [
+      0.12,
+      0.375,
+      0
+     ],
+     "around": 6
+    }
+   ]
+  },
+  {
+   "name": "handle",
+   "colour": "#39404f",
+   "metal": 0.6,
+   "rough": 0.4,
+   "shapes": [
+    {
+     "form": "ring",
+     "at": [
+      0,
+      0.55,
+      0
+     ],
+     "size": [
+      0.14,
+      0.02,
+      0.14
+     ],
+     "turn": [
+      90,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "name": "glass",
+   "colour": "#ffd27a",
+   "glow": 0.7,
+   "rough": 0.2,
+   "shapes": [
+    {
+     "form": "cylinder",
+     "at": [
+      0,
+      0.225,
+      0
+     ],
+     "size": [
+      0.19,
+      0.3,
+      0.19
+     ],
+     "round": 0.02
+    }
+   ]
+  }
+ ]
+}

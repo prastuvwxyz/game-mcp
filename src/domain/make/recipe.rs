@@ -8,7 +8,7 @@ use std::{
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 
-use super::vector::Point;
+use super::vector::{Point, length, minus};
 use crate::domain::effect::colour;
 
 /// Places and sizes in metres; a larger model loses its detail to rounding.
@@ -62,6 +62,9 @@ pub struct Part {
     pub parent: Option<String>,
     /// The point it turns around. Without it: the middle of its first shape.
     pub joint: Option<Point>,
+    /// More places after the joint where it bends, in order: knees, a neck, a tail. The surface stays in one piece.
+    #[serde(default)]
+    pub bend: Vec<Point>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -102,6 +105,9 @@ pub struct Shape {
     #[serde(default)]
     pub at: Point,
     pub to: Option<Point>,
+    /// Places a limb bends through on its way: a bow, a horn, a tail, a handle.
+    #[serde(default)]
+    pub through: Vec<Point>,
     pub size: Vec<f32>,
     /// Degrees around x, then y, then z.
     #[serde(default)]
@@ -120,6 +126,9 @@ pub struct Shape {
     /// Take this shape away from the ones before it.
     #[serde(default)]
     pub cut: bool,
+    /// Of the shapes before it, only what is also in this one stays: two large balls make a sharp blade.
+    #[serde(default)]
+    pub keep: bool,
     /// The same shape on the other side too, melted into this part.
     #[serde(default)]
     pub mirror: bool,
@@ -134,6 +143,27 @@ pub struct Shape {
 pub struct Clip {
     pub seconds: f32,
     pub moves: Vec<Move>,
+}
+
+/// When a strike starts its blow and when it lands, and until when it stops there, as shares of a beat.
+const BLOW: f32 = 0.38;
+const LANDS: f32 = 0.5;
+const STOPS: f32 = 0.62;
+
+impl Clip {
+    /// The first moment a strike lands, in seconds: the time for the sound, the spark and the damage.
+    pub fn lands(&self) -> Option<f32> {
+        self.moves
+            .iter()
+            .filter(|step| step.wave == Wave::Strike)
+            .map(|step| (LANDS + step.late.rem_euclid(1.0)).rem_euclid(1.0) / step.beats)
+            .min_by(f32::total_cmp)
+            .map(|share| share * self.seconds)
+    }
+
+    pub fn has(&self, wave: Wave) -> bool {
+        self.moves.iter().any(|step| step.wave == wave)
+    }
 }
 
 /// One part goes there and back.
@@ -158,6 +188,13 @@ pub struct Move {
     /// Starts later, as a share of one beat.
     #[serde(default)]
     pub late: f32,
+    /// For a part with `bend`: each next bone starts this much later, as a share of one beat. A tail follows, a whip cracks.
+    #[serde(default)]
+    pub trail: f32,
+    /// How far a strike goes the other way first, as a share. Below 0 it goes the same way: -3 lifts an arm far up
+    /// before it comes down in front.
+    #[serde(default = "back")]
+    pub back: f32,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
@@ -168,15 +205,38 @@ pub enum Wave {
     Swing,
     /// To one side and back, soft at both ends.
     Push,
+    /// A blow: slowly a little the other way, at once to the far end, a short stop there, and back.
+    Strike,
+    /// To the far end, faster and faster, and there it stays: a fall, a lid that opens for good.
+    Stay,
 }
 
 impl Move {
-    /// From -1 to 1 for a swing, from 0 to 1 for a push. `time` is the share of the clip that is over.
-    pub fn at(&self, time: f32) -> f32 {
-        let turn = (time * self.beats - self.late) * std::f32::consts::TAU;
+    /// From -1 to 1 for a swing, from 0 to 1 for the others; a strike goes to `-back` first. `time` is the share
+    /// of the clip that is over, `place` the number of the bone in its part.
+    pub fn at(&self, time: f32, place: usize) -> f32 {
+        let late = self.late + self.trail * place as f32;
+        let beat = time * self.beats - late;
+        let turn = beat * std::f32::consts::TAU;
+        let soft = |from: f32, to: f32, x: f32| {
+            let n = ((x - from) / (to - from)).clamp(0.0, 1.0);
+            n * n * (3.0 - 2.0 * n)
+        };
         match self.wave {
             Wave::Swing => turn.sin(),
             Wave::Push => (1.0 - turn.cos()) / 2.0,
+            Wave::Strike => {
+                let beat = beat.rem_euclid(1.0);
+                let blow = ((beat - BLOW) / (LANDS - BLOW)).clamp(0.0, 1.0);
+                // Fastest where it lands: a blow that slows down before has no weight.
+                let there =
+                    -self.back * soft(0.0, BLOW * 0.8, beat) + (1.0 + self.back) * blow * blow;
+                there * (1.0 - soft(STOPS, 1.0, beat))
+            }
+            // One that starts later is faster, and there at the end like the others.
+            Wave::Stay => (beat / (1.0 - late).clamp(0.05, 1.0))
+                .clamp(0.0, 1.0)
+                .powi(2),
         }
     }
 }
@@ -189,6 +249,9 @@ fn shade() -> f32 {
 }
 fn rough() -> f32 {
     0.8
+}
+fn back() -> f32 {
+    0.35
 }
 fn cover_from() -> f32 {
     0.6
@@ -226,13 +289,19 @@ impl Recipe {
                 part.name
             );
         }
-        let mut bones = HashSet::new();
-        for name in self.parts.iter().flat_map(Part::bones) {
+        let mut names = HashSet::new();
+        for name in self.parts.iter().flat_map(Part::names) {
             ensure!(
-                bones.insert(name.clone()),
-                "two parts are called {name}; a twin takes the names with _L and _R"
+                names.insert(name.clone()),
+                "two parts are called {name}; a twin takes the names with _L and _R, one with `bend` those with _1, _2"
             );
         }
+        let bones: usize = self
+            .parts
+            .iter()
+            .map(|part| part.joints().len() * (1 + usize::from(part.twin)))
+            .sum();
+        ensure!(bones <= 128, "at most 128 bones, and this has {bones}");
         for (name, clip) in &self.clips {
             ensure!(
                 clip.seconds > 0.0 && clip.seconds <= 30.0,
@@ -240,16 +309,24 @@ impl Recipe {
             );
             for step in &clip.moves {
                 ensure!(
-                    self.parts.iter().any(|part| part.answers(&step.part)),
+                    self.parts
+                        .iter()
+                        .any(|part| part.names().contains(&step.part)),
                     "clip {name} moves {}, and no part is called that",
                     step.part
                 );
                 let numbers = [step.turn, step.shift, step.stretch];
                 ensure!(
                     numbers.as_flattened().iter().all(|n| n.abs() <= 36_000.0)
-                        && [step.beats, step.late].iter().all(|n| n.abs() <= 1000.0),
+                        && [step.beats, step.late, step.trail, step.back]
+                            .iter()
+                            .all(|n| n.abs() <= 1000.0),
                     "clip {name}: a number that moves {} is too large",
                     step.part
+                );
+                ensure!(
+                    step.wave != Wave::Strike || step.beats > 0.0,
+                    "clip {name}: beats of a strike must be more than 0"
                 );
             }
         }
@@ -289,30 +366,52 @@ impl Part {
             self.joint.iter().flatten().all(|n| REACH.contains(n)),
             "joint must be from -1000 to 1000"
         );
+        ensure!(self.bend.len() <= 16, "at most 16 places in `bend`");
+        ensure!(
+            self.bend.as_flattened().iter().all(|n| REACH.contains(n)),
+            "bend must be from -1000 to 1000"
+        );
         let first = self.shapes.first().context("it has no shapes")?;
-        ensure!(!first.cut, "its first shape cannot be a cut");
+        ensure!(
+            !first.cut && !first.keep,
+            "its first shape cannot be a cut or a keep"
+        );
         for (index, shape) in self.shapes.iter().enumerate() {
             shape
                 .check()
                 .with_context(|| format!("shape {}", index + 1))?;
         }
+        ensure!(
+            self.joints()
+                .windows(2)
+                .all(|two| length(minus(two[0], two[1])) > 1e-4),
+            "two places of `bend` are the same, or the first is the joint"
+        );
         Ok(())
     }
 
-    /// The names its bones get.
-    fn bones(&self) -> Vec<String> {
+    /// Every name a move may call it by: the part, one side of a twin, one bone of a part with `bend`.
+    fn names(&self) -> Vec<String> {
+        let mut names = vec![self.name.clone()];
         if self.twin {
-            [Side::Left, Side::Right]
-                .map(|side| side.name(&self.name))
-                .into()
-        } else {
-            vec![self.name.clone()]
+            names.extend([Side::Left, Side::Right].map(|side| side.name(&self.name)));
         }
+        if !self.bend.is_empty() {
+            let count = self.joints().len();
+            let single: Vec<_> = names
+                .iter()
+                .flat_map(|name| (1..=count).map(move |n| format!("{name}_{n}")))
+                .collect();
+            names.extend(single);
+        }
+        names
     }
 
-    /// Is this the part a move means?
-    pub fn answers(&self, name: &str) -> bool {
-        name == self.name || self.bones().iter().any(|bone| bone == name)
+    /// Where its bones turn: the joint, then the places where it bends.
+    pub fn joints(&self) -> Vec<Point> {
+        std::iter::once(self.pivot())
+            .chain(self.bend.iter().copied())
+            .collect()
     }
 
     pub fn pivot(&self) -> Point {
@@ -366,8 +465,9 @@ impl Shape {
             self.at
                 .iter()
                 .chain(self.to.iter().flatten())
+                .chain(self.through.as_flattened())
                 .all(|n| REACH.contains(n)),
-            "at and to must be from -1000 to 1000"
+            "at, to and through must be from -1000 to 1000"
         );
         ensure!(
             self.turn.iter().all(|n| n.abs() <= 36_000.0),
@@ -376,6 +476,15 @@ impl Shape {
         ensure!(
             (self.form == Form::Limb) == self.to.is_some(),
             "a limb needs `to`, and only a limb"
+        );
+        ensure!(
+            self.through.is_empty() || self.form == Form::Limb,
+            "only a limb goes `through` places"
+        );
+        ensure!(self.through.len() <= 16, "at most 16 places in `through`");
+        ensure!(
+            !(self.cut && self.keep),
+            "a shape is a cut or a keep, not both"
         );
         ensure!((0.0..=1.0).contains(&self.top), "top must be from 0 to 1");
         ensure!(

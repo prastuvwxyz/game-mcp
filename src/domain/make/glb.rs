@@ -8,13 +8,20 @@ use std::io::Cursor;
 use anyhow::{Context, Result};
 use serde_json::{Value, json};
 
-use super::{Finish, Made, Piece, Point, Pose, minus};
+use super::{
+    Finish, Made, Piece, Point,
+    bone::{Pose, Skin},
+    minus,
+    recipe::Wave,
+};
 
 const FLOAT: u32 = 5126;
 const SHORT: u32 = 5123;
 const BYTE: u32 = 5121;
 /// Keys for each second of a clip.
 const RATE: f32 = 20.0;
+/// The same for a clip with a blow, which is over in a few hundredths.
+const FAST: f32 = 60.0;
 
 #[derive(Default)]
 struct Writer {
@@ -71,12 +78,12 @@ pub fn write(made: &Made) -> Result<Vec<u8>> {
         }
     }
     // Parts of one name share a material when they are split: a twin is still one kind of thing.
-    let mut groups: Vec<(&str, Vec<(usize, &Piece)>)> = Vec::new();
-    for (index, piece) in made.pieces.iter().enumerate() {
+    let mut groups: Vec<(&str, Vec<&Piece>)> = Vec::new();
+    for piece in &made.pieces {
         let name = if made.split { &piece.part } else { "model" };
         match groups.iter_mut().find(|(known, _)| *known == name) {
-            Some((_, pieces)) => pieces.push((index, piece)),
-            None => groups.push((name, vec![(index, piece)])),
+            Some((_, pieces)) => pieces.push(piece),
+            None => groups.push((name, vec![piece])),
         }
     }
     let palette = finishes.len() > 1 && !made.split;
@@ -91,7 +98,7 @@ pub fn write(made: &Made) -> Result<Vec<u8>> {
             made.moves(),
             materials.len(),
         ));
-        let finish = pieces[0].1.finish;
+        let finish = pieces[0].finish;
         materials.push(if palette {
             json!({ "name": name, "pbrMetallicRoughness": {
                 "metallicRoughnessTexture": { "index": 0 } } })
@@ -112,12 +119,12 @@ pub fn write(made: &Made) -> Result<Vec<u8>> {
     if made.moves() {
         nodes[0]["skin"] = json!(0);
         // Bones follow the mesh; bone i is node i + 1.
-        for piece in &made.pieces {
-            let from = piece.parent.map_or([0.0; 3], |p| made.pieces[p].pivot);
-            nodes.push(json!({ "name": piece.name, "translation": minus(piece.pivot, from) }));
+        for bone in &made.bones {
+            let from = bone.parent.map_or([0.0; 3], |p| made.bones[p].pivot);
+            nodes.push(json!({ "name": bone.name, "translation": minus(bone.pivot, from) }));
         }
-        for (index, piece) in made.pieces.iter().enumerate() {
-            let Some(parent) = piece.parent else {
+        for (index, bone) in made.bones.iter().enumerate() {
+            let Some(parent) = bone.parent else {
                 roots.push(index + 1);
                 continue;
             };
@@ -128,10 +135,10 @@ pub fn write(made: &Made) -> Result<Vec<u8>> {
             }
         }
         let back: Vec<[f32; 16]> = made
-            .pieces
+            .bones
             .iter()
-            .map(|p| {
-                let [x, y, z] = p.pivot.map(|n| -n);
+            .map(|bone| {
+                let [x, y, z] = bone.pivot.map(|n| -n);
                 [
                     1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, x, y, z, 1.0,
                 ]
@@ -145,11 +152,14 @@ pub fn write(made: &Made) -> Result<Vec<u8>> {
         let back = file.accessor(
             &bytes,
             None,
-            json!({ "componentType": FLOAT, "count": made.pieces.len(), "type": "MAT4" }),
+            json!({ "componentType": FLOAT, "count": made.bones.len(), "type": "MAT4" }),
         );
-        let joints: Vec<_> = (1..=made.pieces.len()).collect();
+        let joints: Vec<_> = (1..=made.bones.len()).collect();
         document["skins"] = json!([{ "joints": joints, "inverseBindMatrices": back }]);
-        document["animations"] = clips(&mut file, made);
+        // The format allows no empty list.
+        if !made.clips.is_empty() {
+            document["animations"] = clips(&mut file, made);
+        }
     }
     if palette {
         let glows = finishes.iter().any(|f| f.glow != [0.0; 3]);
@@ -200,22 +210,22 @@ pub fn write(made: &Made) -> Result<Vec<u8>> {
 
 fn primitive(
     file: &mut Writer,
-    pieces: &[(usize, &Piece)],
+    pieces: &[&Piece],
     finishes: &[Finish],
     palette: bool,
     moves: bool,
     material: usize,
 ) -> Value {
     const CORNERS: Option<u32> = Some(34962);
-    let points: Vec<Point> = pieces.iter().flat_map(|(_, p)| p.points.clone()).collect();
-    let normals: Vec<Point> = pieces.iter().flat_map(|(_, p)| p.normals.clone()).collect();
+    let points: Vec<Point> = pieces.iter().flat_map(|p| p.points.clone()).collect();
+    let normals: Vec<Point> = pieces.iter().flat_map(|p| p.normals.clone()).collect();
     let mut attributes = json!({
         "POSITION": file.floats(&points, CORNERS),
         "NORMAL": file.floats(&normals, CORNERS),
     });
     let colours: Vec<u8> = pieces
         .iter()
-        .flat_map(|(_, p)| &p.colours)
+        .flat_map(|p| &p.colours)
         .flat_map(|c| [c[0], c[1], c[2], 1.0])
         // Two bytes: colours are stored as light, where one byte shows steps in the dark.
         .flat_map(|n| ((n.clamp(0.0, 1.0) * 65535.0).round() as u16).to_le_bytes())
@@ -225,7 +235,7 @@ fn primitive(
     if palette {
         let uv: Vec<[f32; 2]> = pieces
             .iter()
-            .flat_map(|(_, p)| {
+            .flat_map(|p| {
                 let index = finishes.iter().position(|f| *f == p.finish).unwrap_or(0);
                 let place = (index as f32 + 0.5) / finishes.len() as f32;
                 vec![[place, 0.5]; p.points.len()]
@@ -234,17 +244,27 @@ fn primitive(
         attributes["TEXCOORD_0"] = json!(file.floats(&uv, CORNERS));
     }
     if moves {
+        let part = |skin: &Skin| (skin.share * 255.0).round() as u8;
         let bones: Vec<u8> = pieces
             .iter()
-            .flat_map(|(index, p)| [*index as u8, 0, 0, 0].repeat(p.points.len()))
+            .flat_map(|p| &p.skins)
+            // A bone without a share is written as 0, as the format wants it.
+            .flat_map(|skin| {
+                let [a, b] = skin.bones.map(|bone| bone as u8);
+                [a, if part(skin) > 0 { b } else { 0 }, 0, 0]
+            })
             .collect();
-        let weights = [255, 0, 0, 0].repeat(points.len());
+        let weights: Vec<u8> = pieces
+            .iter()
+            .flat_map(|p| &p.skins)
+            .flat_map(|skin| [255 - part(skin), part(skin), 0, 0])
+            .collect();
         attributes["JOINTS_0"] = json!(file.accessor(&bones, CORNERS, about(BYTE, false)));
         attributes["WEIGHTS_0"] = json!(file.accessor(&weights, CORNERS, about(BYTE, true)));
     }
     let mut first = 0;
     let mut corners: Vec<u32> = Vec::new();
-    for (_, piece) in pieces {
+    for piece in pieces {
         corners.extend(piece.triangles.iter().flatten().map(|i| i + first));
         first += piece.points.len() as u32;
     }
@@ -270,15 +290,16 @@ fn primitive(
 fn clips(file: &mut Writer, made: &Made) -> Value {
     let mut all = Vec::new();
     for (name, clip) in &made.clips {
-        let keys = ((clip.seconds * RATE).ceil() as usize).max(8);
+        let rate = if clip.has(Wave::Strike) { FAST } else { RATE };
+        let keys = ((clip.seconds * rate).ceil() as usize).max(8);
         let shares: Vec<f32> = (0..=keys).map(|k| k as f32 / keys as f32).collect();
         let times: Vec<[f32; 1]> = shares.iter().map(|t| [t * clip.seconds]).collect();
         let input = file.floats(&times, None);
         let (mut samplers, mut channels) = (Vec::new(), Vec::new());
-        for (index, piece) in made.pieces.iter().enumerate() {
-            let from = piece.parent.map_or([0.0; 3], |p| made.pieces[p].pivot);
-            let rest = minus(piece.pivot, from);
-            let poses: Vec<Pose> = shares.iter().map(|t| piece.pose(clip, *t)).collect();
+        for (index, bone) in made.bones.iter().enumerate() {
+            let from = bone.parent.map_or([0.0; 3], |p| made.bones[p].pivot);
+            let rest = minus(bone.pivot, from);
+            let poses: Vec<Pose> = shares.iter().map(|t| bone.pose(clip, *t)).collect();
             let mut add = |path: &str, output: usize| {
                 channels.push(json!({ "sampler": samplers.len(), "target": { "node": index + 1, "path": path } }));
                 samplers

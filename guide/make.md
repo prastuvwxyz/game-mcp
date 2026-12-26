@@ -15,7 +15,7 @@
 | a face in the same place | let one part stand out a little; else it flickers |
 | edges shared by more than two triangles | two shapes touch in a line: let them overlap or keep them apart |
 
-Nine to copy from are in `examples/models/`: sword, potion, chest, rock, tree, conifer, bush, slime, bat.
+To copy from, in `examples/models/`: sword, axe, bow, staff, shield, potion, chest, barrel, lantern, rock, tree, conifer, bush, slime, bat, spider (eight legs with knees), golem (lifts an arm and slams), serpent (one skin that bends), mimic (a chest that bites).
 
 ```json
 { "triangles": 900,
@@ -35,10 +35,10 @@ Nine to copy from are in `examples/models/`: sword, potion, chest, rock, tree, c
 | `ball` | width, height, depth | |
 | `box` | width, height, depth | `round`: radius of the edges; `top`: width of the top as a share, 0 is a point |
 | `cylinder` | width, height, depth | the same, and `sides`: 4 is a pyramid or blade, 6 a crystal |
-| `limb` | thickness at `at`, thickness at `to` | |
+| `limb` | thickness at `at`, thickness at `to` | `through`: `[[x, y, z], ...]`, places it bends round through: bow, horn, tail, spider leg |
 | `ring` | width, thickness, depth | lies flat |
 
-Every shape: `turn` in degrees, `blend` (metres it melts into the ones before it), `cut` (takes away), `mirror` (also on the other side), `around` (this many around the y axis), `colour`.
+Every shape: `turn` in degrees, `blend` (metres it melts into the ones before it), `cut` (takes away), `keep` (of what came before, only what is also in this shape stays), `mirror` (also on the other side), `around` (this many around the y axis), `colour`.
 
 ## Parts
 
@@ -46,17 +46,36 @@ Every shape: `turn` in degrees, `blend` (metres it melts into the ones before it
 - `cover`: `{ "colour": "#6f9a44", "from": 0.6 }` colours what looks up: moss, snow, dust.
 - `twin` makes arms, legs, wings, ears and eyes in pairs, called `wing_L` and `wing_R`.
 - `parent` and `joint`: what it hangs on, and the point it turns around.
+- `bend`: more places after the joint where the part bends, in order: `"joint": [0, 0.1, 0], "bend": [[0, 0.4, 0], [0, 0.7, 0.1]]`. The surface stays in one piece. Use it for knees, elbows, necks, tails, tongues; without it a limb is a stick on a hinge. A child hangs on the nearest bone.
 - `detail` above 1 gives a part more triangles. `split` on the model: a material for each part, so wind can move only the leaves.
 
 ## Clips
 
-A move goes there and back: `turn`, `shift`, `stretch`, `beats` in the clip, and `late` as a share of a beat. `wave` is `swing` (both sides: walking, flying) or `push` (one side and back: a jump, a bite, a lid). Naming `leg` moves both like a mirror; name `leg_L` and `leg_R` with `late` 0 and 0.5 to walk.
+A move has `turn`, `shift`, `stretch`, `beats` in the clip, `late` as a share of a beat, and a `wave`:
+
+| `wave` | For |
+|---|---|
+| `swing` | both sides: walking, flying, breathing |
+| `push` | one side and back, soft: a jump, a lid |
+| `strike` | a slow wind-up, a fast blow that lands at half the beat, a stop, and back. `back` is the wind-up as a share (0.35); -3 lifts an arm far up the same way before it comes down |
+| `stay` | to the far end and stays there: a fall. Do not loop it |
+
+The output says when a strike `lands`, in seconds: play the sound, the spark (`guide effect`) and the damage then.
+
+Naming `leg` moves both like a mirror; name `leg_L` and `leg_R` with `late` 0 and 0.5 to walk. A part with `bend` shares the turn among its bones; `tail_2` or `leg_L_2` is one bone. `trail` lets each next bone start later (0.03 in a blow, 0.12 in a slow sway).
+
+**Never move all parts at the same moment**: that is what looks like a robot. The body leads, the arm follows with `late` 0.02, the head 0.04, a tail with `trail`.
 
 ## What makes it look made with care
 
 - One idea for each thing, larger than life: a big lock, a thick blade, large eyes.
+- A monster rests ready to act: bent forward, head low in front of the shoulders, knees or elbows out. Upright with hanging arms is a statue.
+- It has a face that wants something: an open mouth with teeth of different lengths, brows that slant down to the middle.
+- Break the outline and the mirror: horns, crystals on one shoulder only, a bite out of a shield, notches in a blade.
+- An item shows how it was made and used: planks, rivets, a cord round the handle, claw marks.
 - A mouth, a pupil, a badge: a part of its own. A small dark place cut into a large part needs many triangles and still looks torn.
 - Two or three main colours, one bright one for what matters. Neighbours differ in lightness, not only in hue.
+- A blade is what two very large balls share (`keep`): sharp all round, thick in the middle. Its outline is a third `keep`. A bowl or a shield is a ball with a slightly shifted one cut out.
 - Few large bumps, not many even ones: from game distance even folds look like stripes.
 - A shape that ends inside another is right. Two faces in the same place flicker: let one stand out by a millimetre or more.
 - Corners and undersides are already painted darker (`shade`), so it does not float even without shadows.
