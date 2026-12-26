@@ -6,6 +6,7 @@ mod kit;
 mod looking;
 mod mcp;
 mod motion;
+mod nature;
 mod picture;
 mod player;
 mod tape;

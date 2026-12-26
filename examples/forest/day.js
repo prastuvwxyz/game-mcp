@@ -33,7 +33,7 @@ export function day(THREE, TSL, scene, { sky, turn = 0, shadow = 2048, reach = 2
   const sky2 = new THREE.HemisphereLight('#fff', '#6b6a48', 1);
   sky2.name = 'sky light';
   scene.add(sky2);
-  const mixed = { a: new THREE.Color(), b: new THREE.Color() };
+  const mixed = { a: new THREE.Color(), b: new THREE.Color() }, dull = new THREE.Color();
   return {
     sun: light,
     /** `centre` is whom the shadow follows, `grey` 0 to 1 a sky full of rain. */
@@ -43,7 +43,7 @@ export function day(THREE, TSL, scene, { sky, turn = 0, shadow = 2048, reach = 2
       c('top', top.value); c('low', low.value); c('sun', light.color); glow.value.copy(light.color).multiplyScalar(n('bright') / 4);
       thick.value = n('fog'); clouds.value = n('clouds');
       light.intensity = n('bright') * (1 - grey * 0.8);
-      const dull = mixed.a.set('#8d98a3').multiplyScalar(0.15 + n('air') * 0.45); // the air of rain has no colour
+      dull.set('#8d98a3').multiplyScalar(0.15 + n('air') * 0.45); // the air of rain has no colour
       top.value.lerp(dull, grey * 0.9); low.value.lerp(dull, grey * 0.8); glow.value.multiplyScalar(1 - grey); clouds.value *= 1 - grey; thick.value += grey * 0.012;
       const high = n('up') * Math.PI / 180, round = turn * Math.PI / 180;
       to.value.set(Math.cos(high) * Math.cos(round), Math.sin(high), Math.cos(high) * Math.sin(round));

@@ -1,4 +1,4 @@
-// The edge of a forest at a lake. Arrow keys walk, 1 to 4 choose morning, noon, evening or night, R is rain. `?light` is the version for phones.
+// The edge of a forest at a lake. Arrow keys walk, 1 to 4 choose morning, noon, evening or night, R is rain. Phones get a light version; `?light` and `?full` choose one.
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -13,7 +13,8 @@ import { post, rain } from './look-gpu.js';
 
 const START = { x: 1.9, z: 9.5, turn: 0.62 };
 const LEVEL = -0.55, SIZE = 96;
-const LIGHT = new URLSearchParams(location.search).has('light');
+const asked = new URLSearchParams(location.search);
+const LIGHT = asked.has('light') || (!asked.has('full') && matchMedia('(pointer: coarse)').matches);
 let seed = 7;
 const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -112,7 +113,8 @@ function draw() {
   camera.position.set(you.x, Math.max(height(you.x, you.z), LEVEL) + 1.65, you.z);
   camera.rotation.set(-0.09, you.turn, 0, 'YXZ');
   light.set(hour, { x: you.x - Math.sin(you.turn) * 12, y: 0, z: you.z - Math.cos(you.turn) * 12 }, isRaining ? 1 : 0);
-  drops.visible = isRaining; wet.value = isRaining ? 1 : 0;
+  drops.visible = isRaining;
+  wet.value = isRaining ? 1 : 0;
   if (finish) finish.render(); else renderer.render(scene, camera);
 }
 const HOURS = { Digit1: 6.5, Digit2: 10, Digit3: 17.8, Digit4: 0 };
@@ -131,8 +133,8 @@ function step(count = 1) {
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); draw(); });
 await renderer.init();
 draw();
-window.game = { get scene() { return 'walk'; }, get state() { return { ...you, hour, isRaining, steps, backend: renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl2', triangles: renderer.info.render.triangles }; }, press, hold(key, down) { if (down) held.add(key); else held.delete(key); }, step };
-if (!new URLSearchParams(location.search).has('test')) {
+window.game = { get scene() { return 'walk'; }, get state() { return { ...you, hour, isRaining, steps, backend: renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl2', isLight: LIGHT }; }, press, hold(key, down) { if (down) held.add(key); else held.delete(key); }, step };
+if (!asked.has('manual')) {
   addEventListener('keydown', e => { press(e.code); held.add(e.code); }); addEventListener('keyup', e => held.delete(e.code));
   renderer.setAnimationLoop(() => step(1));
 }

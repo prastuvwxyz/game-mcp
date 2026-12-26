@@ -147,7 +147,7 @@ function flipped(d, wide, high) {
 }
 
 /**
- * `tools`: { main, redraw, read(wide, high), place, find, ground, textures, materials, nameOf, trianglesOf, isThree }.
+ * `tools`: { main, redraw, read(wide, high), place, find, ground, textures, materials, nameOf, trianglesOf, isThree, hasPipeline }.
  * `hero`: name of what must stand out. `except`: kinds of findings that are meant so.
  * A fault is almost surely a mistake; a note is a place to look at.
  */
@@ -170,7 +170,7 @@ function lookAt(tools, hero, except) {
 }
 
 /** Draws the scene again with one thing changed, and compares. All of it is put back. */
-function drawAgain({ main, redraw, read, find, materials, nameOf, place }, hero, saw, tell) {
+function drawAgain({ main, redraw, read, find, materials, nameOf, place, hasPipeline }, hero, saw, tell) {
   const { scene, camera, renderer } = main(), canvas = renderer?.domElement, { wide, high } = LOOK.small;
   if (!canvas?.width || !camera?.projectionMatrix) return;
   const big = { wide: Math.min(1280, canvas.width), high: Math.min(1280, canvas.width) / canvas.width * canvas.height | 0 };
@@ -200,7 +200,8 @@ function drawAgain({ main, redraw, read, find, materials, nameOf, place }, hero,
     const { share, at } = difference(plain, moved, big.wide, big.high, LOOK.glitter.change);
     if (share > LOOK.glitter.share) tell('note', 'glitter', `${percent(share)} of the picture changes a lot when the camera moves half a pixel, most ${isAt(at)}: it glitters in motion; mipmaps, calmer textures, or antialias`);
   }
-  judgeCurve({ scene, camera, renderer, place, materials, shot: () => shot({ wide, high }) }, tell);
+  // A RenderPipeline has its tone mapping built in, so it cannot be left out for a comparison.
+  if (!hasPipeline()) judgeCurve({ scene, camera, renderer, place, materials, shot: () => shot({ wide, high }) }, tell);
   const lights = [];
   scene.traverse(o => { if (o.isLight && o.castShadow && o.visible) lights.push(o); });
   if (lights.length && renderer.shadowMap?.enabled !== false) {
@@ -246,7 +247,7 @@ function judgeCurve({ scene, camera, renderer, place, materials, shot }, tell) {
     grey.emissive.setRGB(...colour);
     return shot();
   };
-  Object.assign(grey, { emissiveMap: null, emissiveIntensity: 1, map: null, aoMap: null, lightMap: null, envMapIntensity: 0, metalness: 0, roughness: 1, fog: false });
+  Object.assign(grey, { colorNode: null, emissiveNode: null, emissiveMap: null, emissiveIntensity: 1, map: null, aoMap: null, lightMap: null, envMapIntensity: 0, metalness: 0, roughness: 1, fog: false });
   grey.color?.setRGB(0, 0, 0);
   const levels = {};
   try {
@@ -328,7 +329,7 @@ function lookAtScene({ main, place, ground, textures, materials, nameOf, triangl
       if (!all.has(m)) {
         all.add(m);
         if (m.isMeshStandardMaterial && !m.roughnessMap) rough.push(m.roughness);
-        const isPlain = !m.map && m.color && !m.isMeshBasicMaterial && !m.transparent && !m.vertexColors && !o.instanceColor && !(m.emissiveIntensity > 0 && m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0);
+        const isPlain = !m.map && !m.colorNode && m.color && !m.isMeshBasicMaterial && !m.transparent && !m.vertexColors && !o.instanceColor && !(m.emissiveIntensity > 0 && m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0);
         if (m.metalness > 0.15 && m.metalness < 0.85 && !m.metalnessMap) tell('note', 'metal', `${nameOf(o)} is ${percent(m.metalness)} metal: real things are metal (1) or not (0)`);
         if (isPlain) judgeAlbedo(inSrgb(0.2126 * m.color.r + 0.7152 * m.color.g + 0.0722 * m.color.b), { name: nameOf(o), isMetal: m.metalness > 0.9 && !m.metalnessMap }, tell);
       }

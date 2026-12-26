@@ -102,24 +102,61 @@
     else if (typeof it?.render === 'function' && it.domElement) watch(it);
   });
 
+  /** `depth` of a drawing: 0 on its own, 1 and more inside another (WebGPURenderer: shadows, the passes of a RenderPipeline). */
+  let depth = 0, replaying = false;
+  /** What was drawn inside a scene the last time, for the times it is skipped. */
+  const inner = new WeakMap(), since = new WeakMap();
+  /** A RenderPipeline changes these around its drawing, because its last pass does their work. */
+  const OUTPUT = ['toneMapping', 'outputColorSpace', 'dithering'];
+  const outputOf = renderer => Object.fromEntries(OUTPUT.map(key => [key, renderer[key]]));
+
+  /** WebGPURenderer draws passes once a frame, and its frames follow the screen. Several steps between two of those are frames too. */
+  function newFrame(renderer, scene) {
+    if (!renderer.isWebGPURenderer) return;
+    const seen = since.get(renderer) ?? new Set();
+    since.set(renderer, seen);
+    if (seen.has(scene)) {
+      seen.clear();
+      if (renderer._animation?.updateFrame) renderer._animation.updateFrame();
+      else (renderer._nodes ?? renderer.nodes)?.nodeFrame?.update();
+    }
+    seen.add(scene);
+  }
+
   function watch(renderer) {
     if (renderers.has(renderer)) return;
     renderers.add(renderer);
     const { render } = renderer;
     renderer.render = function (scene, camera, ...rest) {
-      const target = renderer.getRenderTarget?.() ?? null, onScreen = !target;
-      drawn.push({ renderer, scene, camera, render, target, face: renderer.getActiveCubeFace?.() ?? 0, level: renderer.getActiveMipmapLevel?.() ?? 0, clear: renderer.autoClear });
-      if (skipping && onScreen) {
+      if (replaying) return render.call(this, scene, camera, ...rest);
+      const target = renderer.getRenderTarget?.() ?? null, begin = drawn.length;
+      drawn.push({ renderer, scene, camera, render, target, depth, face: renderer.getActiveCubeFace?.() ?? 0, level: renderer.getActiveMipmapLevel?.() ?? 0, clear: renderer.autoClear, output: outputOf(renderer) });
+      const isKnown = !renderer.isWebGPURenderer || inner.has(scene);
+      if (skipping && !target && !depth && isKnown) {
+        drawn.push(...inner.get(scene) ?? []);
         // The picture is thrown away anyway. Games read matrices after a render, so keep those right.
-        if (scene.matrixWorldAutoUpdate !== false) scene.updateMatrixWorld?.();
-        if (!camera.parent) camera.updateMatrixWorld?.();
+        for (const it of drawn.slice(begin)) {
+          if (it.scene.matrixWorldAutoUpdate !== false) it.scene.updateMatrixWorld?.();
+          if (!it.camera.parent) it.camera.updateMatrixWorld?.();
+        }
         return undefined;
       }
-      const result = render.call(this, scene, camera, ...rest);
+      if (!depth) newFrame(renderer, scene);
+      // WebGPURenderer adds up until the next frame of the screen; its `calls` is all renders since the start.
+      const { drawCalls: calls, triangles } = renderer.info?.render ?? {};
+      depth++;
+      let result;
+      try { result = render.call(this, scene, camera, ...rest); } finally { depth--; }
+      const count = renderer.info?.render;
       cost.renders++;
-      // WebGPURenderer counts draw calls apart; its `calls` is all renders since the start.
-      cost.calls += renderer.info?.render?.drawCalls ?? renderer.info?.render?.calls ?? 0;
-      cost.triangles += renderer.info?.render?.triangles ?? 0;
+      if (calls === undefined) {
+        cost.calls += count?.calls ?? 0;
+        cost.triangles += count?.triangles ?? 0;
+      } else if (!depth) {
+        cost.calls += count.drawCalls - calls;
+        cost.triangles += count.triangles - triangles;
+      }
+      if (!depth) inner.set(scene, drawn.slice(begin + 1));
       return result;
     };
   }
@@ -215,7 +252,7 @@
   /** The scene with the most in it: a HUD or a post-processing quad is drawn as a scene too. */
   function main() {
     const seen = drawn.length ? drawn : views;
-    const best = seen.filter(v => v.scene?.traverse).sort((a, b) => size(b.scene) - size(a.scene) || Boolean(a.target) - Boolean(b.target) || seen.indexOf(b) - seen.indexOf(a))[0];
+    const best = seen.filter(v => v.scene?.traverse).sort((a, b) => size(b.scene) - size(a.scene) || Boolean(a.target) - Boolean(b.target) || a.depth - b.depth || seen.indexOf(b) - seen.indexOf(a))[0];
     if (best) return best;
     const scene = [...scenes].sort((a, b) => size(b) - size(a))[0];
     if (!scene) throw new Error('no scene found; inspect and set need three.js r118 or later, PixiJS 7.3 or later, or a Phaser game kept in window.game');
@@ -228,7 +265,9 @@
   function settleFrame() {
     if (!drawn.length || !hasThree()) return;
     const { scene } = main();
-    views = drawn.slice(drawn.findLastIndex(v => v.scene === scene));
+    let from = drawn.findLastIndex(v => v.scene === scene);
+    while (drawn[from]?.depth) from--;
+    views = drawn.slice(from);
     drawn = [];
   }
 
@@ -237,14 +276,18 @@
     if (isFlat()) { flat().draw(); return; }
     // All of it, in order: with post-processing the scene is drawn into a texture first, and only the last pass is on the screen.
     const begun = new Set();
-    for (const { renderer, scene, camera, render, target, face, level, clear } of views) {
-      const before = [renderer.getRenderTarget?.(), renderer.getActiveCubeFace?.(), renderer.getActiveMipmapLevel?.()], auto = renderer.autoClear;
+    for (const { renderer, scene, camera, render, target, depth: within, face, level, clear, output } of views) {
+      if (within) continue; // the drawing around it does it again
+      const before = [renderer.getRenderTarget?.(), renderer.getActiveCubeFace?.(), renderer.getActiveMipmapLevel?.()], auto = renderer.autoClear, now = outputOf(renderer), isPipeline = renderer.isWebGPURenderer && size(scene) === 1;
       renderer.setRenderTarget?.(target, face, level);
       // A game that clears by itself did so before its first pass on a target; without it the old picture shines through.
       if (!clear && !begun.has(target)) renderer.clear?.();
       begun.add(target);
       renderer.autoClear = clear;
-      render.call(renderer, scene, camera);
+      if (isPipeline) Object.assign(renderer, output);
+      newFrame(renderer, scene);
+      replaying = true;
+      try { render.call(renderer, scene, camera); } finally { replaying = false; if (isPipeline) Object.assign(renderer, now); }
       renderer.autoClear = auto;
       renderer.setRenderTarget?.(...before);
     }
@@ -495,7 +538,7 @@
       main().scene.traverse(o => all.push(o));
       return all.find(o => `#${o.id}` === name) ?? all.find(o => o.name.toLowerCase() === low) ?? all.find(o => o.name.toLowerCase().includes(low));
     };
-    return lookAt({ main, redraw, read: smallPicture, place, find, ground, textures, materials, nameOf, trianglesOf, isThree: hasThree }, hero, except);
+    return lookAt({ main, redraw, hasPipeline: () => views.some(v => !v.depth && v.output.toneMapping !== v.renderer.toneMapping), read: smallPicture, place, find, ground, textures, materials, nameOf, trianglesOf, isThree: hasThree }, hero, except);
   }
 
   function endMotion() {
