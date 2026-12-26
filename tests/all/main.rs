@@ -4,6 +4,7 @@ mod app;
 mod boundaries;
 mod combat;
 mod heavy;
+mod island;
 mod kit;
 mod looking;
 mod mcp;

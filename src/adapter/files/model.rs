@@ -147,7 +147,7 @@ pub struct Written {
 }
 
 /// Makes the model of a recipe file, with a picture next to it, and checks it.
-pub fn make(recipe: &Path, file: &Path) -> Result<Written> {
+pub fn make(recipe: &Path, file: &Path, triangles: Option<usize>) -> Result<Written> {
     ensure!(
         file.extension()
             .is_some_and(|kind| kind.eq_ignore_ascii_case("glb")),
@@ -156,7 +156,7 @@ pub fn make(recipe: &Path, file: &Path) -> Result<Written> {
     );
     let text = fs::read_to_string(recipe)
         .with_context(|| format!("could not read {}", recipe.display()))?;
-    let recipe = Recipe::read(&text)?;
+    let recipe = Recipe::read(&text, triangles)?;
     let made = recipe.make()?;
     let bytes = made.glb()?;
     fs::write(file, &bytes).with_context(|| format!("could not write {}", file.display()))?;
