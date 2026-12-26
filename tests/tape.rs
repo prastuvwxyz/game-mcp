@@ -21,10 +21,10 @@ use tempfile::TempDir;
 
 /// Uses all that could make two plays differ: dice, dates, timers, a file loaded on the way, saves, a
 /// written name, a held key, a dragged pointer, the window's size, and movement whose errors add up.
-const GAME: &str = r##"<!doctype html><meta charset=utf-8><title>Tape</title><script>localStorage.best ??= 7; localStorage.login_token ??= 'hush-1'; localStorage.user ??= '{"passwd":"hush-2"}';</script><link rel=icon href='data:,'>
+const GAME: &str = r##"<!doctype html><meta charset=utf-8><title>Tape</title><script>localStorage.best ??= 7; localStorage.login_token ??= 'hush-1'; localStorage.user ??= '{"passwd":"hush-2"}'; localStorage.account ??= '{"a":{"authorization":"hush-4"}}'; localStorage.book ??= '{"author":"Kartini"}';</script><link rel=icon href='data:,'>
 <style>body{margin:0}canvas{position:fixed;inset:0;width:100vw;height:100vh}#name,#go,label{position:fixed;top:60px;left:20px}#go{top:100px}label{top:140px}</style>
 <canvas></canvas><div id=box></div><input id=name><label><input type=checkbox id=hard>hard</label><button id=go>Go</button>
-<script>document.querySelector('#box').attachShadow({ mode: 'open' }).innerHTML = '<input type=password>';</script>
+<script>const inside = document.querySelector('#box').attachShadow({ mode: 'closed' }); inside.innerHTML = '<input type=password>'; window.hidden_field = inside.querySelector('input');</script>
 <script type=module>
 const held = new Set(), s = { scene: 'name', name: '', hard: false, x: 0, v: 0, angle: 0, dice: 0, ticks: 0, late: 0, clicks: 0, wide: innerWidth, loaded: -1, best: Number(localStorage.best ?? 0), at: 0, stamp: 0, n: 0 };
 addEventListener('keydown', e => { if (e.target.id === 'box') return; held.add(e.code); s.stamp = e.timeStamp; });
@@ -154,12 +154,7 @@ impl Person {
     fn plays(&self) {
         use Input::DispatchMouseEventTypeOption as Mouse;
         let pause = |ms| thread::sleep(Duration::from_millis(ms));
-        self.tab
-            .evaluate(
-                "document.querySelector('#box').shadowRoot.querySelector('input').focus()",
-                false,
-            )
-            .unwrap();
+        self.tab.evaluate("hidden_field.focus()", false).unwrap();
         self.key("KeyZ", true);
         self.key("KeyZ", false);
         self.tab.find_element("#name").unwrap().click().unwrap();
@@ -227,7 +222,7 @@ fn a_tape_comes_out_the_same_every_time() {
     let tape = person.saves(game.path());
     drop(person);
     let text = fs::read_to_string(&tape).unwrap();
-    assert!(text.contains("level=1") && text.contains("KeyD"));
+    assert!(text.contains("level=1") && text.contains("KeyD") && text.contains("Kartini"));
     assert!(text.contains("[\"best\",\"7\"]"), "the save is missing");
     for secret in ["hush", "KeyZ"] {
         assert!(!text.contains(secret), "{secret} is on the tape");

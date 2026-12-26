@@ -96,16 +96,30 @@ function valuesOf(state) {
 }
 
 /** By its name, or because it looks like a signed login. Tapes are kept with the code, and secrets are not. */
-const isSecret = (name, value) => /token|secret|passw|auth|session|jwt|api.?key|credential|cookie/i.test(name) || /eyJ[\w-]+\.[\w-]+\./.test(value) || /token|secret|passw|"jwt/i.test(value);
+const SECRET = /token|secret|passw|auth(?!ors?\b)|session|jwt|api.?key|credential|cookie/i;
+const isSecret = (name, value) => SECRET.test(name) || /eyJ[\w-]+\.[\w-]+\./.test(value) || [...value.matchAll(/([^"\\]+)\\*"\s*:/g)].some(([, key]) => SECRET.test(key)); // also the names inside saved JSON
+
+/** The part of the page that takes the keys, also inside closed components, which `closed` knows. */
+function whoTypes(event, closed) {
+  let it = event.composedPath()[0];
+  for (let root; (root = closed.get(it) ?? it?.shadowRoot)?.activeElement;) it = root.activeElement;
+  return it;
+}
 
 function addressNow() {
   const url = new URL(location.href);
   for (const [name, value] of [...url.searchParams]) if (isSecret(name, value)) url.searchParams.delete(name);
-  return url.pathname + url.search + (isSecret(url.hash, url.hash) ? '' : url.hash);
+  return url.pathname + url.search + (SECRET.test(url.hash) || isSecret('', url.hash) ? '' : url.hash);
 }
 
 /** `read` gives the values now, `played` the frames so far. */
 function newRecorder({ seed, played, read, realTime }) {
+  const closed = new WeakMap(), { attachShadow } = Element.prototype;
+  Element.prototype.attachShadow = function (options) {
+    const root = attachShadow.call(this, options);
+    if (options?.mode === 'closed') closed.set(this, root);
+    return root;
+  };
   const events = [], marks = [], checks = [], began = performance.now();
   const start = {
     path: addressNow(),
@@ -121,7 +135,7 @@ function newRecorder({ seed, played, read, realTime }) {
   const note = event => {
     if (!isOn || !event.isTrusted || event.target === ours) return;
     const { type, target } = event;
-    if (type.startsWith('key') && event.composedPath().some(it => it.type === 'password')) return;
+    if (type.startsWith('key') && whoTypes(event, closed)?.type === 'password') return;
     if ((type === 'blur' || type === 'focus') && target !== window) return; // focusin tells that
     if ((type === 'input' || type === 'change') && !target.matches?.(WRITTEN)) return; // the click does that
     if (type === 'click' && target.labels && clicked && [...target.labels].includes(clicked)) return; // the click on its label does that
