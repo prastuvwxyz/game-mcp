@@ -193,8 +193,8 @@ pub(crate) const BOT_EVERY: u32 = 6;
 /// How far a bot came in one call into the game.
 #[derive(Deserialize)]
 pub(crate) struct BotTurn {
-    played: u32,
-    done: bool,
+    pub played: u32,
+    pub done: bool,
 }
 
 /// Calls `turn` with the steps left, and whether it is the first, until the bot is done. Returns the steps played.
@@ -208,6 +208,23 @@ pub(crate) fn bot_turns(steps: u32, turn: impl Fn(u32, bool) -> Result<BotTurn>)
         }
         // The game answers this, and could keep us here for ever.
         ensure!(now.played > 0, "the bot does not get any further");
+    }
+    Ok(played)
+}
+
+/// Calls `turn` with the number of steps to play, at 60 steps a second of real time, until it says it is done.
+/// Returns the steps played.
+pub(crate) fn live_turns(steps: u32, turn: impl Fn(u32, bool) -> Result<bool>) -> Result<u32> {
+    let (started, mut played) = (Instant::now(), 0);
+    while played < steps {
+        let now = BOT_EVERY.min(steps - played);
+        let done = turn(now, played == 0)?;
+        played += now;
+        if done {
+            break;
+        }
+        let due = Duration::from_secs_f64(f64::from(played) / 60.0);
+        std::thread::sleep(due.saturating_sub(started.elapsed()));
     }
     Ok(played)
 }
@@ -249,6 +266,8 @@ pub struct OpenOptions {
     /// Web only: a Unity screenshot has the size of the Game view.
     pub width: u32,
     pub height: u32,
+    /// Web only: the screen can be touched, as on a phone, and `tap` and `click` use a finger.
+    pub touch: bool,
     /// How long one call into the game may run, so an endless loop in the game ends as an error.
     pub call_timeout: Duration,
 }
@@ -260,6 +279,7 @@ impl Default for OpenOptions {
             seed: 1,
             width: 1280,
             height: 720,
+            touch: false,
             call_timeout: Duration::from_secs(20),
         }
     }

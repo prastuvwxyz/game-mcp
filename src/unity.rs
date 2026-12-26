@@ -318,10 +318,20 @@ impl Game for UnityGame {
             "net and player work on the web only; in Unity use its Multiplayer Play Mode and Multiplayer Tools packages"
         );
         ensure!(
-            !actions
-                .iter()
-                .any(|a| matches!(a, Action::Move(..) | Action::Drag(..) | Action::Wheel(_))),
-            "move, drag and wheel work on the web only; in Unity use tap, press and hold"
+            !actions.iter().any(|a| matches!(
+                a,
+                Action::Move(..)
+                    | Action::Drag(..)
+                    | Action::Wheel(_)
+                    | Action::Click(_)
+                    | Action::Type(_)
+                    | Action::Touch { .. }
+                    | Action::Lift(_)
+                    | Action::Away(_)
+                    | Action::Layout
+                    | Action::Bot { live: true, .. }
+            )),
+            "move, drag, wheel, click, type, touch, lift, away, layout and a live bot work on the web only; in Unity use tap, press and hold"
         );
         let (mut shots, mut checks) = (Vec::new(), Checks::default());
         // A loop, not a map: every part changes the game and may fail.
@@ -332,7 +342,7 @@ impl Game for UnityGame {
                     name: name.clone(),
                     png: self.screenshot()?,
                 }),
-                Some(Action::Bot { code, steps }) => checks.bot_played(self.bot(code, *steps)?),
+                Some(Action::Bot { code, steps, .. }) => checks.bot_played(self.bot(code, *steps)?),
                 Some(Action::Expect(expect)) => checks.add(failed(expect, &self.read()?)?),
                 Some(Action::Wait(time)) => {
                     real_time(*time, |steps| self.step(steps), || Ok(false))?;

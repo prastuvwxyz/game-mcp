@@ -24,6 +24,16 @@ pub enum Action {
     Release(String),
     /// A real pointer press and release, in CSS pixels.
     Tap(f64, f64),
+    /// Click the button, field or words a person would call this, or `#id`.
+    Click(String),
+    /// Write into the field that has the cursor, or press the keys when there is none.
+    Type(String),
+    /// Put this finger down, or move it when it is down already.
+    Touch {
+        finger: u32,
+        at: (f64, f64),
+    },
+    Lift(u32),
     /// Move the pointer without pressing.
     Move(f64, f64),
     /// Press at the first point, move to the second over ten steps, release.
@@ -38,7 +48,11 @@ pub enum Action {
     Bot {
         code: String,
         steps: u32,
+        /// At 60 steps a second of real time, for a game with a server.
+        live: bool,
     },
+    /// The tab is hidden for this many real milliseconds, and the game stands still.
+    Away(u32),
     /// Let real milliseconds pass while the game runs at normal speed: a server does not wait for steps.
     Wait(u32),
     /// Run at normal speed until this holds, for at most ten seconds.
@@ -47,6 +61,8 @@ pub enum Action {
     Player(usize),
     /// Make the network slow or cut it.
     Net(Net),
+    /// Are the buttons, fields and words on the page whole, apart and large enough?
+    Layout,
     /// Take a screenshot under this name.
     Shot(String),
     /// Compare the game with what it should be now.
@@ -81,6 +97,19 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
             let [x, y] = points(value).context("use tap:<x>,<y>")?;
             Action::Tap(x, y)
         }
+        "click" => Action::Click(words(value).context("use click:<words on it>, + for a space")?),
+        "type" => Action::Type(words(value).context("use type:<text>, + for a space")?),
+        "touch" => {
+            let (finger, at) = value
+                .split_once(',')
+                .context("use touch:<finger>,<x>,<y>")?;
+            let [x, y] = points(at).context("use touch:<finger>,<x>,<y>")?;
+            Action::Touch {
+                finger: self::finger(finger)?,
+                at: (x, y),
+            }
+        }
+        "lift" => Action::Lift(finger(value)?),
         "move" => {
             let [x, y] = points(value).context("use move:<x>,<y>")?;
             Action::Move(x, y)
@@ -104,20 +133,25 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
         }
         "step" if value.is_empty() => Action::Step(1),
         "step" => Action::Step(steps(value).context("use step:<count>")?),
-        "bot" => Action::Bot {
-            code: bot
-                .filter(|code| !code.trim().is_empty())
-                .context("give the bot's code too (guide: bot)")?
-                .to_owned(),
-            steps: steps(value).context("use bot:<most steps>")?,
-        },
-        "wait" => {
-            let time: u32 = value.parse().context("use wait:<milliseconds>")?;
-            ensure!(
-                (1..=60_000).contains(&time),
-                "wait at most 60000 ms at a time"
-            );
-            Action::Wait(time)
+        "bot" => {
+            let (count, live) = match value.strip_suffix(",live") {
+                Some(count) => (count, true),
+                None => (value, false),
+            };
+            Action::Bot {
+                code: bot
+                    .filter(|code| !code.trim().is_empty())
+                    .context("give the bot's code too (guide: bot)")?
+                    .to_owned(),
+                steps: steps(count).context("use bot:<most steps> or bot:<most steps>,live")?,
+                live,
+            }
+        }
+        "wait" => Action::Wait(milliseconds(value).context("use wait:<milliseconds>")?),
+        "away" => Action::Away(milliseconds(value).context("use away:<milliseconds>")?),
+        "layout" => {
+            ensure!(value.is_empty(), "layout takes nothing");
+            Action::Layout
         }
         "until" => Action::Until(Expect::parse(value)?),
         "player" => {
@@ -149,7 +183,7 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
         }
         "expect" => Action::Expect(Expect::parse(value)?),
         _ => bail!(
-            "unknown action; use press, hold, release, tap, move, drag, wheel, size, step, bot, wait, until, player, net, shot or expect"
+            "unknown action; use press, hold, release, tap, click, type, touch, lift, move, drag, wheel, size, step, bot, wait, until, away, player, net, layout, shot or expect"
         ),
     })
 }
@@ -161,6 +195,30 @@ fn steps(value: &str) -> Result<u32> {
         "the count must be 1 to {MAX_STEPS}"
     );
     Ok(steps)
+}
+
+fn milliseconds(value: &str) -> Result<u32> {
+    let time = value.parse()?;
+    ensure!((1..=60_000).contains(&time), "at most 60000 ms at a time");
+    Ok(time)
+}
+
+fn finger(value: &str) -> Result<u32> {
+    value
+        .parse()
+        .ok()
+        .filter(|finger| (1..=10).contains(finger))
+        .context("fingers are counted from 1 to 10")
+}
+
+/// A script is cut at spaces, so words are written as in a web address: `+` is a space, `%2B` a plus.
+fn words(value: &str) -> Result<String> {
+    let words: String =
+        url::form_urlencoded::parse(format!("={value}").replace('&', "%26").as_bytes())
+            .map(|(_, text)| text.into_owned())
+            .collect();
+    ensure!(!words.trim().is_empty(), "words are missing");
+    Ok(words)
 }
 
 fn points<const N: usize>(value: &str) -> Result<[f64; N]> {
@@ -227,6 +285,24 @@ mod tests {
                 Action::Net(Net::Lag(0)),
             ]
         );
+        assert_eq!(
+            parse(
+                "click:Masuk+ke+desa click:#go type:a%2Bb&c=d touch:2,3,4 lift:2 away:800 layout"
+            )
+            .unwrap(),
+            [
+                Action::Click("Masuk ke desa".into()),
+                Action::Click("#go".into()),
+                Action::Type("a+b&c=d".into()),
+                Action::Touch {
+                    finger: 2,
+                    at: (3.0, 4.0)
+                },
+                Action::Lift(2),
+                Action::Away(800),
+                Action::Layout,
+            ]
+        );
         assert_eq!(parse("  ").unwrap(), []);
     }
 
@@ -237,9 +313,14 @@ mod tests {
             bot("step:1 bot:600").unwrap()[1],
             Action::Bot {
                 code: "return []".into(),
-                steps: 600
+                steps: 600,
+                live: false,
             }
         );
+        assert!(matches!(
+            bot("bot:600,live").unwrap()[0],
+            Action::Bot { live: true, .. }
+        ));
         assert!(parse("bot:600").is_err());
         assert!(bot("step:1").is_err());
         assert!(bot("bot").is_err() && bot("bot:0").is_err());
@@ -271,6 +352,14 @@ mod tests {
             "until:x",
             "player:0",
             "net:slow",
+            "click",
+            "type:+",
+            "touch:1,2",
+            "touch:0,2,3",
+            "touch:11,2,3",
+            "lift",
+            "away:0",
+            "layout:x",
         ] {
             assert!(parse(bad).is_err(), "{bad} should be rejected");
         }

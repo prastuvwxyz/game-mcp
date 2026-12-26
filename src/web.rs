@@ -1,7 +1,8 @@
 //! One browser game, opened in headless Chrome and driven through its `window.game` hook.
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
+    collections::BTreeMap,
     ffi::OsStr,
     path::Path,
     sync::{Arc, mpsc},
@@ -21,15 +22,15 @@ use url::Url;
 use crate::{
     expect::Expect,
     game::{
-        BOT_EVERY, Checks, Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot, Walk,
-        bot_turns, clip, cut_text, failed, real_time,
+        BOT_EVERY, BotTurn, Checks, Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot,
+        Walk, bot_turns, clip, cut_text, failed, live_turns, real_time,
     },
     keys::{self, Key},
     script::{Action, Net, check_size},
     serve::StaticServer,
 };
 
-use Input::DispatchMouseEventTypeOption as Mouse;
+use Input::{DispatchMouseEventTypeOption as Mouse, DispatchTouchEventTypeOption as Touch};
 
 /// After its own limit Chrome gets this long to say that it stopped the code.
 const ANSWER_GRACE: Duration = Duration::from_secs(2);
@@ -48,7 +49,10 @@ const COLLECT_ERRORS: &str = r"(() => {
   const add = text => { if (errors.length < 50) errors.push(String(text).slice(0, 500)); };
   addEventListener('error', e => add(e.message || `failed to load ${e.target?.src || e.target?.href || 'a resource'}`), true);
   addEventListener('unhandledrejection', e => add(`unhandled rejection: ${e.reason?.message ?? e.reason}`));
-  addEventListener('webglcontextlost', () => add('WebGL context lost'), true);
+  // A game may get its context back; only one that stays lost is a problem.
+  const LOST = 'WebGL context lost';
+  addEventListener('webglcontextlost', () => add(LOST), true);
+  addEventListener('webglcontextrestored', () => { const at = errors.lastIndexOf(LOST); if (at >= 0) errors.splice(at, 1); }, true);
   const original = console.error;
   console.error = (...args) => { add(args.join(' ')); original.apply(console, args); };
 })()";
@@ -57,6 +61,7 @@ const COLLECT_ERRORS: &str = r"(() => {
 const PAGE: &str = concat!(
     "(() => {\n",
     include_str!("walk.js"),
+    include_str!("screen.js"),
     include_str!("page.js"),
     "})();"
 );
@@ -89,6 +94,9 @@ pub struct WebGame {
     call_timeout: Duration,
     /// Keys to let go after the next step. Only for a game without a hook.
     pressed: RefCell<Vec<Key>>,
+    /// The fingers that are down, and where.
+    fingers: RefCell<BTreeMap<u32, (f64, f64)>>,
+    touch: Cell<bool>,
     // Dropping these closes Chrome and the file server.
     _browser: Browser,
     _server: Option<StaticServer>,
@@ -124,10 +132,15 @@ impl WebGame {
             tab,
             call_timeout: options.call_timeout,
             pressed: RefCell::default(),
+            fingers: RefCell::default(),
+            touch: Cell::new(false),
             _browser: browser,
             _server: server,
         };
         game.resize(options.width, options.height)?;
+        if options.touch {
+            game.touch_screen()?;
+        }
         let script = game.before_load(&format!("{COLLECT_ERRORS};{PAGE}"))?;
         game.navigate(&url)?;
         if !game.wait_until_loaded()? {
@@ -195,9 +208,42 @@ impl WebGame {
                 Action::Hold(code) => self.hold(code, true)?,
                 Action::Release(code) => self.hold(code, false)?,
                 Action::Step(count) => self.step(*count)?,
-                Action::Bot { code, steps } => checks.bot_played(self.bot(code, *steps)?),
-                Action::Tap(x, y) => {
-                    self.tab.click_point(Point { x: *x, y: *y })?;
+                Action::Bot {
+                    code,
+                    steps,
+                    live: true,
+                } => checks.bot_played(live_bots(&[self], code, *steps)?),
+                Action::Bot { code, steps, .. } => checks.bot_played(self.bot(code, *steps)?),
+                Action::Tap(x, y) => self.tap((*x, *y))?,
+                Action::Click(words) => {
+                    let at = self.evaluate(&format!("__gameMcp.clickPoint({})", json!(words)))?;
+                    self.tap(serde_json::from_value(at)?)?;
+                }
+                Action::Type(text) => self.write(text)?,
+                Action::Touch { finger, at } => {
+                    self.touch_screen()?;
+                    let new = self.fingers.borrow_mut().insert(*finger, *at).is_none();
+                    self.fingers_changed(if new {
+                        Touch::TouchStart
+                    } else {
+                        Touch::TouchMove
+                    })?;
+                }
+                Action::Lift(finger) => self.lift(*finger)?,
+                Action::Away(time) => {
+                    self.hide(true)?;
+                    thread::sleep(Duration::from_millis((*time).into()));
+                    self.hide(false)?;
+                }
+                Action::Layout => {
+                    let wrong: Vec<String> =
+                        serde_json::from_value(self.evaluate("__gameMcp.layout()")?)?;
+                    if wrong.is_empty() {
+                        checks.add(None);
+                    }
+                    for what in wrong {
+                        checks.add(Some(format!("layout: {what}")));
+                    }
                 }
                 Action::Move(x, y) => self.pointer(Mouse::MouseMoved, (*x, *y), false, 0.0)?,
                 Action::Drag(from, to) => self.drag(*from, *to)?,
@@ -211,14 +257,10 @@ impl WebGame {
                     self.evaluate("__gameMcp.settle()")?;
                 }
                 Action::Wait(time) => {
-                    real_time(*time, |steps| self.step(steps), || Ok(false))?;
+                    self.live(*time, || Ok(false))?;
                 }
                 Action::Until(expect) => {
-                    real_time(
-                        REAL_TIME_LIMIT,
-                        |steps| self.step(steps),
-                        || Ok(self.check(expect)?.is_none()),
-                    )?;
+                    self.live(REAL_TIME_LIMIT, || Ok(self.check(expect)?.is_none()))?;
                     checks.add(self.check(expect)?);
                 }
                 Action::Player(number) => ensure!(
@@ -242,6 +284,96 @@ impl WebGame {
         Ok((Report::parse(&self.read()?)?.with(checks), shots))
     }
 
+    /// With a finger on a touch screen, else with the mouse.
+    fn tap(&self, at: (f64, f64)) -> Result<()> {
+        if !self.touch.get() {
+            self.tab.click_point(Point { x: at.0, y: at.1 })?;
+            return Ok(());
+        }
+        // A number no script can use, so a finger that holds a stick stays where it is.
+        const TAPPING: u32 = 11;
+        self.fingers.borrow_mut().insert(TAPPING, at);
+        self.fingers_changed(Touch::TouchStart)?;
+        self.lift(TAPPING)
+    }
+
+    fn lift(&self, finger: u32) -> Result<()> {
+        let at = self.fingers.borrow_mut().remove(&finger).with_context(|| {
+            format!("finger {finger} is not down; use touch:{finger},<x>,<y> first")
+        })?;
+        // Its documentation says otherwise, but Chrome lifts the fingers that are named here.
+        self.send_touch(Touch::TouchEnd, &[(finger, at)])
+    }
+
+    fn fingers_changed(&self, what: Touch) -> Result<()> {
+        let fingers: Vec<_> = self
+            .fingers
+            .borrow()
+            .iter()
+            .map(|(finger, at)| (*finger, *at))
+            .collect();
+        self.send_touch(what, &fingers)
+    }
+
+    fn send_touch(&self, what: Touch, fingers: &[(u32, (f64, f64))]) -> Result<()> {
+        let touch_points = fingers
+            .iter()
+            .map(|(finger, (x, y))| Input::TouchPoint {
+                x: *x,
+                y: *y,
+                id: Some(f64::from(*finger)),
+                radius_x: None,
+                radius_y: None,
+                rotation_angle: None,
+                force: None,
+                tangential_pressure: None,
+                tilt_x: None,
+                tilt_y: None,
+                twist: None,
+            })
+            .collect();
+        self.tab.call_method(Input::DispatchTouchEvent {
+            Type: what,
+            touch_points,
+            modifiers: None,
+            timestamp: None,
+        })?;
+        Ok(())
+    }
+
+    fn touch_screen(&self) -> Result<()> {
+        if !self.touch.replace(true) {
+            self.tab.call_method(Emulation::SetTouchEmulationEnabled {
+                enabled: true,
+                max_touch_points: Some(5),
+            })?;
+        }
+        Ok(())
+    }
+
+    fn write(&self, text: &str) -> Result<()> {
+        if self.evaluate("__gameMcp.canType()")? == true {
+            self.tab.call_method(Input::InsertText {
+                text: text.to_owned(),
+            })?;
+            return Ok(());
+        }
+        text.chars().try_for_each(|letter| {
+            let key = keys::writes(letter).with_context(|| {
+                format!(
+                    "no field has the cursor, and no key writes {letter:?}; click a field first"
+                )
+            })?;
+            self.key(&key, true)?;
+            self.key(&key, false)
+        })
+    }
+
+    pub(crate) fn hide(&self, away: bool) -> Result<()> {
+        self.evaluate(&format!("__gameMcp.hide({away})"))?;
+        Ok(())
+    }
+
     fn hooked(&self) -> Result<bool> {
         Ok(self.evaluate("__gameMcp.hooked()")? == true)
     }
@@ -261,6 +393,27 @@ impl WebGame {
             return self.hook(&format!("hold({}, {down})", json!(code)));
         }
         self.key(&keys::find(code)?, down)
+    }
+
+    /// Runs at normal speed until `done`, for `limit` milliseconds at most. Draws only the end.
+    fn live(&self, limit: u32, done: impl Fn() -> Result<bool>) -> Result<()> {
+        real_time(limit, |steps| self.step_unseen(steps), done)?;
+        self.redraw()
+    }
+
+    /// Call `redraw` before anyone looks.
+    pub(crate) fn step_unseen(&self, count: u32) -> Result<()> {
+        if !self.hooked()? {
+            return self.step(count);
+        }
+        self.evaluate(&format!("__gameMcp.stepUnseen({count})"))
+            .context("window.game.step failed")?;
+        Ok(())
+    }
+
+    pub(crate) fn redraw(&self) -> Result<()> {
+        self.evaluate("__gameMcp.redraw()")?;
+        Ok(())
     }
 
     pub(crate) fn check(&self, expect: &Expect) -> Result<Option<String>> {
@@ -291,16 +444,9 @@ impl WebGame {
 
     /// Returns how many steps it played.
     fn bot(&self, code: &str, steps: u32) -> Result<u32> {
-        let bot = format!("(state, scene, memory) => {{ {code}\n}}");
+        let bot = bot_function(code);
         if self.hooked()? {
-            let played = bot_turns(steps, |left, first| {
-                let turn = self
-                    .evaluate(&format!(
-                        "__gameMcp.botPlay({bot}, {left}, {BOT_EVERY}, {first})"
-                    ))
-                    .context("the bot failed")?;
-                Ok(serde_json::from_value(turn)?)
-            });
+            let played = bot_turns(steps, |left, first| self.bot_turn(&bot, left, first, left));
             if played.is_err() {
                 self.evaluate("__gameMcp.botStop()")?;
             }
@@ -326,6 +472,16 @@ impl WebGame {
         }
         self.change_keys(&down, &[])?;
         Ok(steps)
+    }
+
+    /// Lets the bot play at most `now` of the `left` steps.
+    fn bot_turn(&self, bot: &str, left: u32, first: bool, now: u32) -> Result<BotTurn> {
+        let turn = self
+            .evaluate(&format!(
+                "__gameMcp.botPlay({bot}, {left}, {BOT_EVERY}, {first}, {now})"
+            ))
+            .context("the bot failed")?;
+        Ok(serde_json::from_value(turn)?)
     }
 
     fn change_keys(&self, before: &[Key], after: &[Key]) -> Result<()> {
@@ -597,6 +753,43 @@ impl Game for WebGame {
             run(code)
         }
     }
+}
+
+fn bot_function(code: &str) -> String {
+    format!("(state, scene, memory) => {{ {code}\n}}")
+}
+
+/// Everyone plays the same code, together and at normal speed, as a server needs it. Ends when the scene
+/// of all has changed; who is done earlier stands still but stays connected. Returns the steps played.
+pub(crate) fn live_bots(games: &[&WebGame], code: &str, steps: u32) -> Result<u32> {
+    for game in games {
+        ensure!(
+            game.hooked()?,
+            "bots that play live need a window.game hook (guide: hook)"
+        );
+    }
+    let (bot, left) = (bot_function(code), Cell::new(steps));
+    let done = RefCell::new(vec![false; games.len()]);
+    let played = live_turns(steps, |now, first| {
+        for (i, game) in games.iter().enumerate() {
+            let named = || format!("player {}", i + 1);
+            if done.borrow()[i] {
+                game.step_unseen(now).with_context(named)?;
+                continue;
+            }
+            let turn = game
+                .bot_turn(&bot, left.get(), first, now)
+                .with_context(named)?;
+            done.borrow_mut()[i] = turn.done;
+        }
+        left.set(left.get() - now);
+        Ok(done.borrow().iter().all(|done| *done))
+    });
+    // After an error too, so no key stays down.
+    for game in games {
+        game.evaluate("__gameMcp.botStop(), __gameMcp.redraw()")?;
+    }
+    played
 }
 
 fn locate(target: &str) -> Result<(Option<StaticServer>, Url)> {

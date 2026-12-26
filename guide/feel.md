@@ -35,6 +35,7 @@ A flash, a freeze of 0.05 s, a push back, a sound with slightly changing pitch, 
 
 - Read actions ("jump"), not keys. Then keyboard, gamepad and touch come almost free, and players can change them.
 - Touch: buttons of 48 px or more, a stick that starts where the thumb lands, nothing under the thumbs or behind the notch.
+- Check: open with `touch`, `size:390x844 layout shot:upright size:844x390 layout shot:wide`, and two thumbs at once: `touch:1,90,700 touch:1,130,700 touch:2,330,760 step:30 lift:2 lift:1`. What is drawn inside the canvas, `layout` cannot see: look at the shot.
 
 ## Everyone can play
 

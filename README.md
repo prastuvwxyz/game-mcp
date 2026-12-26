@@ -31,14 +31,20 @@ It prints `scene`, `state`, `errors`, `nonfinite` (state values that are NaN or 
 |---|---|
 | `press:Enter` | Key down for one step. Keys are `KeyboardEvent.code` values |
 | `hold:ArrowRight`, `release:ArrowRight` | Key held until released |
-| `tap:640,360` | A real pointer press and release |
+| `tap:640,360` | A real pointer press and release; a finger with `--touch` |
+| `click:Start+game`, `click:#start` | Click what a person would call this; fails when it is covered, disabled or outside the screen. `+` is a space. Web only |
+| `type:Ann` | Write into the field that has the cursor, or press the keys when there is none, web only |
+| `touch:1,120,280`, `lift:1` | Finger 1 goes down, or moves when it is down; then up. Several fingers at once, web only |
 | `step:60` | Move the game 60 steps, usually one second |
 | `bot:3600` | Let a bot play until the scene changes, 3600 steps at most |
+| `bot:3600,live` | The same at normal speed, for a game with a server. With `--players 4`, all four play it together |
 | `move:x,y`, `drag:x1,y1,x2,y2`, `wheel:120` | Pointer, web only |
 | `size:390x844` | Another screen size |
 | `shot:name` | Screenshot |
+| `layout` | Check the buttons, fields and words on the page: cut off, covered, on top of each other, too small. Web only |
 | `wait:500` | Let 500 real milliseconds pass at normal speed, for a game with a server |
 | `until:players>=2` | Run at normal speed until this holds, 10 seconds at most |
+| `away:3000` | The tab is hidden for 3 real seconds; with several players the others play on. Web only |
 | `player:2` | The next actions are the second player's (`--players 2`), web only |
 | `net:200`, `net:offline`, `net:online` | Slow or cut the network, web only |
 | `expect:score>=10` | Check the game at this point |

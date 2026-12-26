@@ -114,7 +114,8 @@
       }
       const result = render.call(this, scene, camera, ...rest);
       cost.renders++;
-      cost.calls += renderer.info?.render?.calls ?? 0;
+      // WebGPURenderer counts draw calls apart; its `calls` is all renders since the start.
+      cost.calls += renderer.info?.render?.drawCalls ?? renderer.info?.render?.calls ?? 0;
       cost.triangles += renderer.info?.render?.triangles ?? 0;
       return result;
     };
@@ -328,6 +329,12 @@
       endFrame();
       if (i === count && !drew) redraw();
     }
+  }
+
+  /** Steps nobody looks at: without a graphics card, drawing takes most of the time. `redraw` before looking. */
+  async function stepUnseen(count) {
+    skipping = hooked();
+    try { await step(count); } finally { skipping = false; }
   }
 
   // ---- Reading
@@ -675,7 +682,9 @@
     const local = lights.filter(l => l.isPointLight || l.isSpotLight || l.isRectAreaLight);
     if (local.length > 8) out.push(`${local.length} point, spot and area lights: every lit pixel pays for all of them; bake them, or keep the nearest few`);
     const metal = needs.filter(o => materials(o).some(m => m.metalness > 0.5 && !m.envMap));
-    if (metal.length && !scene.environment) out.push(`${nameOf(metal[0])} is metal and there is no scene.environment: metal looks black without something to reflect`);
+    // Since three.js r188 ambient and hemisphere light also shine on metal: flat, no longer black.
+    const soft = Number.parseInt(window.__THREE__, 10) >= 188 && lights.some(l => (l.isAmbientLight || l.isHemisphereLight) && l.intensity > 0);
+    if (metal.length && !scene.environment) out.push(`${nameOf(metal[0])} is metal and there is no scene.environment: metal looks ${soft ? 'flat' : 'black'} without something to reflect`);
   }
 
   /** Also for a game that draws without three.js. */
@@ -794,14 +803,14 @@
   }
   /** Also after an error: code that Chrome stops does not reach its `finally`. */
   function botStop() { skipping = false; botPress([]); }
-  /** Plays until the scene is another one, or for `steps`. Stops after two seconds of real time; call again until `done`. */
-  function botPlay(bot, steps, every, first) {
+  /** Plays until the scene is another one, or for `steps`. Stops after two seconds of real time, or after `most` steps; call again until `done`. */
+  function botPlay(bot, steps, every, first, most = steps) {
     const started = real.now();
     if (first) botScene = window.game.scene;
     let played = 0, done = false;
     skipping = true;
     try {
-      while (!done && real.now() - started < 2000) {
+      while (!done && played < most && real.now() - started < 2000) {
         botPress(botKeys(bot));
         const now = Math.min(every, steps - played);
         window.game.step(now);
@@ -821,7 +830,7 @@
   }
 
   const api = {
-    hooked, settle, network, path, step, inspect, set, measure, redraw, brief, guess, botKeys, botPlay, botStop,
+    hooked, settle, clickPoint, canType, layout, hide, network, path, step, stepUnseen, inspect, set, measure, redraw, brief, guess, botKeys, botPlay, botStop,
     ready: () => document.readyState === 'complete' && loading <= 0 && real.now() - changed > 400,
     parts: () => { try { return main(); } catch { return {}; } },
   };

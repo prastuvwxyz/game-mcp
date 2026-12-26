@@ -127,6 +127,9 @@ struct GameArgs {
     /// How many play together, web only.
     #[arg(long, default_value_t = OpenOptions::default().players)]
     players: usize,
+    /// A touch screen, as on a phone, web only.
+    #[arg(long)]
+    touch: bool,
 }
 
 impl GameArgs {
@@ -148,6 +151,7 @@ impl GameArgs {
             width: self.width,
             height: self.height,
             players: self.players,
+            touch: self.touch,
             ..OpenOptions::default()
         }
     }
