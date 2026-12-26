@@ -4,10 +4,10 @@ import { machine, choose, sees, arrive, separate, lead } from './ai.js';
 import { Space, Pool } from './space.js';
 import { World } from './world.js';
 import { lod, simpler } from './lod.js';
-import { slide, platformer } from './move.js';
+import { slide, platformer, touches } from './move.js';
 import { follow, Spring, ease, Shake, HitStop } from './feel.js';
 import { random, loot, fairChance, hills, dungeon } from './make.js';
-import { readMap, readTiled, edges, pieces } from './map.js';
+import { readMap, readTiled, edges, pieces, source, joined, quarters, CASES } from './map.js';
 import { loadTerrain } from './terrain.js';
 import { solve } from './solve.js';
 import { stat, damage, needed, gain, Effects, advance, saves } from './rpg.js';
@@ -205,6 +205,66 @@ const cliff = (x, y) => y < 0 && x < 2, jumper = wait => {
   return false;
 };
 same('late jump', [jumper(3), jumper(20)], [true, false]);
+{
+  // A picture of the world, the lowest row last: # wall, - one-way, / and \ slopes, 1 2 half slopes up, 3 4 half slopes down.
+  const KINDS = { '#': true, '-': 'oneway', '/': [0, 1], '\\': [1, 0], 1: [0, 0.5], 2: [0.5, 1], 3: [1, 0.5], 4: [0.5, 0] };
+  const world = (...rows) => (x, y) => (x < 0 || y < 0 ? true : KINDS[rows[rows.length - 1 - y]?.[x]] ?? x >= rows[0].length);
+  const walker = (x, y, more) => ({ x, y, w: 0.8, h: 1.6, vx: 0, vy: 0, ...more }), run = (hero, solid, input, steps, options, each = () => {}) => {
+    const step = platformer(options);
+    for (let i = 0; i < steps; i++) { const told = step(hero, typeof input === 'function' ? input(i) : input, 1 / 60, solid); each(told, i); }
+    return hero;
+  };
+  for (const [name, hill] of [['steep', world('               ', '     /##\\      ', '    /####\\     ', '###############')], ['gentle', world('               ', '     12#34     ', '###############')]]) {
+    const top = name === 'steep' ? 3 : 2;
+    for (const way of [1, -1]) {
+      const hero = walker(way > 0 ? 1 : 13, 1), from = hero.x; let highest = 0, inAir = 0, slowest = 9;
+      run(hero, hill, { x: 0 }, 2);
+      run(hero, hill, { x: way }, 110, {}, (told, i) => { highest = Math.max(highest, hero.y); if (!hero.ground) inAir++; if (i > 10 && i < 90) slowest = Math.min(slowest, Math.abs(hero.vx)); });
+      near(`${name} hill, over the top ${way}`, highest, top); near(`${name}: down again ${way}`, hero.y, 1);
+      same(`${name}: feet stay on the ground ${way}`, inAir, 0); near(`${name}: no step in the way ${way}`, slowest, 6);
+      same(`${name}: got across ${way}`, Math.abs(hero.x - from) > 9, true);
+    }
+  }
+  const stand = walker(4.6, 4); run(stand, world('          ', '          ', '    /###  ', '##########'), { x: 0 }, 90); near('stands still on a slope', stand.y, 2); near('and does not slide', stand.x, 4.6);
+  const hop = walker(4.3, 1.8), hill = world('       ', '       ', '    /##', '#######'); run(hop, hill, { x: 0 }, 5); let up = 0; run(hop, hill, i => ({ x: 0, jump: i === 0, held: true }), 60, {}, () => { up = Math.max(up, hop.y); }); near('jumps from a slope', up - hop.y, 2.5, 0.05);
+
+  const shelf = world('     ', '     ', '     ', '--#--', '     ', '     ', '#####'), one = walker(0, 1); let through = 0;
+  run(one, shelf, i => ({ x: 0, jump: i === 2, held: true }), 90, { height: 3.5 }, () => { through = Math.max(through, one.y); });
+  same('up through a one-way floor, and lands on it', [one.y, one.ground, through > 4], [4, true, true]);
+  run(one, shelf, i => ({ x: 0, y: -1, jump: i === 0 }), 60); same('down and jump falls through', [one.y, one.ground], [1, true]);
+  const fast = walker(0, 40, { vy: -30 }); run(fast, shelf, { x: 0 }, 120); same('nobody falls through a one-way floor', fast.y, 4);
+  const firm = walker(2.1, 4); run(firm, shelf, { x: 0 }, 2); run(firm, shelf, i => ({ x: 0, y: -1, jump: i === 0 }), 3); same('not through a wall', firm.y > 4, true);
+  const side = walker(0, 2.9); run(side, shelf, { x: 0 }, 1); same('no pull up onto a one-way floor', side.y < 2.95, true);
+
+  const roof = world('#### ####', '         ', '         ', '         ', '#########'), corner = off => { const hero = walker(4.1 + off, 1); let most = 0; run(hero, roof, i => ({ x: 0, jump: i === 2, held: true }), 60, { height: 3 }, () => { most = Math.max(most, hero.y); }); return most > 3; };
+  same('a corner is slipped past, a roof is not', [0, 0.2, -0.2, 0.5, -0.5].map(corner), [true, true, true, false, false]);
+
+  const open = world(' '.repeat(40), '#'.repeat(40)), dash = { speed: 20, time: 0.15, wait: 0.2 }, dasher = walker(5, 1);
+  run(dasher, open, { x: 0 }, 2); let dashes = 0; run(dasher, open, { x: 1, dash: true }, 9, { dash }, told => { dashes += told.dashed; }); same('one dash', dashes, 1); near('as far as speed and time say', dasher.x, 8);
+  const flyer = walker(5, 1); run(flyer, open, { x: 0 }, 2); let inAir = 0; run(flyer, open, i => ({ x: 1, jump: i === 0, held: true, dash: i > 10 }), 40, { dash, height: 4, rise: 0.5 }, told => { inAir += told.dashed; }); same('once in the air', inAir, 1);
+  const wall = walker(5, 1); run(wall, (x, y) => y < 0 || x === 8 || y === 0, i => ({ x: 1, dash: i === 1 }), 20, { dash: { ...dash, speed: 400 } }); near('a dash stops at a wall', wall.x, 7.2);
+  const idle = walker(5, 1, { face: -1 }); run(idle, open, i => ({ x: 0, dash: i === 2 }), 8, { dash }); same('a dash without a direction goes where one looks', idle.x < 4, true);
+
+  const eager = walker(5, 1); run(eager, open, { x: 0 }, 2); let leapt = -1; run(eager, open, i => ({ x: 1, dash: i === 0, jump: i === 3, held: true }), 20, { dash }, (told, i) => { if (told.jumped) leapt = i; }); same('a jump pressed in a dash comes right after it', leapt >= 9 && leapt <= 11, true);
+  const bridge = world('         ', '         ', '\\        ', '#--------', '#########'), crosser = walker(0, 3); let falls = 0; run(crosser, bridge, { x: 0 }, 60); run(crosser, bridge, { x: 1 }, 50, {}, () => { if (!crosser.ground) falls++; }); same('from a slope onto planks', [falls, crosser.y], [0, 2]);
+
+  // Anywhere at random: never inside a wall, never through the floor.
+  const chance = random(11); let bad = 0, steps = 0, slopes = 0;
+  for (let n = 0; n < 120; n++) {
+    const wide = 14, floor = [1]; for (let x = 1; x < wide; x++) floor.push(Math.max(1, Math.min(4, floor[x - 1] + chance.whole(-1, 1))));
+    const shelves = new Set(); for (let i = 0; i < 6; i++) shelves.add(`${chance.whole(0, wide - 1)},${chance.whole(6, 8)}`);
+    const solid = (x, y) => (x < 0 || x >= wide || y < 0 || y > 11 ? true : y < floor[x] ? (y === floor[x] - 1 && y > 0 && floor[x - 1] === floor[x] - 1 && (floor[x + 1] ?? 9) >= floor[x] ? [0, 1] : y === floor[x] - 1 && y > 0 && floor[x + 1] === floor[x] - 1 && (floor[x - 1] ?? 9) >= floor[x] ? [1, 0] : true) : shelves.has(`${x},${y}`) ? 'oneway' : false);
+    const hero = walker(chance() * 12, 6), step = platformer({ dash }); let input = { x: 0 };
+    for (let i = 0; i < 300; i++) {
+      if (i % 12 === 0) input = { x: chance.whole(-1, 1), y: chance.whole(-1, 1), held: chance() < 0.5 };
+      step(hero, { ...input, jump: chance() < 0.05, dash: chance() < 0.03 }, 1 / 60, solid); steps++;
+      const middle = hero.x + hero.w / 2, kind = solid(Math.floor(middle), Math.floor(hero.y + 1e-6)), low = Array.isArray(kind); slopes += low;
+      if (hero.x < -1e-6 || hero.x + hero.w > wide + 1e-6 || touches({ ...hero, y: low ? Math.floor(hero.y + 1e-6) + 1 : hero.y, h: 0.5 }, solid)) bad++;
+      if (low && hero.y + 1e-6 < Math.floor(hero.y + 1e-6) + kind[0] + (kind[1] - kind[0]) * (middle % 1)) bad++;
+    }
+  }
+  same('never inside a wall or a slope', bad, 0); same('and it was on slopes often', slopes > 500, true);
+}
 
 // feel
 let slow = 0, fast = 0;
@@ -329,6 +389,20 @@ const tiled = readTiled({ width: 2, height: 1, tilewidth: 16, tileheight: 16, la
 same('Tiled', [tiled.tile(0, 0), tiled.tile(1, 0), tiled.free(1, 0), tiled.objects], [3, 4, false, [{ name: 'chest', x: 1, y: 0, gold: 5 }]]);
 refused('an endless Tiled map', () => readTiled({ infinite: true, layers: [] }));
 same('a picture in a group', readTiled({ width: 1, height: 2, tilewidth: 16, tileheight: 16, layers: [{ type: 'group', layers: [{ type: 'objectgroup', objects: [{ name: 'tree', gid: 3, x: 0, y: 32, width: 16, height: 16 }] }] }] }).objects, [{ name: 'tree', x: 0, y: 1 }]);
+same('a turned tile', [tiled.turn(0, 0), tiled.turn(1, 0), tiled.turn(9, 9)], [0, 4, 0]);
+{
+  // Tiled: turned by 90 degrees clockwise is diagonal + flipped left to right, by 180 both flips, by 270 diagonal + upside down.
+  const corners = turn => [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, y]) => source(turn, x, y).join(''));
+  same('corners of a turned tile', [0, 5, 6, 3, 4].map(corners), [['00', '10', '11', '01'], ['01', '00', '10', '11'], ['11', '01', '00', '10'], ['10', '11', '01', '00'], ['10', '00', '01', '11']]);
+  same('47 cases', [CASES.length, new Set(CASES).size, CASES[0], CASES[46]], [47, 47, 0, 255]);
+  const signs = { '#': { tile: 'wall' }, '.': {} }, at = (rows, ...more) => joined(readMap(rows, signs, 'grass'), 1, 1, ...more);
+  same('joined', [at(['...', '.#.', '...']), at(['###', '###', '###']), CASES[at(['#.#', '.#.', '#.#'])], CASES[at(['.#.', '###', '.#.'])], CASES[at(['##.', '##.', '...'])]], [0, 46, 0, 85, 193]);
+  const alone = readMap(['#'], signs, 'grass'); same('beyond the map', [joined(alone, 0, 0), joined(alone, 0, 0, false)], [46, 0]);
+  same('quarters', quarters(readMap(['##.', '##.', '.#.'], signs, 'grass'), 1, 1), ['full', 'side', 'side', 'inner']);
+  same('quarters of one alone and of a row', [quarters(alone, 0, 0, false), quarters(readMap(['...', '###', '...'], signs, 'grass'), 1, 1)], [Array(4).fill('outer'), Array(4).fill('level')]);
+  // The quarters say the same as the 47: every case has its own four.
+  const seen = new Set(); for (const bits of CASES) { const rows = [[7, 0, 1], [6, 8, 2], [5, 4, 3]].map(row => row.map(i => (i === 8 || bits >> i & 1 ? '#' : '.')).join('')), map = readMap(rows, signs, 'grass'); same(`case ${bits}`, CASES[joined(map, 1, 1)], bits); seen.add(quarters(map, 1, 1).join()); } same('47 sets of quarters', seen.size, 47);
+}
 const cut = pieces({ width: 40, height: 20 }, 16);
 same('pieces', [cut.length, cut.reduce((sum, p) => sum + p.width * p.height, 0)], [6, 800]);
 

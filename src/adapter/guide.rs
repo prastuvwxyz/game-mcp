@@ -67,7 +67,7 @@ const TOPICS: [(&str, &str, &str); 49] = [
     ),
     (
         "kit/map.js",
-        "code: a map from text or Tiled, for drawing, walls and path finding",
+        "code: a map from text or Tiled, for drawing, walls and path finding; tiles that join, turned tiles",
         include_str!("../../kit/map.js"),
     ),
     (
@@ -192,7 +192,7 @@ const TOPICS: [(&str, &str, &str); 49] = [
     ),
     (
         "kit/move.js",
-        "code: collision with tiles, platform jump",
+        "code: collision with tiles, slopes, one-way floors, platform jump, dash",
         include_str!("../../kit/move.js"),
     ),
     (
@@ -306,7 +306,7 @@ mod tests {
             assert!(list.contains(name));
             assert_eq!(read(name).unwrap(), text);
             // C# needs more words for the same.
-            let most = if name.ends_with(".cs") { 10_000 } else { 7000 };
+            let most = if name.ends_with(".cs") { 10_000 } else { 7500 };
             assert!(text.len() < most, "{name} is {} bytes", text.len());
         }
         assert!(read("nope").unwrap_err().to_string().contains("online:"));
