@@ -144,7 +144,9 @@ It reads the files only; no browser or engine starts. It prints triangles, piece
 game-mcp effect slash slash.png --colours '#ffffff,#ffe45c,#ff7a1a'
 ```
 
-Lightning, slash, flame or burst, as one .png with all frames, for any engine. It prints the columns, rows and seconds to show it with; `game-mcp guide effect` has the code.
+![A sword swings, hits a slime, and both raise dust](docs/effects.jpg)
+
+Hit, dust, slash, lightning, flame or burst, as one .png with all frames, for any engine. It prints the columns, rows and seconds to show it with; `game-mcp guide effect` has the code, also for the trail behind a blade.
 
 ## Use it over MCP
 

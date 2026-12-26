@@ -18,6 +18,10 @@ fn the_kit_does_what_it_says() {
             fs::copy(file.path(), folder.path().join(file.file_name())).unwrap();
         }
     }
+    for file in fs::read_dir(root.join("examples/village/vendor")).unwrap() {
+        let file = file.unwrap();
+        fs::copy(file.path(), folder.path().join(file.file_name())).unwrap();
+    }
     let game = WebGame::open(folder.path().to_str().unwrap(), &OpenOptions::default()).unwrap();
     let (report, _) = game.play(&[]).unwrap();
     assert_eq!(report.errors, [""; 0]);
