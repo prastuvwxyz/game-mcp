@@ -32,6 +32,10 @@ findPath(map.free, map.find('hero')[0], map.find('chest')[0]);   // kit/path.js
 
 For large maps draw in Tiled, export JSON, and use `readTiled`. Layers: ground, decoration, `solid`, objects.
 
+**Tiles that join.** Grass beside water needs edges and corners. `edges(map, x, y)` gives 16 cases, enough for paths and pipes. For ground with inner corners `joined(map, x, y)` gives one of 47, in the order of `CASES`. Without 47 pictures: draw five quarter tiles and ask `quarters(map, x, y)` which goes where.
+
+**Turned tiles.** Tiled can flip and turn a tile. `source(map.turn(x, y), u, v)` says which point of the picture belongs at each corner; without it they are drawn unturned.
+
 ## Step by step
 
 1. **On paper.** Where does the player start, where do they want to go, what is in the way? One loop, one landmark that is seen from afar, one secret.

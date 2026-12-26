@@ -7,7 +7,9 @@ Tested code: `kit/feel.js`, `kit/move.js`. Numbers are starting points; use `set
 - Full speed in about 0.1 s, stop a little faster. No acceleration feels stiff, too much feels like ice.
 - Jump: choose height and time to the top, and compute gravity from them. Fall faster than you rise. Letting go early makes a small jump.
 - Kindness: a jump still counts 0.1 s after the edge and 0.1 s before landing.
-- Dash: 0.15 s, unhurt meanwhile, then a short wait.
+- Dash: 0.15 s, unhurt meanwhile, then a short wait. In the air once, until the feet touch the ground.
+- A head that hits a corner by a quarter of a tile slips past it.
+- `platformer` in `kit/move.js` does all this, and slopes and one-way floors: `solid(x, y)` answers `true`, `'oneway'`, or `[0, 1]` for a slope that rises to the right. Down and jump falls through a one-way floor.
 
 ## Camera
 
