@@ -99,7 +99,7 @@ impl Recipe {
         for ((mesh, _), part) in nets.iter().zip(&self.parts) {
             ensure!(
                 !mesh.triangles.is_empty(),
-                "nothing is left of part {}: its cuts take all of it, or it is too thin for its length",
+                "nothing is left of part {}: a `cut` or `keep` takes all of it, or it is too thin for its length",
                 part.name
             );
         }
@@ -397,14 +397,8 @@ mod tests {
     #[test]
     fn every_example_is_closed_within_its_triangles_and_true_to_its_recipe() {
         let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/models");
-        let mut count = 0;
-        for entry in std::fs::read_dir(folder).unwrap() {
-            let path = entry.unwrap().path();
-            if path.extension().is_none_or(|kind| kind != "json") {
-                continue;
-            }
-            count += 1;
-            let recipe = Recipe::read(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let check = |path: &std::path::Path| {
+            let recipe = Recipe::read(&std::fs::read_to_string(path).unwrap()).unwrap();
             let made = recipe.make().unwrap();
             let about = made.about();
             assert!(about.triangles <= recipe.triangles, "{path:?} {about:?}");
@@ -413,8 +407,19 @@ mod tests {
             for piece in &made.pieces {
                 assert!(closed(piece), "{path:?}: {}", piece.name);
             }
-        }
-        assert!(count >= 9, "only {count} examples");
+        };
+        let paths: Vec<_> = std::fs::read_dir(folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.extension().is_some_and(|kind| kind == "json"))
+            .collect();
+        assert!(paths.len() >= 17, "only {} examples", paths.len());
+        // Four at a time: most of the work is done on one core.
+        std::thread::scope(|scope| {
+            for part in paths.chunks(paths.len().div_ceil(4)) {
+                scope.spawn(move || part.iter().for_each(|path| check(path)));
+            }
+        });
     }
 
     #[test]
@@ -536,6 +541,16 @@ mod tests {
                 "cannot be a cut",
             ),
             (
+                part(r#""shapes": [{"form": "ball", "size": [1, 1, 1], "through": [[0, 0, 0]]}]"#),
+                "only a limb",
+            ),
+            (
+                part(
+                    r#""shapes": [{"form": "ball", "size": [1, 1, 1]}, {"form": "ball", "size": [1, 1, 1], "cut": true, "keep": true}]"#,
+                ),
+                "not both",
+            ),
+            (
                 part(&format!(r#""parent": "b", {ball}"#)),
                 "must come before",
             ),
@@ -567,7 +582,7 @@ mod tests {
             ),
             (
                 part(r#""shapes": [{"form": "limb", "to": [1e39, 0, 0], "size": [1, 1]}]"#),
-                "at and to",
+                "at, to and through",
             ),
             (
                 part(
@@ -596,6 +611,42 @@ mod tests {
         };
         assert_eq!(flicker(1.0), [["box", "band"]]);
         assert!(flicker(1.05).is_empty());
+    }
+
+    #[test]
+    fn a_limb_bends_round_through_its_places() {
+        let made = made(
+            r##"{"triangles": 1500, "parts": [{"name": "arch", "colour": "#ffffff", "shapes": [
+                {"form": "limb", "at": [-1, 0, 0], "through": [[-0.7071, 0.7071, 0], [0, 1, 0], [0.7071, 0.7071, 0]],
+                 "to": [1, 0, 0], "size": [0.1, 0.1]}]}]}"##,
+        );
+        // Half a circle: all over the surface as far from its line as it is thick. Straight pieces would cut 0.08 off.
+        let arch = &made.pieces[0];
+        let farthest = arch
+            .points
+            .iter()
+            .filter(|p| p[1] > 0.1)
+            .map(|p| (vector::length([p[0].hypot(p[1]) - 1.0, p[2], 0.0]) - 0.05).abs())
+            .fold(0.0, f32::max);
+        assert!(farthest < 0.03, "{farthest}");
+        assert!(closed(arch));
+    }
+
+    #[test]
+    fn keep_leaves_what_two_shapes_share() {
+        let made = made(
+            r##"{"triangles": 1500, "parts": [{"name": "lens", "colour": "#ffffff", "shapes": [
+                {"form": "ball", "at": [0, 0, -0.9], "size": [2, 2, 2]},
+                {"form": "ball", "at": [0, 0, 0.9], "size": [2, 2, 2], "keep": true}]}]}"##,
+        );
+        // Two balls 1.8 apart: 0.2 thick, and 2 * sqrt(1 - 0.81) wide.
+        let [wide, high, deep] = made.about().size;
+        assert!((deep - 0.2).abs() < 0.01, "{deep}");
+        assert!(
+            (wide - 0.872).abs() < 0.03 && (high - 0.872).abs() < 0.03,
+            "{wide} {high}"
+        );
+        assert!(closed(&made.pieces[0]));
     }
 
     #[test]
