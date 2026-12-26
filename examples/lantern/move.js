@@ -94,6 +94,7 @@ export function platformer({ speed = 6, height = 2.5, rise = 0.35, fall = 1.6, l
       Object.assign(body, { dashing: dash.time, tired: dash.time + dash.wait, canDash: false, vx: x / far * dash.speed, vy: y / far * dash.speed });
     }
     if (body.dashing > 0) {
+      if (input.jump) body.early = body.dashing + early; // comes right after the dash
       const hit = slide(body, dt, solid, tile, nudge * tile);
       body.ground = hit.down;
       if (body.dashing <= dt) { body.vx = Math.max(-speed, Math.min(speed, body.vx)); body.vy = Math.min(0, body.vy); }

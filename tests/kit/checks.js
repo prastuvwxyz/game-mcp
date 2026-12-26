@@ -245,6 +245,9 @@ same('late jump', [jumper(3), jumper(20)], [true, false]);
   const wall = walker(5, 1); run(wall, (x, y) => y < 0 || x === 8 || y === 0, i => ({ x: 1, dash: i === 1 }), 20, { dash: { ...dash, speed: 400 } }); near('a dash stops at a wall', wall.x, 7.2);
   const idle = walker(5, 1, { face: -1 }); run(idle, open, i => ({ x: 0, dash: i === 2 }), 8, { dash }); same('a dash without a direction goes where one looks', idle.x < 4, true);
 
+  const eager = walker(5, 1); run(eager, open, { x: 0 }, 2); let leapt = -1; run(eager, open, i => ({ x: 1, dash: i === 0, jump: i === 3, held: true }), 20, { dash }, (told, i) => { if (told.jumped) leapt = i; }); same('a jump pressed in a dash comes right after it', leapt >= 9 && leapt <= 11, true);
+  const bridge = world('         ', '         ', '\\        ', '#--------', '#########'), crosser = walker(0, 3); let falls = 0; run(crosser, bridge, { x: 0 }, 60); run(crosser, bridge, { x: 1 }, 50, {}, () => { if (!crosser.ground) falls++; }); same('from a slope onto planks', [falls, crosser.y], [0, 2]);
+
   // Anywhere at random: never inside a wall, never through the floor.
   const chance = random(11); let bad = 0, steps = 0, slopes = 0;
   for (let n = 0; n < 120; n++) {
