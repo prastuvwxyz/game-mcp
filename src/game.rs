@@ -407,8 +407,9 @@ impl Checks {
         self.add_all("motion", watched.findings);
     }
 
-    /// `licence` is what the list of assets lacks.
-    pub fn add_looked(&mut self, mut looked: Looked, licence: Option<String>) {
+    /// `licence` is what the list of assets lacks, `broken` the model files that are not whole.
+    pub fn add_looked(&mut self, mut looked: Looked, licence: Option<String>, broken: Vec<String>) {
+        looked.faults.extend(broken);
         looked.notes.extend(licence);
         self.watched.push(format!("look: {}", looked.saw));
         self.watched

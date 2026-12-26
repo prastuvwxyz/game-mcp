@@ -4,7 +4,7 @@
 const LOOK = {
   small: { wide: 320, high: 180 },
   dark: 5, bright: 250, mostDark: 0.5, mostBright: 0.2, night: 25, day: 215, flat: 45,
-  flicker: { change: 24, pixels: 0.0004 },
+  flicker: { change: 24, pixels: 0.0004 }, glitter: { change: 60, share: 0.03 }, grey: 128, painted: 0.6,
   hero: { ring: 3, least: 60, apart: 10, contrast: 1.3 },
   shadow: { texel: 0.08, off: 0.1 },
   albedo: { dark: 30, bright: 240, metal: 170 },
@@ -192,6 +192,15 @@ function drawAgain({ main, redraw, read, find, materials, nameOf, place }, hero,
     const { share, at } = difference(plain, moved, big.wide, big.high, LOOK.flicker.change);
     if (share > LOOK.flicker.pixels) tell('fault', 'flicker', `two surfaces lie in the same place and will flicker, ${isAt(at)}: move one by a centimetre or more, or give it polygonOffset; far away, raise camera.near`);
   }
+  // Half a pixel to the side: a picture that is made well hardly changes.
+  if (camera.isPerspectiveCamera) {
+    const old = camera.projectionMatrix.clone();
+    let moved;
+    try { camera.projectionMatrix.elements[8] += 1 / canvas.width; moved = shot(big); } finally { camera.projectionMatrix.copy(old); }
+    const { share, at } = difference(plain, moved, big.wide, big.high, LOOK.glitter.change);
+    if (share > LOOK.glitter.share) tell('note', 'glitter', `${percent(share)} of the picture changes a lot when the camera moves half a pixel, most ${isAt(at)}: it glitters in motion; mipmaps, calmer textures, or antialias`);
+  }
+  judgeCurve({ scene, camera, renderer, place, materials, shot: () => shot({ wide, high }) }, tell);
   const lights = [];
   scene.traverse(o => { if (o.isLight && o.castShadow && o.visible) lights.push(o); });
   if (lights.length && renderer.shadowMap?.enabled !== false) {
@@ -218,6 +227,42 @@ function drawAgain({ main, redraw, read, find, materials, nameOf, place }, hero,
     saw.push(judgeHero(shot({ wide, high }), mask, wide, high, hero, tell));
   }
   redraw();
+}
+
+/**
+ * Paints one thing in a grey that shines by itself, and looks what comes out with and without the renderer's tone
+ * mapping. Without it the same grey must come out; when it does not, something later changes the colours as well.
+ */
+function judgeCurve({ scene, camera, renderer, place, materials, shot }, tell) {
+  let who = null, most = 0;
+  scene.traverse(o => {
+    for (let up = o; up; up = up.parent) if (!up.visible) return;
+    const at = o.isMesh && !o.isInstancedMesh && materials(o).length === 1 && o.material.emissive && !o.material.transparent && place(o, camera), size = at?.screen && !at.outside ? at.screen.w * at.screen.h : 0;
+    if (size > most) { most = size; who = o; }
+  });
+  if (!who) return;
+  const { material } = who, { toneMapping } = renderer, grey = material.clone(), part = linear(LOOK.grey);
+  const middle = colour => {
+    grey.emissive.setRGB(...colour);
+    return shot();
+  };
+  Object.assign(grey, { emissiveMap: null, emissiveIntensity: 1, map: null, aoMap: null, lightMap: null, envMapIntensity: 0, metalness: 0, roughness: 1, fog: false });
+  grey.color?.setRGB(0, 0, 0);
+  const levels = {};
+  try {
+    who.material = grey;
+    const a = middle([1, 0, 1]), b = middle([0, 1, 0]), inside = [];
+    for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 300) inside.push(i);
+    if (inside.length < LOOK.hero.least) return;
+    const level = () => { const d = middle([part, part, part]); return partOf(inside.map(i => luma(d, i)).sort((p, q) => p - q), 0.5); };
+    levels.on = level();
+    renderer.toneMapping = 0; grey.needsUpdate = true;
+    levels.off = level();
+  } finally { who.material = material; renderer.toneMapping = toneMapping; grey.dispose(); }
+  const { on, off } = levels;
+  if (off > 175) tell('fault', 'curve', `a middle grey of ${LOOK.grey} comes out as ${Math.round(off)}: the colours are turned into sRGB twice, so everything is pale; only the last pass may do it`);
+  else if (off < 70) tell('fault', 'curve', `a middle grey of ${LOOK.grey} comes out as ${Math.round(off)}: the last pass does not turn the colours into sRGB, so everything is dark; end with an OutputPass or #include <colorspace_fragment>`);
+  else if (toneMapping && Math.abs(on - off) > 6 && Math.abs(off - LOOK.grey) > 12) tell('note', 'curve', `the renderer has a tone mapping and a later pass changes brightness too (grey ${LOOK.grey} is ${Math.round(off)} after it): use one of them`);
 }
 
 /** Parts of the picture where the shadow gets lighter and darker again every few pixels. */
@@ -247,6 +292,7 @@ function stripes(shadowed, bare, wide, high) {
 /** What the numbers of the scene say: textures, surfaces, shadows, models. */
 function lookAtScene({ main, place, ground, textures, materials, nameOf, trianglesOf }, tell) {
   const { scene, camera, renderer } = main(), canvas = renderer?.domElement?.getBoundingClientRect(), screen = canvas ? canvas.width * canvas.height : 0;
+  const shapes = new Set();
   const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), known = new Set(), all = new Set(), rough = [], density = [];
   let layers = 0, unread = 0;
   const pixels = image => {
@@ -269,6 +315,11 @@ function lookAtScene({ main, place, ground, textures, materials, nameOf, triangl
       if (weight && off > weight.count * 0.01) tell('fault', 'model', `${nameOf(o)}: the bone weights of ${off} corners do not add up to 1, so it bends wrongly: normalise them (geometry.normalizeSkinWeights())`);
     }
     if (!o.material) return;
+    if (o.isMesh && o.geometry && !shapes.has(o.geometry)) {
+      shapes.add(o.geometry);
+      const broken = seams(o);
+      if (broken) tell('note', 'model', `${nameOf(o)}: at ${broken} corners the direction of the surface jumps a little, so a line shows in the light: merge the corners there, or copy the directions (Data Transfer in Blender)`);
+    }
     const where = o.geometry && !o.isInstancedMesh ? place(o, camera) : null, at = where && !where.outside ? where.screen ?? { w: canvas?.width ?? 0, h: canvas?.height ?? 0 } : null; // no box: it is around the camera too
     const area = at && screen ? Math.min(at.w, canvas.width) * Math.min(at.h, canvas.height) / screen : 0;
     if (materials(o).some(m => m.transparent)) layers += area;
@@ -296,6 +347,7 @@ function lookAtScene({ main, place, ground, textures, materials, nameOf, triangl
         if (t.isCompressedTexture) { unread++; continue; }
         const it = image.data ? null : pixels(image);
         if (it) judgeTexture(it.d, it.wide, it.high, { kind, name: nameOf(o), repeats, isMetal: m.metalness > 0.9 && !m.metalnessMap, tint: m.color ? [m.color.r, m.color.g, m.color.b] : [1, 1, 1] }, tell);
+        if (it && kind === 'map' && !m.isMeshBasicMaterial && !repeats && o.isMesh && !o.isInstancedMesh && isPainted(o, it)) tell('note', 'painted', `the light seems painted into the map of ${nameOf(o)}: what looks up is brighter there, so the sun shines twice; fine for a hand-painted style`);
       }
     }
   });
@@ -327,6 +379,42 @@ function uvDensity(o, map) {
   const texels = Math.sqrt(flat * map.image.width * map.image.height * Math.abs(map.repeat.x * map.repeat.y) / Math.max(real, 1e-12));
   return texels * Math.sqrt(real) < 8 ? null : texels;
 }
+
+/** Is the light painted on? Then what looks up is brighter in the texture itself, and stays so when the sun moves. */
+function isPainted(o, { d, wide, high }) {
+  const { normal, uv } = o.geometry.attributes, index = o.geometry.index, count = index?.count ?? uv?.count ?? 0;
+  if (!uv || !normal || count < 300 || o.isSkinnedMesh) return false;
+  const e = o.matrixWorld.elements, step = Math.max(1, Math.floor(count / 3 / 1000)) * 3, ups = [], lights = [];
+  for (let i = 0; i + 2 < count; i += step) {
+    const three = [0, 1, 2].map(k => (index ? index.getX(i + k) : i + k)), mean = get => three.reduce((sum, v) => sum + get(v), 0) / 3;
+    const u = mean(v => uv.getX(v)), v = mean(k => uv.getY(k)), wrap = n => n - Math.floor(n);
+    ups.push(mean(k => e[1] * normal.getX(k) + e[5] * normal.getY(k) + e[9] * normal.getZ(k)));
+    const y = o.material.map?.flipY === false ? wrap(v) : 1 - wrap(v);
+    lights.push(luma(d, (Math.min(high - 1, Math.floor(y * high)) * wide + Math.min(wide - 1, Math.floor(wrap(u) * wide))) * 4));
+  }
+  const mean = list => list.reduce((a, b) => a + b, 0) / list.length, p = mean(ups), q = mean(lights);
+  let both = 0, a = 0, b = 0;
+  ups.forEach((up, i) => { both += (up - p) * (lights[i] - q); a += (up - p) ** 2; b += (lights[i] - q) ** 2; });
+  return b / lights.length > 100 && a / ups.length > 0.05 && both / Math.sqrt(a * b) > LOOK.painted;
+}
+
+/** Corners in one place whose directions differ a little: the light breaks there though the shape is smooth. */
+function seams(o) {
+  const { position, normal } = o.geometry.attributes, places = new Map();
+  if (!position || !normal || position.count > 50000 || materialOf(o)?.flatShading) return 0;
+  let off = 0, edges = 0;
+  for (let i = 0; i < position.count; i++) {
+    const key = [position.getX(i), position.getY(i), position.getZ(i)].map(n => Math.round(n * 1e4) || 0).join(), same = places.get(key) ?? [];
+    for (const j of same) {
+      const turn = Math.acos(Math.min(1, normal.getX(i) * normal.getX(j) + normal.getY(i) * normal.getY(j) + normal.getZ(i) * normal.getZ(j))) * 180 / Math.PI;
+      if (turn > 4 && turn < 30) off++; else if (turn >= 30) edges++;
+    }
+    same.push(i); places.set(key, same);
+  }
+  // Many such corners are a style, as in low poly.
+  return off >= 8 && off < places.size * 0.15 && edges < places.size ? off : 0;
+}
+const materialOf = o => [o.material].flat()[0];
 
 /** Things that hang a little above the ground: too low to be meant so. */
 function floats(scene, { ground, nameOf, place, trianglesOf }, tell) {
