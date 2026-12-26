@@ -80,6 +80,7 @@ game-mcp measure examples/arena press:Enter --steps 300          # time, draw ca
 game-mcp play examples/arena press:Enter step:900 --seeds 20     # 20 seeds: who fails, how numbers spread
 game-mcp path examples/arena press:Enter step:60 --from hero --to enemies   # can it walk there?
 game-mcp serve examples/village                                  # play it yourself in a browser
+game-mcp serve examples/forest                                   # arrows walk, 1 to 4 time of day, R rain
 game-mcp app examples/village                                    # make it a Mac app, and open it
 game-mcp guide techniques                                        # short how-tos, and code to copy
 ```
@@ -177,6 +178,10 @@ The whole tool list is about 8 KB. Unity's own MCP mode lists 205 tools in 167 K
 [`examples/village`](examples/village) is one map drawn flat and in 3D, and the look of a scene built up in eight stages. Keys 1 to 8, V for 2D. The pages `guide scene` and `guide look` explain them.
 
 ![One map, then model, base colour, texture, shading, lighting, fog, rain and post-processing](examples/village/stages.jpg)
+
+[`examples/forest`](examples/forest) is a realistic place for `WebGPURenderer`: layered ground, a lake, grass and trees in one wind, four times of day, rain, and a light version for phones. `guide realistic` explains it, and `guide styles` has 24 other looks in 3D and 2D.
+
+![The forest in the morning light, in the evening, in rain, and its light version](examples/forest/forest.jpg)
 
 ## The hook, optional
 

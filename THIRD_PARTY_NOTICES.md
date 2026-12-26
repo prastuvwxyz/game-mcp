@@ -30,5 +30,5 @@ SOFTWARE.
 
 ## three.js
 
-`examples/arena/vendor/` holds an unmodified three.js 0.188.0 build. Its license is in
+`examples/arena/vendor/` and `examples/forest/vendor/` hold unmodified files of three.js 0.188.0. Its license is in
 `examples/arena/vendor/LICENSE-three`.

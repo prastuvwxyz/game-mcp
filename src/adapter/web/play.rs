@@ -66,12 +66,12 @@ impl WebGame {
                 Action::Type(text) => self.write(text)?,
                 Action::Touch { finger, at } => {
                     self.touch_screen()?;
-                    let new = self.fingers.borrow_mut().insert(*finger, *at).is_none();
-                    self.fingers_changed(if new {
-                        Touch::TouchStart
-                    } else {
-                        Touch::TouchMove
-                    })?;
+                    let before = self.fingers.borrow_mut().insert(*finger, *at);
+                    match before {
+                        None => self.fingers_changed(Touch::TouchStart)?,
+                        Some(before) if before != *at => self.fingers_changed(Touch::TouchMove)?,
+                        Some(_) => {} // it lies still, and Chrome says nothing about that
+                    }
                 }
                 Action::Lift(finger) => self.lift(*finger)?,
                 Action::Away(time) => {
@@ -127,9 +127,9 @@ impl WebGame {
                 Action::Wheel(turn) => {
                     let middle = self.evaluate("[innerWidth / 2, innerHeight / 2]")?;
                     let at = |i: usize| middle[i].as_f64().unwrap_or_default();
-                    self.evaluate("__gameMcp.expectWheel()")?;
-                    self.pointer(Mouse::MouseWheel, (at(0), at(1)), false, *turn)?;
-                    self.evaluate("__gameMcp.wheelSeen()")?;
+                    self.until_seen("wheel", || {
+                        self.pointer(Mouse::MouseWheel, (at(0), at(1)), false, *turn)
+                    })?;
                 }
                 Action::Size(width, height) => {
                     self.resize(*width, *height)?;
