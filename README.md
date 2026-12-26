@@ -85,7 +85,7 @@ game-mcp serve examples/forest                                   # arrows walk, 
 sh examples/island/make.sh && game-mcp serve examples/island   # makes its models first; WASD, J, Space, E
 game-mcp serve examples/world                                    # arrows drive, Space faster, L levels of detail
 game-mcp serve examples/duel                                     # WASD, J attack, U heavy, K block, L dodge
-game-mcp serve examples/lantern                                  # arrows, Space jump, X dash
+game-mcp serve examples/lantern                                  # arrows, Space jump, X dash, V flat or deep
 game-mcp app examples/village                                    # make it a Mac app, and open it
 game-mcp guide techniques                                        # short how-tos, and code to copy
 ```
@@ -211,9 +211,11 @@ The whole tool list is about 8 KB. Unity's own MCP mode lists 205 tools in 167 K
 
 ![Left a parry at the last moment, right the blows after it](examples/duel/duel.jpg)
 
-[`examples/lantern`](examples/lantern) is a small 2D platform game on plain canvas: slopes, planks to jump through, dash, tiles that join, light in the dark. The level is text. A test lets `kit/solve.js` find a way to every firefly, and plays its keys in the page.
+[`examples/lantern`](examples/lantern) is a small 2D platform game on plain canvas: slopes, planks to jump through, dash, tiles that join, light in the dark. The level is text. A test lets `kit/solve.js` find a way to every firefly, and plays its keys in the page. Key V shows the same level in 2.5D: the earth gets depth, light and shadow, and the drawn keeper stands in it. The rules do not change. `guide 2.5d` explains it.
 
 ![A keeper with a lantern on a hill at dusk, and dashing over a pit](examples/lantern/lantern.jpg)
+
+![The same level with depth: blocks of earth, planks, fire and a forest behind](examples/lantern/deep.jpg)
 
 ## The hook, optional
 

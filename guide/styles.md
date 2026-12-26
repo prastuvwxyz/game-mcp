@@ -18,7 +18,7 @@ Cannot draw: low-poly, flat, silhouette or 1-bit. Pixels: 16 px tiles and 16 to 
 | **Realistic** | guide realistic | one weak asset |
 | **Silhouette, minimal** | `MeshBasicMaterial`, 1 to 4 colours, fog as depth | empty instead of simple |
 | **Isometric** | `OrthographicCamera`, turned 45, tilted 30 degrees (2:1) or 35.26; top, left and right side each their own brightness | things hidden behind walls |
-| **Pixel figures in 3D** | sprites with `NearestFilter` that take light and cast a shadow (`alphaTest`), lamps, blur far away | pixels of two sizes, no shadow under the figure |
+| **Pixel figures in 3D** (guide 2.5d) | sprites with `NearestFilter` that take light and cast a shadow (`alphaTest`), lamps, blur far away | pixels of two sizes, no shadow under the figure |
 | **Ink, painting** | a filter over the picture (Kuwahara, paper) with strokes that stay on the things | the filter swims when the camera moves |
 
 ## 2D

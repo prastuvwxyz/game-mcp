@@ -15,7 +15,9 @@ const ROOT: &str = env!("CARGO_MANIFEST_DIR");
 #[test]
 fn every_firefly_of_the_lantern_can_be_brought_home() {
     let folder = tempfile::tempdir().unwrap();
-    for file in ["move.js", "map.js", "make.js", "feel.js"] {
+    for file in [
+        "move.js", "map.js", "make.js", "feel.js", "paper.js", "look.js",
+    ] {
         let kit = fs::read_to_string(Path::new(ROOT).join("kit").join(file)).unwrap();
         let copy = fs::read_to_string(Path::new(ROOT).join("examples/lantern").join(file)).unwrap();
         assert!(kit == copy, "copy kit/{file} to examples/lantern again");
@@ -58,6 +60,40 @@ fn every_firefly_of_the_lantern_can_be_brought_home() {
         json!([report.scene, state["fireflies"], state["falls"]]),
         json!(["won", 11, 0])
     );
+}
+
+/// Flat or deep is only the picture: the same keys give the same state.
+#[test]
+fn the_lantern_plays_the_same_with_depth() {
+    let from = Path::new(ROOT).join("examples/lantern");
+    let folder = tempfile::tempdir().unwrap();
+    fs::create_dir(folder.path().join("vendor")).unwrap();
+    for part in ["", "vendor"] {
+        for file in fs::read_dir(from.join(part)).unwrap() {
+            let file = file.unwrap();
+            if file.path().is_file() {
+                fs::copy(file.path(), folder.path().join(part).join(file.file_name())).unwrap();
+            }
+        }
+    }
+    let page = fs::read_to_string(from.join("index.html")).unwrap();
+    let deep = "<script>history.replaceState(null, '', location.search + '&deep')</script>";
+    fs::write(folder.path().join("index.html"), format!("{deep}{page}")).unwrap();
+    let options = OpenOptions {
+        width: 320,
+        height: 180,
+        ..OpenOptions::default()
+    };
+    let script = "press:Enter step:1 hold:ArrowRight step:128 press:Space hold:Space step:14 press:KeyX step:60";
+    let [flat, deep] = [from.as_path(), folder.path()].map(|folder| {
+        let game = WebGame::open(folder.to_str().unwrap(), &options).unwrap();
+        let mut report = game.play(&parse(script).unwrap()).unwrap().0;
+        assert!(report.is_clean(), "{report:?}");
+        let view = report.state.as_object_mut().unwrap().remove("view");
+        (view, report.state)
+    });
+    assert_eq!((flat.0, deep.0), (Some(json!("flat")), Some(json!("deep"))));
+    assert_eq!(flat.1, deep.1);
 }
 
 #[test]
