@@ -33,6 +33,7 @@ use leash::Leash;
 use page::PAGE;
 use server::StaticServer;
 use tape::Tape;
+use video::Video;
 
 mod backend;
 mod clock;
@@ -45,6 +46,7 @@ mod party;
 mod play;
 pub mod server;
 pub mod tape;
+mod video;
 
 pub use party::Party;
 
@@ -126,6 +128,7 @@ pub struct WebGame {
     fingers: RefCell<BTreeMap<u32, (f64, f64)>>,
     touch: Cell<bool>,
     watching: Cell<bool>,
+    video: RefCell<Option<Video>>,
     tape: Option<Playing>,
     backend: Option<Backend>,
     // Before the browser, so it is not ended twice.
@@ -222,6 +225,7 @@ impl WebGame {
             fingers: RefCell::default(),
             touch: Cell::new(false),
             watching: Cell::new(false),
+            video: RefCell::default(),
             tape: tape.map(|tape| Playing {
                 tape,
                 played: Cell::new(0),
@@ -475,10 +479,12 @@ impl Game for WebGame {
     fn play(&self, actions: &[Action]) -> Result<(Report, Vec<Shot>)> {
         let (mut shots, mut checks) = (Vec::new(), Checks::default());
         let ended = self.run(actions, &mut shots, &mut checks);
-        // After an error too, or the next script would still be watched.
-        let outcome = ended
-            .and(self.end_watch(&mut checks))
-            .and_then(|()| Ok((self.report()?.with(checks), shots)));
+        // After an error too, or the next script would still be filmed and watched.
+        let video = self.end_video();
+        let outcome = ended.and(self.end_watch(&mut checks)).and_then(|()| {
+            shots.extend(video?);
+            Ok((self.report()?.with(checks), shots))
+        });
         // Checked before the outcome is used, errors included: their text comes from the page, and
         // a page outside localhost must not get to speak to the agent.
         self.ensure_local()?;

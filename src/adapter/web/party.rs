@@ -2,7 +2,7 @@
 
 use std::{cell::Cell, thread};
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
 use super::{NO_BACKEND, WebGame, backend::Backend, clock::live_bots};
@@ -170,6 +170,9 @@ impl Game for Party {
                     self.players
                         .iter()
                         .try_for_each(|game| game.watch(*picture, except))?;
+                }
+                Action::Video(_) | Action::VideoEnd => {
+                    bail!("a video is of a game with one player")
                 }
                 Action::WatchEnd => self.end_watch(&mut checks)?,
                 other => {

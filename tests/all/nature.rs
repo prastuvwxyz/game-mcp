@@ -85,7 +85,11 @@ fn what_is_drawn_inside_a_pipeline_is_counted_once_and_drawn_again() {
     assert_eq!(measured["triangles"], 1 + 24 + 24, "{measured}");
     assert_eq!(measured["findings"], json!([]));
 
-    let shot = |script: &str| game.play(&parse(script).unwrap()).unwrap().1[0].png.clone();
+    let shot = |script: &str| {
+        game.play(&parse(script).unwrap()).unwrap().1[0]
+            .bytes
+            .clone()
+    };
     let before = shot("step:1 shot:a");
     assert_eq!(shot("step:5 shot:a"), before, "it stands still");
     assert_ne!(

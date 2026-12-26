@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use crate::{
     adapter::pace::{BOT_EVERY, REAL_TIME_LIMIT, bot_turns, real_time},
     domain::{
-        report::{Checks, Report, Shot, clip, clip_all, cut_text, failed},
+        report::{Checks, Format, Report, Shot, clip, clip_all, cut_text, failed},
         script::{Action, Skill},
         walk::{Paths, Walk},
     },
@@ -340,13 +340,15 @@ impl Game for UnityGame {
                     | Action::Tape { .. }
                     | Action::Restart(_)
                     | Action::Reload
+                    | Action::Video(_)
+                    | Action::VideoEnd
                     | Action::Bot { live: true, .. }
                     | Action::Bot {
                         skill: Skill::Careless,
                         ..
                     }
             )),
-            "move, drag, wheel, click, type, touch, lift, away, layout, watch, look, tape, reload, restart and a live or careless bot work on the web only; in Unity use tap, press and hold"
+            "move, drag, wheel, click, type, touch, lift, away, layout, watch, look, tape, reload, restart, video and a live or careless bot work on the web only; in Unity use tap, press and hold"
         );
         let (mut shots, mut checks) = (Vec::new(), Checks::default());
         // A loop, not a map: every part changes the game and may fail.
@@ -355,7 +357,8 @@ impl Game for UnityGame {
             match part.last() {
                 Some(Action::Shot(name)) => shots.push(Shot {
                     name: name.clone(),
-                    png: self.screenshot()?,
+                    format: Format::Png,
+                    bytes: self.screenshot()?,
                 }),
                 Some(Action::Bot {
                     code, steps, skill, ..

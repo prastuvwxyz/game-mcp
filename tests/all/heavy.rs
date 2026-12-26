@@ -1,6 +1,6 @@
 //! The example of a large world: it stays under its limit however far one drives.
 
-use std::{fs, path::Path};
+use std::{fs, path::Path, time::Duration};
 
 use game_mcp::{
     adapter::web::WebGame,
@@ -28,6 +28,8 @@ fn a_long_drive_stays_within_the_limit() {
     let options = OpenOptions {
         width: 480,
         height: 270,
+        // Half a million triangles without a graphics card, beside other tests.
+        call_timeout: Duration::from_secs(60),
         ..OpenOptions::default()
     };
     let game = WebGame::open(WORLD, &options).unwrap();

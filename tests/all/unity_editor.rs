@@ -34,7 +34,7 @@ fn the_unity_arena_matches_the_web_arena_and_can_be_looked_at() {
     let (second, _) = play("unity-arena");
     let (web, _) = play("arena");
     assert_eq!(first, second);
-    assert!(shots[0].png.starts_with(b"\x89PNG"));
+    assert!(shots[0].bytes.starts_with(b"\x89PNG"));
     assert_eq!(first.errors, [""; 0]);
     assert_eq!(first.failed.len(), 1);
     assert_eq!(first.failed, web.failed);

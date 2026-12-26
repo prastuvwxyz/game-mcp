@@ -86,17 +86,22 @@ fn section(folder: &Path, outcome: &Outcome) -> Result<String> {
     // A loop, not a map: each picture is a file and may fail.
     for shot in &outcome.shots {
         let changed = outcome.changed.get(&shot.name);
-        for (what, png) in [
+        for (what, bytes) in [
             ("before", changed.map(|it| &it.before)),
-            ("now", Some(&shot.png)),
+            ("now", Some(&shot.bytes)),
             (
                 "different in red",
                 changed.and_then(|it| it.marked.as_ref()),
             ),
         ] {
-            let Some(png) = png else { continue };
-            let file = format!("{name}-{}-{}.png", shot.name, &what[..3]);
-            write_own(folder, &Path::new(REPORT).join(&file), png)?;
+            let Some(bytes) = bytes else { continue };
+            let file = format!(
+                "{name}-{}-{}.{}",
+                shot.name,
+                &what[..3],
+                shot.format.extension()
+            );
+            write_own(folder, &Path::new(REPORT).join(&file), bytes)?;
             let (file, shot) = (escape(&file), escape(&shot.name));
             let _ = write!(
                 pictures,

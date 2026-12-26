@@ -41,7 +41,24 @@ pub struct Report {
 #[derive(Debug, Clone)]
 pub struct Shot {
     pub name: String,
-    pub png: Vec<u8>,
+    pub format: Format,
+    pub bytes: Vec<u8>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    Png,
+    /// A video.
+    WebP,
+}
+
+impl Format {
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Png => "png",
+            Self::WebP => "webp",
+        }
+    }
 }
 
 /// What one check of `game-mcp.toml` found.

@@ -8,7 +8,7 @@ use anyhow::{Context, Result};
 use super::{SNAPSHOTS, picture, write_own};
 use crate::domain::{
     compare::{Compared, compare},
-    report::{Outcome, Pair},
+    report::{Format, Outcome, Pair},
     suite::file_name,
 };
 
@@ -18,11 +18,11 @@ pub fn check(folder: &Path, outcomes: &mut [Outcome], percent: f64, accept: bool
     // Loops, not maps: each step reads or writes a file and may fail.
     for outcome in outcomes {
         let of_check = agreed.join(file_name(&outcome.name)?);
-        for shot in &outcome.shots {
+        for shot in outcome.shots.iter().filter(|it| it.format == Format::Png) {
             let inside = of_check.join(format!("{}.png", shot.name));
             let file = folder.join(&inside);
             if accept {
-                write_own(folder, &inside, &shot.png)?;
+                write_own(folder, &inside, &shot.bytes)?;
                 outcome.notes.push(format!("accepted {}", file.display()));
                 continue;
             }
@@ -36,7 +36,7 @@ pub fn check(folder: &Path, outcomes: &mut [Outcome], percent: f64, accept: bool
             let before = fs::read(&file)?;
             let old = picture::read(&before)
                 .with_context(|| format!("{} is no picture", file.display()))?;
-            let marked = match compare(&old, &picture::read(&shot.png)?) {
+            let marked = match compare(&old, &picture::read(&shot.bytes)?) {
                 Compared::Size([old, new]) => {
                     outcome.problems.push(format!(
                         "picture {}: it was {}x{}, and is {}x{}",

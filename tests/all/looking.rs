@@ -158,7 +158,7 @@ fn set_changes_the_running_game_and_the_picture() {
     let game = open(&plain(""));
     let shot = |game: &WebGame| {
         game.play(&parse("shot:a").unwrap()).unwrap().1[0]
-            .png
+            .bytes
             .clone()
     };
     let before = shot(&game);
@@ -223,7 +223,7 @@ fn eval_takes_an_expression_or_statements() {
 fn the_screen_can_change_size() {
     let game = open(&plain(""));
     let (_, shots) = game.play(&parse("size:390x844 shot:a").unwrap()).unwrap();
-    let side = |at: usize| u32::from_be_bytes(shots[0].png[at..at + 4].try_into().unwrap());
+    let side = |at: usize| u32::from_be_bytes(shots[0].bytes[at..at + 4].try_into().unwrap());
     assert_eq!((side(16), side(20)), (390, 844));
     assert_eq!(game.eval("Math.round(camera.aspect * 100)").unwrap(), "46");
 }
@@ -526,7 +526,11 @@ renderer.setAnimationLoop(() => {
 });",
     );
     let game = open(&folder);
-    let shot = |script: &str| game.play(&parse(script).unwrap()).unwrap().1[0].png.clone();
+    let shot = |script: &str| {
+        game.play(&parse(script).unwrap()).unwrap().1[0]
+            .bytes
+            .clone()
+    };
     let before = shot("step:2 shot:a");
     game.set("hero", "visible", &json!(false)).unwrap();
     let redrawn = shot("shot:a");
@@ -579,7 +583,11 @@ fn the_village_is_seen_through_its_post_processing() {
     play(&game, "size:300x170 step:1 size:320x180 step:1");
     look("post-processing 3 passes"); // a new size draws too, but only the last picture counts
     look("tone mapping ACESFilmic");
-    let shot = |script: &str| game.play(&parse(script).unwrap()).unwrap().1[0].png.clone();
+    let shot = |script: &str| {
+        game.play(&parse(script).unwrap()).unwrap().1[0]
+            .bytes
+            .clone()
+    };
     let before = shot("shot:a");
     game.set("sun", "intensity", &json!(6)).unwrap();
     assert_ne!(

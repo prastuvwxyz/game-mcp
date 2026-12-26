@@ -56,6 +56,10 @@ Every `shot:<name>` is compared with `snapshots/<system>/<check>/<name>.png`. No
 
 Letters are drawn differently on Linux and on a Mac, so each system has its own pictures. For CI take those from its report. Take pictures of quiet moments: a menu, the first second of a level, each hero. A picture of the middle of a fight changes with every change of a number.
 
+## Videos
+
+`video:<name>` takes a short video from there to `video:end`, 30 seconds at most: `press:Enter video:boss bot:900 video:end`. It lands in the report and plays in every browser and on GitHub. It runs smoothly however slowly it was drawn, so it says nothing about speed, and has no sound. Web only. It is for people: an agent looks at a few shots instead. Videos are not compared.
+
 ## On GitHub
 
 ```yaml

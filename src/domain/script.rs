@@ -103,6 +103,9 @@ pub enum Action {
     WatchEnd,
     /// Take a screenshot under this name.
     Shot(String),
+    /// From here on take a video, for people to look at.
+    Video(String),
+    VideoEnd,
     /// Compare the game with what it should be now.
     Expect(Expect),
 }
@@ -240,20 +243,14 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
                     .context("use net:<ms of lag, up to 10000>, net:offline or net:online")?,
             ),
         }),
-        "shot" => {
-            // The name becomes a file name, so it must not be able to leave the output folder.
-            ensure!(
-                !value.is_empty()
-                    && value
-                        .chars()
-                        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'),
-                "use shot:<name> with letters, digits, - or _"
-            );
-            Action::Shot(value.to_owned())
-        }
+        "shot" => Action::Shot(file_name(value).context("use shot:<name>")?),
+        "video" => match value {
+            "end" => Action::VideoEnd,
+            _ => Action::Video(file_name(value).context("use video:<name>, and video:end")?),
+        },
         "expect" => Action::Expect(Expect::parse(value)?),
         _ => bail!(
-            "unknown action; use press, hold, release, tap, click, type, touch, lift, move, drag, wheel, size, step, bot, wait, until, away, player, net, reload, keep, restart, layout, watch, look, tape, shot or expect"
+            "unknown action; use press, hold, release, tap, click, type, touch, lift, move, drag, wheel, size, step, bot, wait, until, away, player, net, reload, keep, restart, layout, watch, look, tape, shot, video or expect"
         ),
     })
 }
@@ -278,6 +275,16 @@ fn watch(value: &str) -> Result<Action> {
         }
     }
     Ok(Action::Watch { picture, except })
+}
+
+/// The name becomes a file name, so it must not be able to leave the output folder.
+fn file_name(value: &str) -> Result<String> {
+    let allowed = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    ensure!(
+        !value.is_empty() && value.chars().all(allowed),
+        "a name has letters, digits, - or _"
+    );
+    Ok(value.to_owned())
 }
 
 /// The name of the hero, and `-kind` for what is meant so.
@@ -461,6 +468,8 @@ mod tests {
             "tap:-1,1",
             "shot",
             "shot:../x",
+            "video",
+            "video:a/b",
             "shot:a/b",
             "expect:score",
             "drag:1,2,3",

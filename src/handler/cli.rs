@@ -538,8 +538,8 @@ fn play(game: &GameArgs, out: &Path) -> Result<ExitCode> {
     let mut files = Vec::with_capacity(shots.len());
     // A loop, not a map: each step writes a file and may fail.
     for shot in shots {
-        let path = out.join(format!("{}.png", shot.name));
-        std::fs::write(&path, shot.png)
+        let path = out.join(format!("{}.{}", shot.name, shot.format.extension()));
+        std::fs::write(&path, shot.bytes)
             .with_context(|| format!("could not write {}", path.display()))?;
         files.push(path);
     }

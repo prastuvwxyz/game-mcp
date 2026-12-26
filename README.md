@@ -232,7 +232,7 @@ The whole tool list is about 8 KB. Unity's own MCP mode lists 205 tools in 167 K
 
 ## One command for a team, and for CI
 
-`game-mcp test <folder>` runs the checks in [`game-mcp.toml`](examples/arena/game-mcp.toml): scripts, bots, seeds, recorded tapes, budgets of models. It compares pictures with the ones the team agreed on, and writes `report/index.html` with before, now and the difference in red. On GitHub the short text stands on the page of the run. `guide team` has the workflow file.
+`game-mcp test <folder>` runs the checks in [`game-mcp.toml`](examples/arena/game-mcp.toml): scripts, bots, seeds, recorded tapes, budgets of models. It compares pictures with the ones the team agreed on, and writes `report/index.html` with before, now and the difference in red, and short videos where a script says `video:<name>`. On GitHub the short text stands on the page of the run. `guide team` has the workflow file.
 
 ## The hook, optional
 
