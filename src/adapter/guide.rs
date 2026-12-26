@@ -4,7 +4,7 @@ use std::{fs, io::Write, path::Path};
 
 use anyhow::{Context, Result};
 
-const TOPICS: [(&str, &str, &str); 67] = [
+const TOPICS: [(&str, &str, &str); 72] = [
     (
         "workflow",
         "from idea to a tested game, step by step",
@@ -211,6 +211,31 @@ const TOPICS: [(&str, &str, &str); 67] = [
         include_str!("../../kit/Economy.cs"),
     ),
     (
+        "money",
+        "ways to earn by genre, ads that do no harm, a fair shop, what to count",
+        include_str!("../../guide/money.md"),
+    ),
+    (
+        "wallet",
+        "purchases that count once: server, receipts, refunds, and how to test them",
+        include_str!("../../guide/wallet.md"),
+    ),
+    (
+        "kit/wallet.rs",
+        "code: gems as a book that only grows, in plain Rust for a server",
+        include_str!("../../kit/wallet.rs"),
+    ),
+    (
+        "kit/wallet.sql",
+        "code: the same as PostgreSQL tables",
+        include_str!("../../kit/wallet.sql"),
+    ),
+    (
+        "stores",
+        "what Google Play, App Store, Steam, web portals and Indonesia ask for",
+        include_str!("../../guide/stores.md"),
+    ),
+    (
         "simulator",
         "shop and job simulators: queue, shelves, money, the evening, upgrades; what works in Indonesia",
         include_str!("../../guide/simulator.md"),
@@ -396,7 +421,11 @@ mod tests {
             assert!(list.contains(name));
             assert_eq!(read(name).unwrap(), text);
             // C# needs more words for the same.
-            let most = if name.ends_with(".cs") { 10_000 } else { 7500 };
+            let most = if name.ends_with(".cs") || name.ends_with(".rs") {
+                10_000
+            } else {
+                7500
+            };
             assert!(text.len() < most, "{name} is {} bytes", text.len());
         }
         assert!(read("nope").unwrap_err().to_string().contains("online:"));

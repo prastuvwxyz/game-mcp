@@ -5,6 +5,8 @@ const CONTROLS = 'a[href],button,input:not([type=hidden]),select,textarea,summar
 /** Smaller than this is hard to hit: WCAG 2.5.8 for a mouse, Apple's guideline for a finger. */
 const SMALLEST = { mouse: 24, finger: 44 };
 const MOST_FOUND = 20;
+/** Where ad networks put their pictures, or a frame marked with data-ad. A thumb that misses a button by less hits the ad. */
+const ADS = { places: '[data-ad],ins.adsbygoogle,[id^=google_ads],[id^=banner-container],iframe[src*=googlesyndication],iframe[src*=doubleclick]', apart: 24 };
 
 const tidy = text => (text ?? '').replace(/\s+/g, ' ').trim();
 const seen = el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0;
@@ -116,6 +118,11 @@ function layout() {
     const { w, h } = shared(a.box, b.box), small = Math.min(a.box.width * a.box.height, b.box.width * b.box.height);
     if (w > 2 && h > 2 && w * h > small * 0.1) out.push(`${called(a.el)} and ${called(b.el)} lie on top of each other`);
   }));
+  for (const ad of [...document.querySelectorAll(ADS.places)].filter(seen)) for (const { el, box, control } of all) {
+    if (!control || related(ad, el)) continue;
+    const { w, h } = shared(ad.getBoundingClientRect(), box), apart = Math.round(Math.hypot(Math.min(0, w), Math.min(0, h)));
+    if (apart < ADS.apart) out.push(`an ad is ${apart} px from ${called(el)}: people press it by mistake, and ad networks ban for that; leave ${ADS.apart} px`);
+  }
   const found = [...new Set(out)];
   return found.length > MOST_FOUND ? [...found.slice(0, MOST_FOUND), `and ${found.length - MOST_FOUND} more`] : found;
 }

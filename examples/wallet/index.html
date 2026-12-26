@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Lantern Fox</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --ink: #1b2140; --paper: #fdf6e6; --line: #e4d8bd; --go: #ffb84d; --teal: #14746b; --side: max(18px, env(safe-area-inset-left)); }
+  * { box-sizing: border-box; margin: 0; } [hidden] { display: none !important; }
+  body { height: 100dvh; overflow: hidden; font: 500 16px/1.4 ui-rounded, "SF Pro Rounded", Nunito, "Segoe UI", system-ui, sans-serif; color: var(--ink); background: #141c3f; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); }
+  #scene { position: relative; height: 100dvh; overflow: hidden; display: grid; place-items: end center; } #wood, #wood svg { position: absolute; inset: 0; width: 100%; height: 100%; } #fox { position: relative; width: min(74%, 440px); padding-bottom: 5vh; } #fox svg { display: block; width: 100%; max-height: 66dvh; }
+  h1 { position: absolute; left: var(--side); top: 20px; color: var(--paper); font-size: clamp(30px, 4vw, 52px); line-height: 1; letter-spacing: -.02em; }
+  main { height: 100dvh; overflow-y: auto; background: var(--paper); padding: 22px var(--side) 30px; display: grid; gap: 22px; align-content: start; }
+  h2 { font-size: 19px; margin-bottom: 10px; } button { font: inherit; font-weight: 700; color: inherit; border: 0; cursor: pointer; border-radius: 16px; background: #f3e6c8; min-height: 44px; } button:hover:not(:disabled) { background: #f9dda0; } button:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; } button:disabled { cursor: default; background: #dcebe0; }
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; } #purse { display: flex; align-items: center; gap: 8px; font-size: 30px; font-variant-numeric: tabular-nums; } #purse span { font-size: 14px; color: #a5341f; } #told { flex: 1 1 200px; min-height: 1.4em; font-weight: 600; color: var(--teal); }
+  .gem { width: .95em; height: .95em; vertical-align: -.12em; margin-right: 5px; }
+  #things { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; } #things button, #packs button { display: grid; justify-items: center; align-content: end; gap: 3px; padding: 12px 8px; } #things button > svg { width: 100%; height: 74px; } #things span, #packs span { font-weight: 600; }
+  #packs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } #packs em { font-style: normal; background: var(--ink); color: var(--paper); border-radius: 99px; padding: 4px 13px; font-size: 14.5px; margin-top: 4px; } .free { width: 100%; margin-top: 10px; background: none; box-shadow: inset 0 0 0 2px var(--line); }
+  ul { list-style: none; padding: 0; } li { display: flex; align-items: center; gap: 12px; min-height: 46px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; } li span { flex: 1; } li b { color: #217a47; min-width: 3.5em; text-align: right; } li b.out { color: #a5341f; } li button { padding: 0 14px; font-size: 14px; }
+  #bank { position: fixed; inset: 0; display: grid; place-items: center; background: #0b1026b3; padding: 20px; } #bill { background: #fff; border-radius: 22px; padding: 26px 30px; max-width: 420px; display: grid; gap: 14px; } #bill div { display: flex; gap: 10px; } #bill button { flex: 1; min-height: 50px; padding: 0 16px; } #bill .go { background: var(--go); }
+  @media (max-width: 860px) { body { grid-template-columns: minmax(0, 1fr); } #scene { height: 40dvh; } #fox { width: 250px; padding-bottom: 20px; } #fox svg { max-height: 33dvh; } h1 { top: 14px; font-size: 28px; } main { border-radius: 24px 24px 0 0; margin-top: -18px; position: relative; height: calc(60dvh + 18px); } }
+  @media (max-width: 520px) { #things { grid-template-columns: repeat(2, minmax(0, 1fr)); } #packs button { padding: 12px 4px; } #packs em { padding: 4px 9px; font-size: 13.5px; } }
+</style>
+<section id="scene"><div id="wood"></div><h1>The Lantern Fox</h1><div id="fox"></div></section>
+<main>
+  <header><div id="purse"></div><p id="told" role="status"></p></header>
+  <section><h2>For the fox</h2><div id="things"></div></section>
+  <section><h2>Gems</h2><div id="packs"></div><button class="free" data-do="ad">Watch a pretend ad for 10 gems</button></section>
+  <section><h2>The book</h2><ul id="book"></ul></section>
+</main>
+<div id="bank" hidden><div id="bill"></div></div>
+<script type="module" src="/main.js"></script>
+</html>
