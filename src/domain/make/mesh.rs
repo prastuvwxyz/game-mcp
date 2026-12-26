@@ -10,6 +10,8 @@ use super::vector::{Point, cross, dot, length, minus, unit};
 
 /// Points to measure for one part. More catches finer detail and takes longer.
 const CELLS: f32 = 700_000.0;
+/// How often a box that is too small gets wider.
+const WIDER: usize = 8;
 /// A triangle with less height than this share of its longest side has no clear direction.
 const THIN: f32 = 0.003;
 /// Two normals of one point that are closer than this are one (about 18 degrees).
@@ -32,148 +34,211 @@ pub struct Mesh {
 
 /// The surface where `distance` is 0, inside the box from `low` to `high`. Also returns the width of its net.
 pub fn surface(low: Point, high: Point, distance: impl Fn(Point) -> f32 + Sync) -> (Mesh, f32) {
-    let wide = [0, 1, 2].map(|k| (high[k] - low[k]).max(1e-4));
-    // Two spare cells on each side also cost something, so a thin blade gets a wider net than its volume says.
-    let mut step = (wide[0] * wide[1] * wide[2] / CELLS).cbrt();
-    let count = |step: f32| wide.map(|n| (n / step).ceil() as usize + 5);
-    while count(step).iter().product::<usize>() as f32 > CELLS * 1.3 {
-        step *= 1.08;
-    }
-    let count = count(step);
-    let from = low.map(|n| n - 2.0 * step);
-    let place = |i: [usize; 3]| [0, 1, 2].map(|k| from[k] + i[k] as f32 * step);
-    let [nx, ny, nz] = count;
-
-    let mut field = vec![0.0f32; nx * ny * nz];
-    let workers = thread::available_parallelism().map_or(1, |n| n.get());
-    let sheet = nx * ny;
-    let share = nz.div_ceil(workers);
-    thread::scope(|scope| {
-        for (worker, sheets) in field.chunks_mut(share * sheet).enumerate() {
-            let (place, distance) = (&place, &distance);
-            scope.spawn(move || {
-                for (index, value) in sheets.iter_mut().enumerate() {
-                    let z = worker * share + index / sheet;
-                    let rest = index % sheet;
-                    let i = [rest % nx, rest / nx, z];
-                    *value = distance(place(i));
-                    // Never open, also when the shape reaches further than its box.
-                    if (0..3).any(|k| i[k] == 0 || i[k] == count[k] - 1) {
-                        *value = value.max(step);
-                    }
-                }
-            });
+    let (mut low, mut high) = (low, high);
+    let mut net = Net::new(low, high, &distance);
+    // Shapes that melt together can swell a little out of their box.
+    for _ in 0..WIDER {
+        let [below, above] = net.reached;
+        if below == [false; 3] && above == [false; 3] {
+            break;
         }
-    });
+        let more = (0..3).map(|k| high[k] - low[k]).fold(0.0, f32::max) * 0.1;
+        let grown = |reached: bool| if reached { more } else { 0.0 };
+        low = [0, 1, 2].map(|k| low[k] - grown(below[k]));
+        high = [0, 1, 2].map(|k| high[k] + grown(above[k]));
+        net = Net::new(low, high, &distance);
+    }
+    net.mesh(distance)
+}
 
-    // One point in each cell the surface goes through.
-    let at = |i: [usize; 3]| i[0] + nx * (i[1] + ny * i[2]);
-    let mut points = Vec::new();
-    let mut crossed = Vec::new();
-    let mut cell_point = HashMap::new();
-    for z in 0..nz - 1 {
-        for y in 0..ny - 1 {
-            for x in 0..nx - 1 {
-                let corner = |c: usize| [x + (c & 1), y + (c >> 1 & 1), z + (c >> 2)];
-                let value: [f32; 8] = std::array::from_fn(|c| field[at(corner(c))]);
-                let inside = value.iter().filter(|n| **n < 0.0).count();
-                if inside == 0 || inside == 8 {
-                    continue;
-                }
-                let sheets = sheets(&value.map(|n| n < 0.0));
-                // Where two surfaces go through one cell, each gets a point of its own, or they would be tied together.
-                for sheet in 0..12 {
-                    let (mut sum, mut crossings) = ([0.0; 3], 0.0);
-                    let mut through = Vec::with_capacity(4);
-                    for (edge, _) in sheets
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, s)| **s == Some(sheet))
+/// The distance at each point of an even net around a shape.
+struct Net {
+    from: Point,
+    step: f32,
+    count: [usize; 3],
+    field: Vec<f32>,
+    /// Where the shape goes on past the low and the high sides.
+    reached: [[bool; 3]; 2],
+}
+
+impl Net {
+    fn new(low: Point, high: Point, distance: &(impl Fn(Point) -> f32 + Sync)) -> Self {
+        let wide = [0, 1, 2].map(|k| (high[k] - low[k]).max(1e-4));
+        // Two spare cells on each side also cost something, so a thin blade gets a wider net than its volume says.
+        let mut step = (wide[0] * wide[1] * wide[2] / CELLS).cbrt();
+        let count = |step: f32| wide.map(|n| (n / step).ceil() as usize + 5);
+        while count(step).iter().product::<usize>() as f32 > CELLS * 1.3 {
+            step *= 1.08;
+        }
+        let count = count(step);
+        let from = low.map(|n| n - 2.0 * step);
+        let place = |i: [usize; 3]| [0, 1, 2].map(|k| from[k] + i[k] as f32 * step);
+        let [nx, ny, nz] = count;
+
+        let mut field = vec![0.0f32; nx * ny * nz];
+        let workers = thread::available_parallelism().map_or(1, |n| n.get());
+        let sheet = nx * ny;
+        let share = nz.div_ceil(workers);
+        thread::scope(|scope| {
+            for (worker, sheets) in field.chunks_mut(share * sheet).enumerate() {
+                let place = &place;
+                scope.spawn(move || {
+                    for (index, value) in sheets.iter_mut().enumerate() {
+                        let z = worker * share + index / sheet;
+                        let rest = index % sheet;
+                        let i = [rest % nx, rest / nx, z];
+                        *value = distance(place(i));
+                    }
+                });
+            }
+        });
+
+        let mut reached = [[false; 3]; 2];
+        for (index, value) in field.iter_mut().enumerate() {
+            let i = [index % nx, index / nx % ny, index / sheet];
+            let sides = [i.map(|n| n == 0), [0, 1, 2].map(|k| i[k] == count[k] - 1)];
+            if sides.as_flattened().contains(&true) {
+                if *value < 0.0 {
+                    for (all, here) in reached
+                        .as_flattened_mut()
+                        .iter_mut()
+                        .zip(sides.as_flattened())
                     {
-                        let (a, axis) = EDGES[edge];
-                        let b = a | 1 << axis;
-                        let mut p = place(corner(a));
-                        p[axis] += step * value[a] / (value[a] - value[b]);
-                        sum = [0, 1, 2].map(|k| sum[k] + p[k]);
-                        crossings += 1.0;
-                        through.push(p);
-                        cell_point.insert((at([x, y, z]), a, axis), points.len() as u32);
-                    }
-                    if crossings > 0.0 {
-                        points.push(sum.map(|n| n / crossings));
-                        crossed.push(through);
+                        *all |= here;
                     }
                 }
+                // Never open, whatever the shape does.
+                *value = value.max(step);
             }
         }
-    }
-    // The middle of the crossings cuts corners off. The planes at the crossings meet where the corner is.
-    let slope = |p: Point| {
-        unit([0, 1, 2].map(|k| {
-            let (mut a, mut b) = (p, p);
-            a[k] += step * 0.05;
-            b[k] -= step * 0.05;
-            distance(a) - distance(b)
-        }))
-    };
-    for (p, through) in points.iter_mut().zip(crossed) {
-        // The middle itself pulls a little, so a flat place has an answer too.
-        let start = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
-            .iter()
-            .fold(Planes::default(), |all, way| {
-                all.plus(&Planes::of(*way, *p, 0.01))
-            });
-        let planes = through
-            .iter()
-            .fold(start, |all, on| all.plus(&Planes::of(slope(*on), *on, 1.0)));
-        if let Some(best) = planes.solve() {
-            let way = minus(best, *p);
-            let far = length(way);
-            let share = if far > step { step / far } else { 1.0 };
-            *p = [0, 1, 2].map(|k| p[k] + way[k] * share);
+        Self {
+            from,
+            step,
+            count,
+            field,
+            reached,
         }
     }
 
-    // Four cells around each edge that goes through the surface make two triangles.
-    let mut triangles = Vec::new();
-    for z in 1..nz - 1 {
-        for y in 1..ny - 1 {
-            for x in 1..nx - 1 {
-                let i = [x, y, z];
-                let inside = field[at(i)] < 0.0;
-                for axis in 0..3 {
-                    let mut next = i;
-                    next[axis] += 1;
-                    if inside == (field[at(next)] < 0.0) {
+    fn mesh(self, distance: impl Fn(Point) -> f32) -> (Mesh, f32) {
+        let Self {
+            from,
+            step,
+            count: [nx, ny, nz],
+            field,
+            ..
+        } = self;
+        let place = |i: [usize; 3]| [0, 1, 2].map(|k| from[k] + i[k] as f32 * step);
+        // One point in each cell the surface goes through.
+        let at = |i: [usize; 3]| i[0] + nx * (i[1] + ny * i[2]);
+        let mut points = Vec::new();
+        let mut crossed = Vec::new();
+        let mut cell_point = HashMap::new();
+        for z in 0..nz - 1 {
+            for y in 0..ny - 1 {
+                for x in 0..nx - 1 {
+                    let corner = |c: usize| [x + (c & 1), y + (c >> 1 & 1), z + (c >> 2)];
+                    let value: [f32; 8] = std::array::from_fn(|c| field[at(corner(c))]);
+                    let inside = value.iter().filter(|n| **n < 0.0).count();
+                    if inside == 0 || inside == 8 {
                         continue;
                     }
-                    let (u, v) = ((axis + 1) % 3, (axis + 2) % 3);
-                    let around = [(1, 1), (0, 1), (0, 0), (1, 0)].map(|(du, dv)| {
-                        let mut cell = i;
-                        cell[u] -= du;
-                        cell[v] -= dv;
-                        cell_point
-                            .get(&(at(cell), du << u | dv << v, axis))
-                            .copied()
-                    });
-                    let [Some(a), Some(b), Some(c), Some(d)] = around else {
-                        continue;
-                    };
-                    let [a, b, c, d] = if inside { [a, b, c, d] } else { [d, c, b, a] };
-                    let far =
-                        |a: u32, b: u32| length(minus(points[a as usize], points[b as usize]));
-                    if far(a, c) <= far(b, d) {
-                        triangles.extend([[a, b, c], [a, c, d]]);
-                    } else {
-                        triangles.extend([[a, b, d], [b, c, d]]);
+                    let sheets = sheets(&value.map(|n| n < 0.0));
+                    // Where two surfaces go through one cell, each gets a point of its own, or they would be tied together.
+                    for sheet in 0..12 {
+                        let (mut sum, mut crossings) = ([0.0; 3], 0.0);
+                        let mut through = Vec::with_capacity(4);
+                        for (edge, _) in sheets
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, s)| **s == Some(sheet))
+                        {
+                            let (a, axis) = EDGES[edge];
+                            let b = a | 1 << axis;
+                            let mut p = place(corner(a));
+                            p[axis] += step * value[a] / (value[a] - value[b]);
+                            sum = [0, 1, 2].map(|k| sum[k] + p[k]);
+                            crossings += 1.0;
+                            through.push(p);
+                            cell_point.insert((at([x, y, z]), a, axis), points.len() as u32);
+                        }
+                        if crossings > 0.0 {
+                            points.push(sum.map(|n| n / crossings));
+                            crossed.push(through);
+                        }
                     }
                 }
             }
         }
+        // The middle of the crossings cuts corners off. The planes at the crossings meet where the corner is.
+        let slope = |p: Point| {
+            unit([0, 1, 2].map(|k| {
+                let (mut a, mut b) = (p, p);
+                a[k] += step * 0.05;
+                b[k] -= step * 0.05;
+                distance(a) - distance(b)
+            }))
+        };
+        for (p, through) in points.iter_mut().zip(crossed) {
+            // The middle itself pulls a little, so a flat place has an answer too.
+            let start = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+                .iter()
+                .fold(Planes::default(), |all, way| {
+                    all.plus(&Planes::of(*way, *p, 0.01))
+                });
+            let planes = through
+                .iter()
+                .fold(start, |all, on| all.plus(&Planes::of(slope(*on), *on, 1.0)));
+            if let Some(best) = planes.solve() {
+                let way = minus(best, *p);
+                let far = length(way);
+                let share = if far > step { step / far } else { 1.0 };
+                *p = [0, 1, 2].map(|k| p[k] + way[k] * share);
+            }
+        }
+
+        // Four cells around each edge that goes through the surface make two triangles.
+        let mut triangles = Vec::new();
+        for z in 0..nz - 1 {
+            for y in 0..ny - 1 {
+                for x in 0..nx - 1 {
+                    // On the outside of the net nothing is inside, so an edge that is crossed has cells on all sides.
+                    let i = [x, y, z];
+                    let inside = field[at(i)] < 0.0;
+                    for axis in 0..3 {
+                        let mut next = i;
+                        next[axis] += 1;
+                        if inside == (field[at(next)] < 0.0) {
+                            continue;
+                        }
+                        let (u, v) = ((axis + 1) % 3, (axis + 2) % 3);
+                        let around = [(1, 1), (0, 1), (0, 0), (1, 0)].map(|(du, dv)| {
+                            let mut cell = i;
+                            cell[u] -= du;
+                            cell[v] -= dv;
+                            cell_point
+                                .get(&(at(cell), du << u | dv << v, axis))
+                                .copied()
+                        });
+                        let [Some(a), Some(b), Some(c), Some(d)] = around else {
+                            continue;
+                        };
+                        let [a, b, c, d] = if inside { [a, b, c, d] } else { [d, c, b, a] };
+                        let far =
+                            |a: u32, b: u32| length(minus(points[a as usize], points[b as usize]));
+                        if far(a, c) <= far(b, d) {
+                            triangles.extend([[a, b, c], [a, c, d]]);
+                        } else {
+                            triangles.extend([[a, b, d], [b, c, d]]);
+                        }
+                    }
+                }
+            }
+        }
+        let mut mesh = Mesh { points, triangles };
+        mesh.untie(step);
+        (mesh, step)
     }
-    let mut mesh = Mesh { points, triangles };
-    mesh.untie(step);
-    (mesh, step)
 }
 
 /// The edges of a cell, as the corner they start at and the axis they follow. Bit k of a corner is its place on axis k.
@@ -741,5 +806,41 @@ impl Mesh {
             }));
         }
         corners
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::*;
+
+    #[test]
+    fn a_box_that_is_too_small_gets_wider() {
+        let (mesh, _) = surface([-0.5; 3], [0.7; 3], |p| length(p) - 1.0);
+        for k in 0..3 {
+            let low = mesh.points.iter().map(|p| p[k]).fold(0.0, f32::min);
+            let high = mesh.points.iter().map(|p| p[k]).fold(0.0, f32::max);
+            assert!(
+                (low + 1.0).abs() < 0.02 && (high - 1.0).abs() < 0.02,
+                "{low} {high}"
+            );
+        }
+        assert!(closed(&mesh));
+    }
+
+    #[test]
+    fn a_shape_without_an_end_is_still_closed() {
+        let (mesh, _) = surface([-1.0; 3], [1.0; 3], |p| p[0].hypot(p[2]) - 0.5);
+        assert!(!mesh.triangles.is_empty() && closed(&mesh));
+    }
+
+    fn closed(mesh: &Mesh) -> bool {
+        let edges: HashSet<Edge> = mesh
+            .triangles
+            .iter()
+            .flat_map(|[a, b, c]| [(*a, *b), (*b, *c), (*c, *a)])
+            .collect();
+        edges.iter().all(|(a, b)| edges.contains(&(*b, *a)))
     }
 }
