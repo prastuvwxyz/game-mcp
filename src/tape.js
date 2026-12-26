@@ -97,8 +97,8 @@ function valuesOf(state) {
 
 /** By its name, or because it looks like a signed login. Tapes are kept with the code, and secrets are not. */
 const SECRET = /token|secret|passw|auth(?!ors?\b)|session|jwt|api.?key|credential|cookie/i;
-/** Its name, the names inside it (JSON, a query, a form), a signed login, or one of the plainest words anywhere in it. When in doubt it is a secret. */
-const isSecret = (name, value) => SECRET.test(name) || /eyJ[\w-]+\.[\w-]+\.|token|secret|passw|jwt/i.test(value) || [...value.matchAll(/([\w.-]+)["'\\]*\s*[:=]/g)].some(([, key]) => SECRET.test(key));
+/** One of these words anywhere in its name or in it, or a signed login. When in doubt it is a secret. */
+const isSecret = (name, value) => SECRET.test(name) || SECRET.test(value) || /eyJ[\w-]+\.[\w-]+\./.test(value);
 
 /** The part of the page that takes the keys, also inside closed components, which `closed` knows. */
 function whoTypes(event, closed) {
@@ -110,7 +110,7 @@ function whoTypes(event, closed) {
 function addressNow() {
   const url = new URL(location.href);
   for (const [name, value] of [...url.searchParams]) if (isSecret(name, value)) url.searchParams.delete(name);
-  return url.pathname + url.search + (SECRET.test(url.hash) || isSecret('', url.hash) ? '' : url.hash);
+  return url.pathname + url.search + (isSecret('', url.hash) ? '' : url.hash);
 }
 
 /** `read` gives the values now, `played` the frames so far. */
@@ -128,7 +128,7 @@ function newRecorder({ seed, played, read, realTime }) {
     if (internals.shadowRoot) closed.set(this, internals.shadowRoot);
     return internals;
   };
-  const events = [], marks = [], checks = [], began = performance.now();
+  const leftOut = [], events = [], marks = [], checks = [], began = performance.now();
   const start = {
     path: addressNow(),
     seed, width: innerWidth, height: innerHeight, touch: navigator.maxTouchPoints > 0,
@@ -137,7 +137,10 @@ function newRecorder({ seed, played, read, realTime }) {
   let known = {}, isOn = true, label = null, ours = null, buttons = [];
 
   function savesNow() {
-    const saves = Object.entries({ ...localStorage }).filter(([key, value]) => !isSecret(key, value));
+    const saves = Object.entries({ ...localStorage }).filter(([key, value]) => {
+      if (isSecret(key, value)) leftOut.push(key.slice(0, 40));
+      return !leftOut.includes(key.slice(0, 40));
+    });
     return JSON.stringify(saves).length > TAPE.saves ? [] : saves;
   }
   const note = event => {
@@ -178,7 +181,7 @@ function newRecorder({ seed, played, read, realTime }) {
     isOn = false;
     for (const it of buttons) it.remove();
     say('saving, and playing it once to see if it comes out the same');
-    save(true).then(text => say(`${text}. Reload the page to record again`), problem);
+    save(true).then(text => say(`${text}. ${leftOut.length ? `Not on the tape, as they may hold secrets: ${leftOut.join(', ')}. ` : ''}Reload the page to record again`), problem);
   }
   const problem = error => say(`NOT saved: ${error.message}`);
   const say = text => { if (label) label.textContent = text; };
