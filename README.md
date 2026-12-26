@@ -226,6 +226,10 @@ The whole tool list is about 8 KB. Unity's own MCP mode lists 205 tools in 167 K
 
 ![The shop with two shelves, a queue at the counter and a scooter outside, and the book in the evening](examples/shop/shop.jpg)
 
+[`examples/wallet`](examples/wallet) sells hats to a fox, for gems and pretend money, with a small server in Rust that decides: `cargo run --example wallet`. Tests click twice, send the bank's message twenty times at once, cut the line, kill the server and ask for the money back; everything counts once. `guide wallet`, `money` and `stores` explain it.
+
+![The fox with scarf, hat and lantern, the things and packs for sale, and the book of what came in and went out](examples/wallet/wallet.jpg)
+
 ## The hook, optional
 
 An ordinary web game works as it is. game-mcp replaces the page's clock and random numbers, so time moves only on `step`, and finds the scene of three.js (r118 or later), PixiJS (7.3 or later) or Phaser (kept in `window.game`). The state is then the text on the page and the named objects.

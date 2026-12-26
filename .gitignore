@@ -10,3 +10,4 @@ examples/unity-arena/obj/
 *.slnx
 examples/unity-arena/.claude/
 examples/island/made/
+wallet.jsonl

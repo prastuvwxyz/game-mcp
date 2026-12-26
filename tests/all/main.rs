@@ -22,4 +22,5 @@ mod tape;
 mod terrain;
 mod unity;
 mod unity_editor;
+mod wallet;
 mod web;

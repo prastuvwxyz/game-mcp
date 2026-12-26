@@ -162,6 +162,10 @@ fn a_good_screen_passes_and_every_planted_mistake_is_found() {
             "covered by div#ad",
         ),
         (
+            "<button style='width:80px;height:50px'>Hit</button><div data-ad style='position:absolute;top:60px;width:300px;height:90px'></div>",
+            "an ad is 10 px from button",
+        ),
+        (
             "<p style='width:40px;overflow:hidden;white-space:nowrap'>A very long name</p>",
             "do not fit",
         ),
