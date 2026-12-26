@@ -1,7 +1,7 @@
 //! Plays the example in a real Unity Editor. Needs Unity 6 with a licence, so it does not run by itself:
 //!
 //!     unity open examples/unity-arena --batchmode --until-ready
-//!     cargo test --test unity_editor -- --ignored
+//!     cargo test --test all unity_editor:: -- --ignored
 //!     unity close examples/unity-arena
 
 use game_mcp::{
