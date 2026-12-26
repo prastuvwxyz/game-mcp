@@ -30,5 +30,16 @@ SOFTWARE.
 
 ## three.js
 
-`examples/arena/vendor/` and `examples/forest/vendor/` hold unmodified files of three.js 0.188.0. Its license is in
+`examples/*/vendor/` hold unmodified files of three.js 0.188.0. Its license is in
 `examples/arena/vendor/LICENSE-three`.
+
+## meshoptimizer
+
+`examples/world/vendor/meshopt_simplifier.module.js` comes with three.js and is part of
+https://github.com/zeux/meshoptimizer.
+
+MIT License
+
+Copyright (c) 2016-2026 Arseny Kapoulkine
+
+The permission and the disclaimer are the same as above.

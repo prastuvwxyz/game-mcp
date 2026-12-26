@@ -29,6 +29,7 @@ use crate::{
 use backend::Backend;
 use connection::{Connection, NoAnswer};
 use keys::Key;
+use leash::Leash;
 use page::PAGE;
 use server::StaticServer;
 use tape::Tape;
@@ -38,6 +39,7 @@ mod clock;
 mod connection;
 mod input;
 mod keys;
+mod leash;
 mod page;
 mod party;
 mod play;
@@ -106,6 +108,8 @@ pub struct WebGame {
     watching: Cell<bool>,
     tape: Option<Playing>,
     backend: Option<Backend>,
+    // Before the browser, so it is not ended twice.
+    _leash: Option<Leash>,
     // Dropping these closes Chrome and the file server.
     _browser: Browser,
     server: Option<StaticServer>,
@@ -187,6 +191,7 @@ impl WebGame {
             ..LaunchOptions::default()
         })
         .context("could not start Chrome; install Chrome or Chromium, or set CHROME to its path")?;
+        let leash = browser.get_process_id().map(Leash::on);
         // One call is stopped by its own timeout; this is for a page that no longer answers at all.
         let page = Connection::open(&browser, options.call_timeout + Duration::from_secs(5))?;
         page.call(Page::Enable {
@@ -205,6 +210,7 @@ impl WebGame {
                 sizes: Cell::new(0),
             }),
             backend: None,
+            _leash: leash,
             _browser: browser,
             server,
         };
