@@ -268,6 +268,8 @@ pub struct OpenOptions {
     pub height: u32,
     /// Web only: the screen can be touched, as on a phone, and `tap` and `click` use a finger.
     pub touch: bool,
+    /// Web only: a command that starts the game's own server, for `restart`.
+    pub server: Option<String>,
     /// How long one call into the game may run, so an endless loop in the game ends as an error.
     pub call_timeout: Duration,
 }
@@ -280,6 +282,7 @@ impl Default for OpenOptions {
             width: 1280,
             height: 720,
             touch: false,
+            server: None,
             call_timeout: Duration::from_secs(20),
         }
     }

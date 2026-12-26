@@ -16,18 +16,22 @@ use headless_chrome::{
     browser::tab::{Tab, point::Point},
     protocol::cdp::{Emulation, Input, Page, Runtime},
 };
+use serde::Deserialize;
 use serde_json::{Value, json};
 use url::Url;
 
 use crate::{
+    backend::Backend,
     expect::Expect,
     game::{
         BOT_EVERY, BotTurn, Checks, Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot,
         Walk, bot_turns, clip, cut_text, failed, live_turns, real_time,
     },
     keys::{self, Key},
+    page::PAGE,
     script::{Action, Net, check_size},
     serve::StaticServer,
+    tape::Tape,
 };
 
 use Input::{DispatchMouseEventTypeOption as Mouse, DispatchTouchEventTypeOption as Touch};
@@ -57,15 +61,8 @@ const COLLECT_ERRORS: &str = r"(() => {
   console.error = (...args) => { add(args.join(' ')); original.apply(console, args); };
 })()";
 
-/// Finds the scene, reads it, and moves time for a game without a hook.
-const PAGE: &str = concat!(
-    "(() => {\n",
-    include_str!("walk.js"),
-    include_str!("screen.js"),
-    include_str!("motion.js"),
-    include_str!("page.js"),
-    "})();"
-);
+pub(crate) const NO_BACKEND: &str =
+    "nothing to restart; give the command that starts the game's server with --server";
 
 /// Goes before every expression, so the check and the read happen in the same document. A page cannot
 /// redefine `location`, and a bare `throw 0` uses nothing it could replace.
@@ -82,7 +79,7 @@ const READ_REPORT: &str = r"(() => {
       for (const key of Object.keys(value)) walk(value[key], path ? `${path}.${key}` : key);
     }
   };
-  const hooked = __gameMcp.hooked();
+  const hooked = __gameMcp.hasHook();
   const state = hooked ? window.game.state : __gameMcp.guess();
   walk(state, '');
   return JSON.stringify({ scene: hooked ? window.game.scene ?? null : null, state: state ?? null,
@@ -99,18 +96,75 @@ pub struct WebGame {
     fingers: RefCell<BTreeMap<u32, (f64, f64)>>,
     touch: Cell<bool>,
     watching: Cell<bool>,
+    tape: Option<Playing>,
+    backend: Option<Backend>,
     // Dropping these closes Chrome and the file server.
     _browser: Browser,
     _server: Option<StaticServer>,
+}
+
+/// A tape and how much of it has been played.
+struct Playing {
+    tape: Tape,
+    played: Cell<u32>,
+    /// How many events were looked at for a new size of the window.
+    sizes: Cell<usize>,
+}
+
+/// What the page found when it compared the game with the tape.
+#[derive(Deserialize)]
+struct Compared {
+    compared: u32,
+    different: Option<String>,
 }
 
 impl WebGame {
     /// Opens a folder with an `index.html`, or a loopback URL such as a dev server's.
     pub fn open(target: &str, options: &OpenOptions) -> Result<Self> {
         check_size(options.width, options.height)?;
+        let backend = options
+            .server
+            .as_ref()
+            .map(|command| Backend::start(command, target))
+            .transpose()?;
+        Self::open_with(target, options, backend)
+    }
+
+    /// `backend` is only for the one that owns it; other players just open its address.
+    pub(crate) fn open_with(
+        target: &str,
+        options: &OpenOptions,
+        backend: Option<Backend>,
+    ) -> Result<Self> {
         let (server, url) = locate(target)?;
         let url = with_check_options(url, options.seed);
+        let game = Self::start(server, &url, options, None)?;
+        Ok(Self { backend, ..game })
+    }
 
+    /// Opens the game a tape belongs to, as it was when the recording began. From then on every step
+    /// plays the tape.
+    pub fn open_tape(file: &Path, options: &OpenOptions) -> Result<Self> {
+        let (tape, game) = Tape::open(file)?;
+        let server = StaticServer::start(&game, 0)?;
+        let url = Url::parse(&server.url())?.join(&tape.path)?;
+        let options = OpenOptions {
+            seed: tape.seed,
+            width: tape.width,
+            height: tape.height,
+            touch: tape.touch,
+            ..options.clone()
+        };
+        check_size(options.width, options.height)?;
+        Self::start(Some(server), &url, &options, Some(tape))
+    }
+
+    fn start(
+        server: Option<StaticServer>,
+        url: &Url,
+        options: &OpenOptions,
+        tape: Option<Tape>,
+    ) -> Result<Self> {
         let browser = Browser::new(LaunchOptions {
             window_size: Some((options.width, options.height)),
             ignore_certificate_errors: false,
@@ -137,6 +191,12 @@ impl WebGame {
             fingers: RefCell::default(),
             touch: Cell::new(false),
             watching: Cell::new(false),
+            tape: tape.map(|tape| Playing {
+                tape,
+                played: Cell::new(0),
+                sizes: Cell::new(0),
+            }),
+            backend: None,
             _browser: browser,
             _server: server,
         };
@@ -144,22 +204,31 @@ impl WebGame {
         if options.touch {
             game.touch_screen()?;
         }
+        if let Some(playing) = &game.tape {
+            let tape = format!("window.__gameMcpTape = {};", playing.tape.json());
+            game.load_driven(url, options.seed, &tape)?;
+            return Ok(game);
+        }
         let script = game.before_load(&format!("{COLLECT_ERRORS};{PAGE}"))?;
-        game.navigate(&url)?;
+        game.navigate(url)?;
         if !game.wait_until_loaded()? {
             // No hook. Load it again with a clock that only moves when told to.
             game.tab
                 .call_method(Page::RemoveScriptToEvaluateOnNewDocument { identifier: script })?;
-            let seed = options.seed;
-            game.before_load(&format!(
-                "window.__gameMcpDrive = {seed};{COLLECT_ERRORS};{PAGE}"
-            ))?;
-            game.navigate(&url)?;
-            game.wait_until_loaded()?;
-            // The first frame, so there is something to see.
-            game.step(1)?;
+            game.load_driven(url, options.seed, "")?;
         }
         Ok(game)
+    }
+
+    /// Loads the game with a clock that only moves when told to, and plays the first step, so there is
+    /// something to see.
+    fn load_driven(&self, url: &Url, seed: u32, extra: &str) -> Result<()> {
+        self.before_load(&format!(
+            "window.__gameMcpDrive = {seed};{extra}{COLLECT_ERRORS};{PAGE}"
+        ))?;
+        self.navigate(url)?;
+        self.wait_until_loaded()?;
+        self.step(1)
     }
 
     fn before_load(&self, source: &str) -> Result<String> {
@@ -249,6 +318,22 @@ impl WebGame {
                     checks.add_all("layout", wrong);
                 }
                 Action::Watch { picture, except } => self.watch(*picture, except)?,
+                Action::Tape { mark, free } => {
+                    let playing = self.tape.as_ref().context(
+                        "no tape is open; open the tape's file instead of the game (guide: tape)",
+                    )?;
+                    let until = playing.tape.until(*mark)?;
+                    self.step(until.saturating_sub(playing.played.get()))?;
+                    if !free {
+                        checks.add(self.differs()?);
+                    }
+                }
+                Action::Restart(time) => {
+                    let backend = self.backend.as_ref().context(NO_BACKEND)?;
+                    backend.stop()?;
+                    self.live(*time, || Ok(false))?;
+                    backend.start_again()?;
+                }
                 Action::WatchEnd => {
                     ensure!(self.watching.get(), "nothing is watched; use watch first");
                     self.end_watch(checks)?;
@@ -451,7 +536,45 @@ impl WebGame {
         failed(expect, &self.read()?)
     }
 
+    /// What is not as it was on the tape.
+    fn differs(&self) -> Result<Option<String>> {
+        let found = self.evaluate("__gameMcp.tapeResult()")?;
+        let found: Compared = serde_json::from_value(found)?;
+        Ok(found
+            .different
+            .map(|what| format!("not as on the tape {}", clip(&what)))
+            .or_else(|| {
+                (found.compared == 0).then(|| {
+                    "nothing could be compared with the tape: the game shows no state, or fewer than 60 steps were played".to_owned()
+                })
+            }))
+    }
+
+    /// Every step with a tape in it plays the tape. A new size of the window comes from outside the page.
     pub(crate) fn step(&self, count: u32) -> Result<()> {
+        let Some(playing) = &self.tape else {
+            return self.move_time(count);
+        };
+        let end = playing.played.get() + count;
+        // A loop, not a map: each part changes the game and may fail.
+        while let Some((i, at, (width, height))) = playing.tape.next_size(playing.sizes.get())
+            && at < end
+        {
+            self.move_time(at.saturating_sub(playing.played.get()))?;
+            playing.played.set(playing.played.get().max(at));
+            playing.sizes.set(i + 1);
+            self.resize(width, height)?;
+            self.evaluate("__gameMcp.settle()")?;
+        }
+        self.move_time(end - playing.played.get())?;
+        playing.played.set(end);
+        Ok(())
+    }
+
+    fn move_time(&self, count: u32) -> Result<()> {
+        if count == 0 {
+            return Ok(());
+        }
         if self.hooked()? {
             return in_parts(count, self.most_steps(), |now| {
                 self.evaluate(&format!("__gameMcp.advance({now})"))

@@ -24,9 +24,9 @@ use crate::{
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 struct OpenParams {
-    /// Folder of a web game (with an index.html), folder of a Unity project, or a localhost URL.
+    /// Folder with index.html or of a Unity project, localhost URL, or tape (guide: tape).
     target: String,
-    /// Random seed. The same seed and script give the same result. Default 1.
+    /// The same seed and script give the same result. Default 1.
     seed: Option<u32>,
     /// Viewport width in pixels, web only. Default 1280.
     width: Option<u32>,
@@ -50,7 +50,7 @@ struct PlayParams {
     /// until:players>=2 (real time, 10 s at most). Look: shot:name size:390x844.
     /// Check: expect:score>=10, a path in the state (hero.hp, enemies.length) or scene, with = != > >= < <=.
     /// Online, web only: away:3000 (tab hidden, real ms) player:2 (the next actions are theirs) net:200 (ms of lag) net:offline net:online.
-    /// Empty reads the state only.
+    /// With a tape open: tape. Empty reads the state only.
     script: String,
     /// Code that plays at `bot:<most steps>` (`bot:600,live` at normal speed, for a server; with several
     /// players all of them play it) in the script, until the scene changes: JavaScript, or C# in

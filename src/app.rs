@@ -12,6 +12,8 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 
+use crate::tape;
+
 /// Where apps go inside the game's folder.
 pub const FOLDER: &str = "Build";
 const GAME: &str = "Contents/Resources/game";
@@ -53,10 +55,15 @@ pub fn pack(game: &Path, out: &Path) -> Result<PathBuf> {
 /// `Build` in the game's folder. A downloaded game may have made it a link to somewhere else, such as
 /// `/Applications`, where nothing of ours belongs.
 pub fn default_folder(game: &Path) -> Result<PathBuf> {
-    let folder = game.join(FOLDER);
+    own_folder(game, FOLDER)
+}
+
+/// A folder of ours inside the game's. Refuses a link to somewhere else.
+pub(crate) fn own_folder(game: &Path, name: &str) -> Result<PathBuf> {
+    let folder = game.join(name);
     ensure!(
         !folder.is_symlink(),
-        "{} is a link to another folder; use --out to say where the app goes",
+        "{} is a link to another folder",
         folder.display()
     );
     Ok(folder)
@@ -125,7 +132,11 @@ fn copy(from: &Path, to: &Path) -> Result<()> {
         let entry = entry?;
         let name = entry.file_name();
         let kind = entry.file_type()?;
-        if name.to_string_lossy().starts_with('.') || name == "node_modules" || name == FOLDER {
+        if name.to_string_lossy().starts_with('.')
+            || name == "node_modules"
+            || name == FOLDER
+            || name == tape::FOLDER
+        {
             continue;
         }
         if kind.is_dir() {

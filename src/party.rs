@@ -6,11 +6,12 @@ use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
 use crate::{
+    backend::Backend,
     game::{
         Checks, Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot, Walk, real_time,
     },
     script::Action,
-    web::{WebGame, live_bots},
+    web::{NO_BACKEND, WebGame, live_bots},
 };
 
 pub const MAX_PLAYERS: usize = 8;
@@ -20,6 +21,7 @@ const TURN: u32 = 6;
 pub struct Party {
     players: Vec<WebGame>,
     current: Cell<usize>,
+    backend: Option<Backend>,
 }
 
 impl Party {
@@ -28,6 +30,11 @@ impl Party {
             (2..=MAX_PLAYERS).contains(&players),
             "players must be 1 to {MAX_PLAYERS}; for more, let bots talk to the server without a browser"
         );
+        let backend = options
+            .server
+            .as_ref()
+            .map(|command| Backend::start(command, target))
+            .transpose()?;
         // At the same time: each waits mostly for its own browser.
         let players = thread::scope(|all| {
             let opening: Vec<_> = (0..players)
@@ -38,7 +45,8 @@ impl Party {
                             seed: options.seed.wrapping_add(u32::try_from(i)?),
                             ..options.clone()
                         };
-                        WebGame::open(target, &options).with_context(|| format!("player {}", i + 1))
+                        WebGame::open_with(target, &options, None)
+                            .with_context(|| format!("player {}", i + 1))
                     })
                 })
                 .collect();
@@ -53,6 +61,7 @@ impl Party {
         Ok(Self {
             players,
             current: Cell::new(0),
+            backend,
         })
     }
 
@@ -129,6 +138,12 @@ impl Game for Party {
                     self.current().hide(true)?;
                     self.live(*time, Some(away), || Ok(false))?;
                     self.current().hide(false)?;
+                }
+                Action::Restart(time) => {
+                    let backend = self.backend.as_ref().context(NO_BACKEND)?;
+                    backend.stop()?;
+                    self.live(*time, None, || Ok(false))?;
+                    backend.start_again()?;
                 }
                 Action::Step(count) => self.step(*count)?,
                 Action::Wait(time) => {

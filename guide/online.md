@@ -41,6 +41,7 @@ Run your server on localhost, open the game with `players: 2`, then:
 
 - Through a login: `until:scene=name click:your+name type:Ann click:enter until:scene=play`
 - Everyone fights at once: `players: 4`, a bot, `bot:1800,live`, then compare what each one sees.
+- The server crashes while everyone plays: `game-mcp play http://localhost:8080/ --players 2 --server "./server 8080" until:scene=play restart:3000 until:scene=play`, then nobody may be there twice or have lost their things.
 - A tab left alone: `away:5000 wait:500`, then the others must be where they are for everyone else.
 
 Use `wait` and `until` with a server: `step` runs faster than the server does. `net` covers WebSocket and fetch, not WebRTC or WebTransport. In Unity, use Multiplayer Play Mode (up to four players in the Editor) and the Network Simulator of the Multiplayer Tools package.

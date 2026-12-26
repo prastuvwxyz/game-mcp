@@ -14,6 +14,8 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 
+use crate::tape::Recorder;
+
 /// Serves a folder until it is dropped.
 pub struct StaticServer {
     addr: SocketAddr,
@@ -23,6 +25,15 @@ pub struct StaticServer {
 impl StaticServer {
     /// Port 0 takes any that is free.
     pub fn start(root: &Path, port: u16) -> Result<Self> {
+        Self::with(root, port, None)
+    }
+
+    /// The same, but what a person does in the game is recorded.
+    pub fn recording(root: &Path, port: u16, recorder: Recorder) -> Result<Self> {
+        Self::with(root, port, Some(Arc::new(recorder)))
+    }
+
+    fn with(root: &Path, port: u16, recorder: Option<Arc<Recorder>>) -> Result<Self> {
         let root = root
             .canonicalize()
             .with_context(|| format!("no such folder: {}", root.display()))?;
@@ -41,9 +52,9 @@ impl StaticServer {
                 if stopped.load(Ordering::SeqCst) {
                     break;
                 }
-                let root = root.clone();
+                let (root, recorder) = (root.clone(), recorder.clone());
                 // A browser that hangs up mid-request is not our problem to report.
-                thread::spawn(move || drop(respond(stream, &root, addr)));
+                thread::spawn(move || drop(respond(stream, &root, addr, recorder.as_deref())));
             }
         });
         Ok(Self { addr, stop })
@@ -62,31 +73,78 @@ impl Drop for StaticServer {
     }
 }
 
-fn respond(mut stream: TcpStream, root: &Path, addr: SocketAddr) -> Result<()> {
+fn not_found() -> (&'static str, &'static str, Vec<u8>) {
+    ("404 Not Found", "text/plain", b"not found".to_vec())
+}
+
+fn respond(
+    mut stream: TcpStream,
+    root: &Path,
+    addr: SocketAddr,
+    recorder: Option<&Recorder>,
+) -> Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
-    let mut lines = BufReader::new(stream.try_clone()?.take(16 * 1024)).lines();
+    let mut reader = BufReader::new(stream.try_clone()?);
+    let mut lines = reader.by_ref().take(16 * 1024).lines();
     let request = lines.next().context("empty request")??;
-    let mut host = None;
+    let (mut host, mut origin, mut length) = (None, None, 0);
     for line in lines {
         let line = line?;
         if line.is_empty() {
             break;
         }
-        if let Some((name, value)) = line.split_once(':')
-            && name.eq_ignore_ascii_case("host")
-        {
-            host = Some(value.trim().to_owned());
+        let Some((name, value)) = line.split_once(':') else {
+            continue;
+        };
+        match name.to_ascii_lowercase().as_str() {
+            "host" => host = Some(value.trim().to_owned()),
+            "origin" => origin = Some(value.trim().to_owned()),
+            "content-length" => length = value.trim().parse()?,
+            _ => {}
         }
     }
     let mut words = request.split(' ');
     let (method, target) = (words.next(), words.next().unwrap_or("/"));
     // The Host check keeps a web page from reading the folder through a rebound DNS name.
-    let file = (method == Some("GET") && host == Some(addr.to_string()))
-        .then(|| resolve(root, target))
-        .flatten();
-    let (status, mime, body) = match file {
-        Some(path) => ("200 OK", mime(&path), std::fs::read(&path)?),
-        None => ("404 Not Found", "text/plain", b"not found".to_vec()),
+    let ours = host == Some(addr.to_string());
+    let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    let (status, mime, body) = match (method, recorder) {
+        (Some("GET"), Some(recorder)) if ours && path == Recorder::SCRIPT => (
+            "200 OK",
+            "text/javascript; charset=utf-8",
+            recorder.script().into_bytes(),
+        ),
+        // Only the game's own page may write.
+        (Some("POST"), Some(recorder))
+            if ours && path == Recorder::TAPE && origin == Some(format!("http://{addr}")) =>
+        {
+            ensure!(length <= Recorder::LARGEST, "the tape is too long");
+            let mut tape = String::new();
+            reader.take(length).read_to_string(&mut tape)?;
+            match recorder.save(query, tape) {
+                Ok(text) => ("200 OK", "text/plain; charset=utf-8", text.into_bytes()),
+                Err(error) => (
+                    "400 Bad Request",
+                    "text/plain; charset=utf-8",
+                    format!("{error:#}").into_bytes(),
+                ),
+            }
+        }
+        (Some("GET"), _) if ours => match resolve(root, target) {
+            Some(file) => {
+                let (mime, body) = (mime(&file), std::fs::read(&file)?);
+                let body = match (recorder, String::from_utf8(body)) {
+                    (Some(_), Ok(html)) if mime.starts_with("text/html") => {
+                        Recorder::page(&html).into_bytes()
+                    }
+                    (_, Ok(text)) => text.into_bytes(),
+                    (_, Err(other)) => other.into_bytes(),
+                };
+                ("200 OK", mime, body)
+            }
+            None => not_found(),
+        },
+        _ => not_found(),
     };
     write!(
         stream,

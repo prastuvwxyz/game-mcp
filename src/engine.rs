@@ -15,12 +15,20 @@ use crate::{
 /// Each web game is a browser drawing in software: more at once are not faster.
 const BROWSERS_AT_ONCE: usize = 4;
 
-/// Opens a Unity project, a web game's folder, or a localhost URL.
+/// Opens a Unity project, a web game's folder, a localhost URL, or a tape.
 pub fn open(target: &str, options: &OpenOptions) -> Result<Box<dyn Game>> {
     ensure!(
         options.players == 1 || !is_unity(target),
         "several players work on the web only; in Unity use its Multiplayer Play Mode package"
     );
+    if target.ends_with(".json") {
+        ensure!(options.players == 1, "a tape is of one player");
+        ensure!(
+            options.server.is_none(),
+            "a tape is of a game without a server"
+        );
+        return Ok(Box::new(WebGame::open_tape(Path::new(target), options)?));
+    }
     Ok(if options.players != 1 {
         Box::new(Party::open(target, options, options.players)?)
     } else if is_unity(target) {
