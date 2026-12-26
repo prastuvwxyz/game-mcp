@@ -50,15 +50,18 @@ struct Refusal {
     message: String,
 }
 
+/// Chrome listens on `[::1]` when another program took its port on 127.0.0.1 just before.
+fn connect(url: &Url) -> std::io::Result<TcpStream> {
+    TcpStream::connect(url.socket_addrs(|| None)?.as_slice())
+}
+
 impl Connection {
     /// Talks to a new page of the browser.
     pub(super) fn open(browser: &Browser, timeout: Duration) -> Result<Self> {
         let page = browser.new_tab()?;
         let mut url = Url::parse(&browser.get_ws_url())?;
         url.set_path(&format!("/devtools/page/{}", page.get_target_id()));
-        let host = url.host_str().context("Chrome gave no address")?;
-        let port = url.port().context("Chrome gave no port")?;
-        let stream = TcpStream::connect((host, port))?;
+        let stream = connect(&url).context("could not reach Chrome")?;
         stream.set_nodelay(true)?;
         // A picture is larger than the usual limits.
         let config = WebSocketConfig::default()
@@ -118,6 +121,22 @@ impl Connection {
                 bail!(refusal.message);
             }
             return Ok(serde_json::from_value(answer.result)?);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::net::TcpListener;
+
+    use super::*;
+
+    #[test]
+    fn chrome_is_reached_on_both_of_its_addresses() {
+        for address in ["127.0.0.1:0", "[::1]:0"] {
+            let chrome = TcpListener::bind(address).unwrap();
+            let url = format!("ws://{}/devtools/browser/1", chrome.local_addr().unwrap());
+            assert!(connect(&Url::parse(&url).unwrap()).is_ok(), "{url}");
         }
     }
 }
