@@ -257,7 +257,8 @@ impl Frame {
 fn lightning(frame: &mut Frame, time: f32, number: u32, seed: u64) {
     // A new way every second frame: a bolt that slides looks like a snake.
     let mut dice = Dice::new(seed, u64::from(number / 2));
-    let strength = (1.0 - smooth(0.35, 1.0, time)) * if number % 2 == 0 { 1.0 } else { 0.8 };
+    let strength =
+        (1.0 - smooth(0.35, 1.0, time)) * if number.is_multiple_of(2) { 1.0 } else { 0.8 };
     let bolt = jagged(
         [0.5, 0.05],
         [0.5 + dice.between(-0.08, 0.08), 0.95],
