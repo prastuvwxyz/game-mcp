@@ -5,6 +5,7 @@ mod boundaries;
 mod kit;
 mod looking;
 mod mcp;
+mod model;
 mod motion;
 mod picture;
 mod player;
