@@ -1,6 +1,9 @@
 //! Checks models that are built here, so no model file is needed in the repository.
 
-use std::path::{Path, PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use game_mcp::adapter::files::model::{Budget, Check, Checked};
 use serde_json::{Value, json};
@@ -501,4 +504,33 @@ fn a_made_model_is_clean_with_its_bones_clips_and_picture() {
     let checked = Check::new(vec![file], Budget::WEB).unwrap().run().unwrap();
     assert!(checked.is_clean(), "{:?}", checked.findings);
     assert_eq!(checked.parts[0].bones, made.about.parts.len());
+}
+
+#[test]
+fn a_made_model_over_its_triangles_is_told_and_leaves_a_texture_of_its_name_alone() {
+    let folder = tempfile::tempdir().unwrap();
+    let parts: Vec<_> = (0..20)
+        .map(|x| {
+            json!({ "name": format!("ball {x}"), "colour": "#ffffff",
+                "shapes": [{ "form": "ball", "at": [x * 2, 0, 0], "size": [1, 1, 1] }] })
+        })
+        .collect();
+    let recipe = folder.path().join("balls.json");
+    fs::write(
+        &recipe,
+        json!({ "triangles": 50, "parts": parts }).to_string(),
+    )
+    .unwrap();
+    let texture = folder.path().join("balls.png");
+    fs::write(&texture, "mine").unwrap();
+    let made =
+        game_mcp::adapter::files::model::make(&recipe, &folder.path().join("balls.glb")).unwrap();
+    assert!(
+        made.findings
+            .iter()
+            .any(|f| f.problem.contains("over the budget of 50")),
+        "{:?}",
+        made.findings
+    );
+    assert_eq!(fs::read_to_string(texture).unwrap(), "mine");
 }

@@ -121,7 +121,7 @@ Each player has a browser of its own. Up to 8; for hundreds, let bots talk to yo
 ### Make a 3D model
 
 ```sh
-game-mcp model make examples/models/chest.json chest.glb   # and chest.png: all sides, and its clips
+game-mcp model make examples/models/chest.json chest.glb   # and chest.preview.png: all sides, and its clips
 ```
 
 ![Trees, slimes, a bat, a chest, a sword and potions, each made from a recipe](docs/models.jpg)

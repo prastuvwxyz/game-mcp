@@ -1,12 +1,18 @@
 //! What a model is made of, as a person or an agent writes it.
 
-use std::collections::{BTreeMap, HashSet};
+use std::{
+    collections::{BTreeMap, HashSet},
+    ops::RangeInclusive,
+};
 
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 
 use super::vector::Point;
 use crate::domain::effect::colour;
+
+/// Places and sizes in metres; a larger model loses its detail to rounding.
+const REACH: RangeInclusive<f32> = -1000.0..=1000.0;
 
 /// Sizes are in metres and are whole widths, not half ones. y is up, the front looks to +z.
 #[derive(Debug, Clone, Deserialize)]
@@ -220,6 +226,13 @@ impl Recipe {
                 part.name
             );
         }
+        let mut bones = HashSet::new();
+        for name in self.parts.iter().flat_map(Part::bones) {
+            ensure!(
+                bones.insert(name.clone()),
+                "two parts are called {name}; a twin takes the names with _L and _R"
+            );
+        }
         for (name, clip) in &self.clips {
             ensure!(
                 clip.seconds > 0.0 && clip.seconds <= 30.0,
@@ -229,6 +242,13 @@ impl Recipe {
                 ensure!(
                     self.parts.iter().any(|part| part.answers(&step.part)),
                     "clip {name} moves {}, and no part is called that",
+                    step.part
+                );
+                let numbers = [step.turn, step.shift, step.stretch];
+                ensure!(
+                    numbers.as_flattened().iter().all(|n| n.abs() <= 36_000.0)
+                        && [step.beats, step.late].iter().all(|n| n.abs() <= 1000.0),
+                    "clip {name}: a number that moves {} is too large",
                     step.part
                 );
             }
@@ -254,8 +274,8 @@ impl Part {
         );
         if let Some(bumps) = self.bumps {
             ensure!(
-                bumps.size > 0.0 && bumps.depth.is_finite(),
-                "bumps need a size of more than 0"
+                (0.0001..=1000.0).contains(&bumps.size) && REACH.contains(&bumps.depth),
+                "bumps need a size from 0.0001 to 1000"
             );
         }
         if let Some(cover) = &self.cover {
@@ -265,6 +285,10 @@ impl Part {
                 "from must be from -1 to 1"
             );
         }
+        ensure!(
+            self.joint.iter().flatten().all(|n| REACH.contains(n)),
+            "joint must be from -1000 to 1000"
+        );
         let first = self.shapes.first().context("it has no shapes")?;
         ensure!(!first.cut, "its first shape cannot be a cut");
         for (index, shape) in self.shapes.iter().enumerate() {
@@ -275,13 +299,20 @@ impl Part {
         Ok(())
     }
 
+    /// The names its bones get.
+    fn bones(&self) -> Vec<String> {
+        if self.twin {
+            [Side::Left, Side::Right]
+                .map(|side| side.name(&self.name))
+                .into()
+        } else {
+            vec![self.name.clone()]
+        }
+    }
+
     /// Is this the part a move means?
     pub fn answers(&self, name: &str) -> bool {
-        name == self.name
-            || self.twin
-                && [Side::Left, Side::Right]
-                    .iter()
-                    .any(|side| name == side.name(&self.name))
+        name == self.name || self.bones().iter().any(|bone| bone == name)
     }
 
     pub fn pivot(&self) -> Point {
@@ -329,11 +360,18 @@ impl Shape {
         );
         ensure!(
             self.size.iter().all(|n| *n > 0.0 && *n <= 1000.0),
-            "sizes must be more than 0"
+            "sizes must be more than 0, and at most 1000"
         );
         ensure!(
-            self.at.iter().chain(&self.turn).all(|n| n.is_finite()),
-            "at and turn must be numbers"
+            self.at
+                .iter()
+                .chain(self.to.iter().flatten())
+                .all(|n| REACH.contains(n)),
+            "at and to must be from -1000 to 1000"
+        );
+        ensure!(
+            self.turn.iter().all(|n| n.abs() <= 36_000.0),
+            "turn is too large"
         );
         ensure!(
             (self.form == Form::Limb) == self.to.is_some(),
@@ -341,8 +379,10 @@ impl Shape {
         );
         ensure!((0.0..=1.0).contains(&self.top), "top must be from 0 to 1");
         ensure!(
-            self.blend >= 0.0 && self.round >= 0.0,
-            "blend and round cannot be below 0"
+            [self.blend, self.round]
+                .iter()
+                .all(|n| (0.0..=1000.0).contains(n)),
+            "blend and round must be from 0 to 1000"
         );
         ensure!(
             self.sides.is_none_or(|n| (3..=64).contains(&n)),

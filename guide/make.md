@@ -5,7 +5,7 @@
 ## Work in this order
 
 1. Write the recipe with 2 to 5 large shapes. Sizes are metres and whole widths; y is up, the front looks to +z, the ground is y = 0.
-2. Make it and **open the .png next to the .glb**: front, half, side, back, then four moments of each clip.
+2. Make it and **open the .preview.png next to the .glb**: front, half, side, back, then four moments of each clip.
 3. Is the silhouette clear at the size it has in the game? Only then add small things.
 4. Repair what `findings` says. Exit code 3 means there is something.
 
