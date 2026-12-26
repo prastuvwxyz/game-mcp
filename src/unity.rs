@@ -17,6 +17,7 @@ use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
 use crate::{
+    app,
     game::{
         BOT_EVERY, Checks, Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot, Walk,
         bot_turns, clip, clip_all, cut_text, failed, real_time,
@@ -34,6 +35,8 @@ const CRASH_GRACE: Duration = Duration::from_secs(3);
 const HOOK_GRACE: Duration = Duration::from_secs(8);
 /// Starting Unity itself, which imports the whole project the first time.
 const START_TIMEOUT: &str = "600";
+/// The `unity/` folder of this repository, as a project names it.
+const PACKAGE: &str = "com.prastuvwxyz.game-mcp";
 const POLL: Duration = Duration::from_millis(250);
 
 pub struct UnityGame {
@@ -315,10 +318,22 @@ impl Game for UnityGame {
             "net and player work on the web only; in Unity use its Multiplayer Play Mode and Multiplayer Tools packages"
         );
         ensure!(
-            !actions
-                .iter()
-                .any(|a| matches!(a, Action::Move(..) | Action::Drag(..) | Action::Wheel(_))),
-            "move, drag and wheel work on the web only; in Unity use tap, press and hold"
+            !actions.iter().any(|a| matches!(
+                a,
+                Action::Move(..)
+                    | Action::Drag(..)
+                    | Action::Wheel(_)
+                    | Action::Click(_)
+                    | Action::Type(_)
+                    | Action::Touch { .. }
+                    | Action::Lift(_)
+                    | Action::Away(_)
+                    | Action::Layout
+                    | Action::Watch { .. }
+                    | Action::WatchEnd
+                    | Action::Bot { live: true, .. }
+            )),
+            "move, drag, wheel, click, type, touch, lift, away, layout, watch and a live bot work on the web only; in Unity use tap, press and hold"
         );
         let (mut shots, mut checks) = (Vec::new(), Checks::default());
         // A loop, not a map: every part changes the game and may fail.
@@ -329,7 +344,7 @@ impl Game for UnityGame {
                     name: name.clone(),
                     png: self.screenshot()?,
                 }),
-                Some(Action::Bot { code, steps }) => checks.bot_played(self.bot(code, *steps)?),
+                Some(Action::Bot { code, steps, .. }) => checks.bot_played(self.bot(code, *steps)?),
                 Some(Action::Expect(expect)) => checks.add(failed(expect, &self.read()?)?),
                 Some(Action::Wait(time)) => {
                     real_time(*time, |steps| self.step(steps), || Ok(false))?;
@@ -440,6 +455,46 @@ impl Drop for UnityGame {
     }
 }
 
+/// Builds the project as a Mac app with Unity's own `unity build`, in an Editor without a window.
+pub fn build_app(project: &Path, out: &Path) -> Result<PathBuf> {
+    build_app_with(find_cli(), project, out)
+}
+
+/// Like [`build_app`], with the path of the `unity` command line given.
+pub fn build_app_with(cli: PathBuf, project: &Path, out: &Path) -> Result<PathBuf> {
+    let editor = Editor {
+        cli,
+        project: project.canonicalize()?,
+        started: Cell::new(false),
+    };
+    ensure!(
+        !editor.is_open(),
+        "Unity opens a project once: close the Editor that has {} open, then try again",
+        editor.project.display()
+    );
+    let name = product_name(&editor.project)?;
+    let path = app::bundle_path(out, &name)?;
+    let output = path.to_str().context("the path is not UTF-8")?;
+    let mut flags = vec!["--target", "StandaloneOSX", "--output", output, "--no-tail"];
+    // The package also builds a game that is all code and has no scene; Unity by itself does not.
+    if editor.packages()?.contains(PACKAGE) {
+        flags.extend(["--execute-method", "GameMcp.AppBuild.Run"]);
+    }
+    editor.cli(&["build"], &flags)?;
+    ensure!(path.exists(), "Unity built nothing at {output}");
+    Ok(path)
+}
+
+fn product_name(project: &Path) -> Result<String> {
+    let settings = fs::read_to_string(project.join("ProjectSettings/ProjectSettings.asset"))
+        .context("the project has no ProjectSettings/ProjectSettings.asset")?;
+    settings
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("productName:"))
+        .map(|name| name.trim().trim_matches(['"', '\'']).to_owned())
+        .context("the project has no product name")
+}
+
 /// The C# for one action. Key codes are letters and digits only (see `script`), so they need no escaping.
 fn call(action: &Action) -> Option<String> {
     Some(match action {
@@ -468,9 +523,13 @@ impl Editor {
         })
     }
 
+    fn packages(&self) -> Result<String> {
+        fs::read_to_string(self.project.join("Packages/manifest.json"))
+            .context("the project has no Packages/manifest.json")
+    }
+
     fn start(&self) -> Result<()> {
-        let packages = fs::read_to_string(self.project.join("Packages/manifest.json"))
-            .context("the project has no Packages/manifest.json")?;
+        let packages = self.packages()?;
         let project = self.project.display();
         for (package, how) in [
             (
@@ -478,7 +537,7 @@ impl Editor {
                 format!("run `unity pipeline install --project-path {project}`"),
             ),
             (
-                "com.prastuvwxyz.game-mcp",
+                PACKAGE,
                 "add it to Packages/manifest.json as in the README of game-mcp".to_owned(),
             ),
         ] {

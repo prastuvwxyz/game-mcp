@@ -1,8 +1,8 @@
 //! Several players in one test, each in a browser of its own, so a login or save is not shared.
 
-use std::cell::Cell;
+use std::{cell::Cell, thread};
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
 use crate::{
@@ -10,7 +10,7 @@ use crate::{
         Checks, Game, Look, OpenOptions, Paths, REAL_TIME_LIMIT, Report, Shot, Walk, real_time,
     },
     script::Action,
-    web::WebGame,
+    web::{WebGame, live_bots},
 };
 
 pub const MAX_PLAYERS: usize = 8;
@@ -28,16 +28,28 @@ impl Party {
             (2..=MAX_PLAYERS).contains(&players),
             "players must be 1 to {MAX_PLAYERS}; for more, let bots talk to the server without a browser"
         );
-        let players = (0..players)
-            .map(|i| {
-                let options = OpenOptions {
-                    // The same seed would give everyone the same random name or id.
-                    seed: options.seed.wrapping_add(u32::try_from(i)?),
-                    ..options.clone()
-                };
-                WebGame::open(target, &options).with_context(|| format!("player {}", i + 1))
-            })
-            .collect::<Result<_>>()?;
+        // At the same time: each waits mostly for its own browser.
+        let players = thread::scope(|all| {
+            let opening: Vec<_> = (0..players)
+                .map(|i| {
+                    all.spawn(move || {
+                        let options = OpenOptions {
+                            // The same seed would give everyone the same random name or id.
+                            seed: options.seed.wrapping_add(u32::try_from(i)?),
+                            ..options.clone()
+                        };
+                        WebGame::open(target, &options).with_context(|| format!("player {}", i + 1))
+                    })
+                })
+                .collect();
+            opening
+                .into_iter()
+                .map(|player| match player.join() {
+                    Ok(player) => player,
+                    Err(panic) => std::panic::resume_unwind(panic),
+                })
+                .collect::<Result<_>>()
+        })?;
         Ok(Self {
             players,
             current: Cell::new(0),
@@ -46,6 +58,36 @@ impl Party {
 
     fn current(&self) -> &WebGame {
         &self.players[self.current.get()]
+    }
+
+    /// Everyone runs at normal speed until `done`, but the one who is `away`. Draws only the end.
+    fn live(&self, limit: u32, away: Option<usize>, done: impl Fn() -> Result<bool>) -> Result<()> {
+        let here = || {
+            self.players
+                .iter()
+                .enumerate()
+                .filter(move |(i, _)| Some(*i) != away)
+        };
+        real_time(
+            limit,
+            |steps| {
+                here().try_for_each(|(i, game)| {
+                    game.step_unseen(steps)
+                        .with_context(|| format!("player {}", i + 1))
+                })
+            },
+            done,
+        )?;
+        here().try_for_each(|(_, game)| game.redraw())
+    }
+
+    fn end_watch(&self, checks: &mut Checks) -> Result<()> {
+        self.players.iter().enumerate().try_for_each(|(i, game)| {
+            let mut own = Checks::default();
+            game.end_watch(&mut own)?;
+            checks.add_player(i + 1, own);
+            Ok(())
+        })
     }
 
     fn step(&self, count: u32) -> Result<()> {
@@ -76,41 +118,47 @@ impl Game for Party {
                     );
                     self.current.set(number - 1);
                 }
-                // It would move time for one player only.
-                Action::Bot { .. } => bail!("a bot plays alone; open the game with one player"),
+                // Players share a server, so bots always play at its speed.
+                Action::Bot { code, steps, .. } => {
+                    let games: Vec<&WebGame> = self.players.iter().collect();
+                    checks.bot_played(live_bots(&games, code, *steps)?);
+                }
+                // The others play on.
+                Action::Away(time) => {
+                    let away = self.current.get();
+                    self.current().hide(true)?;
+                    self.live(*time, Some(away), || Ok(false))?;
+                    self.current().hide(false)?;
+                }
                 Action::Step(count) => self.step(*count)?,
                 Action::Wait(time) => {
-                    real_time(*time, |steps| self.step(steps), || Ok(false))?;
+                    self.live(*time, None, || Ok(false))?;
                 }
                 Action::Until(expect) => {
                     let check = || self.current().check(expect);
-                    real_time(
-                        REAL_TIME_LIMIT,
-                        |steps| self.step(steps),
-                        || Ok(check()?.is_none()),
-                    )?;
+                    self.live(REAL_TIME_LIMIT, None, || Ok(check()?.is_none()))?;
                     checks.add(check()?.map(|what| format!("player {number}: {what}")));
                 }
+                Action::Watch { picture, except } => {
+                    self.players
+                        .iter()
+                        .try_for_each(|game| game.watch(*picture, except))?;
+                }
+                Action::WatchEnd => self.end_watch(&mut checks)?,
                 other => {
-                    let (report, taken) = self
-                        .current()
-                        .play(std::slice::from_ref(other))
+                    let mut own = Checks::default();
+                    self.current()
+                        .run(std::slice::from_ref(other), &mut shots, &mut own)
                         .with_context(|| format!("player {number}"))?;
-                    shots.extend(taken);
-                    checks.passed += report.passed;
-                    checks.failed.extend(
-                        report
-                            .failed
-                            .iter()
-                            .map(|what| format!("player {number}: {what}")),
-                    );
+                    checks.add_player(number, own);
                 }
             }
         }
+        self.end_watch(&mut checks)?;
         let reports: Vec<Report> = self
             .players
             .iter()
-            .map(|game| Ok(game.play(&[])?.0))
+            .map(WebGame::report)
             .collect::<Result<_>>()?;
         let named = |pick: fn(&Report) -> &Vec<String>| {
             reports
@@ -142,6 +190,7 @@ impl Game for Party {
                 nonfinite: named(|report| &report.nonfinite),
                 errors: named(|report| &report.errors),
                 bot_steps: None,
+                watched: Vec::new(),
                 passed: 0,
                 failed: Vec::new(),
             }

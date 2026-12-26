@@ -7,7 +7,7 @@ use std::{
 use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand};
 use game_mcp::{
-    engine,
+    app, engine,
     game::{self, Game, Look, OpenOptions, Walk, Walker},
     guide, mcp,
     script::{self, Action},
@@ -86,6 +86,16 @@ enum Command {
         #[arg(long, default_value_t = 8000)]
         port: u16,
     },
+    /// Make a web or Unity game an app that starts with a double click, and open it. On a Mac only.
+    App {
+        folder: PathBuf,
+        /// Where the app goes; by default in `Build` in the game's folder.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Only make it.
+        #[arg(long)]
+        no_open: bool,
+    },
     /// Print a short how-to; without a topic, the list of topics.
     Guide {
         #[arg(default_value = "")]
@@ -117,6 +127,9 @@ struct GameArgs {
     /// How many play together, web only.
     #[arg(long, default_value_t = OpenOptions::default().players)]
     players: usize,
+    /// A touch screen, as on a phone, web only.
+    #[arg(long)]
+    touch: bool,
 }
 
 impl GameArgs {
@@ -138,6 +151,7 @@ impl GameArgs {
             width: self.width,
             height: self.height,
             players: self.players,
+            touch: self.touch,
             ..OpenOptions::default()
         }
     }
@@ -158,6 +172,12 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<ExitCode> {
+    // This program is also what runs inside the apps it makes.
+    #[cfg(target_os = "macos")]
+    if let Some(game) = app::bundled_game() {
+        game_mcp::window::show(&game)?;
+        return Ok(ExitCode::SUCCESS);
+    }
     match Cli::parse().command {
         Command::Play {
             game,
@@ -220,6 +240,18 @@ fn run() -> Result<ExitCode> {
             loop {
                 std::thread::park();
             }
+        }
+        Command::App {
+            folder,
+            out,
+            no_open,
+        } => {
+            let folder = folder.to_str().context("the path is not UTF-8")?;
+            let made = engine::app(folder, out.as_deref())?;
+            if !no_open {
+                app::launch(&made)?;
+            }
+            println!("{}", made.display());
         }
         Command::Guide {
             topic,

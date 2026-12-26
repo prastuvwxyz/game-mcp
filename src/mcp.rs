@@ -16,7 +16,7 @@ use rmcp::{
 use serde::Deserialize;
 
 use crate::{
-    engine,
+    app, engine,
     game::{self, Game, Look, OpenOptions, Report, Shot, Walk, Walker},
     guide, script, sweep,
 };
@@ -34,6 +34,8 @@ struct OpenParams {
     height: Option<u32>,
     /// How many play together, web only, each in its own browser. Default 1, at most 8.
     players: Option<usize>,
+    /// A touch screen as on a phone, web only: tap and click use a finger. Default false.
+    touch: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -41,13 +43,17 @@ struct OpenParams {
 struct PlayParams {
     /// Actions separated by spaces. Time moves only on step, usually 60 a second.
     /// Keys: press:Enter hold:KeyD release:KeyD (KeyboardEvent.code). Pointer: tap:x,y; web only: move:x,y
-    /// drag:x1,y1,x2,y2 wheel:dy. Time: step:60, or for online games wait:500 (real ms) and
+    /// drag:x1,y1,x2,y2 wheel:dy touch:finger,x,y (down, or moved) lift:finger. Page, web only:
+    /// click:Start+game (its words or #id; + is a space) type:Ann layout (buttons
+    /// and words cut off, covered, too small?) watch (does anything jump, rush, blink
+    /// or overlap from here on? also watch:picture, watch:-arrow). Time: step:60, or for online games wait:500 (real ms) and
     /// until:players>=2 (real time, 10 s at most). Look: shot:name size:390x844.
     /// Check: expect:score>=10, a path in the state (hero.hp, enemies.length) or scene, with = != > >= < <=.
-    /// Online, web only: player:2 (the next actions are theirs) net:200 (ms of lag) net:offline net:online.
+    /// Online, web only: away:3000 (tab hidden, real ms) player:2 (the next actions are theirs) net:200 (ms of lag) net:offline net:online.
     /// Empty reads the state only.
     script: String,
-    /// Code that plays at `bot:<most steps>` in the script, until the scene changes: JavaScript, or C# in
+    /// Code that plays at `bot:<most steps>` (`bot:600,live` at normal speed, for a server; with several
+    /// players all of them play it) in the script, until the scene changes: JavaScript, or C# in
     /// Unity, that gets state and scene and returns the keys that are down (guide: bot).
     bot: Option<String>,
 }
@@ -126,6 +132,15 @@ struct GuideParams {
     copy_to: Option<PathBuf>,
 }
 
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+struct AppParams {
+    /// Folder of a web game or a Unity project.
+    folder: String,
+    /// Also start it, on the person's screen. Default true.
+    open: Option<bool>,
+}
+
 #[derive(Clone, Default)]
 struct GameServer {
     game: Arc<Mutex<Slot>>,
@@ -147,6 +162,7 @@ impl GameServer {
                 width: params.width.unwrap_or(default.width),
                 height: params.height.unwrap_or(default.height),
                 players: params.players.unwrap_or(default.players),
+                touch: params.touch.unwrap_or(default.touch),
                 ..default
             };
             *slot = None;
@@ -292,6 +308,24 @@ impl GameServer {
                 Some(folder) => guide::copy(&topic, &folder)?,
                 None => guide::read(&topic)?,
             })
+        })
+        .await
+    }
+
+    #[tool(
+        description = "For a person to play: make the game a Mac app in its Build folder and start it. Do it again after a change. Unity takes up to a few minutes. Closes the open game. Returns the path."
+    )]
+    async fn app(
+        &self,
+        Parameters(params): Parameters<AppParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run(move |slot| {
+            *slot = None;
+            let made = engine::app(&params.folder, None)?;
+            if params.open.unwrap_or(true) {
+                app::launch(&made)?;
+            }
+            said(made.display().to_string())
         })
         .await
     }

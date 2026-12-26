@@ -38,3 +38,7 @@ return keys;                                       // or null
 - **Compare players.** Write a careful one and a greedy one. When careful is not better, the danger does not matter. When a bot that does nothing survives, there is no danger.
 - A key that acts once, such as a jump, must be let go before it works again: return it one time, not the next.
 - A bot sees everything and never tires. It measures how hard the rules are, not whether a person has fun.
+
+## With a server, and with friends
+
+A server runs at normal speed, so use `bot:1800,live`. With several players open, every one of them plays the bot, each with its own `state` and `memory`; it ends when the scene of all has changed. Give them different aims by what only they have, such as `state.hero.id % 2`.

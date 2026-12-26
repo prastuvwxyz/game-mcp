@@ -66,6 +66,23 @@ pub(crate) fn find(code: &str) -> Result<Key> {
     bail!("unknown key {code}; use a KeyboardEvent.code such as KeyW, Digit1, ArrowLeft or Space")
 }
 
+/// The key that writes this character on a US keyboard, if one does without a second key.
+pub(crate) fn writes(letter: char) -> Option<Key> {
+    let code = match letter {
+        'a'..='z' | 'A'..='Z' => format!("Key{}", letter.to_ascii_uppercase()),
+        '0'..='9' => format!("Digit{letter}"),
+        _ => NAMED
+            .iter()
+            .find(|(_, key, _)| key.chars().eq([letter]))
+            .map(|(code, ..)| (*code).to_owned())?,
+    };
+    let key = find(&code).ok()?;
+    Some(Key {
+        key: letter.to_string(),
+        ..key
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

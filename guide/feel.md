@@ -35,6 +35,19 @@ A flash, a freeze of 0.05 s, a push back, a sound with slightly changing pitch, 
 
 - Read actions ("jump"), not keys. Then keyboard, gamepad and touch come almost free, and players can change them.
 - Touch: buttons of 48 px or more, a stick that starts where the thumb lands, nothing under the thumbs or behind the notch.
+- Check: open with `touch`, `size:390x844 layout shot:upright size:844x390 layout shot:wide`, and two thumbs at once: `touch:1,90,700 touch:1,130,700 touch:2,330,760 step:30 lift:2 lift:1`. What is drawn inside the canvas, `layout` cannot see: look at the shot.
+
+## Does it move well
+
+Pictures of single moments hide what is wrong between them. Let a bot play and look at every step: `press:Enter watch bot:1800`.
+
+- "jumps": moved without a way there. Come in from one side, fade, or hide it while it moves.
+- "rushes": slides to a new place at a speed it never has, as after dying or from the server. Put it there at once.
+- "same spot": two of a kind in one place look like one. Push them apart, or start them side by side.
+- "blinks" for a step or two: made anew, or a wrong limit of a list. "trembles": two rules push it back and forth.
+- Silence is no proof: small slips stay unseen, and a mistake must happen while you watch. Play long, and more than once.
+- It knows things by their names and sizes: name what moves. Instances and what is painted inside a shader it cannot see.
+- What jumps on purpose, leave out: `watch:-arrow`. With four players, everyone is watched on their own screen.
 
 ## Everyone can play
 

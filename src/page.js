@@ -114,7 +114,8 @@
       }
       const result = render.call(this, scene, camera, ...rest);
       cost.renders++;
-      cost.calls += renderer.info?.render?.calls ?? 0;
+      // WebGPURenderer counts draw calls apart; its `calls` is all renders since the start.
+      cost.calls += renderer.info?.render?.drawCalls ?? renderer.info?.render?.calls ?? 0;
       cost.triangles += renderer.info?.render?.triangles ?? 0;
       return result;
     };
@@ -316,18 +317,144 @@
   const hooked = () => ['press', 'hold', 'step'].every(name => typeof window.game?.[name] === 'function');
 
   async function step(count, drawAll = false) {
-    if (hooked()) {
-      window.game.step(count);
-      endFrame();
-      return;
-    }
+    if (hooked()) { advance(count); return; }
     for (let i = 1; i <= count; i++) {
-      skipping = !drawAll && i < count;
+      skipping = !drawAll && !watchesPicture && i < count;
       try { await frame(); } finally { skipping = false; }
       const drew = drawn.length > 0;
+      motion?.look();
       endFrame();
       if (i === count && !drew) redraw();
     }
+  }
+
+  /** Moves a game with a hook. While it is watched, one step at a time, and only the last one is drawn. */
+  function advance(count) {
+    if (!motion) { window.game.step(count); endFrame(); return; }
+    const outer = skipping;
+    try {
+      for (let i = 1; i <= count; i++) {
+        skipping = !watchesPicture && (outer || i < count);
+        window.game.step(1);
+        endFrame();
+        motion.look();
+      }
+    } finally { skipping = outer; }
+  }
+
+  // ---- What moves, for motion.js
+  let motion = null, watchesPicture = false;
+  const sizes = new WeakMap(), stem = name => name.replace(/[-_ .:#]*\d+$/, '');
+
+  /** How large it is with all its parts, and whether it is more than a flat sign. Measured once. */
+  function sizeOf(root) {
+    if (sizes.has(root)) return sizes.get(root);
+    let all = null;
+    root.traverse(o => {
+      if (!o.geometry || o.isInstancedMesh || !o.visible) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox?.();
+      const box = o.geometry.boundingBox?.clone().applyMatrix4(o.matrixWorld);
+      if (box && Number.isFinite(box.min.x)) all = all ? all.union(box) : box;
+    });
+    const sides = all ? ['x', 'y', 'z'].map(k => all.max[k] - all.min[k]) : [0, 0, 0], size = Math.max(...sides);
+    const it = { size, wide: Math.min(sides[0], sides[2]), solid: size > 0 && Math.min(...sides) > size * 0.1 };
+    sizes.set(root, it);
+    return it;
+  }
+
+  function threeThings() {
+    const out = [], { scene } = main();
+    (function add(o, parent) {
+      const e = o.matrixWorld.elements;
+      if (!o.visible || Math.abs(e[0]) + Math.abs(e[1]) + Math.abs(e[2]) < 1e-4) return;
+      if (o !== scene && !o.isLight && !o.isCamera) out.push({ key: o.id, parent, name: `#${o.id} ${nameOf(o)}`, kind: o.name ? stem(o.name) : alike(o), ...sizeOf(o), x: e[12], y: e[13], z: e[14], turn: [o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w] });
+      for (const child of o.children) add(child, o.id);
+    })(scene);
+    return out;
+  }
+
+  function flatThings() {
+    const out = [];
+    (function add(list, parent) {
+      for (const o of list) {
+        if (o.visible === false || o.alpha === 0) continue;
+        const at = o.getGlobalPosition?.() ?? o, size = Math.max(Math.abs(o.width ?? o.displayWidth ?? 0), Math.abs(o.height ?? o.displayHeight ?? 0));
+        const moves = Number.isFinite(at?.x) && Number.isFinite(at?.y), key = flatId(o);
+        // Down is positive here, so a fall is not judged.
+        if (moves) out.push({ key, parent, name: `#${key} ${flatName(o)}`, kind: stem(flatName(o)), size, wide: Math.min(Math.abs(o.width ?? o.displayWidth ?? 0), Math.abs(o.height ?? o.displayHeight ?? 0)), solid: size > 0, x: at.x, y: 0, z: at.y });
+        add(flatKids(o), moves ? key : parent);
+      }
+    })(flat().roots);
+    return out;
+  }
+
+  /** What the hook tells: everything in the state with an x and a y or z. For a bare canvas and for instances. */
+  function stateThings() {
+    const out = [], known = new Set();
+    (function add(value, path, kind) {
+      if (!value || typeof value !== 'object' || known.has(value) || out.length > 2000) return;
+      known.add(value);
+      if (path && Number.isFinite(value.x) && (Number.isFinite(value.y) || Number.isFinite(value.z))) {
+        const size = 2 * (value.r ?? value.radius ?? 0) || Math.max(value.w ?? value.width ?? 0, value.h ?? value.height ?? 0) || 1;
+        out.push({ key: path, name: path, kind, size, wide: size, solid: true, x: value.x, y: value.z === undefined ? 0 : value.y ?? 0, z: value.z ?? value.y });
+        return;
+      }
+      for (const [key, it] of Object.entries(value)) add(it, `${path}${path && '.'}${Array.isArray(value) && it?.id !== undefined ? `#${it.id}` : key}`, Array.isArray(value) ? path : key);
+    })(window.game?.state, '', '');
+    return out;
+  }
+
+  const see = document.createElement('canvas');
+  function smallPicture(wide, high) {
+    const canvas = views.at(-1)?.renderer?.domElement ?? flat()?.canvas ?? [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
+    if (!canvas?.width) return null;
+    see.width = wide; see.height = high;
+    const paint = see.getContext('2d', { willReadFrequently: true });
+    paint.imageSmoothingQuality = 'high';
+    paint.drawImage(canvas, 0, 0, wide, high);
+    return paint.getImageData(0, 0, wide, high).data;
+  }
+
+  /** `picture` also draws every step and looks for a flash in it. `except`: names that may jump, as an arrow that shows the way. */
+  function watchMotion(picture, except) {
+    const all = hasThree() ? threeThings : isFlat() ? flatThings : stateThings, names = except.map(name => name.toLowerCase());
+    const things = () => {
+      const out = new Set(); // with all their parts; an owner comes before its parts
+      return all().filter(it => {
+        const isOut = out.has(it.parent) || names.some(name => it.name.toLowerCase().includes(name));
+        if (isOut) out.add(it.key);
+        return !isOut;
+      });
+    };
+    if (all === stateThings && !hooked()) throw new Error('nothing to watch: the game shows no objects; add a window.game hook with a state (guide: hook)');
+    watchesPicture = picture;
+    motion = newMotion(things, picture ? smallPicture : null);
+  }
+
+  function endMotion() {
+    if (!motion) return null;
+    const watched = motion;
+    motion = null; watchesPicture = false;
+    let floor = null;
+    if (hasThree()) main().scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.visible && sizeOf(o).size > 5) floor = Math.min(floor ?? Infinity, (o.geometry.boundingBox ?? (o.geometry.computeBoundingBox(), o.geometry.boundingBox)).clone().applyMatrix4(o.matrixWorld).min.y); });
+    const { steps, full, actors, elsewhere, findings, flashes } = watched.end(floor), crowds = [];
+    if (hasThree()) main().scene.traverse(o => { if (o.isInstancedMesh && o.visible && o.instanceMatrix.version > 1) crowds.push(nameOf(o)); });
+    if (flashes.length) {
+      const [{ step, part, x, y }] = flashes, far = n => `${Math.round(n * 100)} %`;
+      findings.push(`step ${step} (${(step / 60).toFixed(2)} s): ${far(part)} of the picture flashes for one step, around ${far(x)} from the left and ${far(y)} from the top${flashes.length > 1 ? ` (and ${flashes.length - 1} more)` : ''}`);
+    }
+    if (steps && !actors) findings.push(`nothing moved in ${steps} steps, so nothing was checked`);
+    if (!steps) findings.push('no step was played, so nothing was checked');
+    return {
+      findings,
+      watched: `${actors} things that moved, ${steps} steps${elsewhere.length ? `; put somewhere else at once, right only for a new start: ${elsewhere.slice(0, 3).join(', ')}${elsewhere.length > 3 ? ` and ${elsewhere.length - 3} more` : ''}` : ''}${full ? '; too much moved to keep it all, watch for a shorter time' : ''}${crowds.length ? `; not the instances in ${crowds.slice(0, 5).join(', ')}` : ''}`,
+    };
+  }
+
+  /** Steps nobody looks at: without a graphics card, drawing takes most of the time. `redraw` before looking. */
+  async function stepUnseen(count) {
+    skipping = hooked();
+    try { await step(count); } finally { skipping = false; }
   }
 
   // ---- Reading
@@ -675,7 +802,9 @@
     const local = lights.filter(l => l.isPointLight || l.isSpotLight || l.isRectAreaLight);
     if (local.length > 8) out.push(`${local.length} point, spot and area lights: every lit pixel pays for all of them; bake them, or keep the nearest few`);
     const metal = needs.filter(o => materials(o).some(m => m.metalness > 0.5 && !m.envMap));
-    if (metal.length && !scene.environment) out.push(`${nameOf(metal[0])} is metal and there is no scene.environment: metal looks black without something to reflect`);
+    // Since three.js r188 ambient and hemisphere light also shine on metal: flat, no longer black.
+    const soft = Number.parseInt(window.__THREE__, 10) >= 188 && lights.some(l => (l.isAmbientLight || l.isHemisphereLight) && l.intensity > 0);
+    if (metal.length && !scene.environment) out.push(`${nameOf(metal[0])} is metal and there is no scene.environment: metal looks ${soft ? 'flat' : 'black'} without something to reflect`);
   }
 
   /** Also for a game that draws without three.js. */
@@ -794,18 +923,17 @@
   }
   /** Also after an error: code that Chrome stops does not reach its `finally`. */
   function botStop() { skipping = false; botPress([]); }
-  /** Plays until the scene is another one, or for `steps`. Stops after two seconds of real time; call again until `done`. */
-  function botPlay(bot, steps, every, first) {
+  /** Plays until the scene is another one, or for `steps`. Stops after two seconds of real time, or after `most` steps; call again until `done`. */
+  function botPlay(bot, steps, every, first, most = steps) {
     const started = real.now();
     if (first) botScene = window.game.scene;
     let played = 0, done = false;
     skipping = true;
     try {
-      while (!done && real.now() - started < 2000) {
+      while (!done && played < most && real.now() - started < 2000) {
         botPress(botKeys(bot));
         const now = Math.min(every, steps - played);
-        window.game.step(now);
-        endFrame();
+        advance(now);
         played += now;
         done = played >= steps || window.game.scene !== botScene;
       }
@@ -821,7 +949,7 @@
   }
 
   const api = {
-    hooked, settle, network, path, step, inspect, set, measure, redraw, brief, guess, botKeys, botPlay, botStop,
+    hooked, settle, clickPoint, canType, layout, hide, advance, watchMotion, endMotion, network, path, step, stepUnseen, inspect, set, measure, redraw, brief, guess, botKeys, botPlay, botStop,
     ready: () => document.readyState === 'complete' && loading <= 0 && real.now() - changed > 400,
     parts: () => { try { return main(); } catch { return {}; } },
   };
