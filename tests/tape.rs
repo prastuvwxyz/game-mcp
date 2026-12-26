@@ -21,7 +21,7 @@ use tempfile::TempDir;
 
 /// Uses all that could make two plays differ: dice, dates, timers, a file loaded on the way, saves, a
 /// written name, a held key, a dragged pointer, the window's size, and movement whose errors add up.
-const GAME: &str = r##"<!doctype html><meta charset=utf-8><title>Tape</title><script>localStorage.best ??= 7; localStorage.login_token ??= 'hush-1'; localStorage.user ??= '{"passwd":"hush-2"}'; localStorage.account ??= '{"a":{"authorization":"hush-4"}}'; localStorage.book ??= '{"author":"Kartini"}';</script><link rel=icon href='data:,'>
+const GAME: &str = r##"<!doctype html><meta charset=utf-8><title>Tape</title><script>localStorage.best ??= 7; localStorage.login_token ??= 'hush-1'; localStorage.user ??= '{"passwd":"hush-2"}'; localStorage.account ??= '{"a":{"authorization":"hush-4"}}'; localStorage.last ??= 'https://x.test/cb?access_token=hush-5'; localStorage.form ??= 'user=1&auth=hush-6'; localStorage.pair ??= '["token","hush-7"]'; localStorage.loose ??= "{session: 'hush-8'}"; localStorage.spaced ??= '{"api key":"hush-9","session id":"hush-10"}'; localStorage.brackets ??= 'session[id]=hush-11'; localStorage.coded ??= 'my%5Fauth%5B0%5D=hush-12'; localStorage.book ??= '{"author":"Kartini"}';</script><link rel=icon href='data:,'>
 <style>body{margin:0}canvas{position:fixed;inset:0;width:100vw;height:100vh}#name,#go,label{position:fixed;top:60px;left:20px}#go{top:100px}label{top:140px}</style>
 <canvas></canvas><div id=box></div><input id=name><label><input type=checkbox id=hard>hard</label><button id=go>Go</button>
 <script>const inside = document.querySelector('#box').attachShadow({ mode: 'closed' }); inside.innerHTML = '<input type=password>'; window.hidden_field = inside.querySelector('input');</script>
