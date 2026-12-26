@@ -18,7 +18,7 @@ Never weaken a limit to make the check pass. Change the game, or say why the lim
 
 ## The economy, days in a moment
 
-`kit/economy.js` calls your own rules, without a picture, so they must live apart from the drawing (guide: code).
+`kit/economy.js` (Unity: `kit/Economy.cs`) calls your own rules, without a picture, so they must live apart from the drawing (guide: code).
 
 ```js
 // tests/economy.js: node tests/economy.js

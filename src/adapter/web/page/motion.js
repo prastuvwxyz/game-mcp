@@ -10,11 +10,12 @@ const MOTION = {
   gone: 2, // steps out of sight; a hero that blinks when hurt is gone for longer
   tremble: { steps: 6, sizes: 0.01 },
   turn: { angle: Math.PI / 2, within: 10, times: 3 },
+  feet: { low: 0.12, least: 20, slip: 0.35, off: 0.25, way: 0.5 }, // on the ground: in the lowest part of its own lift; steps; share of the way; how far apart both speeds are; sizes it must have gone
   flash: { wide: 48, high: 27, change: 60, blocks: 13 }, // 1 % of the picture
   most: 20_000 * 60, // positions kept
 };
 
-/** One recording. `things` gives what can be seen now: { key, name, kind, size, wide, solid, x, y, z, turn, parent }. */
+/** One recording. `things` gives what can be seen now: { key, name, kind, size, wide, solid, x, y, z, turn, parent }, and `feet` [{ x, y, z }] of a figure with bones. */
 function newMotion(things, picture) {
   const tracks = new Map(), flashes = [];
   let step = 0, kept = 0, full = false, before = null, last = null;
@@ -50,6 +51,7 @@ function newMotion(things, picture) {
         if (!track.moved && old) track.at[0] = next;
         else { track.at.push(next); kept++; }
         track.size = Math.max(track.size, it.size);
+        if (it.feet) (track.walk ??= []).push({ step, x: it.x, y: it.y, z: it.z, feet: it.feet });
       }
       full = kept > MOTION.most;
     },
@@ -123,6 +125,29 @@ function judge(tracks, steps, floor) {
     if (quick >= 0) add('turn', t, flips[quick], `${t.name} turns round again and again: ${MOTION.turn.times} times in ${flips[quick + MOTION.turn.times - 1] - flips[quick] + 1} steps`);
     const lost = floor !== null && t.at.find(p => p.y < floor - Math.max(size, 1));
     if (lost) add('fall', t, lost.step, `${t.name} is at ${place(lost)}, under everything else: it fell out of the world`);
+  }
+  // Feet that slide: the one on the ground should stay where it is while the body goes on.
+  for (const t of tracks) {
+    if (!t.walk) continue;
+    const tall = Math.max(t.size, byKey.get(t.parent)?.size ?? 0), count = t.walk[0].feet.length;
+    const down = Array.from({ length: count }, (_, i) => { const lifts = t.walk.map(p => p.feet[i].y - p.y), low = quantile(lifts, 0.02); return low + Math.max(tall * 0.002, (quantile(lifts, 0.98) - low) * MOTION.feet.low); });
+    const legs = []; // how far the legs alone would have carried it, step by step
+    let far = 0, body = 0, slip = 0;
+    for (let k = 1; k < t.walk.length; k++) {
+      const a = t.walk[k - 1], b = t.walk[k], dx = b.x - a.x, dz = b.z - a.z, way = Math.hypot(dx, dz);
+      if (b.step !== a.step + 1 || way < tall * 1e-3 || way > tall * MOTION.jump.sizes) continue;
+      far += way;
+      for (let i = 0; i < count; i++) {
+        if (a.feet[i].y - a.y > down[i] || b.feet[i].y - b.y > down[i]) continue;
+        const fx = b.feet[i].x - a.feet[i].x, fz = b.feet[i].z - a.feet[i].z;
+        body += way; slip += Math.hypot(fx, fz);
+        legs.push(way - (fx * dx + fz * dz) / way);
+      }
+    }
+    if (legs.length < MOTION.feet.least || far < tall * MOTION.feet.way || slip < body * MOTION.feet.slip) continue;
+    const speed = body / legs.length * 60, own = quantile(legs, 0.5) * 60; // the middle: a foot that lifts already is no measure
+    if (Math.abs(speed - own) < speed * MOTION.feet.off) continue; // the clip itself is loose: no speed makes that better
+    add('feet', t, t.walk[0].step, `the feet of ${t.name} slide: the body goes ${say(speed)} a second, and the legs ${own < speed * 0.1 ? 'do not walk' : `walk ${say(own)}. Play the clip ${say(speed / own)} times as fast, or move the body at ${say(own)}`}`);
   }
   // Blink: also for what stands still. Its parts go with it, so only the outermost is named.
   for (const t of tracks) {

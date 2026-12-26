@@ -191,3 +191,32 @@ fn a_flash_in_the_picture_is_found() {
         "{seen:?}"
     );
 }
+
+/// A figure of two legs that walks 1.2 a second: a foot on the ground goes back as fast as the body goes on.
+fn walker(body: &str) -> Report {
+    let make = "if (n === 1) {
+        const bone = (parent, name, x, y) => { const b = new THREE.Bone(); b.name = name; b.position.set(x, y, 0); parent.add(b); return b; };
+        const hips = bone(hero, 'Hips', 0, 1); hero.feet = [bone(hips, 'LeftFoot', -0.1, -1), bone(hips, 'RightFoot', 0.1, -1)];
+      }
+      hero.feet.forEach((foot, i) => { const t = (n / 60 + i / 2) % 1, isDown = t < 0.5; foot.position.x = isDown ? 0.3 - t * 1.2 : -0.3 + (t - 0.5) * 1.2; foot.position.y = -1 + (isDown ? 0 : Math.sin((t - 0.5) * 2 * Math.PI) * 0.2); });";
+    watch_scene(
+        &format!("{make} hero.position.x = {body}"),
+        "step:20 watch step:240",
+    )
+}
+
+#[test]
+fn feet_that_slide_are_found() {
+    assert_eq!(walker("n * 0.02").failed, [""; 0], "as fast as the legs");
+    let spot = walker("0").failed;
+    assert!(!spot[0].contains("feet"), "walks on the spot: {spot:?}");
+    let fast = walker("n * 0.05").failed;
+    assert_eq!(fast.len(), 1, "{fast:?}");
+    assert!(fast[0].contains("the body goes 3 a second"), "{fast:?}");
+    assert!(
+        fast[0].contains("the legs walk 1.2. Play the clip 2.5 times as fast"),
+        "{fast:?}"
+    );
+    let back = walker("-n * 0.02").failed;
+    assert!(back[0].contains("the legs do not walk"), "{back:?}");
+}

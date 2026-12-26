@@ -90,30 +90,27 @@ fn run(dotnet: &Path, sources: &[PathBuf], argument: &Path) -> String {
     String::from_utf8(ran.stdout).unwrap()
 }
 
-#[test]
-fn a_fight_in_c_sharp_is_the_same_as_in_javascript() {
+/// Runs `script` in a page beside the files, and the same input through the C# files. Gives what each of them told.
+fn both(files: &[&str], script: &str, sources: &[&str]) -> Option<(Vec<String>, Vec<String>)> {
     let Some(dotnet) = dotnet() else {
         assert!(env::var_os("CI").is_none(), "CI has to have the .NET SDK");
         eprintln!("not run: no .NET SDK, and no Unity Editor that brings one");
-        return;
+        return None;
     };
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let folder = tempfile::tempdir().unwrap();
-    for file in [
-        "kit/fight.js",
-        "kit/melee.js",
-        "kit/make.js",
-        "tests/kit/story.js",
-    ] {
+    for file in files {
         let from = root.join(file);
         fs::copy(&from, folder.path().join(from.file_name().unwrap())).unwrap();
     }
     fs::write(
         folder.path().join("index.html"),
-        "<!doctype html><link rel=icon href=data:,><script type=module>
-           import { story, around } from './story.js';
-           window.game = { scene: 'story', state: {}, text: JSON.stringify({ fight: story(7, 4000), around: around(3, 4000) }), press() {}, hold() {}, step() {} };
-         </script>",
+        format!(
+            "<!doctype html><link rel=icon href=data:,><script type=module>
+               {script}
+               window.game = {{ scene: 'story', state: {{}}, text: JSON.stringify(story), press() {{}}, hold() {{}}, step() {{}} }};
+             </script>"
+        ),
     )
     .unwrap();
     let game = WebGame::open(folder.path().to_str().unwrap(), &OpenOptions::default()).unwrap();
@@ -136,23 +133,65 @@ fn a_fight_in_c_sharp_is_the_same_as_in_javascript() {
     let story: Value = serde_json::from_str(&text).unwrap();
     let input = folder.path().join("story.json");
     fs::write(&input, text).unwrap();
-    let told = run(
-        &dotnet,
-        &[
-            root.join("kit/Fight.cs"),
-            root.join("kit/Melee.cs"),
-            root.join("tests/kit/Story.cs"),
-        ],
-        &input,
-    );
-    let expected: Vec<&str> = ["fight", "around"]
-        .iter()
-        .flat_map(|part| story[part]["told"].as_array().unwrap())
-        .filter_map(Value::as_str)
-        .collect();
-    assert_eq!(expected.len(), 8000);
-    for (step, (sharp, script)) in told.lines().zip(&expected).enumerate() {
-        assert_eq!(sharp, *script, "step {step}");
+    let sources: Vec<_> = sources.iter().map(|it| root.join(it)).collect();
+    let sharp = run(&dotnet, &sources, &input);
+    let told = story["told"].as_array().unwrap().iter();
+    Some((
+        sharp.lines().map(str::to_owned).collect(),
+        told.map(|it| it.as_str().unwrap().to_owned()).collect(),
+    ))
+}
+
+fn same(sharp: &[String], script: &[String]) {
+    for (line, (sharp, script)) in sharp.iter().zip(script).enumerate() {
+        assert_eq!(sharp, script, "line {line}");
     }
-    assert_eq!(told.lines().count(), expected.len());
+    assert_eq!(sharp.len(), script.len());
+}
+
+#[test]
+fn a_fight_in_c_sharp_is_the_same_as_in_javascript() {
+    let told = both(
+        &[
+            "kit/fight.js",
+            "kit/melee.js",
+            "kit/make.js",
+            "tests/kit/story.js",
+        ],
+        "import { story as fights, around as places } from './story.js';
+         const fight = fights(7, 4000), around = places(3, 4000), story = { fight, around, told: [...fight.told, ...around.told] };",
+        &["kit/Fight.cs", "kit/Melee.cs", "tests/kit/Story.cs"],
+    );
+    if let Some((sharp, script)) = told {
+        assert_eq!(script.len(), 8000);
+        same(&sharp, &script);
+    }
+}
+
+#[test]
+fn movement_rpg_and_economy_in_c_sharp_are_the_same_as_in_javascript() {
+    let told = both(
+        &[
+            "kit/move.js",
+            "kit/rpg.js",
+            "kit/economy.js",
+            "kit/make.js",
+            "tests/kit/rules.js",
+        ],
+        "import { walk as rooms, hero as heroes, kept, shops } from './rules.js';
+         const walk = rooms(5, 40, 300), hero = heroes(9, 1500), story = { walk, hero, told: [...walk.told, ...hero.told, ...kept(), ...shops().flat()] };",
+        &[
+            "kit/Move.cs",
+            "kit/Rpg.cs",
+            "kit/Economy.cs",
+            "tests/kit/Rules.cs",
+        ],
+    );
+    if let Some((sharp, script)) = told {
+        // The faults of the four shops are told, or the comparison proves little.
+        for word in ["took", "can buy it", "piles up", "unread"] {
+            assert!(script.iter().any(|it| it.contains(word)), "{word}");
+        }
+        same(&sharp, &script);
+    }
 }
