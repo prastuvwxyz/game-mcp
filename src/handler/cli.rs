@@ -1,0 +1,340 @@
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
+
+use super::mcp;
+use crate::{
+    adapter::{
+        app, engine, guide,
+        web::{server::StaticServer, tape::Recorder},
+    },
+    domain::{
+        script::{self, Action},
+        walk::{Walk, Walker},
+    },
+    port::{Game, Look, OpenOptions},
+    usecase::{measure, sweep},
+};
+use anyhow::{Context, Result};
+use clap::{Args, Parser, Subcommand};
+use serde_json::json;
+
+/// Run, drive and inspect a web or Unity game, from a shell or over MCP.
+#[derive(Parser)]
+#[command(version)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Open a game, run a script, and print scene, state and errors as JSON.
+    ///
+    /// Exits 0 when the game is clean, 1 when the run failed, 3 when it ran but something is
+    /// wrong: errors, broken numbers, or a failed expect.
+    Play {
+        #[command(flatten)]
+        game: GameArgs,
+        /// Folder for screenshots.
+        #[arg(long, default_value = "shots")]
+        out: PathBuf,
+        /// Play the script with this many seeds, starting at --seed, and print how they differ.
+        #[arg(long, conflicts_with = "players")]
+        seeds: Option<u32>,
+        /// The scene of a won game. With --seeds: also play with a careless and an idle bot, and compare.
+        #[arg(long, requires = "seeds")]
+        win: Option<String>,
+    },
+    /// Run a script, then print the scene as a tree, or the object that --find names.
+    Inspect {
+        #[command(flatten)]
+        game: GameArgs,
+        /// An #id, or part of a name or type.
+        #[arg(long, default_value = "")]
+        find: String,
+        #[arg(long, default_value_t = Look::default().depth)]
+        depth: u32,
+        #[arg(long, default_value_t = Look::default().limit)]
+        limit: u32,
+    },
+    /// Run a script, then play --steps more and print time, draw calls, traffic, growth and findings.
+    Measure {
+        #[command(flatten)]
+        game: GameArgs,
+        #[arg(long, default_value_t = 120)]
+        steps: u32,
+    },
+    /// Run a script, then say which objects a walker can reach, by which way, and where it gets stuck.
+    ///
+    /// Exits 3 when one cannot be reached.
+    Path {
+        #[command(flatten)]
+        game: GameArgs,
+        /// The walker, by #id or name.
+        #[arg(long)]
+        from: String,
+        /// Where to: an #id, or part of a name for all that match.
+        #[arg(long)]
+        to: String,
+        #[arg(long, default_value_t = Walker::default().radius)]
+        radius: f64,
+        /// How tall the walker is (`--height` is the height of the window).
+        #[arg(long, default_value_t = Walker::default().height)]
+        tall: f64,
+        /// The highest edge it steps onto.
+        #[arg(long, default_value_t = Walker::default().step)]
+        step: f64,
+    },
+    /// Serve a web game's folder on this computer, so a person can play it in a browser.
+    Serve {
+        folder: PathBuf,
+        #[arg(long, default_value_t = 8000)]
+        port: u16,
+        /// Record what the person does in tapes/, to play it again as a test; see `guide tape`.
+        #[arg(long)]
+        record: bool,
+        /// The random seed of a recording.
+        #[arg(long, default_value_t = OpenOptions::default().seed)]
+        seed: u32,
+    },
+    /// Make a web or Unity game an app that starts with a double click, and open it. On a Mac only.
+    App {
+        folder: PathBuf,
+        /// Where the app goes; by default in `Build` in the game's folder.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Only make it.
+        #[arg(long)]
+        no_open: bool,
+    },
+    /// Print a short how-to; without a topic, the list of topics.
+    Guide {
+        #[arg(default_value = "")]
+        topic: String,
+        /// Put the code file (kit/...) in this folder instead of printing it.
+        #[arg(long)]
+        copy_to: Option<PathBuf>,
+    },
+    /// Serve MCP over stdin and stdout.
+    Mcp,
+}
+
+#[derive(Args)]
+struct GameArgs {
+    /// Folder of a web game or a Unity project, or a localhost URL.
+    target: String,
+    /// Actions, for example: press:Enter hold:ArrowRight step:60 shot:run
+    script: Vec<String>,
+    /// A file with the code that plays at `bot:<steps>` in the script; see `guide bot`.
+    #[arg(long)]
+    bot: Option<PathBuf>,
+    /// The same seed and script give the same result.
+    #[arg(long, default_value_t = OpenOptions::default().seed)]
+    seed: u32,
+    #[arg(long, default_value_t = OpenOptions::default().width)]
+    width: u32,
+    #[arg(long, default_value_t = OpenOptions::default().height)]
+    height: u32,
+    /// How many play together, web only.
+    #[arg(long, default_value_t = OpenOptions::default().players)]
+    players: usize,
+    /// A touch screen, as on a phone, web only.
+    #[arg(long)]
+    touch: bool,
+    /// The command that starts the game's own server, for `restart` in the script. The target is then its
+    /// localhost URL, web only.
+    #[arg(long)]
+    server: Option<String>,
+}
+
+impl GameArgs {
+    fn actions(&self) -> Result<Vec<Action>> {
+        let bot = self
+            .bot
+            .as_ref()
+            .map(|file| {
+                fs::read_to_string(file)
+                    .with_context(|| format!("could not read the bot {}", file.display()))
+            })
+            .transpose()?;
+        script::parse_with_bot(&self.script.join(" "), bot.as_deref())
+    }
+
+    fn options(&self) -> OpenOptions {
+        OpenOptions {
+            seed: self.seed,
+            width: self.width,
+            height: self.height,
+            players: self.players,
+            touch: self.touch,
+            server: self.server.clone(),
+            ..OpenOptions::default()
+        }
+    }
+
+    fn open(&self) -> Result<Box<dyn Game>> {
+        engine::open(&self.target, &self.options())
+    }
+}
+
+/// Reads the command line and does what it says. 3 means: it ran, and something is wrong with the game.
+pub fn run() -> Result<ExitCode> {
+    // This program is also what runs inside the apps it makes.
+    #[cfg(target_os = "macos")]
+    if let Some(game) = app::bundled_game() {
+        crate::adapter::window::show(&game)?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    match Cli::parse().command {
+        Command::Play {
+            game,
+            seeds: Some(seeds),
+            win,
+            ..
+        } => {
+            if let Some(win) = win {
+                let balance = sweep::balance(
+                    |options| engine::open(&game.target, options),
+                    engine::at_once(&game.target),
+                    &game.actions()?,
+                    &game.options(),
+                    seeds,
+                    &win,
+                )?;
+                println!("{}", serde_json::to_string_pretty(&balance)?);
+                return Ok(clean(balance.is_clean()));
+            }
+            let sweep = sweep::run(
+                |options| engine::open(&game.target, options),
+                engine::at_once(&game.target),
+                &game.actions()?,
+                &game.options(),
+                seeds,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&sweep)?);
+            return Ok(clean(sweep.clean == sweep.runs));
+        }
+        Command::Play { game, out, .. } => return play(&game, &out),
+        Command::Inspect {
+            game,
+            find,
+            depth,
+            limit,
+        } => {
+            let actions = game.actions()?;
+            let game = game.open()?;
+            game.play(&actions)?;
+            println!("{}", game.inspect(&Look { find, depth, limit })?);
+        }
+        Command::Measure { game, steps } => {
+            let actions = game.actions()?;
+            let game = game.open()?;
+            game.play(&actions)?;
+            let measured = measure::run(game.as_ref(), steps)?;
+            println!("{}", serde_json::to_string_pretty(&measured)?);
+        }
+        Command::Path {
+            game,
+            from,
+            to,
+            radius,
+            tall,
+            step,
+        } => {
+            let walker = Walker {
+                radius,
+                height: tall,
+                step,
+            };
+            let walk = Walk::new(&from, &to, walker)?;
+            let actions = game.actions()?;
+            let game = game.open()?;
+            game.play(&actions)?;
+            let found = game.path(&walk)?;
+            println!("{}", serde_json::to_string_pretty(&found)?);
+            return Ok(clean(found.all_reached()));
+        }
+        Command::Serve {
+            folder,
+            port,
+            record,
+            seed,
+        } => {
+            let server = if record {
+                StaticServer::recording(&folder, port, Recorder::new(&folder, seed, replayed)?)?
+            } else {
+                StaticServer::start(&folder, port)?
+            };
+            println!("{}  (Ctrl+C stops it)", server.url());
+            loop {
+                std::thread::park();
+            }
+        }
+        Command::App {
+            folder,
+            out,
+            no_open,
+        } => {
+            let folder = folder.to_str().context("the path is not UTF-8")?;
+            let made = engine::app(folder, out.as_deref())?;
+            if !no_open {
+                app::launch(&made)?;
+            }
+            println!("{}", made.display());
+        }
+        Command::Guide {
+            topic,
+            copy_to: None,
+        } => println!("{}", guide::read(&topic)?),
+        Command::Guide {
+            topic,
+            copy_to: Some(folder),
+        } => println!("{}", guide::copy(&topic, &folder)?),
+        Command::Mcp => mcp::serve()?,
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Plays a new tape once and says if the game came out the same.
+fn replayed(tape: &Path) -> String {
+    let played = || {
+        let target = tape.to_str().context("the path is not UTF-8")?;
+        let script = script::parse("tape")?;
+        engine::open(target, &OpenOptions::default())?.play(&script)
+    };
+    let said = match played() {
+        Ok((report, _)) if report.failed.is_empty() => "it plays the same".to_owned(),
+        Ok((report, _)) => format!("but it plays differently: {}", report.failed.join("; ")),
+        Err(error) => format!("but it could not be played: {error:#}"),
+    };
+    let said = format!("saved {}, {said}", tape.display());
+    println!("{said}");
+    said
+}
+
+fn clean(yes: bool) -> ExitCode {
+    ExitCode::from(if yes { 0 } else { 3 })
+}
+
+fn play(game: &GameArgs, out: &Path) -> Result<ExitCode> {
+    let actions = game.actions()?;
+    let (report, shots) = game.open()?.play(&actions)?;
+    if !shots.is_empty() {
+        std::fs::create_dir_all(out)?;
+    }
+    let mut files = Vec::with_capacity(shots.len());
+    // A loop, not a map: each step writes a file and may fail.
+    for shot in shots {
+        let path = out.join(format!("{}.png", shot.name));
+        std::fs::write(&path, shot.png)
+            .with_context(|| format!("could not write {}", path.display()))?;
+        files.push(path);
+    }
+    let mut printed = serde_json::to_value(&report)?;
+    printed["shots"] = json!(files);
+    println!("{}", serde_json::to_string_pretty(&printed)?);
+    Ok(clean(report.is_clean()))
+}

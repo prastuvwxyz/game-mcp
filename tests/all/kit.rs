@@ -1,0 +1,26 @@
+//! The code that `guide` hands out, checked in a real browser by tests/kit/checks.js.
+
+use std::{fs, path::Path};
+
+use game_mcp::{
+    adapter::web::WebGame,
+    port::{Game, OpenOptions},
+};
+use serde_json::json;
+
+#[test]
+fn the_kit_does_what_it_says() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let folder = tempfile::tempdir().unwrap();
+    for from in ["kit", "tests/kit"] {
+        for file in fs::read_dir(root.join(from)).unwrap() {
+            let file = file.unwrap();
+            fs::copy(file.path(), folder.path().join(file.file_name())).unwrap();
+        }
+    }
+    let game = WebGame::open(folder.path().to_str().unwrap(), &OpenOptions::default()).unwrap();
+    let (report, _) = game.play(&[]).unwrap();
+    assert_eq!(report.errors, [""; 0]);
+    assert_eq!(report.state["failures"], json!([]));
+    assert!(report.state["checks"].as_u64().unwrap() > 200);
+}

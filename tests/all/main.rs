@@ -1,0 +1,14 @@
+//! One program for all tests: they share one pool of threads, so a slow test does not hold up the next group.
+
+mod app;
+mod boundaries;
+mod kit;
+mod looking;
+mod mcp;
+mod motion;
+mod picture;
+mod player;
+mod tape;
+mod unity;
+mod unity_editor;
+mod web;

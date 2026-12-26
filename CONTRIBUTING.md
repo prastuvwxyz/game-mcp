@@ -1,0 +1,43 @@
+# Working on game-mcp
+
+## Where things go
+
+| Folder | Holds | May use |
+|---|---|---|
+| `src/domain/` | the rules: what a script says, what was found. No files, no browser, no engine | itself, pure libraries |
+| `src/port.rs` | `Game`: what an engine must do | `domain` |
+| `src/usecase/` | what takes more than one call to a game, such as `sweep` | `domain`, `port` |
+| `src/adapter/` | everything outside: `web/`, `unity/`, `files/`, apps | `domain`, `port` |
+| `src/handler/` | the command line and MCP. They translate and decide nothing | everything |
+
+`adapter/engine.rs` is the one place that knows every engine. A handler passes it to a use case as a function.
+`tests/all/boundaries.rs` fails when a layer uses one further out.
+
+What runs inside a game is not Rust: `src/adapter/web/page/*.js` in the browser, `unity/` in Unity. `kit/` is for
+people to copy into their own game, so its files stand alone. `examples/` are small games, also used by the tests.
+
+## Words
+
+- One word for one thing, the usual word of the field, and no new ones. Look for the word that is there first.
+- What a person or an agent reads is plain: what is wrong, where, and what to do about it.
+- A **fault** is almost surely a mistake and fails the script. A **note** is a place to look at.
+
+## Commands and tools
+
+Every feature is a command first. It becomes an MCP tool only when an agent needs it while a game is open, or
+needs a picture back: the list of tools is sent with every conversation and has to stay under 8000 bytes. A guide
+topic or a file of the kit stays under 7000. Shorten a text instead of raising a limit.
+
+## Tests
+
+- Rules are tested beside the code; everything that starts a browser is in `tests/all/`, one program, so all tests
+  share one pool.
+- A check needs a planted mistake that it finds, and a good example where it stays silent.
+- No sleeping until something has probably happened: wait for the thing itself.
+- `cargo test --test all web::` runs one group, `-- --test-threads=4` spares a busy computer.
+- CI has to stay under three minutes.
+
+## Libraries and versions
+
+Only libraries that are maintained and widely used, and none for what a few lines do. The version is raised in a
+pull request of its own, never with a feature, and by the last number.
