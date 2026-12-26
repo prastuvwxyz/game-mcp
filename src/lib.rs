@@ -5,6 +5,7 @@
 
 pub mod app;
 pub mod backend;
+mod credits;
 pub mod engine;
 pub mod expect;
 pub mod game;

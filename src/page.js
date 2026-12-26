@@ -488,6 +488,16 @@
     motion = newMotion(things, picture ? smallPicture : null);
   }
 
+  /** `hero`: a name or #id of what must stand out, or nothing. `except`: kinds of findings that are meant so. */
+  function look(hero, except) {
+    const find = name => {
+      const all = [], low = name.toLowerCase();
+      main().scene.traverse(o => all.push(o));
+      return all.find(o => `#${o.id}` === name) ?? all.find(o => o.name.toLowerCase() === low) ?? all.find(o => o.name.toLowerCase().includes(low));
+    };
+    return lookAt({ main, redraw, read: smallPicture, place, find, ground, textures, materials, nameOf, trianglesOf, isThree: hasThree }, hero, except);
+  }
+
   function endMotion() {
     if (!motion) return null;
     const watched = motion;
@@ -1020,7 +1030,7 @@
   }
 
   const api = {
-    hooked, hasHook, tapeResult: () => player.result(), settle, clickPoint, canType, layout, hide, advance, watchMotion, endMotion, network, path, step, stepUnseen, inspect, set, measure, redraw, brief, guess, careless, botKeys, botPlay, botStop,
+    hooked, hasHook, tapeResult: () => player.result(), settle, clickPoint, canType, layout, hide, advance, look, watchMotion, endMotion, network, path, step, stepUnseen, inspect, set, measure, redraw, brief, guess, careless, botKeys, botPlay, botStop,
     ready: () => document.readyState === 'complete' && loading <= 0 && real.now() - changed > 400,
     parts: () => { try { return main(); } catch { return {}; } },
   };

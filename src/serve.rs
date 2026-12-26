@@ -18,6 +18,7 @@ use crate::tape::Recorder;
 
 /// Serves a folder until it is dropped.
 pub struct StaticServer {
+    root: PathBuf,
     addr: SocketAddr,
     stop: Arc<AtomicBool>,
 }
@@ -46,18 +47,22 @@ impl StaticServer {
             .with_context(|| format!("port {port} is not free"))?;
         let addr = listener.local_addr()?;
         let stop = Arc::new(AtomicBool::new(false));
-        let stopped = Arc::clone(&stop);
+        let (stopped, served) = (Arc::clone(&stop), root.clone());
         thread::spawn(move || {
             for stream in listener.incoming().flatten() {
                 if stopped.load(Ordering::SeqCst) {
                     break;
                 }
-                let (root, recorder) = (root.clone(), recorder.clone());
+                let (root, recorder) = (served.clone(), recorder.clone());
                 // A browser that hangs up mid-request is not our problem to report.
                 thread::spawn(move || drop(respond(stream, &root, addr, recorder.as_deref())));
             }
         });
-        Ok(Self { addr, stop })
+        Ok(Self { root, addr, stop })
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
     }
 
     pub fn url(&self) -> String {

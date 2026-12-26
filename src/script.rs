@@ -81,6 +81,12 @@ pub enum Action {
         picture: bool,
         except: Vec<String>,
     },
+    /// Does the picture look right? `hero` must stand out from the ground; `except` holds kinds of findings
+    /// that are meant so.
+    Look {
+        hero: Option<String>,
+        except: Vec<String>,
+    },
     /// Play the tape to its end, or shortly before the bug with this number. Unless `free`, the game must
     /// be as it was when it was recorded.
     Tape {
@@ -196,6 +202,7 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
             "end" => Action::WatchEnd,
             _ => watch(value)?,
         },
+        "look" => look(value)?,
         "tape" => tape(value).context("use tape, tape:<number of the bug>, or tape:free")?,
         "reload" => {
             ensure!(value.is_empty(), "reload takes nothing");
@@ -246,7 +253,7 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
         }
         "expect" => Action::Expect(Expect::parse(value)?),
         _ => bail!(
-            "unknown action; use press, hold, release, tap, click, type, touch, lift, move, drag, wheel, size, step, bot, wait, until, away, player, net, reload, keep, restart, layout, watch, tape, shot or expect"
+            "unknown action; use press, hold, release, tap, click, type, touch, lift, move, drag, wheel, size, step, bot, wait, until, away, player, net, reload, keep, restart, layout, watch, look, tape, shot or expect"
         ),
     })
 }
@@ -271,6 +278,19 @@ fn watch(value: &str) -> Result<Action> {
         }
     }
     Ok(Action::Watch { picture, except })
+}
+
+/// The name of the hero, and `-kind` for what is meant so.
+fn look(value: &str) -> Result<Action> {
+    let (mut hero, mut except) = (None, Vec::new());
+    for part in value.split(',').filter(|part| !part.is_empty()) {
+        match part.strip_prefix('-') {
+            Some(kind) if !kind.is_empty() => except.push(kind.to_owned()),
+            None if hero.is_none() => hero = Some(words(part)?),
+            _ => bail!("use look, look:<name of the hero>, or look:-<kind> for what is meant so"),
+        }
+    }
+    Ok(Action::Look { hero, except })
 }
 
 fn tape(value: &str) -> Result<Action> {
@@ -374,7 +394,7 @@ mod tests {
         );
         assert_eq!(
             parse(
-                "click:Masuk+ke+desa click:#go type:a%2Bb&c=d touch:2,3,4 lift:2 away:800 layout watch watch:picture,-arrow watch:end tape tape:2,free restart restart:50 keep:hero.gold reload keep:hero.gold"
+                "click:Masuk+ke+desa click:#go type:a%2Bb&c=d touch:2,3,4 lift:2 away:800 layout watch watch:picture,-arrow watch:end tape tape:2,free restart restart:50 keep:hero.gold reload keep:hero.gold look look:Kelinci,-exposure"
             )
             .unwrap(),
             [
@@ -398,6 +418,8 @@ mod tests {
                 Action::Keep("hero.gold".into()),
                 Action::Reload,
                 Action::Keep("hero.gold".into()),
+                Action::Look { hero: None, except: vec![] },
+                Action::Look { hero: Some("Kelinci".into()), except: vec!["exposure".into()] },
             ]
         );
         assert_eq!(parse("  ").unwrap(), []);

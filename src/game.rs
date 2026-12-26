@@ -309,7 +309,7 @@ pub struct Report {
     /// How many steps the bot played, when the script has one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bot_steps: Option<u32>,
-    /// What `watch` looked at.
+    /// What `watch` and `look` saw. A note is a place to look at, not a mistake.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub watched: Vec<String>,
     /// How many `expect`s of the script held.
@@ -375,6 +375,16 @@ pub(crate) struct Checks {
     pub failed: Vec<String>,
 }
 
+/// What the picture checks say.
+#[derive(Deserialize)]
+pub(crate) struct Looked {
+    saw: String,
+    /// Almost surely mistakes.
+    faults: Vec<String>,
+    /// Places to look at.
+    notes: Vec<String>,
+}
+
 /// What a game says after it was watched.
 #[derive(Deserialize)]
 pub(crate) struct Watched {
@@ -395,6 +405,15 @@ impl Checks {
     pub fn add_watched(&mut self, watched: Watched) {
         self.watched.push(watched.watched);
         self.add_all("motion", watched.findings);
+    }
+
+    /// `licence` is what the list of assets lacks.
+    pub fn add_looked(&mut self, mut looked: Looked, licence: Option<String>) {
+        looked.notes.extend(licence);
+        self.watched.push(format!("look: {}", looked.saw));
+        self.watched
+            .extend(looked.notes.iter().map(|note| format!("note, {note}")));
+        self.add_all("look", looked.faults);
     }
 
     /// Takes over what one of several players found.

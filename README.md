@@ -37,6 +37,7 @@ It prints `scene`, `state`, `errors`, `nonfinite` (state values that are NaN or 
 | `touch:1,120,280`, `lift:1` | Finger 1 goes down, or moves when it is down; then up. Several fingers at once, web only |
 | `step:60` | Move the game 60 steps, usually one second |
 | `bot:3600` | Let a bot play until the scene changes, 3600 steps at most |
+| `look:hero` | Does the picture look right? Light, colours, flicker, shadows, textures, asset licences, and whether the hero stands out (`guide look`). Web only |
 | `keep:gold` | Remember it; every later `keep:gold` fails when it changed. With several players, what all have together |
 | `reload` | Load the page again, as when a player comes back: only the save is left. Web only |
 | `bot:3600,live` | The same at normal speed, for a game with a server. With `--players 4`, all four play it together |

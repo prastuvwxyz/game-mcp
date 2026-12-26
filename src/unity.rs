@@ -330,6 +330,7 @@ impl Game for UnityGame {
                     | Action::Lift(_)
                     | Action::Away(_)
                     | Action::Layout
+                    | Action::Look { .. }
                     | Action::Watch { .. }
                     | Action::WatchEnd
                     | Action::Tape { .. }
@@ -341,7 +342,7 @@ impl Game for UnityGame {
                         ..
                     }
             )),
-            "move, drag, wheel, click, type, touch, lift, away, layout, watch, tape, reload, restart and a live or careless bot work on the web only; in Unity use tap, press and hold"
+            "move, drag, wheel, click, type, touch, lift, away, layout, watch, look, tape, reload, restart and a live or careless bot work on the web only; in Unity use tap, press and hold"
         );
         let (mut shots, mut checks) = (Vec::new(), Checks::default());
         // A loop, not a map: every part changes the game and may fail.

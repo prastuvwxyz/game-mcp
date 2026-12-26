@@ -45,8 +45,8 @@ struct PlayParams {
     /// Keys: press:Enter hold:KeyD release:KeyD (KeyboardEvent.code). Pointer: tap:x,y; web only: move:x,y
     /// drag:x1,y1,x2,y2 wheel:dy touch:finger,x,y (down, or moved) lift:finger. Page, web only:
     /// click:Start+game (its words or #id; + is a space) type:Ann layout (buttons
-    /// and words cut off, covered, too small?) watch (does anything jump, rush, blink
-    /// or overlap from here on? also watch:picture, watch:-arrow). Time: step:60, or for online games wait:500 (real ms) and
+    /// cut off, covered, too small?) watch (does anything jump, rush, blink
+    /// or overlap from here on? also watch:picture, watch:-arrow) look:hero (is the picture right, does hero stand out? guide: look). Time: step:60, or for online games wait:500 (real ms) and
     /// until:players>=2 (real time, 10 s at most). Look: shot:name size:390x844.
     /// Check: expect:score>=10, a path in the state (hero.hp, enemies.length) or scene, with = != > >= < <=.
     /// Online, web only: away:3000 (tab hidden, real ms) player:2 (the next actions are theirs) net:200 (ms of lag) net:offline net:online.
@@ -177,7 +177,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Drive the open game with a script, then return scene, state, errors, which checks failed, and screenshots."
+        description = "Drive the open game with a script, then return scene, state, errors, failed checks and screenshots."
     )]
     async fn play(
         &self,
@@ -230,7 +230,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Try a value in the running game: move, recolour, light, tune. Returns before -> after. Nothing is saved; put it in the code."
+        description = "Try a value in the running game: move, recolour, light, tune. Returns before -> after. Nothing is saved."
     )]
     async fn set(
         &self,
@@ -271,7 +271,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Play one script with many seeds, each in a new game: in which scene they end, which fail, and the spread of every number in the state. For balance and rare bugs. Closes the game."
+        description = "Play one script with many seeds, each in a new game: in which scene they end, which fail, and the spread of every number in the state. Closes the game."
     )]
     async fn sweep(
         &self,
@@ -309,7 +309,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Short how-to: build workflow, genres, online, 2D, light, terrain, balance and economy, optimisation, the hook. Also techniques (AI, movement, feel, worlds, saves...) with tested code to copy (kit/...)."
+        description = "Short how-to: build workflow, genres, online, 2D, light, terrain, balance and economy, optimisation, the hook. Also techniques (AI, movement, saves...) with tested code to copy (kit/...)."
     )]
     async fn guide(
         &self,
