@@ -42,6 +42,8 @@ fn healthy_movement_is_silent() {
           ...(n > 100 && n < 160 ? {} : { back: { x: n < 130 ? n * 0.05 : 0, z: 50 } }),
           // The first beetle goes, and the picture of each takes the place of the next.
           beetles: [0, 3, 6].filter(x => n < 100 || x).map(x => ({ x: x + n * 0.01, z: 70 })),
+          // Dashes now and then, three times as fast as it walks.
+          dasher: { x: n * 0.05 + Math.min(12, n % 120) * 0.1 + Math.floor(n / 120) * 1.2, z: 80 },
           rabbits: [{ id: 1, x: n * 0.05, z: 60 }, { id: 2, x: 6, z: 61 }],
         }",
         "watch step:240",
@@ -163,6 +165,22 @@ fn parts_go_with_their_owner() {
         report.failed[0].contains("hero is gone for 1 step"),
         "{report:?}"
     );
+}
+
+#[test]
+fn what_may_jump_is_left_out_with_its_parts() {
+    let jump = "hero.position.x += n > 60 ? 4 : 0";
+    let failed = |script| watch_scene(jump, script).failed;
+    assert_eq!(failed("step:20 watch step:80").len(), 1);
+    let left_out = failed("step:20 watch:-hero step:80");
+    assert_eq!(left_out.len(), 1, "{left_out:?}");
+    assert!(left_out[0].contains("nothing moved"), "{left_out:?}");
+}
+
+#[test]
+fn a_model_exchanged_while_watched_is_no_problem() {
+    let land = "if (n === 1) box(scene, 'land', 30).position.y = -20; if (n === 60) scene.getObjectByName('land').geometry = new THREE.BoxGeometry(30, 30, 30)";
+    assert_eq!(watch_scene(land, "step:20 watch step:80").failed, [""; 0]);
 }
 
 #[test]

@@ -417,7 +417,15 @@
 
   /** `picture` also draws every step and looks for a flash in it. `except`: names that may jump, as an arrow that shows the way. */
   function watchMotion(picture, except) {
-    const all = hasThree() ? threeThings : isFlat() ? flatThings : stateThings, things = () => all().filter(it => !except.some(name => it.name.toLowerCase().includes(name.toLowerCase())));
+    const all = hasThree() ? threeThings : isFlat() ? flatThings : stateThings, names = except.map(name => name.toLowerCase());
+    const things = () => {
+      const out = new Set(); // with all their parts; an owner comes before its parts
+      return all().filter(it => {
+        const isOut = out.has(it.parent) || names.some(name => it.name.toLowerCase().includes(name));
+        if (isOut) out.add(it.key);
+        return !isOut;
+      });
+    };
     if (all === stateThings && !hooked()) throw new Error('nothing to watch: the game shows no objects; add a window.game hook with a state (guide: hook)');
     watchesPicture = picture;
     motion = newMotion(things, picture ? smallPicture : null);
@@ -425,11 +433,12 @@
 
   function endMotion() {
     if (!motion) return null;
-    let floor = null;
-    if (hasThree()) main().scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.visible && sizeOf(o).size > 5) floor = Math.min(floor ?? Infinity, o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld).min.y); });
-    const { steps, full, actors, elsewhere, findings, flashes } = motion.end(floor), crowds = [];
-    if (hasThree()) main().scene.traverse(o => { if (o.isInstancedMesh && o.visible && o.instanceMatrix.version > 1) crowds.push(nameOf(o)); });
+    const watched = motion;
     motion = null; watchesPicture = false;
+    let floor = null;
+    if (hasThree()) main().scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.visible && sizeOf(o).size > 5) floor = Math.min(floor ?? Infinity, (o.geometry.boundingBox ?? (o.geometry.computeBoundingBox(), o.geometry.boundingBox)).clone().applyMatrix4(o.matrixWorld).min.y); });
+    const { steps, full, actors, elsewhere, findings, flashes } = watched.end(floor), crowds = [];
+    if (hasThree()) main().scene.traverse(o => { if (o.isInstancedMesh && o.visible && o.instanceMatrix.version > 1) crowds.push(nameOf(o)); });
     if (flashes.length) {
       const [{ step, part, x, y }] = flashes, far = n => `${Math.round(n * 100)} %`;
       findings.push(`step ${step} (${(step / 60).toFixed(2)} s): ${far(part)} of the picture flashes for one step, around ${far(x)} from the left and ${far(y)} from the top${flashes.length > 1 ? ` (and ${flashes.length - 1} more)` : ''}`);

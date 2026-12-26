@@ -5,7 +5,7 @@
 const MOTION = {
   jump: { times: 4, sizes: 0.35 }, // so many times the steps before and after; this part of its own size
   elsewhere: 5, // sizes: further than this it was put somewhere, as at a new start. Told, but no mistake
-  rush: { times: 2.5, sizes: 2, steps: 3, known: 30 }, // against the fast steps of its kind, of which so many are needed
+  rush: { times: 4, sizes: 2, steps: 3, known: 30 }, // against the fast steps of its kind, of which so many are needed; a dash is about three times a walk
   inside: { widths: 0.25, steps: 30 }, // `wide` is how wide it stands on the ground: height says nothing here
   gone: 2, // steps out of sight; a hero that blinks when hurt is gone for longer
   tremble: { steps: 6, sizes: 0.01 },
