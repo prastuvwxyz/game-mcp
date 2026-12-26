@@ -21,7 +21,7 @@ use crate::{
         walk::{Walk, Walker},
     },
     port::{Game, Look, OpenOptions},
-    usecase::{measure, sweep},
+    usecase::{measure, speed, sweep},
 };
 use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -72,6 +72,16 @@ enum Command {
         game: GameArgs,
         #[arg(long, default_value_t = 120)]
         steps: u32,
+    },
+    /// Run a script, then time the frame it ends on with this machine's graphics card, and say what takes the time.
+    ///
+    /// Web only.
+    Speed {
+        #[command(flatten)]
+        game: GameArgs,
+        /// Another build, a folder or localhost URL: which of the two is faster?
+        #[arg(long)]
+        against: Option<String>,
     },
     /// Run a script, then say which objects a walker can reach, by which way, and where it gets stuck.
     ///
@@ -212,6 +222,9 @@ struct GameArgs {
     /// A touch screen, as on a phone, web only.
     #[arg(long)]
     touch: bool,
+    /// Draw with this machine's graphics card, web only: faster, and WebGPU works, but pictures differ between machines.
+    #[arg(long)]
+    gpu: bool,
     /// The command that starts the game's own server, for `restart` in the script. The target is then its
     /// localhost URL, web only.
     #[arg(long)]
@@ -238,6 +251,7 @@ impl GameArgs {
             height: self.height,
             players: self.players,
             touch: self.touch,
+            gpu: self.gpu,
             server: self.server.clone(),
             ..OpenOptions::default()
         }
@@ -303,6 +317,20 @@ pub fn run() -> Result<ExitCode> {
             game.play(&actions)?;
             let measured = measure::run(game.as_ref(), steps)?;
             println!("{}", serde_json::to_string_pretty(&measured)?);
+        }
+        Command::Speed { game, against } => {
+            let (actions, options) = (game.actions()?, game.options());
+            let found = match against {
+                Some(other) => {
+                    speed::against(engine::open, (&game.target, &other), &actions, &options)?
+                }
+                None => speed::run(
+                    |options| engine::open(&game.target, options),
+                    &actions,
+                    &options,
+                )?,
+            };
+            println!("{}", serde_json::to_string_pretty(&found)?);
         }
         Command::Path {
             game,

@@ -1000,6 +1000,14 @@
     };
   }
 
+  /** On a real graphics card, how long a frame takes, and with `causes` what for. */
+  const speed = causes => speedOf({
+    main, redraw, stepUnseen, outputOf, place, materials, nameOf, typeOf, trianglesOf, round, hasHook, isThree: hasThree, kindOf: alike, now: real.now,
+    views: () => views,
+    only: list => { const all = views; views = list; return () => { views = all; }; },
+    canvas: () => views.at(-1)?.renderer?.domElement ?? flat()?.canvas ?? document.querySelector('canvas'),
+  }, causes);
+
   // ---- What a game without window.game still tells: its text, and its named objects
   function guess() {
     const text = (document.body?.innerText ?? '').replace(/\s+/g, ' ').trim().slice(0, 500), objects = {};
@@ -1082,7 +1090,7 @@
   };
 
   const api = {
-    expectInput, inputSeen: () => input, hooked, hasHook, tapeResult: () => player.result(), settle, clickPoint, canType, layout, hide, advance, look, watchMotion, endMotion, network, path, step, stepUnseen, inspect, set, measure, redraw, brief, guess, careless, botKeys, botPlay, botStop,
+    expectInput, inputSeen: () => input, hooked, hasHook, tapeResult: () => player.result(), settle, clickPoint, canType, layout, hide, advance, look, watchMotion, endMotion, network, path, step, stepUnseen, inspect, set, measure, speed, redraw, brief, guess, careless, botKeys, botPlay, botStop,
     ready: () => document.readyState === 'complete' && loading <= 0 && real.now() - changed > 400,
     parts: () => { try { return main(); } catch { return {}; } },
   };

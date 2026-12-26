@@ -14,9 +14,21 @@ Measure, fix the first cause, measure again. Never several fixes at once.
 
 Starting points from practice, not laws. Test on the weakest phone you support.
 
+## Read `speed` (web)
+
+`game-mcp speed my-game press:Enter step:300` plays the script, then times the frame it ends on with the real graphics card. End on the heaviest moment: the big fight, the widest view.
+
+- **causes**, the most costly first. Each was left out and the time compared, so it is measured, not guessed. `saves_ms` is what you win without it. An empty list: nothing stands out.
+- **its pixels**: costs less in a smaller window. A simpler material, less see-through area. **draw calls**: too many separate things. **triangles**: guide heavy. **rules**: your own code.
+- **saves_at_half_size_ms** is large: the whole picture costs pixels. Lower the pixel ratio before anything else.
+- **fps** has no limit here; a player's screen shows 60 or 120 at most. It is this machine, one still moment, without loading or sound. A phone is often many times slower: leave much room, and try the real phone. An emulator uses the computer's card and says nothing.
+- `--against ../old-build`: which of two builds is faster, or that the difference is noise. Do nothing else on the machine meanwhile.
+
+Too heavy to `play` or `look` at in software, or WebGPU only: `--gpu` (MCP: `open` with `gpu`). Pictures then differ a little between machines, so not for tests that compare them.
+
 ## Read `measure`
 
-- **step_ms** is the time of your code and of handing work to the GPU. Pictures are drawn in software here, so it says nothing about the frame rate of a real GPU; compare before and after on the same machine. High max with low median: something big happens now and then, such as loading or garbage collection.
+- **step_ms** is the time of your code and of handing work to the GPU. Pictures are drawn in software here, so for the frame rate use `speed`. High max with low median: something big happens now and then, such as loading or garbage collection.
 - **before and after**: what grows and never shrinks is a leak. Measure 600 steps to be sure.
 - **draw_calls** too high: InstancedMesh for repeats, merge what never moves, one atlas, fewer materials. Unity: SRP Batcher, static batching, GPU instancing.
 - **triangles** too high: see `heaviest`. guide heavy.

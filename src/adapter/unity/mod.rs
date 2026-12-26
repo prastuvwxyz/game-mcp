@@ -429,6 +429,12 @@ impl Game for UnityGame {
         Ok(serde_json::from_str(&text)?)
     }
 
+    fn speed(&self, _causes: bool) -> Result<Value> {
+        bail!(
+            "speed works on the web only; in Unity use measure, and the Profiler on the real device"
+        )
+    }
+
     fn eval(&self, code: &str) -> Result<String> {
         // An expression gives its value; anything with a `;` is taken as it is.
         let code = code.trim();

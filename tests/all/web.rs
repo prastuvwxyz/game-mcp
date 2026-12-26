@@ -109,7 +109,8 @@ fn a_throwing_step_is_an_error_and_an_endless_one_ends() {
     let game = WebGame::open(path(&folder), &options).unwrap();
     let error = format!("{:#}", game.play(&parse("step:1").unwrap()).unwrap_err());
     assert!(error.contains("boom"), "{error}");
-    assert!(game.play(&parse("step:2").unwrap()).is_err());
+    let error = format!("{:#}", game.play(&parse("step:2").unwrap()).unwrap_err());
+    assert!(error.contains("no answer within 1 seconds"), "{error}");
     assert!(game.play(&[]).is_ok(), "the game is still usable");
 }
 
