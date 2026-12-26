@@ -32,7 +32,7 @@ const PIPELINE: &str = r#"<!doctype html><link rel=icon href=data:,><style>body{
 <script type=importmap>{"imports":{"three":"./vendor/three.webgpu.js","three/webgpu":"./vendor/three.webgpu.js","three/tsl":"./vendor/three.tsl.js"}}</script>
 <script type=module>
 import * as THREE from 'three/webgpu';
-import { pass } from 'three/tsl';
+import { color, pass } from 'three/tsl';
 const renderer = new THREE.WebGPURenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -42,7 +42,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, innerW
 scene.background = new THREE.Color('#7d94ab');
 camera.position.set(2.3, 3, 5.6); camera.lookAt(0, 0.5, 0);
 const add = (name, geometry, color) => { const it = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.8 })); it.name = name; it.receiveShadow = it.castShadow = true; scene.add(it); return it; };
-const floor = add('floor', new THREE.BoxGeometry(12, 0.2, 12), '#6d8a52'); floor.position.y = -0.1;
+const floor = add('floor', new THREE.BoxGeometry(12, 0.2, 12), '#fff'); floor.position.y = -0.1; floor.material.colorNode = color('#6d8a52');
 const hero = add('hero', new THREE.BoxGeometry(1, 1, 1), '#b5482f'); hero.position.y = 0.5;
 const sun = new THREE.DirectionalLight('#fff', 2.5); sun.position.set(3, 5, 2); sun.castShadow = true;
 scene.add(sun, new THREE.HemisphereLight('#bcd', '#565', 1.2));
@@ -76,6 +76,10 @@ fn what_is_drawn_inside_a_pipeline_is_counted_once_and_drawn_again() {
 
     let report = play(&game, "step:3 look:hero");
     assert!(report.is_clean(), "{report:?}");
+    assert!(
+        !report.watched.iter().any(|line| line.contains("albedo")),
+        "the floor is not white, a node colours it: {report:?}"
+    );
     // The last pass, two boxes, and the same two in the shadow. Never what earlier frames added up to.
     let measured = measure::run(&game, 30).unwrap();
     assert_eq!(measured["triangles"], 1 + 24 + 24, "{measured}");
@@ -117,17 +121,19 @@ fn the_forest_is_the_code_of_the_kit() {
 #[test]
 fn the_light_forest_has_its_times_of_day_and_rain() {
     let server = StaticServer::start(Path::new(FOREST), 0).unwrap();
-    let game = WebGame::open(&format!("{}?light", server.url()), &small()).unwrap();
+    // Tiny and without `look`, which draws many times: here the processor draws half a million triangles.
+    let options = OpenOptions {
+        width: 320,
+        height: 180,
+        ..OpenOptions::default()
+    };
+    let game = WebGame::open(&format!("{}?light", server.url()), &options).unwrap();
     let report = play(
         &game,
-        "step:2 look press:Digit4 press:KeyR step:2 expect:hour=0 expect:isRaining=true \
+        "press:Digit4 press:KeyR step:2 expect:hour=0 expect:isRaining=true \
          press:Digit2 press:KeyR hold:ArrowUp step:60 expect:z<8",
     );
     assert!(report.is_clean(), "{report:?}");
-    assert!(
-        !report.watched.iter().any(|line| line.contains("albedo")),
-        "{report:?}"
-    );
-    let measured = measure::run(&game, 10).unwrap();
+    let measured = measure::run(&game, 3).unwrap();
     assert_eq!(measured["findings"], json!([]), "{measured}");
 }
