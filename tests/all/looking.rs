@@ -556,10 +556,12 @@ fn the_village_is_seen_through_its_post_processing() {
             "copy kit/{file} again"
         );
     }
-    // Small: the processor draws it, four passes for every step.
+    // Tiny: the processor draws it, four passes for every step. And with time: beside the
+    // other tests a CI machine sometimes needed more than 20 seconds for one call.
     let options = OpenOptions {
-        width: 640,
-        height: 360,
+        width: 320,
+        height: 180,
+        call_timeout: std::time::Duration::from_secs(60),
         ..OpenOptions::default()
     };
     let game = WebGame::open(VILLAGE, &options).unwrap();
@@ -574,7 +576,7 @@ fn the_village_is_seen_through_its_post_processing() {
     };
     look("fog #5f7184 from 9 to 27");
     look("post-processing 3 passes");
-    play(&game, "size:600x340 step:1 size:640x360 step:1");
+    play(&game, "size:300x170 step:1 size:320x180 step:1");
     look("post-processing 3 passes"); // a new size draws too, but only the last picture counts
     look("tone mapping ACESFilmic");
     let shot = |script: &str| game.play(&parse(script).unwrap()).unwrap().1[0].png.clone();
