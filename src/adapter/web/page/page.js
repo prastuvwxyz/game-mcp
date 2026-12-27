@@ -1018,8 +1018,8 @@
       if (o.visible && o.isMesh && !o.isInstancedMesh && trianglesOf(o) > 200000) out.push(`${nameOf(o)} is one mesh of ${trianglesOf(o)} triangles, drawn whole even when one corner is seen: split terrain into tiles and draw far tiles with fewer triangles`);
     });
     for (const same of groups.values()) if (same.length >= 50) out.push(`${same.length} meshes like ${nameOf(same[0])} share one geometry and material: an InstancedMesh draws them in 1 call`);
-    if (calls > 300) out.push(`${calls} draw calls a frame: aim below 300 for phones; merge or instance what repeats`);
-    if (triangles > 1e6) out.push(`${triangles} triangles a frame: aim below 1,000,000 for phones`);
+    if (calls > 200) out.push(`${calls} draw calls a frame: aim below 200 for phones; merge what never moves, instance what repeats`);
+    if (triangles > 5e5) out.push(`${triangles} triangles a frame: aim below 500,000 for phones, or they get warm and slow: guide heavy`);
     if (shadows > 3) out.push(`${shadows} lights cast shadows: each draws the scene again`);
     for (const t of textures(scene)) if (Math.max(t.image?.width ?? 0, t.image?.height ?? 0) > 2048) out.push(`texture ${t.name || t.uuid.slice(0, 8)} is ${t.image.width}x${t.image.height}: 2048 is enough for most, and KTX2 takes less memory`);
     const canvas = renderer?.domElement;

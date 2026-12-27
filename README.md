@@ -82,6 +82,7 @@ game-mcp speed examples/forest press:Enter step:60               # how long it t
 game-mcp play examples/arena press:Enter step:900 --seeds 20     # 20 seeds: who fails, how numbers spread
 game-mcp path examples/arena press:Enter step:60 --from hero --to enemies   # can it walk there?
 game-mcp serve examples/village                                  # play it yourself in a browser
+game-mcp serve examples/village --phone                          # play it on your phone: how soon it starts, and does it stay smooth?
 game-mcp serve examples/forest                                   # arrows walk, 1 to 4 time of day, R rain
 sh examples/island/make.sh && game-mcp serve examples/island   # makes its models first; WASD, J, Space, E
 game-mcp serve examples/world                                    # arrows drive, Space faster, L levels of detail
@@ -306,6 +307,7 @@ Unity already has [its own MCP mode](https://docs.unity.com/en-us/unity-cli/repl
 - In Unity `click` and `layout` know Unity UI (uGUI and TextMesh Pro), not UI Toolkit, and `look` checks materials, textures and light, not the picture itself. The gamepad, touch and videos are for the web. A tape holds keys and taps, of a game with a hook.
 - A Unity screenshot has the size of the Game view, so `--width` and `--height` do nothing there; use `size`. An endless loop in a Unity game hangs the Editor; on the web it is stopped.
 - Only folders and localhost can be opened, and a game that navigates elsewhere is refused. The game's own code still runs in that browser and can reach the network, so open games you trust. `eval` runs any code the agent writes, in the page or in your Editor.
+- `serve --phone` opens the folder to everyone in the same Wi-Fi until you stop it. Nothing else is ever open to other computers.
 - While a folder is open, other programs on the same machine can read its files through a random localhost port. Hidden files such as `.env` are not served.
 
 ## Credits

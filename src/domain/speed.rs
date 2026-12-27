@@ -43,7 +43,9 @@ pub struct Busy {
 }
 
 /// A player waits longer than this only for a game they already know.
-const LONG_START: u32 = 3000;
+pub(super) const LONG_START: u32 = 3000;
+/// Fewer pictures a second do not look smooth.
+pub(super) const UNSMOOTH: u32 = 50;
 /// Longer without an answer feels broken.
 const LONG_FREEZE: u32 = 200;
 /// A first download on a phone.
