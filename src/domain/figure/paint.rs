@@ -969,13 +969,13 @@ impl Canvas {
 
     /// Black, and only what must be told apart: things behind are paler, fire lights the edges of what holds it.
     fn silhouette(&mut self, tools: &Tools, at: Spot, edge: Edge, place: usize) {
-        const BEHIND: Tint = [0.115, 0.130, 0.148];
-        const FAR: Tint = [0.050, 0.062, 0.073];
+        const BEHIND: Tint = [0.078, 0.090, 0.106];
+        const FAR: Tint = [0.030, 0.038, 0.047];
         const BLACK: Tint = [0.004, 0.005, 0.007];
-        const STROKE: Tint = [0.150, 0.158, 0.178];
+        const STROKE: Tint = [0.105, 0.114, 0.132];
         // An edge far from the fire, and one beside it.
         const COPPER: [Tint; 2] = [[0.31, 0.185, 0.13], [0.80, 0.43, 0.23]];
-        const PLANE: Tint = [0.125, 0.142, 0.160];
+        const PLANE: Tint = [0.092, 0.106, 0.124];
         let u = self.unit;
         let piece = tools.piece;
         // Neighbours grow together: no mist shines through the joints of the armour.

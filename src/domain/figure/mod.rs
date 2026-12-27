@@ -548,6 +548,29 @@ mod tests {
     }
 
     #[test]
+    fn a_second_jump_goes_over_into_the_first_without_a_pop() {
+        let heroine = Recipe::read(include_str!(
+            "../../../examples/figure/heroine-silhouette.json"
+        ));
+        let heroine = heroine.unwrap();
+        let all = |action: Move| pose::poses(&heroine, Some(action), action.frames(&heroine));
+        let (jump, flip) = (all(Move::Jump), all(Move::Flip));
+        let top = (Move::Jump.air(&heroine).unwrap()[1] * (jump.len() - 1) as f32).round();
+        let number = heroine.parts.iter().position(|part| part.name == "hair");
+        let hair = |pose: &pose::Pose| {
+            let chain = pose.cloth(number.unwrap()).unwrap();
+            let [first, last] = [chain[0], chain[chain.len() - 1]];
+            [last[0] - first[0], last[1] - first[1]]
+        };
+        let [a, b] = [&flip[flip.len() - 1], &jump[top as usize]].map(hair);
+        assert!((a[0] - b[0]).hypot(a[1] - b[1]) < 1.0, "{a:?} {b:?}");
+        // Behind it on the way up, over it in the fall.
+        let falling = hair(&jump[jump.len() * 3 / 4]);
+        let rising = hair(&jump[jump.len() / 3]);
+        assert!(falling[1] < rising[1] - 20.0, "{rising:?} {falling:?}");
+    }
+
+    #[test]
     fn one_that_dies_lies_on_the_ground() {
         let poses = pose::poses(&figure(), Some(Move::Die), 24);
         let span = |n: usize| Scene::new(&figure(), &poses[n]).span();

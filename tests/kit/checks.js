@@ -198,6 +198,7 @@ g.clearRect(0, 0, 200, 200); rim(g, man, swung, 0, 100, 150, 1, 1, { x: 200, y: 
 const lit = x => g.getImageData(x, 100, 1, 1).data[3] > 0; same('light on the side of the lamp only', [lit(109), lit(100), lit(91)], [true, false, false]);
 g.fillStyle = '#000'; g.fillRect(0, 0, 200, 200); new Bloom().draw(g, 200, 200, p => { p.fillStyle = '#fff'; p.fillRect(90, 90, 20, 20); });
 const at = x => g.getImageData(x, 100, 1, 1).data[0]; same('it shines over its edge, and less far away', [at(116) > 0, at(116) > at(130), at(190)], [true, true, 0]);
+g.fillStyle = '#262626'; g.fillRect(0, 0, 200, 200); new Bloom().draw(g, 200, 200, p => { p.fillStyle = '#262626'; p.fillRect(0, 0, 200, 200); }); same('grey does not', at(100) < 0x26 + 8, true); g.fillStyle = '#000';
 g.fillRect(0, 0, 200, 200); glow(g, 100, 100, 50, 50, blue, 1); same('a glow ends', [bright(g, 200, 200) > 0, at(160)], [true, 0]);
 const quality = new Quality([1, 0.7, 0.5]), seconds = (n, dt) => { for (let i = 0; i < n / dt; i++) quality.frame(dt); return quality.scale; };
 same('smaller when slow, and back after a while', [seconds(1.1, 0.03), seconds(5, 0.016), seconds(8, 0.016)], [0.7, 0.7, 1]);

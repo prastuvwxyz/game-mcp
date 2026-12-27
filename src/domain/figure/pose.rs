@@ -80,6 +80,8 @@ struct Table {
     stays: bool,
     /// Both feet off the ground, 0 to 1.
     flight: Track,
+    /// How fast it goes down, -1 (thrown up) to 1 (a fall): hair and cloth stay behind.
+    falls: Track,
     /// How hard the air pulls loose things back, and how much it changes with each step.
     wind: [f32; 2],
     weight: f32,
@@ -107,6 +109,7 @@ const IDLE: Table = Table {
     ahead: [0.0; 8],
     roll: [0.0; 8],
     cuts: 0.15,
+    falls: [0.0; 8],
     air: None,
     stays: false,
     tip: [2.0, 2.2, 2.4, 2.4, 2.2, 2.0, 1.8, 1.8],
@@ -344,73 +347,75 @@ const LIGHT_RUN: Table = Table {
 
 const LIGHT_JUMP: Table = Table {
     seconds: 0.8,
-    frames: 22,
-    air: Some([0.22, 0.52, 0.80]),
-    times: [0.0, 0.12, 0.22, 0.36, 0.52, 0.76, 0.84, 1.0],
-    lean: [0.0, 40.0, -6.0, 2.0, 20.0, 12.0, 46.0, 0.0],
-    tip: [0.0, 22.0, -6.0, -2.0, 10.0, 4.0, 26.0, 0.0],
+    frames: 28,
+    air: Some([0.22, 0.56, 0.80]),
+    // Stands, crouches, pushes off in one long line, drives the knee up, is small at the top, opens for the ground, gives way, stands.
+    times: [0.0, 0.11, 0.22, 0.38, 0.56, 0.78, 0.87, 1.0],
+    lean: [0.0, 42.0, 16.0, 12.0, 32.0, -10.0, 50.0, 0.0],
+    tip: [0.0, 24.0, 12.0, 4.0, 14.0, -8.0, 28.0, 0.0],
     nod: 0.55,
     turn: [0.0, 0.5, 0.7, 0.7, 0.7, 0.6, 0.5, 0.0],
+    // The whole body follows the way it flies: into the jump, over the top, back for the feet.
+    roll: [0.0, 0.0, -20.0, -16.0, -14.0, 9.0, 0.0, 0.0],
+    falls: [0.0, 0.0, -0.8, -0.3, 1.1, 1.7, 0.7, 0.0],
     thigh: [
-        [-10.0, 18.0, -26.0, -54.0, -34.0, -22.0, 20.0, -10.0],
-        [15.0, 74.0, 6.0, 72.0, 96.0, 30.0, 84.0, 15.0],
+        [-10.0, 20.0, -48.0, -46.0, 40.0, -20.0, 22.0, -10.0],
+        [15.0, 76.0, 76.0, 100.0, 108.0, 30.0, 84.0, 15.0],
     ],
     knee: [
-        [9.0, 96.0, 4.0, 34.0, 88.0, 20.0, 108.0, 9.0],
-        [17.0, 116.0, 4.0, 92.0, 118.0, 16.0, 122.0, 17.0],
+        [9.0, 100.0, 2.0, 40.0, 122.0, 14.0, 110.0, 9.0],
+        [17.0, 118.0, 96.0, 112.0, 126.0, 12.0, 122.0, 17.0],
     ],
     foot: [
-        [0.0, -18.0, -58.0, -74.0, -60.0, -24.0, -20.0, 0.0],
-        [0.0, 0.0, -48.0, -30.0, -18.0, -4.0, 0.0, 0.0],
+        [0.0, -18.0, -62.0, -70.0, -50.0, -26.0, -20.0, 0.0],
+        [0.0, 0.0, -20.0, -26.0, -28.0, -8.0, 0.0, 0.0],
     ],
     arm: [
-        [-6.0, -66.0, -20.0, -50.0, -72.0, -96.0, -30.0, -6.0],
-        [6.0, -70.0, 128.0, 104.0, 62.0, 118.0, 26.0, 6.0],
+        [-6.0, -62.0, -44.0, -52.0, -40.0, -128.0, -58.0, -6.0],
+        [6.0, -56.0, 34.0, 50.0, 40.0, 84.0, 26.0, 6.0],
     ],
     elbow: [
-        [32.0, 8.0, 12.0, 14.0, 20.0, 16.0, 24.0, 32.0],
-        [36.0, 20.0, 18.0, 40.0, 56.0, 34.0, 20.0, 36.0],
+        [32.0, 8.0, 10.0, 14.0, 26.0, 14.0, 20.0, 32.0],
+        [36.0, 16.0, 78.0, 92.0, 60.0, 10.0, 14.0, 36.0],
     ],
-    weapon: [62.0, -48.0, -30.0, -58.0, -74.0, -104.0, -30.0, 62.0],
-    wind: [900.0, 320.0],
+    weapon: [62.0, -46.0, -40.0, -66.0, -92.0, -148.0, -80.0, 62.0],
+    wind: [620.0, 220.0],
     weight: 700.0,
     ..JUMP
 };
 
-/// Small, and once over; opened again before the fall.
+/// Once over in the air, as small as at the top of the jump, which it begins and ends with.
 const FLIP: Table = Table {
-    seconds: 0.34,
-    frames: 12,
+    seconds: 0.36,
+    frames: 16,
     looped: false,
     air: Some([0.0, 0.5, 1.0]),
-    times: [0.0, 0.14, 0.28, 0.42, 0.56, 0.70, 0.85, 1.0],
-    lean: [20.0, 34.0, 50.0, 56.0, 54.0, 44.0, 24.0, 12.0],
-    tip: [10.0, 4.0, -8.0, -14.0, -14.0, -8.0, 0.0, 4.0],
-    nod: 0.9,
+    times: [0.0, 0.12, 0.26, 0.40, 0.54, 0.68, 0.84, 1.0],
+    lean: [32.0, 40.0, 50.0, 54.0, 52.0, 44.0, 34.0, 32.0],
+    tip: [14.0, 10.0, 4.0, 0.0, 0.0, 4.0, 12.0, 14.0],
+    nod: 0.8,
     turn: [0.7; 8],
-    roll: [0.0, -28.0, -84.0, -152.0, -220.0, -286.0, -338.0, -360.0],
+    roll: [-14.0, -44.0, -112.0, -194.0, -270.0, -332.0, -368.0, -374.0],
+    falls: [-0.4, -0.2, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1],
     thigh: [
-        [-34.0, 20.0, 86.0, 104.0, 104.0, 84.0, 14.0, -22.0],
-        [96.0, 104.0, 118.0, 122.0, 120.0, 106.0, 64.0, 30.0],
+        [40.0, 60.0, 80.0, 86.0, 86.0, 72.0, 48.0, 40.0],
+        [108.0, 110.0, 114.0, 116.0, 116.0, 112.0, 109.0, 108.0],
     ],
-    knee: [
-        [88.0, 100.0, 122.0, 128.0, 128.0, 112.0, 60.0, 20.0],
-        [118.0, 122.0, 130.0, 132.0, 130.0, 118.0, 62.0, 16.0],
-    ],
+    knee: [[122.0; 8], [126.0; 8]],
     foot: [
-        [-60.0, -50.0, -30.0, -24.0, -24.0, -30.0, -30.0, -24.0],
-        [-18.0, -18.0, -16.0, -14.0, -14.0, -12.0, -8.0, -4.0],
+        [-50.0, -46.0, -40.0, -38.0, -38.0, -42.0, -48.0, -50.0],
+        [-28.0; 8],
     ],
     arm: [
-        [-72.0, -50.0, -20.0, -4.0, 0.0, -24.0, -70.0, -96.0],
-        [62.0, 76.0, 84.0, 88.0, 86.0, 84.0, 104.0, 118.0],
+        [-40.0, -36.0, -30.0, -28.0, -30.0, -34.0, -38.0, -40.0],
+        [40.0, 46.0, 54.0, 58.0, 56.0, 50.0, 42.0, 40.0],
     ],
     elbow: [
-        [20.0, 24.0, 30.0, 34.0, 34.0, 28.0, 20.0, 16.0],
-        [56.0, 74.0, 92.0, 98.0, 96.0, 80.0, 50.0, 34.0],
+        [26.0, 24.0, 22.0, 20.0, 20.0, 22.0, 26.0, 26.0],
+        [60.0, 72.0, 86.0, 92.0, 90.0, 78.0, 62.0, 60.0],
     ],
-    weapon: [-74.0, -76.0, -80.0, -84.0, -88.0, -92.0, -98.0, -104.0],
-    wind: [700.0, 200.0],
+    weapon: [-92.0; 8],
+    wind: [620.0, 160.0],
     weight: 700.0,
     ..IDLE
 };
@@ -999,14 +1004,44 @@ pub fn poses(recipe: &Recipe, action: Option<Move>, frames: u32) -> Vec<Pose> {
             .collect();
         return vec![pose];
     };
-    Dance {
-        recipe,
-        table: action.table(recipe.manner),
-        frames: frames as usize,
-        // Half turned, it stands as it is drawn; from the side it is drawn with a hanging arm and needs a stance.
-        rest: recipe.far_joints.map(|_| still(recipe)),
+    let dance = |action: Move, frames: u32| {
+        Dance {
+            recipe,
+            table: action.table(recipe.manner),
+            frames: frames as usize,
+            // Half turned, it stands as it is drawn; from the side it is drawn with a hanging arm and needs a stance.
+            rest: recipe.far_joints.map(|_| still(recipe)),
+        }
+        .poses()
+    };
+    let mut poses = dance(action, frames);
+    if let (Move::Flip, Some([_, top, _])) = (action, Move::Jump.air(recipe)) {
+        let jump = dance(Move::Jump, Move::Jump.frames(recipe));
+        meet(
+            &mut poses,
+            &jump[(top * (jump.len() - 1) as f32).round() as usize],
+        );
     }
-    .poses()
+    poses
+}
+
+/// Lets loose things begin and end as they hang in `other`, seen from where they are held: no jump when one move goes over into another.
+fn meet(poses: &mut [Pose], other: &Pose) {
+    let last = poses.len().saturating_sub(1).max(1) as f32;
+    for (n, pose) in poses.iter_mut().enumerate() {
+        let time = n as f32 / last;
+        let near = (1.0 - time / 0.2).max((time - 0.4) / 0.32).clamp(0.0, 1.0);
+        let near = near * near * (3.0 - 2.0 * near);
+        for (own, goal) in pose.cloths.iter_mut().zip(&other.cloths) {
+            let (Some(own), Some(goal)) = (own, goal) else {
+                continue;
+            };
+            let by = [0, 1].map(|k| own[0][k] - goal[0][k]);
+            for (at, to) in own.iter_mut().zip(goal) {
+                *at = mix(*at, [to[0] + by[0], to[1] + by[1]], near);
+            }
+        }
+    }
 }
 
 /// How far a lunge carries the figure in each frame; nothing when it stays in its place.
@@ -1731,7 +1766,8 @@ impl Dance<'_> {
                         + table.wind[1] * 0.4 * (wave / 2.0 - down * 3.0).sin(),
                 ];
                 let (sin, cos) = turned(time).sin_cos();
-                let pull = [pull[0] * cos - pull[1] * sin, pull[0] * sin + pull[1] * cos];
+                let mut pull = [pull[0] * cos - pull[1] * sin, pull[0] * sin + pull[1] * cos];
+                pull[1] -= table.at(&table.falls, time) * table.weight * 3.4;
                 let now = at[n];
                 at[n] = [0, 1].map(|k| {
                     now[k] + (now[k] - before[n][k]) * 0.98 + pull[k] * size * share * share
@@ -1756,7 +1792,9 @@ impl Dance<'_> {
             // It ends as it began, seen from where it is held.
             let first: Chain = seen[0].clone();
             for (n, chain) in seen.iter_mut().enumerate() {
-                let late = ((self.time(n) - 0.55) / 0.45).clamp(0.0, 1.0);
+                // Of a jump only when it stands again.
+                let from = table.air.map_or(0.55, |[.., lands]| lands);
+                let late = ((self.time(n) - from) / (1.0 - from)).clamp(0.0, 1.0);
                 let late = late * late * (3.0 - 2.0 * late);
                 let by = [0, 1].map(|k| chain[0][k] - first[0][k]);
                 for (own, rest) in chain.iter_mut().zip(&first) {

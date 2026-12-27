@@ -46,6 +46,7 @@ Unity: Particle System with Texture Sheet Animation (tiles = columns x rows), on
 A silhouette is dark, not without colour: the field and the effects carry it. `kit/light.js` and `kit/bloom.js`, for a 2D canvas; the rules fit every engine.
 
 - **The figure stays black, the blow is the lamp.** No outline around an effect here: it melts into the body and looks like a sticker. A sharp, nearly white heart, and light that falls off without a step: `drawTrail`, with `game-mcp figure --trail-points`.
+- Four fifths of a slim figure are black, two thirds of one with a cape. Only what lies behind it (the inside of a cape, the far leg) is a little paler, never as pale as the field. Grey that shines looks like a hole: `Bloom` keeps it dark.
 - **The light touches things.** The edge of each body on that side (`rim`), the ground, the air behind the figures. This does more than a larger effect. Between blows the moon does it, weakly.
 - **A theme is data:** colours of sky, hills, ground and mist, one lamp for the hero, one for the enemy. Two lamps far apart (blue, orange) say whose blow it was. Another level, another theme, the same sheets.
 - The field is of middle tone behind the figures, or black is lost on it; it gets darker for 0.3 s when a heavy blow lands. Dust and mist stay near its colour.

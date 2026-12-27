@@ -17,7 +17,8 @@ export function glow(g, x, y, wide, high, colour, alpha) {
 
 /**
  * Bright things shine over their edge. `paint(g)` draws them once more, in the same places, on black at a quarter of the size, with the
- * dark figures too, so that they hold the light back. That is made smaller twice, and all three are laid over the picture.
+ * dark figures too, so that they hold the light back. Times itself: what is bright stays, grey cloth goes black, or it would shine too.
+ * That is made smaller twice, and all three are laid over the picture.
  */
 export class Bloom {
   #levels = [];
@@ -28,6 +29,7 @@ export class Bloom {
     const p = this.#levels[0].getContext('2d');
     p.setTransform(1, 0, 0, 1, 0, 0); p.globalCompositeOperation = 'source-over'; p.globalAlpha = 1; p.fillStyle = '#000'; p.fillRect(0, 0, w, h); p.setTransform(w / wide, 0, 0, h / high, 0, 0);
     paint(p);
+    p.setTransform(1, 0, 0, 1, 0, 0); p.globalAlpha = 1; p.globalCompositeOperation = 'multiply'; p.drawImage(p.canvas, 0, 0);
     for (let i = 1; i < 3; i++) { const q = this.#levels[i].getContext('2d'); q.globalCompositeOperation = 'copy'; q.imageSmoothingQuality = 'high'; q.drawImage(this.#levels[i - 1], 0, 0, q.canvas.width, q.canvas.height); }
     g.save(); g.globalCompositeOperation = 'lighter'; g.imageSmoothingQuality = 'high';
     this.#levels.forEach((c, i) => { g.globalAlpha = Math.min(1, [0.34, 0.36, 0.42][i] * this.power); g.drawImage(c, 0, 0, wide, high); });

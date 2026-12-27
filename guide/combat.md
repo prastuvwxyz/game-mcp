@@ -68,9 +68,10 @@ The rules decide, the picture follows `fighter.phase`. So the fight is the same 
 
 Figure 1.7 m high = 190 units; the numbers scale with it.
 
-- Down for 0.09 s, then up at 940 a second. Gravity 2700 up, 1500 at the top (it hangs), 4000 in the fall. Key let go early: 5200, a small jump.
-- Second jump in the air: 860 up, whatever the speed was, with `flip`, three clouds and a flat ring under the feet, a copy every 0.05 s.
-- Narrower by a fifth at the start, wider by a fifth to a third on landing, both on a `Spring`. The legs of a landing give way for 0.24 s, but walking cuts that after 0.07 s.
+- Five pictures that cannot be taken for each other, as black shapes: down, one long line forwards, small at the top, legs open for the ground, down. One pose that is only moved up and down is what looks stiff. The whole body leans the way it flies; hair and cloth stay behind: down on the way up, up in the fall.
+- Down for 0.09 s (0.04 from a run), then up at 1000 a second. Gravity 3000 up, 2100 at the top, 4400 in the fall. Key let go early: 5600, a small jump. In the air the speed sideways changes slowly; it does not stop when the key is let go.
+- Second jump in the air: 900 up, whatever the speed was, with `flip`, three clouds and a flat ring under the feet, a copy every 0.05 s.
+- Narrower by a fifth at the start, wider by a fifth to a third on landing, both on a `Spring`. The legs of a landing give way for 0.26 s, but walking cuts that after 0.1 s.
 - A key pressed 0.12 s too early still counts.
 
 Walking: a tenth of a second to full speed. At once feels stiff, longer feels like ice.
