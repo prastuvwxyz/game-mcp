@@ -23,7 +23,7 @@ macro_rules! code {
 }
 
 #[rustfmt::skip]
-const TOPICS: [(&str, &str, &str); 79] = [
+const TOPICS: [(&str, &str, &str); 80] = [
     page!("start", "workflow", "from idea to a tested game, step by step"),
     page!("start", "hook", "the window.game / GameHook contract, with code"),
     page!("check", "tape", "record a person playing, and play it again as a test"),
@@ -45,6 +45,7 @@ const TOPICS: [(&str, &str, &str); 79] = [
     page!("look", "scene", "2D or 3D, how a scene and a map are made, step by step, and with which tools"),
     page!("look", "look", "model, base colour, texture, shading, light, fog, rain, post-processing: what each is, order, code"),
     page!("look", "character", "a 3D or 2D character made of parts: body, hair, armour, weapons; order, rules, code"),
+    page!("look", "body", "start here for a 2D hero or enemy: a ready body, draw only hood, armour, cape, weapon; a whole recipe"),
     page!("look", "figure", "a 2D hero or enemy from a recipe of shapes, drawn and moved: idle, run, attack; no image generator"),
     page!("look", "make", "a weapon, item, prop, tree or simple monster from a short recipe, with clips; no Blender"),
     page!("look", "effect", "hit, dust, slash, lightning, flame, burst: draw one as a sheet of frames, show it; the trail of a blade"),

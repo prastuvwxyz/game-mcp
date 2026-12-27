@@ -2,6 +2,8 @@
 
 `game-mcp figure knight.json run.png --move run`, in a shell, draws a hero, enemy or animal on two legs from a recipe, with all frames in one .png. No image generator, no drawing program.
 
+**For a person begin with guide body**: a ready body, on which you draw only clothes and weapon. This page is for all words of a recipe, and for a figure with another body.
+
 You write **edges and materials**. The tool does the rest the same way each time: line, light from one side, hammered metal, folds, cracks with fire in them, wear, shadows of one part on the next, steps, springs, waving cloth. So spend your words on the silhouette and on many small plates, not on colours for light and shadow.
 
 Moves: `idle`, `walk`, `run`, `jump` (on the spot: the game lifts it), `flip` (the second jump, once over in the air), `attack`, `rise` and `spin` (the second and third blow of a combo), `aerial` (a blow in the air), `plunge` (down out of the second jump), `thrust` (out of a dash), `cleave` (out of a run), `dash`, `hurt`, `die` (its last frame stays). `"manner": "light"` in the recipe is for one who is slim and fast: long steps, a lunge instead of a chop; without it all is heavy, for a knight or a boss. `--trail` draws the way of the blade behind a blow. `--trail-points` tells it as `blade` instead, for a game that draws it with its own light. Without `--move`: one picture as it stands. `--height` is the figure in pixels: 256 for a phone, 460 for a large hero. Look at `--height 900` while you work.
@@ -41,14 +43,14 @@ The figure **stands upright, seen from the side, looks to the right, and its arm
 | `ridge` | an edge across a plate: one half to the light, one away |
 | `trim` | a raised band: `{"of": "gold", "width": 8, "along": [2, 5]}`, from point 2 to point 5 |
 | `lines`, `studs`, `folds` | cuts, rivets, folds of cloth from where it is pulled to where it ends. Three or more places make a soft curve |
-| `patch`, `cut` | on a shape: only colour on what is there; a hole |
+| `patch`, `cut` | on a shape, `"cut": true`: only colour on what is there; a hole |
 | `veins` | cracks with fire that you place yourself, for a stone with `cracks`: lines that meet |
 | `hang` | this part swings from that place: hip plates, belt ends |
 | `cloth` | `[held, free end]`: cape, scarf, long hair. It bends and waves |
 | `behind` | behind the whole body: a cape |
 | `above` | in front of that bone: a hip plate `"above": "thigh"`, a shoulder plate `"above": "upper_arm"` |
 
-`"view": "front"` looks at us, or away from us, straight or half turned; it has `idle`, `walk`, `run`, `attack`, `hurt` and `die`. For a game with four directions make three recipes: side, front, and back (the front without a face, the cape last); left is the side in a mirror, and the back is shown in a mirror so that the weapon stays in the same hand. Give it a `stance`, or it stands like a soldier: `{"down": 15, "side": 12, "lean": 4, "head": 4}` sinks the hip, puts it over one leg, and leans chest and head; feet and the hand on the weapon stay. List the parts from back to front. The near side is the left of the picture: a part for both sides is drawn there and mirrored. From the side `far_joints` say the same: it then stands as it is drawn, and every move starts and ends there. For a half turn draw both sides (`side`), and give the right one its `far_joints` (shoulder, elbow, wrist, hip, knee, ankle).
+`"view": "front"` looks at us, or away from us, straight or half turned; it has `idle`, `walk`, `run`, `attack`, `hurt` and `die`. For a game with four directions make three recipes: side, front, and back (the front without a face, the cape last); left is the side in a mirror, and the back is shown in a mirror so that the weapon stays in the same hand. Give it a `stance`, or it stands like a soldier: `{"down": 15, "side": 12, "lean": 4, "head": 4}` sinks the hip, puts it over one leg, and leans chest and head; feet and the hand on the weapon stay. List the parts from back to front. The near side is the left of the picture: a part for both sides is drawn there and mirrored. A half turn needs `far_joints` (shoulder, elbow, wrist, hip, knee, ankle) of the other arm and leg; from the front draw both sides (`side`), from the side a part for both is put on each. From the side the figure then stands as it is drawn, also with a bent arm, and every move starts and ends there.
 
 Later shapes lie in front of earlier ones. `weapon` is where the hand holds it, and its tip; draw it lying to the right.
 
@@ -61,7 +63,9 @@ Later shapes lie in front of earlier ones. `weapon` is where the hand holds it, 
 5. **Three colours and one that glows.** Dark for most, one strong for cloth, a little gold at the edges, fire at the eyes and the weapon.
 6. Small things are lost at 256 pixels: nothing thinner than 1/100 of the height.
 
-A whole hero: [`examples/figure`](https://github.com/prastuvwxyz/game-mcp/tree/main/examples/figure), from the side and from the front.
+`findings` name what to repair; the picture is written all the same.
+
+Whole ones: [`examples/figure`](https://github.com/prastuvwxyz/game-mcp/tree/main/examples/figure), from the side and from the front.
 
 ## Show it
 

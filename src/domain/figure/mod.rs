@@ -3,6 +3,7 @@
 //! Who writes the recipe says where the edges are and what each thing is made of. Lines, light, shadows, wear and
 //! the way things move come from here, so they look the same whoever wrote it.
 
+mod body;
 mod outline;
 mod paint;
 mod pose;
@@ -636,6 +637,77 @@ mod tests {
             let tall = still[1] - still[0];
             assert!((low - still[1]).abs() < tall * 0.1, "{low} {still:?}");
         }
+    }
+
+    #[test]
+    fn a_ready_body_stands_covers_its_joints_and_carries_what_is_worn() {
+        let path = format!(
+            "{}/examples/figure/guard-silhouette.json",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let guard: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let mut widths = Vec::new();
+        for build in ["slim", "athletic", "heavy"] {
+            for sex in ["man", "woman"] {
+                let mut dressed = guard.clone();
+                dressed["body"]["build"] = build.into();
+                dressed["body"]["sex"] = sex.into();
+                let mut bare = dressed.clone();
+                bare["parts"] = serde_json::json!([]);
+                for recipe in [&dressed, &bare] {
+                    let recipe = Recipe::read(&recipe.to_string()).unwrap();
+                    assert_eq!(recipe.gaps(), Vec::<String>::new(), "{build} {sex}");
+                }
+                let bare = Recipe::read(&bare.to_string()).unwrap();
+                let standing = pose::poses(&bare, None, 1);
+                let scene = Scene::new(&bare, &standing[0]);
+                assert!((scene.span()[1] - 1000.0).abs() < 4.0, "{:?}", scene.span());
+                let [low, high] = bounds(scene.corners());
+                widths.push(high[0] - low[0]);
+                // The hand holds the weapon, and it points forward and down.
+                let dressed = Recipe::read(&dressed.to_string()).unwrap();
+                let [grip, tip] = dressed.joints.weapon.unwrap();
+                assert!(tip[0] > grip[0] + 300.0 && tip[1] > grip[1] + 100.0);
+                assert!((grip[1] - dressed.joints.wrist[1]) > 10.0);
+            }
+        }
+        assert!(widths[0] < widths[2] && widths[2] < widths[4], "{widths:?}");
+
+        let guide = include_str!("../../../guide/look/body.md");
+        let example = guide.split("```json").nth(1).unwrap();
+        let example = Recipe::read(example.split("```").next().unwrap()).unwrap();
+        assert!(example.gaps().is_empty());
+
+        for (key, value, said) in [
+            ("joints", serde_json::json!({}), "missing field"),
+            ("stance", serde_json::json!({"down": 5}), "front view"),
+            ("view", "front".into(), "from the side"),
+        ] {
+            let mut wrong = guard.clone();
+            wrong[key] = value;
+            let error = format!("{:#}", Recipe::read(&wrong.to_string()).unwrap_err());
+            assert!(error.contains(said), "{error}");
+        }
+    }
+
+    #[test]
+    fn what_is_worn_on_both_sides_goes_to_the_far_joints() {
+        let near = figure();
+        let turned = blocks(66).replacen(
+            "\"parts\"",
+            r#""far_joints": {"shoulder": [44, 24], "elbow": [38, 35], "wrist": [32, 48], "hip": [56, 55], "knee": [62, 70], "ankle": [66, 90]}, "parts""#,
+            1,
+        );
+        let turned = Recipe::read(&turned).unwrap();
+        assert!(turned.parts.len() > near.parts.len());
+        assert!(
+            turned
+                .parts
+                .iter()
+                .all(|part| !part.on.is_limb() || part.side != Side::Both)
+        );
+        assert_eq!(turned.gaps(), near.gaps());
     }
 
     #[test]

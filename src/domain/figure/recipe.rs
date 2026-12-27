@@ -2,34 +2,50 @@
 
 use std::collections::BTreeMap;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
 
 use super::{
     Spot,
+    body::{self, Body},
     outline::{Outline, distance},
 };
 use crate::domain::effect::colour;
 
-const MOST_PARTS: usize = 80;
-const MOST_SHAPES: usize = 400;
+const MOST_PARTS: usize = 120;
+const MOST_SHAPES: usize = 600;
 const MOST_POINTS: usize = 64;
 const REACH: f32 = 10_000.0;
 
+/// As it is written. Either `joints` and the whole figure, or a `body` and what it wears.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Written {
+    #[serde(default)]
+    view: View,
+    manner: Option<Manner>,
+    #[serde(default = "light")]
+    light: Spot,
+    #[serde(default = "line")]
+    line: f32,
+    materials: BTreeMap<String, Material>,
+    body: Option<Body>,
+    joints: Option<Joints>,
+    far_joints: Option<Limbs>,
+    stance: Option<Stance>,
+    #[serde(default)]
+    parts: Vec<Part>,
+}
+
 /// The figure stands upright, its arm hangs down. All places are in one drawing: x to the
 /// right, y down, in any unit.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone)]
 pub struct Recipe {
-    #[serde(default)]
     pub view: View,
-    #[serde(default)]
     pub manner: Manner,
     /// Where the light comes from.
-    #[serde(default = "light")]
     pub light: Spot,
     /// Width of the outer line, in pixels of a figure 400 high.
-    #[serde(default = "line")]
     pub line: f32,
     pub materials: BTreeMap<String, Material>,
     pub joints: Joints,
@@ -37,9 +53,53 @@ pub struct Recipe {
     /// Without them the far side is like the near one from the side, and its mirror from the front.
     pub far_joints: Option<Limbs>,
     /// In a front view: how it carries its weight.
-    #[serde(default)]
     pub stance: Stance,
     pub parts: Vec<Part>,
+}
+
+impl Written {
+    fn complete(self) -> Result<Recipe> {
+        let side = self.view == View::Side;
+        ensure!(
+            !side || self.stance.is_none(),
+            "stance is for a front view; from the side a figure stands as `body` or `far_joints` say"
+        );
+        let manner = self.manner.or(self.body.as_ref().map(Body::manner));
+        let (joints, far_joints, parts) = match (self.body, self.joints) {
+            (Some(body), None) => {
+                ensure!(
+                    side,
+                    "a body is drawn from the side; a front view needs `joints`"
+                );
+                ensure!(
+                    self.far_joints.is_none(),
+                    "a body has its joints: leave out `far_joints`"
+                );
+                let (joints, far, parts) = body.dress(self.parts)?;
+                (joints, Some(far), parts)
+            }
+            (None, Some(joints)) => (joints, self.far_joints, self.parts),
+            (Some(_), Some(_)) => bail!("a body has its joints: leave out `joints`"),
+            (None, None) => bail!("a figure needs a `body`, or `joints`"),
+        };
+        let mut recipe = Recipe {
+            view: self.view,
+            manner: manner.unwrap_or_default(),
+            light: self.light,
+            line: self.line,
+            materials: self.materials,
+            joints,
+            far_joints,
+            stance: self.stance.unwrap_or_default(),
+            parts,
+        };
+        recipe.check()?;
+        if let (true, Some(far)) = (side, recipe.far_joints) {
+            let near = recipe.limbs(Side::Near);
+            recipe.parts = body::both(recipe.parts, &near, &far);
+        }
+        Ok(recipe)
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
@@ -150,7 +210,7 @@ impl Bone {
         !matches!(self, Self::Pelvis | Self::Chest | Self::Head | Self::Weapon)
     }
 
-    fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Self::Pelvis => "pelvis",
             Self::Chest => "chest",
@@ -275,9 +335,8 @@ fn both() -> Side {
 
 impl Recipe {
     pub fn read(text: &str) -> Result<Self> {
-        let recipe: Self = serde_json::from_str(text).context("the recipe is not right")?;
-        recipe.check()?;
-        Ok(recipe)
+        let written: Written = serde_json::from_str(text).context("the recipe is not right")?;
+        written.complete()
     }
 
     fn check(&self) -> Result<()> {
@@ -483,6 +542,22 @@ impl Joints {
 }
 
 impl Part {
+    /// The same, with each place put somewhere else.
+    pub fn moved(mut self, to: impl Fn(Spot) -> Spot) -> Self {
+        let put = |at: &mut Spot| *at = to(*at);
+        self.hang.iter_mut().for_each(put);
+        self.cloth.iter_mut().flatten().for_each(put);
+        for shape in &mut self.shapes {
+            shape.points.iter_mut().for_each(|dot| put(&mut dot.at));
+            shape.ridge.iter_mut().flatten().for_each(put);
+            shape.folds.iter_mut().flatten().for_each(put);
+            shape.lines.iter_mut().flatten().for_each(put);
+            shape.veins.iter_mut().flatten().for_each(put);
+            shape.studs.iter_mut().for_each(put);
+        }
+        self
+    }
+
     pub fn is_on(&self, side: Side) -> bool {
         if self.on.is_limb() {
             self.side == Side::Both || self.side == side
@@ -518,6 +593,21 @@ impl Part {
 }
 
 impl Shape {
+    pub fn plain(points: Vec<Dot>, of: String) -> Self {
+        Self {
+            points,
+            of,
+            ridge: None,
+            folds: Vec::new(),
+            lines: Vec::new(),
+            veins: Vec::new(),
+            studs: Vec::new(),
+            trim: None,
+            patch: false,
+            cut: false,
+        }
+    }
+
     fn check(&self, recipe: &Recipe) -> Result<()> {
         let known = |name: &str| {
             ensure!(

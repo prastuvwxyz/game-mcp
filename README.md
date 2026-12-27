@@ -165,7 +165,7 @@ It reads the files only; no browser or engine starts. It prints triangles, piece
 game-mcp figure examples/figure/knight.json run.png --move run
 ```
 
-A hero or an enemy from a short recipe of shapes and materials, standing, running or striking, as one .png with all frames, in 18 styles from `realistic` to `8-bit` (`--style`). Line, light, wear and motion come from the tool, so it looks the same whichever AI model writes the recipe, and no image generator is needed: `game-mcp guide figure`.
+A hero or an enemy from a short recipe of shapes and materials, on a ready body (slim, athletic or heavy) or one of your own, standing, running or striking, as one .png with all frames, in 18 styles from `realistic` to `8-bit` (`--style`). Line, light, wear and motion come from the tool, so it looks the same whichever AI model writes the recipe, and no image generator is needed: `game-mcp guide body`.
 
 ### Draw an effect
 
