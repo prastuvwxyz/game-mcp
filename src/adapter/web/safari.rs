@@ -19,8 +19,8 @@ use serde_json::{Value, json};
 use url::Url;
 
 use super::{
-    COLLECT_ERRORS, LOAD_TIMEOUT, READ_REPORT, clock::bot_function, leash::Leash, page::PAGE,
-    server::StaticServer, with_check_options,
+    COLLECT_ERRORS, LOAD_TIMEOUT, ONLY_LOCAL, READ_REPORT, clock::bot_function, is_local,
+    leash::Leash, page::PAGE, server::StaticServer, with_check_options,
 };
 use crate::{
     adapter::pace::{BOT_EVERY, REAL_TIME_LIMIT, bot_turns, real_time},
@@ -100,12 +100,30 @@ impl SafariGame {
     }
 
     fn evaluate(&self, expression: &str) -> Result<Value> {
-        // Checked in the same call, as the page may have gone elsewhere.
-        let script = format!(
-            "if (!['127.0.0.1', 'localhost'].includes(location.hostname)) throw new Error('the game left this computer'); return ({expression});"
+        let script = format!("{ONLY_LOCAL}return ({expression});");
+        self.at_home(|| {
+            self.driver
+                .ask("execute/sync", &json!({ "script": script, "args": [] }))
+        })
+    }
+
+    /// Does this only while the game is on this computer, and drops the answer when it has left meanwhile,
+    /// errors included: a page elsewhere must not get to speak to the agent. Asks the browser, not the page.
+    fn at_home<T>(&self, act: impl FnOnce() -> Result<T>) -> Result<T> {
+        self.ensure_local()?;
+        let answer = act();
+        self.ensure_local()?;
+        answer
+    }
+
+    fn ensure_local(&self) -> Result<()> {
+        let url = self.driver.get("url")?;
+        let url = url.as_str().and_then(|it| Url::parse(it).ok());
+        ensure!(
+            url.is_some_and(|it| is_local(&it)),
+            "the game left this computer, so it is not played on"
         );
-        self.driver
-            .ask("execute/sync", &json!({ "script": script, "args": [] }))
+        Ok(())
     }
 
     fn whole_text(&self, ask: &str) -> Result<String> {
@@ -131,11 +149,10 @@ impl SafariGame {
 
     fn tap(&self, x: f64, y: f64) -> Result<()> {
         let act = |kind: &str| json!({ "type": kind, "button": 0 });
-        self.driver
-            .ask("actions", &json!({ "actions": [{ "type": "pointer", "id": "mouse", "actions": [
-                { "type": "pointerMove", "duration": 0, "x": x.round(), "y": y.round() }, act("pointerDown"), act("pointerUp")
-            ] }] }))
-            .map(drop)
+        let acts = json!({ "actions": [{ "type": "pointer", "id": "mouse", "actions": [
+            { "type": "pointerMove", "duration": 0, "x": x.round(), "y": y.round() }, act("pointerDown"), act("pointerUp")
+        ] }] });
+        self.at_home(|| self.driver.ask("actions", &acts)).map(drop)
     }
 
     fn end_watch(&self, checks: &mut Checks) -> Result<()> {
@@ -216,7 +233,7 @@ impl SafariGame {
                 checks.add_looked(serde_json::from_str(&looked)?, None, Vec::new());
             }
             Action::Shot(name) => {
-                let picture = self.driver.get("screenshot")?;
+                let picture = self.at_home(|| self.driver.get("screenshot"))?;
                 let picture = picture.as_str().context("Safari gave no picture")?;
                 shots.push(Shot {
                     name: name.clone(),
