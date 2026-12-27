@@ -56,4 +56,6 @@ Then `reload` after changing a setting, and once with `settings.set('text-size',
 hud.step(1 / 60, { health: { now, most }, score, dash: { wait: 0.4 } });   // in the step of the rules
 ```
 
+`kit/web/alive.js` takes the stiffness out: the HUD comes in on springs, sways a little with the camera, numbers count, coins fly to their number (`alive.fly('money', x, y, 6)`). All of it stops with the setting for less motion.
+
 It touches the page only when a value changed. Never read `innerText` or a size in the loop, move with `transform`, no `backdrop-filter` over the game. Unity: `art/` and `plan.json` fit too (UI Toolkit reads SVG); there is no C# code for it here yet.

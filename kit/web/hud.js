@@ -41,7 +41,7 @@ export class Hud {
     if (it.form === 'bar') { own.bar = el.appendChild(document.createElement('div')); own.bar.className = `bar ${it.second ? 'second' : ''}`; own.bar.append(document.createElement('b'), document.createElement('b')); }
     if (isButton) {
       own.wait = el.appendChild(document.createElement('u'));
-      const down = on => e => { e.preventDefault(); if (on) el.setPointerCapture?.(e.pointerId); el.toggleAttribute('data-down', on); (on ? press : release)(it.id); };
+      const down = on => e => { e.preventDefault(); if (on) el.setPointerCapture?.(e.pointerId); el.toggleAttribute('data-down', on); el.classList.toggle('let', !on); (on ? press : release)(it.id); };
       el.onpointerdown = down(true); el.onpointerup = el.onpointercancel = down(false);
     }
     own.text = el.appendChild(document.createElement('span'));

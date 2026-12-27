@@ -258,6 +258,8 @@ impl Look {
         css += ":root:not([data-contrast=high]){\n";
         let wanted = [
             format!("ground {}", self.ground),
+            // A ring has its sign in the middle.
+            (if self.bar == "ring" { "" } else { "medal yes" }).to_owned(),
             format!("bar {}", self.bar),
             format!("button {}", self.button),
         ];

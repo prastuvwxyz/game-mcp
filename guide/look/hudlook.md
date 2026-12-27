@@ -20,6 +20,7 @@ What nearly all of them share:
 - **A value is only as large as its number**, and its sign has the colour of its thing: a gold coin, a red heart. One colour for all signs is what makes a HUD stiff.
 - **The main button is half as large again** as the others and has the loud colour; the others stand in an arc around the thumb, with signs instead of words.
 - **Two to four small things** while playing. Block Blast! has three.
+- **What belongs together is one thing**: the main bar has a medal (your hero's face: `#hud-health > i { background-image: url(face.png) }`), and the smaller bars lean on it. Rows of bars that stand apart look like a form.
 - **It gives way**: pressed, a button shrinks and springs back; a bar that is hit shakes; a number that grows jumps.
 
 Your own: `--colours '#142036,#fbf0d2,#d9a441'` (paper, ink, accent, second) on any look. `skin.css` is written anew each time, so put your own rules in a file after it. The fonts are under the Open Font License and lie beside it with their text.

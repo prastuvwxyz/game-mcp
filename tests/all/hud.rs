@@ -204,7 +204,7 @@ fn what_is_made_can_be_read_and_reached() {
 fn a_thumb_presses_and_a_setting_is_kept() {
     let folder = made(&["duel", "--screen", "sideways", "--language", "id"]);
     let game = opened(&folder, 844, 390);
-    let report = play(&game, "click:#hud-attack step:1 click:#hud-pause step:1");
+    let report = play(&game, "step:90 click:#hud-attack step:1 click:#hud-pause step:1");
     assert_eq!(report.state["pressed"], json!(["attack", "pause"]));
     assert_eq!(report.scene, "settings");
     // A page of the menu, a switch, back; then the page is loaded again.
@@ -228,7 +228,7 @@ fn the_tap_that_opens_the_menu_chooses_nothing_in_it() {
     // The pause of a duel lies where the menu has its tabs.
     let folder = made(&["duel", "--screen", "sideways"]);
     let game = opened(&folder, 844, 390);
-    play(&game, "step:5 tap:422,34 step:5");
+    play(&game, "step:90 tap:422,34 step:5");
     assert_eq!(game.eval("game.scene").unwrap(), "\"settings\"");
     assert_eq!(
         game.eval("game.menu.group === game.menu.groups[0]")
@@ -290,4 +290,23 @@ fn all_looks_lie_beside_each_other() {
     let first = page.split("<iframe src='").nth(1).unwrap();
     assert!(first.starts_with("asphalt/"), "{}", &first[..40]);
     assert!(folder.path().join("neon/font-licence.txt").is_file());
+}
+
+#[test]
+fn a_hud_comes_in_and_coins_reach_their_number() {
+    let folder = made(&["platformer", "--screen", "sideways", "--look", "candy"]);
+    let game = opened(&folder, 844, 390);
+    let left = "document.querySelector('.hud>.top.l').getBoundingClientRect().left";
+    let at = |what: &str| game.eval(what).unwrap().parse::<f64>().unwrap();
+    assert!(at(left) < -40.0, "it begins outside");
+    play(&game, "step:90");
+    assert!(at(left) >= 0.0, "and stands inside, never beyond the edge");
+    play(&game, "step:15");
+    assert!(at("document.querySelectorAll('.coin').length") > 0.0);
+    play(&game, "step:60");
+    assert_eq!(at("document.querySelectorAll('.coin').length"), 0.0);
+    // Who wants less motion gets none of it.
+    game.eval("game.settings.set('motion', true)").unwrap();
+    play(&game, "step:200");
+    assert_eq!(at("document.querySelectorAll('.coin').length"), 0.0);
 }

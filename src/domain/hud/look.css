@@ -79,6 +79,34 @@ body:has(.stick.left) .hud>.bottom.l:not(:has(button)){padding-bottom:158px}
 @media (max-width:600px) and (orientation:portrait){body:has(.stick) .hud>.bottom.c{padding-bottom:76px}}
 /* A row of helpers at the bottom, as in a puzzle: large, of one size, lit. */
 :root:not([data-contrast=high]) .hud>.bottom.c:has(button){flex-flow:row wrap;justify-content:center;button{--size:calc(68px*var(--hud-scale,1));}}
+/* Alive: bars flow, buttons are soft, what is ready shows it. */
+@property --share{syntax:"<number>";inherits:true;initial-value:0}
+.bar{transition:--share .3s cubic-bezier(.25,1.5,.45,1)}
+.coin{position:fixed;left:0;top:0;z-index:3;width:30px;height:30px;background:center/contain no-repeat;pointer-events:none}
+@keyframes ready{0%{scale:.86}35%{scale:1.16 1.1}60%{scale:.96 1.03}100%{scale:1}}
+@keyframes ring{from{scale:.9;opacity:.9}to{scale:1.55;opacity:0}}
+@keyframes breathe{50%{scale:1.045}}
+@keyframes release{0%{scale:.86 .8}30%{scale:1.14 .92}55%{scale:.95 1.07}78%{scale:1.03 .98}100%{scale:1}}
+:root:not([data-contrast=high]){
+.hud button[aria-disabled=false]:not(.small,.first){animation:ready .5s ease-out}
+.hud button[aria-disabled=false]:not(.small,.first)::after{content:"";position:absolute;inset:0;border-radius:inherit;border:.16em solid var(--accent);animation:ring .5s ease-out both;pointer-events:none}
+.hud button.first:not([data-down]) i{animation:breathe 2.2s ease-in-out infinite}
+.hud button[data-down]{scale:.86 .8;transition:scale .06s}
+.hud button.let{animation:release .45s ease-out}
+}
+/*= medal yes */
+/* The sign of the main bar is a medal, and the smaller bars lean on it: one thing, not three rows. */
+.hud .thing.large:not(button):has(.bar)>i{position:absolute;width:3em;height:3em;margin:0;top:-.2em;left:-3.3em;transform:none;z-index:2;border-radius:var(--medal,50%);background-size:62%;background-color:color-mix(in srgb,var(--paper) 90%,var(--tint));box-shadow:0 0 0 .14em var(--rim,rgb(255 255 255/.92)),0 .25em .8em rgb(0 0 0/.35);filter:none}
+.hud .thing.large:not(button):has(.bar){position:relative;margin-left:3.35em}
+.hud .r .thing.large:not(button):has(.bar){margin:0 3.35em 0 0}
+.hud .r .thing.large:not(button):has(.bar)>i{left:auto;right:-3.3em}
+.hud .large .bar{width:calc(min(var(--long,10em),17vw)*var(--hud-scale,1))}
+@media (max-height:480px){.hud .large .bar{width:calc(12vw*var(--hud-scale,1))}}
+@media (max-width:600px) and (orientation:portrait){.hud .large .bar{width:calc(17vw*var(--hud-scale,1))}.hud .thing.large:not(button):has(.bar)>i{width:2.6em;height:2.6em;left:-2.8em}.hud .thing.large:not(button):has(.bar){margin-left:2.8em}.hud .r .thing.large:not(button):has(.bar){margin:0 2.8em 0 0}.hud .r .thing.large:not(button):has(.bar)>i{left:auto;right:-2.8em}.hud>.l:has(>.large .bar)>.thing:not(.large):has(.bar){margin-left:3.3em}.hud>.r:has(>.large .bar)>.thing:not(.large):has(.bar){margin-right:3.3em}}
+.hud>.l:has(>.large .bar)>.thing:not(.large):has(.bar){margin-left:4.5em}
+.hud>.r:has(>.large .bar)>.thing:not(.large):has(.bar){margin-right:4.5em}
+.hud>.l:has(>.large .bar)>.thing:not(.large):has(.bar)>i,.hud>.r:has(>.large .bar)>.thing:not(.large):has(.bar)>i{display:none}
+.hud>.l:has(>.large .bar)>.thing:not(.large):has(.bar)~.thing:not(.large,:has(.bar)){margin-left:3.9em}
 /*= ground pill */
 /*= ground bare */
 .hud .thing:not(button,.bare,:has(.bar)){background:none;box-shadow:none;padding:.1em .1em .1em 0;color:var(--over);-webkit-text-stroke:.3em var(--line);paint-order:stroke fill}
@@ -181,37 +209,46 @@ body:has(.stick.left) .hud>.bottom.l:not(:has(button)){padding-bottom:158px}
 .hud button:not(.small){background:linear-gradient(color-mix(in srgb,var(--key) 84%,#fff),var(--key) 65%);box-shadow:inset 0 0 0 .18em rgb(255 255 255/.45),0 .25em .8em rgb(0 0 0/.22)}
 .hud button.first:not(.small){background:linear-gradient(color-mix(in srgb,var(--accent) 86%,#fff),var(--accent) 65%)}
 /*= button ring */
+.hud{--rim:var(--accent)}
 .hud button{background:color-mix(in srgb,var(--key) 50%,transparent);box-shadow:inset 0 0 0 .13em color-mix(in srgb,var(--on-key) 85%,transparent)}
 .hud button.first{color:var(--on-accent);background:var(--accent);box-shadow:0 0 0 .22em color-mix(in srgb,var(--key) 60%,transparent),0 0 0 .36em var(--accent)}
 /*= button lip */
+.hud{--medal:30%}
 .hud button,.hud button.first{border-radius:30%;box-shadow:inset 0 -.36em 0 rgb(0 0 0/.24),inset 0 .14em 0 rgb(255 255 255/.45),0 0 0 .15em color-mix(in srgb,var(--second) 80%,#7a3b00),0 .3em .6em rgb(0 0 0/.3)}
 .hud button{background:linear-gradient(color-mix(in srgb,var(--key) 72%,#fff),var(--key) 55%)}
 .hud button.first{background:linear-gradient(color-mix(in srgb,var(--accent) 76%,#fff),var(--accent) 55%)}
 .hud button i{margin-bottom:.25em}
 .hud button[data-down]{transform:translateY(.25em) scale(.96)}
 /*= button jelly */
+.hud{--medal:30%}
 .hud button,.hud button.first{border-radius:34%}
 .hud button{background:radial-gradient(120% 60% at 50% 0,rgb(255 255 255/.55),transparent 70%),var(--key);box-shadow:inset 0 -.3em .5em rgb(0 0 0/.25),inset 0 0 0 .12em rgb(255 255 255/.5),0 .3em .8em rgb(0 0 0/.25)}
 .hud button.first{background:radial-gradient(120% 60% at 50% 0,rgb(255 255 255/.6),transparent 70%),var(--accent);box-shadow:inset 0 -.35em .6em rgb(0 0 0/.22),inset 0 0 0 .14em rgb(255 255 255/.55),0 .3em .8em rgb(0 0 0/.25)}
 /*= button tile */
+.hud{--medal:30%}
 .hud button,.hud button.first{border-radius:24%}
 .hud button{background:var(--key);box-shadow:inset 0 0 0 .1em color-mix(in srgb,var(--on-key) 16%,transparent),0 .2em .5em rgb(0 0 0/.25)}
 .hud button.first{background:var(--accent);box-shadow:inset 0 -.2em 0 rgb(0 0 0/.14),0 .25em .6em rgb(0 0 0/.3)}
 /*= button block */
+.hud{--rim:var(--line)}
 .hud button{background:var(--key);box-shadow:inset 0 -.24em 0 rgb(0 0 0/.2),0 0 0 .2em var(--line),0 .42em 0 var(--line)}
 .hud button.first{background:var(--accent);box-shadow:inset 0 -.3em 0 rgb(0 0 0/.16),0 0 0 .2em var(--line),0 .5em 0 var(--line)}
 .hud button[data-down]{transform:translateY(.35em)}
 /*= button hex */
+.hud{--rim:transparent}.hud .thing.large:has(.bar)>i{clip-path:polygon(50% 0,95% 25%,95% 75%,50% 100%,5% 75%,5% 25%)}
 .hud button:not(.small){border-radius:0;box-shadow:none;clip-path:polygon(50% 0,95% 25%,95% 75%,50% 100%,5% 75%,5% 25%);background:linear-gradient(color-mix(in srgb,var(--key) 70%,#fff),var(--key) 60%)}
 .hud button.first:not(.small){background:linear-gradient(color-mix(in srgb,var(--accent) 80%,#fff),var(--accent) 60%)}
 /*= button plaque */
+.hud{--rim:var(--accent)}
 .hud button{background:radial-gradient(color-mix(in srgb,var(--key) 82%,#fff),var(--key));box-shadow:0 0 0 .13em var(--accent),inset 0 0 0 .18em var(--key),inset 0 0 0 .25em color-mix(in srgb,var(--accent) 60%,transparent),0 .3em .9em rgb(0 0 0/.4)}
 .hud button.first{background:radial-gradient(color-mix(in srgb,var(--accent) 65%,#fff),var(--accent));box-shadow:0 0 0 .14em color-mix(in srgb,var(--accent) 55%,#fff),inset 0 0 0 .16em color-mix(in srgb,var(--accent) 55%,#000),0 .3em 1em rgb(0 0 0/.4)}
 /*= button sketch */
+.hud{--medal:48% 52% 46% 54%/52% 47% 53% 48%;--rim:var(--ink)}
 .hud button,.hud button.first{box-shadow:none;border:.14em solid var(--ink);border-radius:48% 52% 46% 54%/52% 47% 53% 48%}
 .hud button{background:var(--key)}
 .hud button.first{background:var(--accent);border-radius:52% 48% 55% 45%/47% 53% 48% 52%}
 /*= button square */
+.hud{--medal:0;--rim:var(--ink)}
 .hud button,.hud button.first{border-radius:0;box-shadow:0 -4px 0 var(--ink),0 4px 0 var(--ink),-4px 0 0 var(--ink),4px 0 0 var(--ink),inset 0 -6px 0 rgb(0 0 0/.3)}
 .hud button{background:var(--key)}
 .hud button.first{background:var(--accent)}
