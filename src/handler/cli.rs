@@ -9,6 +9,7 @@ use crate::{
     adapter::{
         app, engine,
         files::{
+            figure,
             model::{self, Budget, Check},
             picture, report, snapshots, suite, terrain,
         },
@@ -22,6 +23,7 @@ use crate::{
     },
     domain::{
         effect::{Kind, Recipe},
+        figure::{Move, Style, Trail},
         ideas::{self, Plan, Wish},
         report::Outcome,
         script::{self, Action},
@@ -175,6 +177,34 @@ enum Command {
         /// Another number gives another shape.
         #[arg(long)]
         seed: Option<u64>,
+        /// Flat, with a hard torn edge and few frames, as by hand. The last colour is the outline.
+        #[arg(long)]
+        ink: bool,
+    },
+    /// Draw a 2D figure from a recipe of shapes, and move it: one .png with all frames. See `guide figure`.
+    ///
+    /// Exits 3 when a joint is not covered and opens when it bends.
+    Figure {
+        /// The recipe, a .json file.
+        recipe: PathBuf,
+        /// The .png to write.
+        file: PathBuf,
+        /// Without it: one picture of the figure as it stands in the recipe.
+        #[arg(long = "move", value_enum)]
+        action: Option<Move>,
+        #[arg(long, value_enum, default_value_t)]
+        style: Style,
+        /// Of the figure, in pixels.
+        #[arg(long, default_value_t = 320)]
+        height: u32,
+        #[arg(long)]
+        frames: Option<u32>,
+        /// Draw the way of the blade behind a blow, in the colour of its fire.
+        #[arg(long)]
+        trail: bool,
+        /// Tell where the blade is instead, for a game that draws the trail with its own light.
+        #[arg(long, conflicts_with = "trail")]
+        trail_points: bool,
     },
     /// Make a web or Unity game an app that starts with a double click, and open it. On a Mac only.
     App {
@@ -478,22 +508,48 @@ pub fn run() -> Result<ExitCode> {
             size,
             seconds,
             seed,
+            ink,
         } => {
             let default = Recipe::new(kind);
+            let default = Recipe {
+                seconds: seconds.unwrap_or(default.seconds),
+                ..default
+            };
+            let default = if ink { default.in_ink() } else { default };
             let recipe = Recipe {
                 colours: Some(colours)
                     .filter(|all| !all.is_empty())
                     .unwrap_or(default.colours),
                 frames: frames.unwrap_or(default.frames),
                 size: size.unwrap_or(default.size),
-                seconds: seconds.unwrap_or(default.seconds),
+                seconds: default.seconds,
                 seed: seed.unwrap_or(default.seed),
+                ink: default.ink,
                 kind,
             };
             let drawn = recipe.draw()?;
             picture::save(&drawn, &file)?;
             let sheet = recipe.sheet(&drawn, file.display().to_string());
             println!("{}", serde_json::to_string_pretty(&sheet)?);
+        }
+        Command::Figure {
+            recipe,
+            file,
+            action,
+            style,
+            height,
+            frames,
+            trail,
+            trail_points,
+        } => {
+            let trail = match (trail, trail_points) {
+                (true, _) => Trail::Drawn,
+                (_, true) => Trail::Points,
+                _ => Trail::None,
+            };
+            let sheet = figure::make(&recipe, &file, action, style, height, frames, trail)?;
+            println!("{}", serde_json::to_string_pretty(&sheet)?);
+            return Ok(clean(sheet.findings.is_empty()));
         }
         Command::Serve {
             folder,

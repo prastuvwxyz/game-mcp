@@ -1,6 +1,6 @@
 # Combat
 
-Tested code: `kit/web/fight.js` (attacks, combo, block, parry, dodge, stun), `kit/web/melee.js` (who is touched, help with aiming, whose turn it is, health bar, damage numbers), `kit/web/combo.js` (finds unfair moves). For Unity the same rules in `kit/unity/Fight.cs` and `kit/unity/Melee.cs`. A whole game with them: `examples/duel` in the repository.
+Tested code: `kit/web/fight.js` (attacks, combo, block, parry, dodge, stun), `kit/web/melee.js` (who is touched, help with aiming, whose turn it is, health bar, damage numbers), `kit/web/combo.js` (finds unfair moves), `kit/web/impact.js` and `kit/web/marks.js` (what a blow shows). For Unity the same rules in `kit/unity/Fight.cs` and `kit/unity/Melee.cs`. A whole game with them: `examples/duel` in the repository.
 
 Numbers are starting points, in steps of 1/60 s.
 
@@ -44,6 +44,48 @@ The rules decide, the picture follows `fighter.phase`. So the fight is the same 
 3. A push, a flash, a short shake, the trail of the blade, a sound.
 4. Health in two layers, so one sees how much it took.
 5. A step forward in the blow, and `aim` to turn a little towards the target. The direction of the player always wins.
+
+## What a blow shows
+
+`kit/web/impact.js`, for a 2D canvas; the numbers fit every engine. `WEIGHTS[move.level]` says what goes with it, and all starts in the same step.
+
+| | light | heavy | last of a combo |
+|---|---|---|---|
+| both freeze | 3 to 6 steps | 9 | 13, and an impact frame |
+| victim | white 0.05 s, 10 % wider, springs back | white 0.1 s, 22 % | 30 %, colours part by 12 px |
+| over it | the line of the blade, 8 to 12 sparks | ring, 14 focus lines | field dark for 0.2 s, number twice as large |
+
+- **Of one hand.** Silhouettes: light, guide effect. Comic and other flat figures: `game-mcp effect --ink`, outlines, 13 pictures a second. Nothing fades: it gets thin or small, and is gone.
+- `impactFrame` of `kit/web/marks.js`, only for the last of a combo: three pictures of black on white, turned around, black, with thorns that point at the blow.
+- **Two to four at once.** With all of them on every blow nothing is heavy any more.
+- Quick in, slow out: there in 0.04 to 0.16 s, gone in 0.2 to 0.7 s.
+- A dash: a copy every 0.025 s that fades in 0.28 s, lines, five stones, sparks when it stops. A landing: wider by a fifth, lines from the feet, dust.
+- A big enemy says it first: `warn` fills the place on the ground, blinks faster, and stands still just before. Dodged in the last moment: a word, a ring, a third of the speed for 0.3 s.
+- It enters with a fall in the dark, a roar, and only then its name and its bar. At 40 % health it roars again and gets faster. When it dies: freeze, six small bursts, one large.
+- `Flashes`: at most three bright ones in a second, and a switch for none.
+
+## A jump that is not stiff
+
+Figure 1.7 m high = 190 units; the numbers scale with it.
+
+- Five pictures that cannot be taken for each other, as black shapes: down, one long line forwards, small at the top, legs open for the ground, down. One pose that is only moved up and down is what looks stiff. The whole body leans the way it flies; hair and cloth stay behind: down on the way up, up in the fall.
+- Down for 0.09 s (0.04 from a run), then up at 1000 a second. Gravity 3000 up, 2100 at the top, 4400 in the fall. Key let go early: 5600, a small jump. In the air the speed sideways changes slowly; it does not stop when the key is let go.
+- Second jump in the air: 900 up, whatever the speed was, with `flip`, three clouds and a flat ring under the feet, a copy every 0.05 s.
+- Narrower by a fifth at the start, wider by a fifth to a third on landing, both on a `Spring`. The legs of a landing give way for 0.26 s, but walking cuts that after 0.1 s.
+- A key pressed 0.12 s too early still counts.
+
+## A blow out of every state
+
+The same button: what she is doing chooses the move, `fighter.starts = { light: 'thrust' }`.
+
+| She | Move | before, active, after | |
+|---|---|---|---|
+| is in the air | `aerial` | 7, 5, 9 | hangs until it is over, stops beside the enemy |
+| is in the second jump | `plunge` | 9, until the ground, 24 | up a little, then 2300 a second; lands in front of the enemy, with a ring of water or dust. Hold a frame between the marks of `air` |
+| dashes | `thrust` | 7, 4, 15 | the dash is cut short from its 7th step |
+| runs, not yet near | `cleave` | 11, 6, 14 | begins in the pose of the run, and keeps its speed for a moment |
+
+Begin in the pose she is in, never in the one she stands in: a run that stands up first looks broken. And the blow counts when the blade is in front, not before: `lands` of the sheet is that frame. Let the ground ones go on into the second blow of the combo, and `aerial` into `plunge`. A long way in costs a long `after`: `plunge` that misses is open.
 
 Walking: a tenth of a second to full speed. At once feels stiff, longer feels like ice.
 

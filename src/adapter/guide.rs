@@ -23,7 +23,7 @@ macro_rules! code {
 }
 
 #[rustfmt::skip]
-const TOPICS: [(&str, &str, &str); 75] = [
+const TOPICS: [(&str, &str, &str); 80] = [
     page!("start", "workflow", "from idea to a tested game, step by step"),
     page!("start", "hook", "the window.game / GameHook contract, with code"),
     page!("check", "tape", "record a person playing, and play it again as a test"),
@@ -46,6 +46,7 @@ const TOPICS: [(&str, &str, &str); 75] = [
     page!("look", "scene", "2D or 3D, how a scene and a map are made, step by step, and with which tools"),
     page!("look", "look", "model, base colour, texture, shading, light, fog, rain, post-processing: what each is, order, code"),
     page!("look", "character", "a 3D or 2D character made of parts: body, hair, armour, weapons; order, rules, code"),
+    page!("look", "figure", "a 2D hero or enemy from a recipe of shapes, drawn and moved: idle, run, attack; no image generator"),
     page!("look", "make", "a weapon, item, prop, tree or simple monster from a short recipe, with clips; no Blender"),
     page!("look", "effect", "hit, dust, slash, lightning, flame, burst: draw one as a sheet of frames, show it; the trail of a blade"),
     code!("kit/web/map.js", "code: a map from text or Tiled, for drawing, walls and path finding; tiles that join, turned tiles"),
@@ -92,9 +93,13 @@ const TOPICS: [(&str, &str, &str); 75] = [
     code!("kit/web/fight.js", "code: attacks as data, combo, block, parry, dodge, stun, in whole steps"),
     code!("kit/unity/Fight.cs", "code: the same fight rules in C# for Unity"),
     code!("kit/web/melee.js", "code: who a blow touches, aim help, whose turn it is to attack, health in two layers, damage numbers"),
+    code!("kit/web/impact.js", "code: what a blow shows by its weight, how large its number, the sign before it"),
+    code!("kit/web/marks.js", "code: rings, lines, clouds and the impact frame of a blow, drawn flat on a 2D canvas"),
     code!("kit/unity/Melee.cs", "code: the same in C# for Unity"),
     code!("kit/web/combo.js", "code: finds an endless combo and unfair moves before anyone plays"),
     code!("kit/web/effects.js", "code: showing effect sheets, the trail behind a blade (three.js)"),
+    code!("kit/web/light.js", "code: dark figures lit by their blows on a 2D canvas: lamps, a shining trail, light on the edge"),
+    code!("kit/web/bloom.js", "code: glow, bloom, and a picture that gets smaller when a phone is slow, on a 2D canvas"),
     code!("kit/web/make.js", "code: seeded random, loot, hills, dungeon"),
     code!("kit/web/rpg.js", "code: stats, levels, effects, quests, saves with versions"),
     code!("kit/unity/Rpg.cs", "code: the same in C# for Unity"),

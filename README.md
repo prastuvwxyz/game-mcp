@@ -160,6 +160,14 @@ game-mcp model check sword.glb --for unity --triangles 2000
 
 It reads the files only; no browser or engine starts. It prints triangles, pieces, size, bones and textures, and `findings` with a fix for each: small holes, vertices without a bone, a missing UV map, a normal map that shows triangles or dents, too many triangles, bones that differ between parts. Exit code 3 means something needs repair. It cannot say whether the model looks good. `game-mcp guide character` explains how to build a character from parts, in 3D and 2D.
 
+### Draw a 2D figure
+
+```sh
+game-mcp figure examples/figure/knight.json run.png --move run
+```
+
+A hero or an enemy from a short recipe of shapes and materials, standing, running or striking, as one .png with all frames, in 18 styles from `realistic` to `8-bit` (`--style`). Line, light, wear and motion come from the tool, so it looks the same whichever AI model writes the recipe, and no image generator is needed: `game-mcp guide figure`.
+
 ### Draw an effect
 
 ```sh
