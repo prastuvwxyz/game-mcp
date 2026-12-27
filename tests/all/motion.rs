@@ -89,6 +89,16 @@ fn a_rush_across_the_map_is_found() {
 }
 
 #[test]
+fn one_on_top_of_another_is_not_in_it() {
+    // Two parcels of 0.4 on a pile, 0.35 apart in height.
+    let report = watch(
+        "{ parcels: [{ id: 1, x: Math.min(n * 0.05, 5), y: 0.35, z: 0, r: 0.2 }, { id: 2, x: 5, y: 0, z: 0, r: 0.2 }] }",
+        "watch step:240",
+    );
+    assert_eq!(report.failed, [""; 0]);
+}
+
+#[test]
 fn two_in_the_same_spot_are_found() {
     let found = only_finding(
         "{ rabbits: [{ id: 1, x: Math.min(n * 0.05, 5), z: 0 }, { id: 2, x: 5, z: 0.1 }] }",

@@ -309,3 +309,24 @@ fn what_players_give_each_other_stays_the_same_together() {
     assert_eq!(report.failed, ["keep:gold: it was 200.0, and is 210.0"]);
     assert_eq!(report.passed, 1);
 }
+
+#[test]
+fn a_button_is_found_by_its_label_and_by_what_is_written_on_it() {
+    let folder = page(
+        "<button aria-label='Fee for Medan, 2 kg' onclick=\"log('fee')\">14.000</button>",
+        "",
+    );
+    assert_eq!(
+        log(&play(&folder, "click:14.000 click:fee+for+medan")),
+        ["fee", "fee"]
+    );
+}
+
+#[test]
+fn a_shot_waits_for_a_panel_that_slides_in() {
+    let folder = page(
+        "<style>#panel { position: fixed; left: 0; transition: left 0.3s linear }</style><div id=panel>Fees</div><button style='top:60px'>Open</button>",
+        "const panel = document.getElementById('panel'); panel.addEventListener('transitionend', () => log('there')); document.querySelector('button').onclick = () => { panel.style.left = '300px'; };",
+    );
+    assert_eq!(log(&play(&folder, "click:Open shot:open")), ["there"]);
+}

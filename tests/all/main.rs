@@ -17,6 +17,7 @@ mod picture;
 mod player;
 mod safari;
 mod sharp;
+mod sheet;
 mod shop;
 mod speed;
 mod tape;

@@ -475,7 +475,7 @@
       if (box && Number.isFinite(box.min.x)) all = all ? all.union(box) : box;
     });
     const sides = all ? ['x', 'y', 'z'].map(k => all.max[k] - all.min[k]) : [0, 0, 0], size = Math.max(...sides);
-    const it = { size, wide: Math.min(sides[0], sides[2]), solid: size > 0 && Math.min(...sides) > size * 0.1 };
+    const it = { size, high: sides[1], wide: Math.min(sides[0], sides[2]), solid: size > 0 && Math.min(...sides) > size * 0.1 };
     sizes.set(root, it);
     return it;
   }
@@ -582,13 +582,24 @@
     motion = newMotion(() => without(all(), except), picture ? smallPicture : null);
   }
 
+  const find = name => {
+    const all = [], low = name.toLowerCase();
+    main().scene.traverse(o => all.push(o));
+    return all.find(o => `#${o.id}` === name) ?? all.find(o => o.name.toLowerCase() === low) ?? all.find(o => o.name.toLowerCase().includes(low));
+  };
+
+  /** Pictures of every thing alone, or of the one that is `wanted`. */
+  function sheet(wanted) {
+    redraw(); // also finds out what draws the scene
+    if (!hasThree() || !views.length) throw new Error('sheet shows the things of a three.js scene that has been drawn; for other games take a shot');
+    replaying = true;
+    try {
+      return sheetOf({ main, view: () => views.find(v => v.scene === main().scene) ?? views[0], redraw: () => { replaying = false; redraw(); }, find, trianglesOf, nameOf, round, things: () => window.game?.things ?? {} }, wanted);
+    } finally { replaying = false; }
+  }
+
   /** `hero`: a name or #id of what must stand out, or nothing. `except`: kinds of findings that are meant so. */
   function look(hero, except) {
-    const find = name => {
-      const all = [], low = name.toLowerCase();
-      main().scene.traverse(o => all.push(o));
-      return all.find(o => `#${o.id}` === name) ?? all.find(o => o.name.toLowerCase() === low) ?? all.find(o => o.name.toLowerCase().includes(low));
-    };
     return lookAt({ main, redraw, hasPipeline: () => views.some(v => !v.depth && v.output.toneMapping !== v.renderer.toneMapping), read: smallPicture, place, find, ground, textures, materials, nameOf, trianglesOf, isThree: hasThree }, hero, except);
   }
 
@@ -1135,6 +1146,12 @@
     return { played, done };
   }
 
+  /** Panels that slide or fade in by CSS do so in real time. A picture is taken when they are there. */
+  const panelsAtRest = () => Promise.race([
+    Promise.allSettled(document.getAnimations().filter(it => it.playState === 'running' && Number.isFinite(it.effect?.getComputedTiming().endTime)).map(it => it.finished)),
+    new Promise(done => real.setTimeout(done, 1000)),
+  ]).then(() => null);
+
   /** Waits, in real time, until the page has answered a new size. */
   async function settle() {
     await new Promise(done => real.setTimeout(done, 150));
@@ -1148,7 +1165,7 @@
   };
 
   const api = {
-    expectInput, inputSeen: () => input, pad: (button, how) => (how === 'press' ? pads.press(button) : pads.hold(button, how === 'down')), stick: pads.stick, hooked, hasHook, tapeResult: () => player.result(), settle, clickPoint, canType, layout, hide, advance, look, watchMotion, endMotion, judgeSteps, network, path, step, stepUnseen, inspect, set, measure, speed, redraw, brief, guess, careless, botKeys, botPlay, botStop,
+    expectInput, inputSeen: () => input, pad: (button, how) => (how === 'press' ? pads.press(button) : pads.hold(button, how === 'down')), stick: pads.stick, hooked, hasHook, tapeResult: () => player.result(), settle, clickPoint, canType, layout, hide, advance, look, sheet, panelsAtRest, watchMotion, endMotion, judgeSteps, network, path, step, stepUnseen, inspect, set, measure, speed, redraw, brief, guess, careless, botKeys, botPlay, botStop,
     /** A bot that forgot to `return` stands still, which looks like a game that does not work. */
     botNote: () => (botAnswer === 'none' ? 'the bot never returned anything, so no key was pressed: its code is the body of a function and must return the keys (guide: bot)' : null),
     ready: () => document.readyState === 'complete' && loading <= 0 && quiet > AT_REST,

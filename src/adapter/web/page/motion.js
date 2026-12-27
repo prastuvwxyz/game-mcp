@@ -6,7 +6,7 @@ const MOTION = {
   jump: { times: 4, sizes: 0.35 }, // so many times the steps before and after; this part of its own size
   elsewhere: 5, // sizes: further than this it was put somewhere, as at a new start. Told, but no mistake
   rush: { times: 4, sizes: 2, steps: 3, known: 30 }, // against the fast steps of its kind, of which so many are needed; a dash is about three times a walk
-  inside: { widths: 0.25, steps: 30 }, // `wide` is how wide it stands on the ground: height says nothing here
+  inside: { widths: 0.25, steps: 30 }, // `wide` is how wide it stands on the ground. Half its height above another is on top of it, not in it
   gone: 2, // steps out of sight; a hero that blinks when hurt is gone for longer
   tremble: { steps: 6, sizes: 0.01 },
   turn: { angle: Math.PI / 2, within: 10, times: 3 },
@@ -15,7 +15,7 @@ const MOTION = {
   most: 20_000 * 60, // positions kept
 };
 
-/** One recording. `things` gives what can be seen now: { key, name, kind, size, wide, solid, x, y, z, turn, parent }, and `feet` [{ x, y, z }] of a figure with bones. */
+/** One recording. `things` gives what can be seen now: { key, name, kind, size, high, wide, solid, x, y, z, turn, parent }, and `feet` [{ x, y, z }] of a figure with bones. */
 function newMotion(things, picture) {
   const tracks = new Map(), flashes = [];
   let step = 0, kept = 0, full = false, before = null, last = null;
@@ -162,12 +162,12 @@ function judge(tracks, steps, floor) {
   const placeAt = (t, n) => (t.moved ? places.get(t).get(n) : n >= t.from ? t.at[0] : undefined);
   solid.forEach((one, i) => solid.slice(i + 1).forEach(two => {
     if (one.kind !== two.kind || !(one.moved || two.moved)) return;
-    const [a, b] = one.moved ? [one, two] : [two, one], size = Math.min(a.size, b.size), wide = Math.min(a.wide, b.wide);
+    const [a, b] = one.moved ? [one, two] : [two, one], size = Math.min(a.size, b.size), wide = Math.min(a.wide, b.wide), high = Math.min(a.high ?? size, b.high ?? size);
     let long = 0, most = 0, start = 0, best = null;
     for (const p of a.at) {
       const q = placeAt(b, p.step);
       const off = q && Math.hypot(p.x - q.x, p.z - q.z);
-      long = q && off < wide * MOTION.inside.widths && Math.abs(p.y - q.y) < size ? long + 1 : 0;
+      long = q && off < wide * MOTION.inside.widths && Math.abs(p.y - q.y) < high / 2 ? long + 1 : 0;
       if (long === 1) start = p.step;
       if (long > most) { most = long; best = { start, p, off }; }
     }

@@ -18,10 +18,11 @@ use crate::{
     },
     domain::{
         report::{Checks, Format, Shot, clip},
-        script::{Action, Net, Pad},
+        script::{Action, Net, Pad, file_name},
     },
 };
 use anyhow::{Context, Result, ensure};
+use base64::{Engine, prelude::BASE64_STANDARD};
 use headless_chrome::protocol::cdp::Page;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -31,6 +32,31 @@ use serde_json::{Value, json};
 struct Compared {
     compared: u32,
     different: Option<String>,
+}
+
+/// Every thing of the game alone.
+#[derive(Deserialize)]
+struct Sheet {
+    pictures: Vec<Picture>,
+    saw: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct Picture {
+    name: String,
+    /// PNG in Base64.
+    data: String,
+}
+
+impl Picture {
+    /// The page chose the name, and it becomes a file name.
+    fn into_shot(self) -> Result<Shot> {
+        Ok(Shot {
+            name: file_name(&self.name)?,
+            format: Format::Png,
+            bytes: BASE64_STANDARD.decode(self.data)?,
+        })
+    }
 }
 
 impl WebGame {
@@ -100,6 +126,14 @@ impl WebGame {
                     let broken = folder("file").map(models::broken).unwrap_or_default();
                     checks.add_looked(looked, licence, broken);
                 }
+                Action::Sheet(name) => {
+                    let ask = format!("JSON.stringify(__gameMcp.sheet({}))", json!(name));
+                    let sheet: Sheet = serde_json::from_str(&self.whole_text(&ask)?)?;
+                    checks.watched.extend(sheet.saw);
+                    for picture in sheet.pictures {
+                        shots.push(picture.into_shot()?);
+                    }
+                }
                 Action::Tape { mark, free } => {
                     let playing = self.tape.as_ref().context(
                         "no tape is open; open the tape's file instead of the game (guide: tape)",
@@ -164,11 +198,14 @@ impl WebGame {
                     };
                     self.evaluate(&format!("__gameMcp.network({lag}, {offline})"))?;
                 }
-                Action::Shot(name) => shots.push(Shot {
-                    name: name.clone(),
-                    format: Format::Png,
-                    bytes: self.screenshot()?,
-                }),
+                Action::Shot(name) => {
+                    self.evaluate("__gameMcp.panelsAtRest()")?;
+                    shots.push(Shot {
+                        name: name.clone(),
+                        format: Format::Png,
+                        bytes: self.screenshot()?,
+                    });
+                }
                 Action::Video(name) => self.start_video(name)?,
                 Action::VideoEnd => {
                     let video = self.end_video()?;

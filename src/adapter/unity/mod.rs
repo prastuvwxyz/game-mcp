@@ -461,6 +461,7 @@ impl Game for UnityGame {
                     | Action::Lift(_)
                     | Action::Away(_)
                     | Action::Look { hero: Some(_), .. }
+                    | Action::Sheet(_)
                     | Action::Watch { picture: true, .. }
                     | Action::Restart(_)
                     | Action::Reload
@@ -470,7 +471,7 @@ impl Game for UnityGame {
                     | Action::VideoEnd
                     | Action::Bot { live: true, .. }
             )),
-            "move, drag, wheel, type, touch, lift, away, watch:picture, look:<hero>, reload, restart, video, pad, stick and a live bot work on the web only; in Unity use tap, click, press and hold"
+            "move, drag, wheel, type, touch, lift, away, watch:picture, look:<hero>, sheet, reload, restart, video, pad, stick and a live bot work on the web only; in Unity use tap, click, press and hold"
         );
         let (mut shots, mut checks) = (Vec::new(), Checks::default());
         let ended = self.run(actions, &mut shots, &mut checks);

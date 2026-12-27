@@ -106,6 +106,8 @@ pub enum Action {
         hero: Option<String>,
         except: Vec<String>,
     },
+    /// Pictures of every thing alone and from all sides, or of the one with this name.
+    Sheet(Option<String>),
     /// Play the tape to its end, or shortly before the bug with this number. Unless `free`, the game must
     /// be as it was when it was recorded.
     Tape {
@@ -233,6 +235,8 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
             _ => watch(value)?,
         },
         "look" => look(value)?,
+        "sheet" if value.is_empty() => Action::Sheet(None),
+        "sheet" => Action::Sheet(Some(words(value)?)),
         "tape" => tape(value).context("use tape, tape:<number of the bug>, or tape:free")?,
         "reload" => {
             ensure!(value.is_empty(), "reload takes nothing");
@@ -277,7 +281,7 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
         },
         "expect" => Action::Expect(Expect::parse(value)?),
         _ => bail!(
-            "unknown action; use press, hold, release, tap, click, type, touch, lift, move, drag, wheel, pad, stick, size, step, bot, wait, until, away, player, net, reload, keep, restart, layout, watch, look, tape, shot, video or expect"
+            "unknown action; use press, hold, release, tap, click, type, touch, lift, move, drag, wheel, pad, stick, size, step, bot, wait, until, away, player, net, reload, keep, restart, layout, watch, look, sheet, tape, shot, video or expect"
         ),
     })
 }
@@ -329,7 +333,7 @@ fn watch(value: &str) -> Result<Action> {
 }
 
 /// The name becomes a file name, so it must not be able to leave the output folder.
-fn file_name(value: &str) -> Result<String> {
+pub(crate) fn file_name(value: &str) -> Result<String> {
     let allowed = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
     ensure!(
         !value.is_empty() && value.chars().all(allowed),

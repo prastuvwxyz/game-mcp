@@ -12,11 +12,12 @@ const tidy = text => (text ?? '').replace(/\s+/g, ' ').trim();
 const seen = el => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0;
 const related = (a, b) => a === b || a.contains(b) || b.contains(a) || a.closest('label')?.contains(b) || b.closest('label')?.contains(a);
 
-/** The words a person would use for it. */
-function wordsOf(el) {
+/** The words a person would use for it: what a screen reader says, and what is written on it. */
+function namesOf(el) {
   const shown = el.matches('input[type=button],input[type=submit]') ? el.value : el.matches('input,select,textarea') ? '' : el.innerText;
-  return tidy(el.getAttribute('aria-label') || shown || el.labels?.[0]?.innerText || el.placeholder || el.title);
+  return [el.getAttribute('aria-label'), shown, el.labels?.[0]?.innerText, el.placeholder, el.title].map(tidy).filter(Boolean);
 }
+const wordsOf = el => namesOf(el)[0] ?? '';
 
 function called(el) {
   const words = wordsOf(el).slice(0, 40);
@@ -41,8 +42,8 @@ function clickPoint(words) {
     const texts = () => [...document.querySelectorAll('body *')].filter(el => seen(el) && ownText(el));
     for (const some of [() => controls, texts]) {
       const list = some();
-      found = list.filter(el => wordsOf(el).toLowerCase() === wanted);
-      if (!found.length) found = list.filter(el => wordsOf(el).toLowerCase().includes(wanted));
+      found = list.filter(el => namesOf(el).some(name => name.toLowerCase() === wanted));
+      if (!found.length) found = list.filter(el => namesOf(el).some(name => name.toLowerCase().includes(wanted)));
       if (found.length) break;
     }
   }

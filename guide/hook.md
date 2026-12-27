@@ -34,6 +34,14 @@ if (!manual) {                                // game-mcp moves time itself
 
 Use a seeded random in `update`, never `Math.random()` or `Date.now()`.
 
+For a key that goes down the bot calls `press` and then `hold`. So both only note the key, and `update` acts on it. A `press` that sells at once sells twice.
+
+`things`, optional: how each thing is made, for `sheet` (guide: workflow, step 8). Also those that are joined into one mesh or not on the screen yet, and every variant:
+
+```js
+window.game.things = { dispenser: makeDispenser, 'parcel-round': () => makeParcel('round'), 'woman-hijab': () => makePerson({ hijab: true }) };
+```
+
 ## Unity
 
 ```csharp
