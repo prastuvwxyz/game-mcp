@@ -24,6 +24,7 @@ const api = {
   expectInput, inputSeen: () => input, pad: (button, how) => (how === 'press' ? pads.press(button) : pads.hold(button, how === 'down')), stick: pads.stick, hooked, hasHook, tapeResult: () => player.result(), settle, clickPoint, canType, layout, hide, advance, look, sheet, panelsAtRest, watchMotion, endMotion, judgeSteps, network, path, step, stepUnseen, inspect, set, measure, speed, redraw, brief, guess, careless, botKeys, botPlay, botStop,
   /** A bot that forgot to `return` stands still, which looks like a game that does not work. */
   botNote: () => (botAnswer === 'none' ? 'the bot never returned anything, so no key was pressed: its code is the body of a function and must return the keys (guide: bot)' : null),
+  keep: (simplifier, wanted, how) => keepOf({ simplifier, search, materials, nameOf, things: () => window.game?.things ?? {} }, wanted, how),
   ready: isReady, start: newStart({ now: real.now, later: real.setTimeout, round, isReady: () => isReady() || (hooked() && document.readyState === 'complete' && loading <= 0) }),
   parts: () => { try { return main(); } catch { return {}; } },
 };

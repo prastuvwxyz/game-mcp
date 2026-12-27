@@ -312,6 +312,20 @@ impl Recipe {
             .all(place),
             "a place in far_joints is too far away"
         );
+        for own in [self.limbs(Side::Near), far] {
+            let bones = [
+                ("upper arm", own.shoulder, own.elbow),
+                ("forearm", own.elbow, own.wrist),
+                ("thigh", own.hip, own.knee),
+                ("shin", own.knee, own.ankle),
+            ];
+            for (name, from, to) in bones {
+                ensure!(
+                    distance(from, to) > 1e-3,
+                    "the {name} has no length: its two joints are in one place"
+                );
+            }
+        }
         ensure!(!self.parts.is_empty(), "a figure needs at least one part");
         ensure!(self.parts.len() <= MOST_PARTS, "at most {MOST_PARTS} parts");
         let shapes: usize = self.parts.iter().map(|part| part.shapes.len()).sum();

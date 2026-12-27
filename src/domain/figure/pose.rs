@@ -1429,7 +1429,8 @@ fn carry(recipe: &Recipe, stance: &Stance, swing: Spot) -> Pose {
 /// drawing is straight.
 fn bend(old: [Spot; 3], start: Spot, end: Spot, out: f32) -> [Place; 3] {
     let [upper, lower] = [distance(old[0], old[1]), distance(old[1], old[2])];
-    let far = distance(start, end).clamp((upper - lower).abs() + 1e-3, (upper + lower) * 0.9999);
+    let far = distance(start, end).min((upper + lower) * 0.9999);
+    let far = far.max((upper - lower).abs() + 1e-3);
     let whole = distance(old[0], old[2]).max(1e-6);
     let off = ((old[2][0] - old[0][0]) * (old[1][1] - old[0][1])
         - (old[2][1] - old[0][1]) * (old[1][0] - old[0][0]))
@@ -1793,7 +1794,6 @@ impl Dance<'_> {
         poses
     }
 
-    /// How far the figure moves down in each frame, so that a foot is on the ground, or both leave it.
     /// One that has fallen: the arms go down to the ground, however thick the body is, and what is held lies there.
     fn lay(&self, pose: &mut Pose, time: f32) {
         let late = ((time - 0.68) / 0.16).clamp(0.0, 1.0);
@@ -1813,7 +1813,8 @@ impl Dance<'_> {
                 .collect()
         };
         let lowest = |spots: &mut dyn Iterator<Item = f32>| spots.fold(f32::MIN, f32::max);
-        let ground = lowest(&mut drawn(&[Bone::Foot], Side::Near).iter().map(|(_, at)| at[1]));
+        let feet = [Side::Near, Side::Far].map(|side| drawn(&[Bone::Foot], side));
+        let ground = lowest(&mut feet.iter().flatten().map(|(_, at)| at[1]));
         for side in [Side::Near, Side::Far] {
             let shoulder = pose
                 .bone(Bone::UpperArm, side)
@@ -1822,6 +1823,9 @@ impl Dance<'_> {
                 .into_iter()
                 .map(|(bone, at)| pose.bone(bone, side).apply(at))
                 .collect();
+            if arm.is_empty() {
+                continue;
+            }
             // The further it turns down, the lower it is: halve what is left until it touches.
             let [mut up, mut down] = [80.0_f32, -80.0_f32];
             for _ in 0..12 {
@@ -1845,6 +1849,7 @@ impl Dance<'_> {
         }
     }
 
+    /// How far the figure moves down in each frame, so that a foot is on the ground, or both leave it.
     fn lifts(&self, poses: &[Pose], leg: f32) -> Vec<f32> {
         let parts = &self.recipe.parts;
         // What can touch the ground: the soles, or all of a body that falls.

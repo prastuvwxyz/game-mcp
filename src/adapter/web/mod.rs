@@ -41,6 +41,7 @@ mod backend;
 mod clock;
 mod connection;
 mod input;
+pub mod keep;
 mod keys;
 mod leash;
 mod page;

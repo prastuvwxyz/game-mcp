@@ -35,7 +35,7 @@ SOFTWARE.
 
 ## meshoptimizer
 
-`examples/world/vendor/meshopt_simplifier.module.js` comes with three.js and is part of
+`examples/world/vendor/meshopt_simplifier.module.js`, also in `src/adapter/web/page/vendor/`, comes with three.js and is part of
 https://github.com/zeux/meshoptimizer.
 
 MIT License

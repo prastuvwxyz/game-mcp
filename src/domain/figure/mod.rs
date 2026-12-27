@@ -603,6 +603,42 @@ mod tests {
     }
 
     #[test]
+    fn a_bone_needs_a_length_and_a_fallen_one_only_what_is_drawn() {
+        let path = format!(
+            "{}/examples/figure/heroine-silhouette.json",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let text = std::fs::read_to_string(path).unwrap();
+        let whole: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let mut flat = whole.clone();
+        flat["view"] = "front".into();
+        flat["joints"]["elbow"] = flat["joints"]["shoulder"].clone();
+        let error = Recipe::read(&flat.to_string()).unwrap_err();
+        assert!(error.to_string().contains("upper arm"), "{error:#}");
+
+        let on = |part: &serde_json::Value, bones: &[&str]| {
+            bones.iter().any(|bone| part["on"] == **bone)
+        };
+        let mut armless = whole.clone();
+        let parts = armless["parts"].as_array_mut().unwrap();
+        parts.retain(|part| !on(part, &["upper_arm", "forearm", "hand"]));
+        let mut one_foot = whole;
+        for part in one_foot["parts"].as_array_mut().unwrap() {
+            if on(part, &["foot"]) {
+                part["side"] = "far".into();
+            }
+        }
+        for recipe in [armless, one_foot] {
+            let recipe = Recipe::read(&recipe.to_string()).unwrap();
+            let still = Scene::new(&recipe, &pose::poses(&recipe, None, 1)[0]).span();
+            let end = pose::poses(&recipe, Some(Move::Die), 24).pop().unwrap();
+            let low = Scene::new(&recipe, &end).span()[1];
+            let tall = still[1] - still[0];
+            assert!((low - still[1]).abs() < tall * 0.1, "{low} {still:?}");
+        }
+    }
+
+    #[test]
     fn when_a_blow_lands_the_point_is_in_front() {
         for file in ["heroine-silhouette", "knight-silhouette"] {
             let path = format!("{}/examples/figure/{file}.json", env!("CARGO_MANIFEST_DIR"));

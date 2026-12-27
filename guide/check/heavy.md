@@ -9,6 +9,20 @@
 3. **Levels of detail** for what stands there many times, `kit/web/lod.js`.
 4. **Load in tiles** only when the world does not fit: `kit/web/world.js`. A game of one valley does not need it.
 
+## Things that code makes
+
+A model that JavaScript builds costs that time at every start, and on a phone many times more. Keep it once:
+
+```sh
+game-mcp model keep my-game until:scene=play --thing hero --file my-game/model/hero.glb
+game-mcp model keep my-game until:scene=play --thing room --still --file my-game/model/room.glb   # one mesh for each material
+```
+
+- `--thing`: a name in `window.game.things` (guide hook) or in the scene. `--still` is for all that never moves; what turns or walks is kept by itself. Bones and `userData` stay, functions do not.
+- `--share 0.25` of the triangles is enough, but no point of the surface moves more than `--error 0.001` units. Thin layers, such as a sleeve over a shirt, show specks when `--error` is larger than their thickness.
+- `notes` says what the file does not hold: shaders, and textures other than colour and normal. After loading put your own materials there by `material.name`.
+- Look before and after: `game-mcp play my-game ... sheet:hero`. Keep the code that made it, and write the two lines above into a script.
+
 ## Files: gltf-transform
 
 Keep the model as it came; make the small one from it each time. `npm install -g @gltf-transform/cli`
