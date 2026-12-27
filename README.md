@@ -77,6 +77,7 @@ The exit code says whether it passed, so this line works as a test in CI. A fail
 ```sh
 game-mcp inspect examples/arena press:Enter step:60              # the scene as a tree
 game-mcp inspect examples/arena press:Enter step:60 --find hero  # one object in full
+game-mcp check examples/arena                                   # where does it break? no script, no bot
 game-mcp measure examples/arena press:Enter --steps 300          # time, draw calls, leaks, findings
 game-mcp ideas "a small gym" --part "heavy bag" --part "work"   # ways to play that differ from each other
 game-mcp ideas --part barbell --genre horror          # one activity, many games

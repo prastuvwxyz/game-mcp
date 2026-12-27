@@ -8,6 +8,8 @@ const frames = new Map(), timers = new Map();
 /** Set while a person is recorded or played back: then nothing may depend on real time. */
 const recording = Boolean(window.__gameMcpRecord) && window === window.top, tape = window.__gameMcpTape, isTaped = recording || Boolean(tape);
 delete window.__gameMcpTape; // it holds saves; nothing else in the page needs it
+/** The game runs its own loop although it has a hook, as for a person. */
+const isOwn = Boolean(window.__gameMcpOwn);
 let played = 0, player = null;
 if (seed !== undefined) {
   const start = Date.UTC(2026, 0, 1), RealDate = Date;
@@ -82,7 +84,7 @@ async function frame() {
 
 const hasHook = () => ['press', 'hold', 'step'].every(name => typeof window.game?.[name] === 'function');
 /** Moved by its hook. With a tape a game runs its own loop, as it did for the person. */
-const hooked = () => !isTaped && hasHook();
+const hooked = () => !isTaped && !isOwn && hasHook();
 
 // ---- A person's play, for tape.js
 function valuesNow() {
