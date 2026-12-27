@@ -15,6 +15,8 @@ import { Fighter, exchange, LEVELS } from './fight.js';
 import { sideOf, reaches, sweeps, aim as aimAt, Turns, Bar, Numbers } from './melee.js';
 import { WEIGHTS, Flashes, pop, fade, warn } from './impact.js';
 import { Marks, impactFrame } from './marks.js';
+import { Lamps, cutOf, wayOf, drawTrail, rim, tone } from './light.js';
+import { Bloom, Quality, glow } from './bloom.js';
 import { advantage, endless, mistakes } from './combo.js';
 import { story, moves as fightMoves, starts as fightStarts } from './story.js';
 import { economy } from './economy.js';
@@ -175,6 +177,30 @@ for (const kind of ['ring', 'cut', 'focus', 'streaks', 'feet', 'puff', 'hoop', '
 same('no such mark', (() => { try { new Marks().add('bang', 0, 0); return 'made'; } catch (e) { return e.message; } })(), 'no mark bang');
 g.clearRect(0, 0, 400, 300); warn(g, 200, 150, 80, 0.5); same('a sign on the ground', drawn(), true);
 same('an impact frame turns around', [0, 1].map(step => impactFrame(g, 400, 300, 200, 150, step)), ['#0a0d0f', '#ffffff']);
+}
+
+// light
+{
+const blue = [100, 200, 255], bright = (g, w, h) => { const d = g.getImageData(0, 0, w, h).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i + 2] * d[i + 3] / 255; return sum; };
+same('from deep to nearly white', [tone(blue, 0.6), tone(blue, 1)], ['rgba(100,200,255,1)', 'rgba(233,247,255,1)']);
+const lamps = new Lamps(); lamps.add(0, 0, blue, 1, 0.5); lamps.add(90, 0, blue, 1, 0.5);
+same('the near lamp counts', [lamps.near(80, 0, 100).x, lamps.near(500, 0, 100)], [90, null]); lamps.step(0.6); same('and lamps go out', lamps.all.length, 0);
+// A blade that stands, goes a quarter round in 5 of 20 frames, and stands.
+const turn = i => Math.PI / 2 * Math.max(0, Math.min(1, (i - 40) / 20)), blade = Array.from({ length: 77 }, (_, i) => [Math.cos(turn(i)) * 20, -80 + Math.sin(turn(i)) * 20, Math.cos(turn(i)) * 60, -80 + Math.sin(turn(i)) * 60]);
+const swung = { blade, frames: 20, seconds: 0.6, lands: 14, columns: 1, width: 40, height: 100, foot: [20, 100] };
+same('only the fast part is a cut', cutOf(swung).map(n => Math.round(n / 4)), [10, 15]);
+same('no trail before it', wayOf(swung, 8, 0, 0, 1), null); near('its end is the tip', wayOf(swung, 15, 0, 0, 1).tip[1], -20, 0.01); near('turned around', wayOf(swung, 15, 0, 0, 1, -1).dots[0][1][0], -60, 1);
+same('it goes out', [wayOf(swung, 15, 0, 0, 1).power > wayOf(swung, 17, 0, 0, 1).power, wayOf(swung, 19.9, 0, 0, 1, 1, 0.1)?.power ?? 0], [true, 0]);
+const field = Object.assign(document.createElement('canvas'), { width: 200, height: 200 }), g = field.getContext('2d', { willReadFrequently: true });
+for (const behind of [true, false]) { g.clearRect(0, 0, 200, 200); drawTrail(g, wayOf(swung, 15, 100, 150, 1), blue, behind); same('the trail is seen', bright(g, 200, 200) > 1000, true); }
+const man = Object.assign(document.createElement('canvas'), { width: 40, height: 100 }), m = man.getContext('2d'); m.fillRect(10, 0, 20, 100);
+g.clearRect(0, 0, 200, 200); rim(g, man, swung, 0, 100, 150, 1, 1, { x: 200, y: 100, colour: blue, power: 1 }, 100);
+const lit = x => g.getImageData(x, 100, 1, 1).data[3] > 0; same('light on the side of the lamp only', [lit(109), lit(100), lit(91)], [true, false, false]);
+g.fillStyle = '#000'; g.fillRect(0, 0, 200, 200); new Bloom().draw(g, 200, 200, p => { p.fillStyle = '#fff'; p.fillRect(90, 90, 20, 20); });
+const at = x => g.getImageData(x, 100, 1, 1).data[0]; same('it shines over its edge, and less far away', [at(116) > 0, at(116) > at(130), at(190)], [true, true, 0]);
+g.fillRect(0, 0, 200, 200); glow(g, 100, 100, 50, 50, blue, 1); same('a glow ends', [bright(g, 200, 200) > 0, at(160)], [true, 0]);
+const quality = new Quality([1, 0.7, 0.5]), seconds = (n, dt) => { for (let i = 0; i < n / dt; i++) quality.frame(dt); return quality.scale; };
+same('smaller when slow, and back after a while', [seconds(1.1, 0.03), seconds(5, 0.016), seconds(8, 0.016)], [0.7, 0.7, 1]);
 }
 
 // melee

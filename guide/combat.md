@@ -55,7 +55,7 @@ The rules decide, the picture follows `fighter.phase`. So the fight is the same 
 | victim | white 0.05 s, 10 % wider, springs back | white 0.1 s, 22 % | 30 %, colours part by 12 px |
 | over it | the line of the blade, 8 to 12 sparks | ring, 14 focus lines | field dark for 0.2 s, number twice as large |
 
-- **Of one hand.** Where the figures are flat, so are the effects: `game-mcp effect --ink`, outlines, 13 pictures a second. Nothing fades: it gets thin or small, and is gone.
+- **Of one hand.** Silhouettes: light, guide effect. Comic and other flat figures: `game-mcp effect --ink`, outlines, 13 pictures a second. Nothing fades: it gets thin or small, and is gone.
 - `impactFrame` of `kit/marks.js`, only for the last of a combo: three pictures of black on white, turned around, black, with thorns that point at the blow.
 - **Two to four at once.** With all of them on every blow nothing is heavy any more.
 - Quick in, slow out: there in 0.04 to 0.16 s, gone in 0.2 to 0.7 s.
