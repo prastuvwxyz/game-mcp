@@ -9,7 +9,7 @@ use serde::Deserialize;
 use super::{
     Spot,
     outline::distance,
-    recipe::{Bone, Dot, Joints, Limbs, Manner, Part, Shape, Side},
+    recipe::{Bone, Dot, Hold, Joints, Limbs, Manner, Part, Shape, Side},
 };
 
 #[derive(Debug, Clone, Deserialize)]
@@ -71,8 +71,23 @@ const FAR: Limbs = Limbs {
     knee: [466.0, 756.0],
     ankle: [465.0, 942.0],
 };
-/// Degrees the weapon points down.
-const LOWERED: f32 = 36.0;
+/// The arms when both hands hold a long shaft in front of the body.
+const NEAR_SPEAR: Limbs = Limbs {
+    elbow: [482.0, 380.0],
+    wrist: [588.0, 476.0],
+    ..NEAR
+};
+const FAR_SPEAR: Limbs = Limbs {
+    elbow: [331.0, 368.0],
+    wrist: [442.0, 452.0],
+    ..FAR
+};
+/// The hand beside the chest, around a staff that stands on the ground.
+const NEAR_STAFF: Limbs = Limbs {
+    elbow: [515.0, 372.0],
+    wrist: [642.0, 438.0],
+    ..NEAR
+};
 
 type Line = [(f32, f32, bool)];
 
@@ -162,11 +177,18 @@ impl Body {
     }
 
     /// The whole figure: the body, and over it what was drawn on the dummy.
-    pub fn dress(&self, worn: Vec<Part>) -> Result<(Joints, Limbs, Vec<Part>)> {
+    pub fn dress(&self, worn: Vec<Part>, hold: Hold) -> Result<(Joints, Limbs, Vec<Part>)> {
         let wide = self.wide();
-        let [near, far] = [NEAR, FAR].map(|own| self.limbs(own));
+        // Degrees the weapon points down.
+        let (near, far, lowered) = match hold {
+            Hold::Blade => (NEAR, FAR, 36.0_f32),
+            Hold::Spear => (NEAR_SPEAR, FAR_SPEAR, 14.0),
+            Hold::Heavy => (NEAR, FAR, 44.0),
+            Hold::Staff => (NEAR_STAFF, FAR, -86.0),
+        };
+        let [near, far] = [near, far].map(|own| self.limbs(own));
         let grip = limb(&DUMMY, &near, wide.limb, Bone::Hand, GRIP);
-        let lowered = LOWERED.to_radians().sin_cos();
+        let lowered = lowered.to_radians().sin_cos();
         let lower = |at: Spot| {
             let [x, y] = [at[0] - GRIP[0], at[1] - GRIP[1]];
             let (sin, cos) = lowered;

@@ -3,9 +3,29 @@
 use std::path::Path;
 
 use game_mcp::{
-    adapter::files::figure::make,
-    domain::figure::{Move, Style, Trail},
+    adapter::files::figure::{self, Wish},
+    domain::figure::{Move, Sheet, Style, Trail},
 };
+
+fn make(
+    recipe: &Path,
+    file: &Path,
+    action: Option<Move>,
+    style: Style,
+    height: u32,
+    frames: Option<u32>,
+    trail: Trail,
+) -> anyhow::Result<Sheet> {
+    let wish = Wish {
+        action,
+        style,
+        height,
+        frames,
+        trail,
+        ground: None,
+    };
+    figure::make(recipe, file, &wish)
+}
 
 #[test]
 fn the_knight_of_the_examples_is_whole_and_moves() {

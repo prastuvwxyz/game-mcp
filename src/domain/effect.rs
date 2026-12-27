@@ -108,6 +108,21 @@ pub struct Drawn {
     pub pixels: Vec<u8>,
 }
 
+impl Drawn {
+    /// The same on a ground of one colour, to look at it: black on nothing is not seen.
+    pub fn on(mut self, ground: &str) -> Result<Self> {
+        let ground = colour(ground)?;
+        for pixel in self.pixels.as_chunks_mut::<4>().0 {
+            let cover = u32::from(pixel[3]);
+            for (own, under) in pixel.iter_mut().zip(ground) {
+                *own = ((u32::from(*own) * cover + u32::from(under) * (255 - cover)) / 255) as u8;
+            }
+            pixel[3] = 255;
+        }
+        Ok(self)
+    }
+}
+
 impl Recipe {
     /// Ink: about 12 pictures a second, as by hand. More would look like a machine.
     pub fn in_ink(self) -> Self {
@@ -767,6 +782,20 @@ mod tests {
             };
             assert!(first != other.draw().unwrap().pixels, "{kind:?}");
         }
+    }
+
+    #[test]
+    fn on_a_ground_nothing_is_clear_and_what_covers_stays() {
+        let drawn = Drawn {
+            width: 3,
+            height: 1,
+            pixels: vec![9, 9, 9, 0, 10, 20, 30, 255, 0, 0, 0, 51],
+        };
+        let on = drawn.on("#648296").unwrap();
+        assert_eq!(
+            on.pixels,
+            [100, 130, 150, 255, 10, 20, 30, 255, 80, 104, 120, 255]
+        );
     }
 
     #[test]
