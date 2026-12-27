@@ -555,10 +555,17 @@
     });
   }
 
-  /** What another engine wrote down, step by step: `{ floor, full, steps: [{ things, state }] }`. */
+  /** What another engine wrote down, step by step: `{ floor, full, steps: [{ frame, things, state }] }`. */
   function judgeSteps({ floor, full, steps }, except) {
-    const places = new Map();
-    const isMoving = steps.some(({ things }) => things.some(({ key, x, y, z }) => { const at = `${x},${y},${z}`, was = places.get(key); places.set(key, at); return was !== undefined && was !== at; }));
+    // A game that draws once a frame leaves its things where they were while many steps are played in one frame,
+    // and then they jump. Only things that move within a frame are where the rules have them; else its state is asked.
+    const placeOf = step => new Map(step.things.map(({ key, x, y, z }) => [key, `${x},${y},${z}`]));
+    const isMoving = steps.some((step, i) => {
+      if (step.state === null) return true; // one step is one frame
+      if (!i || steps[i - 1].frame !== step.frame) return false;
+      const before = placeOf(steps[i - 1]);
+      return [...placeOf(step)].some(([key, at]) => before.has(key) && before.get(key) !== at);
+    });
     const all = isMoving ? it => it.things.map(one => ({ ...one, parent: one.parent ?? undefined })) : it => stateThings(it.state);
     let now;
     const watched = newMotion(() => without(all(now), except), null);
