@@ -756,6 +756,49 @@ mod tests {
     }
 
     #[test]
+    fn a_weapon_is_held_in_its_own_way_and_no_move_begins_with_a_jump() {
+        for weapon in ["sword", "spear", "axe", "hammer", "staff"] {
+            for build in ["slim", "heavy"] {
+                let recipe = format!(
+                    r##"{{"body": {{"build": "{build}", "of": "black"}}, "materials": {{"black": {{"kind": "metal", "colour": "#0a0a0c"}}}},
+                    "pieces": [{{"kind": "{weapon}", "of": "black"}}]}}"##
+                );
+                let recipe = Recipe::read(&recipe).unwrap();
+                let leg = recipe.joints.ankle[1] - recipe.joints.hip[1];
+                let at = |action: Move, share: f32| {
+                    let blades = pose::blades(&recipe, action, 41);
+                    blades[(share * 40.0) as usize][1]
+                };
+                let hip = |action: Move, n: usize| {
+                    pose::poses(&recipe, Some(action), 41)[n]
+                        .bone(recipe::Bone::Pelvis, Side::Near)
+                        .apply(recipe.joints.hip)
+                };
+                let near = |a: Spot, b: Spot, said: &str| {
+                    let far = (a[0] - b[0]).hypot(a[1] - b[1]) / leg;
+                    assert!(far < 0.6, "{weapon} {build} {said}: {far:.2} legs");
+                };
+                near(at(Move::Cleave, 0.0), at(Move::Run, 0.5), "run, cleave");
+                near(at(Move::Thrust, 0.0), at(Move::Dash, 0.5), "dash, thrust");
+                near(at(Move::Attack, 0.0), at(Move::Idle, 0.0), "idle, attack");
+                near(at(Move::Attack, 1.0), at(Move::Idle, 0.0), "attack, idle");
+                for action in [Move::Attack, Move::Thrust, Move::Cleave] {
+                    let lands = (action.lands(&recipe).unwrap() * 40.0).round();
+                    let ahead = at(action, lands / 40.0)[0] - hip(action, lands as usize)[0];
+                    assert!(ahead / leg > 1.2, "{weapon} {build} {action:?}: {ahead}");
+                }
+                let run = (at(Move::Run, 0.5)[0] - hip(Move::Run, 20)[0]) / leg;
+                let front =
+                    matches!(weapon, "spear" | "staff") || (weapon, build) == ("sword", "heavy");
+                assert!(
+                    if front { run > 1.0 } else { run < -0.8 },
+                    "{weapon} {build}: {run}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_part_that_nobody_sees_is_told() {
         let told = |part: &str| {
             let recipe = format!(
