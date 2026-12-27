@@ -83,7 +83,13 @@ fn a_light_figure_strikes_three_times_and_comes_back() {
     let recipe =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/figure/heroine-silhouette.json");
     let file = folder.path().join("blow.png");
-    for action in [Move::Attack, Move::Rise, Move::Spin] {
+    for action in [
+        Move::Attack,
+        Move::Rise,
+        Move::Spin,
+        Move::Thrust,
+        Move::Slide,
+    ] {
         let style = Style::Silhouette;
         let sheet = make(&recipe, &file, Some(action), style, 64, None, Trail::Drawn).unwrap();
         assert!(sheet.findings.is_empty(), "{:?}", sheet.findings);
@@ -105,6 +111,11 @@ fn a_light_figure_strikes_three_times_and_comes_back() {
         .unwrap()
     };
     let [jump, flip] = [Move::Jump, Move::Flip].map(air);
+    for action in [Move::Aerial, Move::Plunge] {
+        let sheet = air(action);
+        assert!(sheet.findings.is_empty(), "{:?}", sheet.findings);
+        assert!(sheet.lands.is_some() && sheet.air.unwrap()[0] == 0);
+    }
     let [leaves, top, lands] = jump.air.unwrap();
     assert!(0 < leaves && leaves < top && top < lands && lands < jump.frames);
     assert_eq!(

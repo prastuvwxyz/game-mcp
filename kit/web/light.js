@@ -24,8 +24,9 @@ export class Lamps {
 /** The part of a move in which the blade is fast, in points of `sheet.blade`: from, to. */
 export function cutOf(sheet) {
   const pace = sheet.blade.map((b, i, all) => (i ? Math.hypot(b[2] - all[i - 1][2], b[3] - all[i - 1][3]) : 0)), lands = sheet.lands * 4;
-  const near = pace.slice(Math.max(0, lands - 24), lands + 5), most = Math.max(...near);
-  let from = Math.max(0, lands - 24) + near.indexOf(most), to = from;
+  // Close to the blow: drawing back can be as fast.
+  const early = Math.max(0, lands - 12), near = pace.slice(early, lands + 5), most = Math.max(...near);
+  let from = early + near.indexOf(most), to = from;
   while (from > 0 && pace[from - 1] > most * 0.22) from--;
   while (to < pace.length - 1 && pace[to + 1] > most * 0.22) to++;
   return [from, to];

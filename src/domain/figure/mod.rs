@@ -152,7 +152,10 @@ pub fn draw(
         scale,
         cell: cell as usize,
         // The feet of a jump are in the air.
-        ground: if matches!(action, Some(Move::Jump | Move::Flip | Move::Spin)) {
+        ground: if matches!(
+            action,
+            Some(Move::Jump | Move::Flip | Move::Spin | Move::Aerial | Move::Plunge)
+        ) {
             f32::MAX
         } else {
             ground
@@ -534,7 +537,13 @@ mod tests {
         let spots =
             |pose: &pose::Pose| -> Vec<Spot> { Scene::new(&turned, pose).corners().collect() };
         let still = spots(&pose::poses(&turned, None, 1)[0]);
-        for action in [Move::Attack, Move::Hurt, Move::Jump] {
+        for action in [
+            Move::Attack,
+            Move::Hurt,
+            Move::Jump,
+            Move::Thrust,
+            Move::Slide,
+        ] {
             let poses = pose::poses(&turned, Some(action), 24);
             for pose in [&poses[0], &poses[23]] {
                 for (a, b) in spots(pose).iter().zip(&still) {
@@ -595,6 +604,22 @@ mod tests {
         let tall = |n: usize| span(n)[1] - span(n)[0];
         assert!(tall(23) < tall(0) * 0.5, "{} of {}", tall(23), tall(0));
         assert!((span(23)[1] - 100.0).abs() < 2.0, "{:?}", span(23));
+        // Its hands lie there too, and do not hang in the air.
+        for recipe in ["heroine-silhouette", "knight-silhouette"] {
+            let file = format!(
+                "{}/examples/figure/{recipe}.json",
+                env!("CARGO_MANIFEST_DIR")
+            );
+            let recipe = Recipe::read(&std::fs::read_to_string(file).unwrap()).unwrap();
+            let poses = pose::poses(&recipe, Some(Move::Die), 24);
+            let still = Scene::new(&recipe, &pose::poses(&recipe, None, 1)[0]).span();
+            let hand = poses[23].bone(recipe::Bone::Hand, Side::Near);
+            let above = still[1] - hand.apply(recipe.joints.wrist)[1];
+            assert!(
+                (0.0..(still[1] - still[0]) * 0.12).contains(&above),
+                "{above}"
+            );
+        }
     }
 
     #[test]

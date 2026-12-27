@@ -33,6 +33,14 @@ pub enum Move {
     Rise,
     /// The last blow: over the head in the air, and down.
     Spin,
+    /// A blow in the air, from the top of a jump into its fall.
+    Aerial,
+    /// Down onto the enemy with the point first; it ends on the ground.
+    Plunge,
+    /// Out of a dash: the point far forward.
+    Thrust,
+    /// Out of a run: low over the ground, under a blow.
+    Slide,
     /// Low and far forward, out of the way of a blow.
     Dash,
     /// Thrown back by a blow.
@@ -274,12 +282,12 @@ const DIE: Table = Table {
         [0.0, 0.0, -46.0, -124.0, -134.0, -138.0, -142.0, -142.0],
     ],
     arm: [
-        [-6.0, -34.0, -20.0, 0.0, 4.0, 32.0, 62.0, 62.0],
-        [6.0, -14.0, -6.0, 4.0, 10.0, 60.0, 84.0, 82.0],
+        [-6.0, -34.0, -20.0, 0.0, 4.0, 40.0, 82.0, 84.0],
+        [6.0, -14.0, -6.0, 4.0, 10.0, 60.0, 80.0, 80.0],
     ],
     elbow: [
-        [32.0, 34.0, 30.0, 16.0, 14.0, 20.0, 10.0, 10.0],
-        [36.0, 46.0, 34.0, 22.0, 22.0, 50.0, 30.0, 30.0],
+        [32.0, 34.0, 30.0, 16.0, 14.0, 20.0, 6.0, 4.0],
+        [36.0, 46.0, 34.0, 22.0, 22.0, 30.0, 8.0, 6.0],
     ],
     weapon: [62.0, 72.0, 78.0, 84.0, 86.0, 89.0, 90.0, 90.0],
     wind: [1000.0, 160.0],
@@ -529,6 +537,164 @@ const SPIN: Table = Table {
     ..IDLE
 };
 
+/// The arm goes on from behind over the head: 286 is -74 once around.
+const AERIAL: Table = Table {
+    seconds: 0.4,
+    frames: 18,
+    looped: false,
+    air: Some([0.0, 0.5, 1.0]),
+    times: [0.0, 0.12, 0.26, 0.38, 0.48, 0.64, 0.82, 1.0],
+    lands: Some(0.46),
+    cuts: 0.24,
+    lean: [32.0, 8.0, -10.0, 22.0, 46.0, 44.0, 14.0, -10.0],
+    tip: [14.0, 4.0, -4.0, 10.0, 18.0, 16.0, 4.0, -8.0],
+    nod: 0.55,
+    turn: [0.7, 0.7, 0.6, 0.6, 0.7, 0.7, 0.7, 0.6],
+    roll: [-14.0, 0.0, 10.0, -8.0, -22.0, -18.0, -2.0, 9.0],
+    falls: [0.1, 0.0, -0.2, 0.2, 0.6, 0.8, 1.1, 1.5],
+    thigh: [
+        [40.0, 16.0, -12.0, -40.0, -56.0, -46.0, -30.0, -20.0],
+        [108.0, 98.0, 88.0, 86.0, 76.0, 64.0, 46.0, 30.0],
+    ],
+    knee: [
+        [122.0, 90.0, 66.0, 40.0, 22.0, 30.0, 22.0, 14.0],
+        [126.0, 118.0, 104.0, 98.0, 86.0, 64.0, 34.0, 12.0],
+    ],
+    foot: [
+        [-50.0, -56.0, -62.0, -66.0, -66.0, -56.0, -40.0, -26.0],
+        [-28.0, -26.0, -22.0, -18.0, -14.0, -12.0, -10.0, -8.0],
+    ],
+    arm: [
+        [286.0, 226.0, 166.0, 126.0, 62.0, 12.0, -56.0, -122.0],
+        [40.0, 74.0, 84.0, 10.0, -58.0, -60.0, 0.0, 66.0],
+    ],
+    elbow: [
+        [26.0, 44.0, 64.0, 24.0, 4.0, 8.0, 14.0, 14.0],
+        [60.0, 48.0, 40.0, 40.0, 22.0, 20.0, 16.0, 10.0],
+    ],
+    weapon: [270.0, 272.0, 254.0, 186.0, 72.0, 8.0, -70.0, -140.0],
+    wind: [620.0, 220.0],
+    weight: 700.0,
+    ..IDLE
+};
+
+/// Up a little with the sword over the head, then all of it behind the point. The game stays between the second and the third
+/// mark of `air` until it is down.
+const PLUNGE: Table = Table {
+    seconds: 0.9,
+    frames: 28,
+    looped: false,
+    air: Some([0.0, 0.26, 0.46]),
+    times: [0.0, 0.14, 0.28, 0.44, 0.52, 0.64, 0.82, 1.0],
+    lands: Some(0.48),
+    cuts: 0.10,
+    lean: [32.0, -12.0, 12.0, 14.0, 54.0, 54.0, 30.0, 0.0],
+    tip: [14.0, -8.0, 4.0, 4.0, 28.0, 28.0, 14.0, 0.0],
+    nod: 0.5,
+    turn: [0.7, 0.6, 0.7, 0.7, 0.7, 0.6, 0.4, 0.0],
+    roll: [-14.0, 10.0, -4.0, -4.0, 0.0, 0.0, 0.0, 0.0],
+    falls: [0.1, -0.4, 1.6, 2.0, 1.4, 0.2, 0.0, 0.0],
+    thigh: [
+        [40.0, 24.0, -14.0, -16.0, 18.0, 20.0, 6.0, -10.0],
+        [108.0, 112.0, 98.0, 96.0, 84.0, 84.0, 50.0, 15.0],
+    ],
+    knee: [
+        [122.0, 116.0, 96.0, 98.0, 112.0, 110.0, 52.0, 9.0],
+        [126.0, 126.0, 118.0, 116.0, 122.0, 120.0, 62.0, 17.0],
+    ],
+    foot: [
+        [-50.0, -54.0, -70.0, -70.0, -20.0, -18.0, -6.0, 0.0],
+        [-28.0, -28.0, -24.0, -24.0, 0.0, 0.0, 0.0, 0.0],
+    ],
+    arm: [
+        [286.0, 206.0, 104.0, 98.0, 62.0, 60.0, 26.0, -6.0],
+        [40.0, 120.0, 96.0, 92.0, 40.0, 38.0, 20.0, 6.0],
+    ],
+    elbow: [
+        [26.0, 40.0, 14.0, 12.0, 8.0, 10.0, 24.0, 32.0],
+        [60.0, 40.0, 24.0, 22.0, 26.0, 28.0, 32.0, 36.0],
+    ],
+    weapon: [270.0, 210.0, 16.0, 6.0, 14.0, 16.0, 44.0, 62.0],
+    wind: [300.0, 200.0],
+    weight: 700.0,
+    ..IDLE
+};
+
+/// The hand back to the hip, then one line from the heel to the point.
+const THRUST: Table = Table {
+    seconds: 0.46,
+    frames: 18,
+    looped: false,
+    times: [0.0, 0.10, 0.22, 0.32, 0.42, 0.66, 0.84, 1.0],
+    lands: Some(0.34),
+    lean: [0.0, 28.0, 30.0, 44.0, 50.0, 48.0, 20.0, 0.0],
+    tip: [0.0, 14.0, 14.0, 22.0, 26.0, 24.0, 10.0, 0.0],
+    turn: [0.0, 0.6, 0.7, 0.8, 0.8, 0.8, 0.4, 0.0],
+    ahead: [0.0, 0.0, 0.10, 0.78, 1.05, 1.05, 0.55, 0.0],
+    thigh: [
+        [-10.0, -14.0, -20.0, -58.0, -68.0, -66.0, -36.0, -10.0],
+        [15.0, 66.0, 82.0, 78.0, 72.0, 70.0, 38.0, 15.0],
+    ],
+    knee: [
+        [9.0, 40.0, 44.0, 6.0, 2.0, 4.0, 16.0, 9.0],
+        [17.0, 84.0, 96.0, 72.0, 62.0, 60.0, 38.0, 17.0],
+    ],
+    foot: [
+        [0.0, -10.0, -30.0, -48.0, -54.0, -52.0, -22.0, 0.0],
+        [0.0; 8],
+    ],
+    arm: [
+        [-6.0, -52.0, -78.0, 52.0, 88.0, 86.0, 32.0, -6.0],
+        [6.0, 40.0, 66.0, -40.0, -86.0, -82.0, -30.0, 6.0],
+    ],
+    elbow: [
+        [32.0, 74.0, 92.0, 26.0, 0.0, 2.0, 20.0, 32.0],
+        [36.0, 40.0, 30.0, 20.0, 8.0, 10.0, 24.0, 36.0],
+    ],
+    weapon: [62.0, 78.0, 90.0, 92.0, 90.0, 89.0, 70.0, 62.0],
+    wind: [1300.0, 260.0],
+    weight: 620.0,
+    ..IDLE
+};
+
+/// The far leg first, the near one folded under it, and the blade in one low sweep from behind.
+const SLIDE: Table = Table {
+    seconds: 0.56,
+    frames: 20,
+    looped: false,
+    times: [0.0, 0.10, 0.24, 0.36, 0.46, 0.64, 0.84, 1.0],
+    lands: Some(0.42),
+    cuts: 0.20,
+    lean: [0.0, 22.0, 2.0, -10.0, -14.0, -10.0, 8.0, 0.0],
+    tip: [0.0, 8.0, -8.0, -16.0, -18.0, -14.0, 0.0, 0.0],
+    turn: [0.0, 0.7, 0.8, 0.8, 0.8, 0.8, 0.4, 0.0],
+    ahead: [0.0, 0.1, 0.5, 1.0, 1.35, 1.6, 0.85, 0.0],
+    thigh: [
+        [-10.0, 6.0, 40.0, 52.0, 54.0, 50.0, 16.0, -10.0],
+        [15.0, 70.0, 70.0, 66.0, 65.0, 64.0, 44.0, 15.0],
+    ],
+    knee: [
+        [9.0, 90.0, 132.0, 140.0, 140.0, 136.0, 62.0, 9.0],
+        [17.0, 60.0, 14.0, 4.0, 2.0, 6.0, 48.0, 17.0],
+    ],
+    foot: [
+        [0.0, -30.0, -60.0, -66.0, -66.0, -60.0, -18.0, 0.0],
+        [0.0, 0.0, 8.0, 12.0, 12.0, 10.0, 0.0, 0.0],
+    ],
+    arm: [
+        [-6.0, -66.0, -74.0, -4.0, 74.0, 96.0, 44.0, -6.0],
+        [6.0, 30.0, -20.0, -46.0, -58.0, -54.0, -20.0, 6.0],
+    ],
+    elbow: [
+        [32.0, 12.0, 12.0, 8.0, 4.0, 14.0, 28.0, 32.0],
+        [36.0, 40.0, 24.0, 16.0, 14.0, 16.0, 28.0, 36.0],
+    ],
+    weapon: [62.0, -72.0, -84.0, 0.0, 96.0, 122.0, 92.0, 62.0],
+    wind: [1300.0, 300.0],
+    weight: 640.0,
+    ..IDLE
+};
+
 const DASH: Table = Table {
     seconds: 0.4,
     frames: 12,
@@ -709,7 +875,16 @@ impl Move {
     fn faced(self) -> Option<&'static Faced> {
         match self {
             // Its feet and its hand stay: see `carry`.
-            Self::Idle | Self::Jump | Self::Flip | Self::Rise | Self::Spin | Self::Dash => None,
+            Self::Idle
+            | Self::Jump
+            | Self::Flip
+            | Self::Rise
+            | Self::Spin
+            | Self::Aerial
+            | Self::Plunge
+            | Self::Thrust
+            | Self::Slide
+            | Self::Dash => None,
             Self::Walk => Some(&FACED_WALK),
             Self::Run => Some(&FACED_RUN),
             Self::Attack => Some(&FACED_ATTACK),
@@ -734,6 +909,10 @@ impl Move {
             Self::Attack => &ATTACK,
             Self::Rise => &RISE,
             Self::Spin => &SPIN,
+            Self::Aerial => &AERIAL,
+            Self::Plunge => &PLUNGE,
+            Self::Thrust => &THRUST,
+            Self::Slide => &SLIDE,
             Self::Dash => &DASH,
             Self::Hurt => &HURT,
             Self::Die => &DIE,
@@ -767,6 +946,11 @@ impl Move {
     /// When it leaves the ground, is highest, and lands.
     pub fn air(self, recipe: &Recipe) -> Option<[f32; 3]> {
         self.seen(recipe).air
+    }
+
+    /// Begins at the top of a jump.
+    fn is_from_jump(self) -> bool {
+        matches!(self, Self::Flip | Self::Aerial | Self::Plunge)
     }
 
     /// The share of the move that is over when the blow lands.
@@ -887,6 +1071,16 @@ impl Place {
         [self.from[0] + x, self.from[1] + y]
     }
 
+    /// The same, turned with something else.
+    fn turned(mut self, turn: &Self) -> Self {
+        self.to = turn.apply(self.to);
+        (self.cos, self.sin) = (
+            self.cos * turn.cos - self.sin * turn.sin,
+            self.sin * turn.cos + self.cos * turn.sin,
+        );
+        self
+    }
+
     fn moved(mut self, by: Spot) -> Self {
         self.to = [self.to[0] + by[0], self.to[1] + by[1]];
         self
@@ -944,11 +1138,7 @@ impl Pose {
     fn roll(&mut self, around: Spot, degrees: f32) {
         let turn = Place::new(around, around, degrees);
         for place in self.places() {
-            place.to = turn.apply(place.to);
-            (place.cos, place.sin) = (
-                place.cos * turn.cos - place.sin * turn.sin,
-                place.sin * turn.cos + place.cos * turn.sin,
-            );
+            *place = place.turned(&turn);
         }
     }
 
@@ -1015,22 +1205,29 @@ pub fn poses(recipe: &Recipe, action: Option<Move>, frames: u32) -> Vec<Pose> {
         .poses()
     };
     let mut poses = dance(action, frames);
-    if let (Move::Flip, Some([_, top, _])) = (action, Move::Jump.air(recipe)) {
+    if let (true, Some([_, top, lands])) = (action.is_from_jump(), Move::Jump.air(recipe)) {
         let jump = dance(Move::Jump, Move::Jump.frames(recipe));
-        meet(
-            &mut poses,
-            &jump[(top * (jump.len() - 1) as f32).round() as usize],
-        );
+        let part = |share: f32| &jump[(share * (jump.len() - 1) as f32).round() as usize];
+        match action {
+            Move::Aerial => meet(&mut poses, part(top), part(lands * 0.94)),
+            Move::Plunge => meet(&mut poses, part(top), &dance(Move::Idle, 8)[0]),
+            _ => meet(&mut poses, part(top), part(top)),
+        }
     }
     poses
 }
 
-/// Lets loose things begin and end as they hang in `other`, seen from where they are held: no jump when one move goes over into another.
-fn meet(poses: &mut [Pose], other: &Pose) {
-    let last = poses.len().saturating_sub(1).max(1) as f32;
+/// Lets loose things begin as they hang in `first` and end as in `last`, seen from where they are held: no jump when one move goes over into another.
+fn meet(poses: &mut [Pose], first: &Pose, last: &Pose) {
+    let count = poses.len().saturating_sub(1).max(1) as f32;
     for (n, pose) in poses.iter_mut().enumerate() {
-        let time = n as f32 / last;
-        let near = (1.0 - time / 0.2).max((time - 0.4) / 0.32).clamp(0.0, 1.0);
+        let time = n as f32 / count;
+        let (other, near) = if time < 0.3 {
+            (first, 1.0 - time / 0.2)
+        } else {
+            (last, (time - 0.4) / 0.32)
+        };
+        let near = near.clamp(0.0, 1.0);
         let near = near * near * (3.0 - 2.0 * near);
         for (own, goal) in pose.cloths.iter_mut().zip(&other.cloths) {
             let (Some(own), Some(goal)) = (own, goal) else {
@@ -1283,7 +1480,7 @@ fn stand(recipe: &Recipe, bend: &Bend) -> Pose {
         let mut shoulder = mix(own.shoulder, joints.shoulder, bend.turn);
         if let (Side::Near, Some(far)) = (which, recipe.far_joints) {
             // An arm that swings back takes its shoulder along, or it would cross the whole chest.
-            let back = ((10.0 - bend.arm[0]) / 50.0).clamp(0.0, 1.0);
+            let back = ((0.17 - bend.arm[0].to_radians().sin()) / 0.81).clamp(0.0, 1.0);
             let back = back * back * (3.0 - 2.0 * back) * bend.turn;
             shoulder = mix(shoulder, far.shoulder, back);
         }
@@ -1396,18 +1593,23 @@ impl Dance<'_> {
         if self.waits() {
             return keys.map(|key| key - track[0] + rest);
         }
-        if !self.table.looped && !self.flies_on() {
-            keys[0] = rest;
-            if !self.table.stays {
+        if !self.table.looped {
+            let [begins, ends] = self.in_air();
+            if !begins {
+                keys[0] = rest;
+            }
+            if !self.table.stays && !ends {
                 keys[keys.len() - 1] = rest;
             }
         }
         keys
     }
 
-    /// Begins and ends in the air, between two parts of a jump.
-    fn flies_on(&self) -> bool {
-        self.table.air.is_some_and(|[leaves, ..]| leaves == 0.0)
+    /// Whether it begins, and ends, in the air: a part of a jump.
+    fn in_air(&self) -> [bool; 2] {
+        self.table.air.map_or([false; 2], |[leaves, _, lands]| {
+            [leaves == 0.0, lands == 1.0]
+        })
     }
 
     fn waits(&self) -> bool {
@@ -1479,6 +1681,9 @@ impl Dance<'_> {
         for (n, (pose, lift)) in poses.iter_mut().zip(&lifts).enumerate() {
             let ahead = self.table.at(&self.table.ahead, self.time(n));
             pose.shift([ahead * leg, *lift]);
+            if self.table.stays {
+                self.lay(pose, self.time(n));
+            }
         }
         // How hard the ground pushes, as the second difference of the height, in legs for each move squared.
         let push: Vec<f32> = (0..self.frames)
@@ -1579,6 +1784,57 @@ impl Dance<'_> {
     }
 
     /// How far the figure moves down in each frame, so that a foot is on the ground, or both leave it.
+    /// One that has fallen: the arms go down to the ground, however thick the body is, and what is held lies there.
+    fn lay(&self, pose: &mut Pose, time: f32) {
+        let late = ((time - 0.68) / 0.16).clamp(0.0, 1.0);
+        let late = late * late * (3.0 - 2.0 * late);
+        if late == 0.0 {
+            return;
+        }
+        let drawn = |bones: &[Bone], side: Side| -> Vec<(Bone, Spot)> {
+            let own = self.recipe.parts.iter();
+            own.filter(|part| bones.contains(&part.on) && part.is_on(side))
+                .flat_map(|part| part.shapes.iter().map(move |shape| (part.on, shape)))
+                .filter(|(_, shape)| !shape.patch && !shape.cut)
+                .flat_map(|(bone, shape)| {
+                    let line = Outline::of(&shape.points).line;
+                    line.into_iter().map(move |at| (bone, at))
+                })
+                .collect()
+        };
+        let lowest = |spots: &mut dyn Iterator<Item = f32>| spots.fold(f32::MIN, f32::max);
+        let ground = lowest(&mut drawn(&[Bone::Foot], Side::Near).iter().map(|(_, at)| at[1]));
+        for side in [Side::Near, Side::Far] {
+            let shoulder = pose
+                .bone(Bone::UpperArm, side)
+                .apply(self.recipe.limbs(side).shoulder);
+            let arm: Vec<Spot> = drawn(&[Bone::Forearm, Bone::Hand], side)
+                .into_iter()
+                .map(|(bone, at)| pose.bone(bone, side).apply(at))
+                .collect();
+            // The further it turns down, the lower it is: halve what is left until it touches.
+            let [mut up, mut down] = [80.0_f32, -80.0_f32];
+            for _ in 0..12 {
+                let middle = (up + down) / 2.0;
+                let turn = Place::new(shoulder, shoulder, middle);
+                if lowest(&mut arm.iter().map(|at| turn.apply(*at)[1])) > ground {
+                    down = middle;
+                } else {
+                    up = middle;
+                }
+            }
+            let degrees = up * late;
+            let turn = Place::new(shoulder, shoulder, degrees);
+            let arm = &mut pose.limbs[usize::from(side == Side::Far)];
+            for place in &mut arm[..3] {
+                *place = place.turned(&turn);
+            }
+            if let (Side::Near, Some(weapon)) = (side, &mut pose.weapon) {
+                weapon.to = turn.apply(weapon.to);
+            }
+        }
+    }
+
     fn lifts(&self, poses: &[Pose], leg: f32) -> Vec<f32> {
         let parts = &self.recipe.parts;
         // What can touch the ground: the soles, or all of a body that falls.
@@ -1586,7 +1842,9 @@ impl Dance<'_> {
             .iter()
             .filter(|part| {
                 let body = part.cloth.is_none() && !part.behind && part.on != Bone::Weapon;
-                part.on == Bone::Foot || (self.table.stays || self.table.rolls()) && body
+                // Arms come after it: `lay`.
+                let arm = matches!(part.on, Bone::UpperArm | Bone::Forearm | Bone::Hand);
+                part.on == Bone::Foot || (self.table.stays && !arm || self.table.rolls()) && body
             })
             .flat_map(|part| {
                 let line: Vec<Spot> = part
@@ -1795,7 +2053,7 @@ impl Dance<'_> {
                 at[0] = hand;
             }
         }
-        if self.rest.is_some() && !table.looped && !table.stays && !self.flies_on() {
+        if self.rest.is_some() && !table.looped && !table.stays && self.in_air() == [false; 2] {
             // It ends as it began, seen from where it is held.
             let first: Chain = seen[0].clone();
             for (n, chain) in seen.iter_mut().enumerate() {

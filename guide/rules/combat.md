@@ -74,6 +74,19 @@ Figure 1.7 m high = 190 units; the numbers scale with it.
 - Narrower by a fifth at the start, wider by a fifth to a third on landing, both on a `Spring`. The legs of a landing give way for 0.26 s, but walking cuts that after 0.1 s.
 - A key pressed 0.12 s too early still counts.
 
+## A blow out of every state
+
+The same button: what she is doing chooses the move, `fighter.starts = { light: 'thrust' }`.
+
+| She | Move | before, active, after | |
+|---|---|---|---|
+| is in the air | `aerial` | 7, 5, 9 | hangs until it is over, stops beside the enemy |
+| is in the second jump | `plunge` | 9, until the ground, 24 | up a little, then 2300 a second; lands in front of the enemy, with a ring of water or dust. Hold a frame between the marks of `air` |
+| dashes | `thrust` | 6, 4, 16 | the dash is cut short from its 7th step |
+| runs, not yet near | `slide` | 9, 6, 17 | carried on by 1150 a second, slowing down |
+
+Let the ground ones go on into the second blow of the combo, and `aerial` into `plunge`. A long way in costs a long `after`: `plunge` that misses is open.
+
 Walking: a tenth of a second to full speed. At once feels stiff, longer feels like ice.
 
 ## Order of building
