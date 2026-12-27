@@ -19,7 +19,7 @@ const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 export class Island {
   steps = 0; over = 0; hasKey = false; opened = -1; events = []; look = -2.4;
-  /** `land` is from kit/terrain.js, `things` are round: { x, z, wide }. Angles: 0 looks to +x, a quarter turn to +z. */
+  /** `land` is from kit/web/terrain.js, `things` are round: { x, z, wide }. Angles: 0 looks to +x, a quarter turn to +z. */
   constructor(land, things) {
     this.land = land;
     this.things = [...things, { ...CHEST, wide: 0.7 }];

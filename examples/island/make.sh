@@ -22,7 +22,7 @@ for one in $all; do wait "$one"; done
   printf ',"burst":'; "$tool" effect burst made/burst.png --colours '#ffffff,#ffe45c,#ffa81a'
   printf '}'; } > made/effects.json
 
-cp ../../kit/terrain.js ../../kit/effects.js ../../kit/feel.js ../../kit/make.js made/kit/
+cp ../../kit/web/terrain.js ../../kit/web/effects.js ../../kit/web/feel.js ../../kit/web/make.js made/kit/
 cp ../world/vendor/three.module.js ../world/vendor/three.core.js ../world/vendor/LICENSE-three made/vendor/
 cp ../forest/vendor/addons/loaders/GLTFLoader.js made/vendor/loaders/
 cp ../forest/vendor/addons/utils/*.js made/vendor/utils/

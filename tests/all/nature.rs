@@ -115,9 +115,9 @@ fn the_forest_is_the_code_of_the_kit() {
             fs::read_to_string(root.join(folder).join(file)).unwrap()
         };
         assert_eq!(
-            read("kit"),
+            read("kit/web"),
             read("examples/forest"),
-            "copy kit/{file} again"
+            "copy kit/web/{file} again"
         );
     }
 }

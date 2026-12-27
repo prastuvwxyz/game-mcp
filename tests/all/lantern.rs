@@ -18,16 +18,16 @@ fn every_firefly_of_the_lantern_can_be_brought_home() {
     for file in [
         "move.js", "map.js", "make.js", "feel.js", "paper.js", "look.js", "input.js",
     ] {
-        let kit = fs::read_to_string(Path::new(ROOT).join("kit").join(file)).unwrap();
+        let kit = fs::read_to_string(Path::new(ROOT).join("kit/web").join(file)).unwrap();
         let copy = fs::read_to_string(Path::new(ROOT).join("examples/lantern").join(file)).unwrap();
-        assert!(kit == copy, "copy kit/{file} to examples/lantern again");
+        assert!(kit == copy, "copy kit/web/{file} to examples/lantern again");
         fs::write(folder.path().join(file), kit).unwrap();
     }
     for file in [
         "examples/lantern/rules.js",
         "examples/lantern/level.js",
-        "kit/solve.js",
-        "tests/kit/keeper.js",
+        "kit/web/solve.js",
+        "tests/kit/web/keeper.js",
     ] {
         let from = Path::new(ROOT).join(file);
         fs::copy(&from, folder.path().join(from.file_name().unwrap())).unwrap();

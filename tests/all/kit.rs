@@ -1,4 +1,4 @@
-//! The code that `guide` hands out, checked in a real browser by tests/kit/checks.js.
+//! The code that `guide` hands out, checked in a real browser by tests/kit/web/checks.js.
 
 use std::{fs, path::Path};
 
@@ -12,7 +12,7 @@ use serde_json::json;
 fn the_kit_does_what_it_says() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let folder = tempfile::tempdir().unwrap();
-    for from in ["kit", "tests/kit"] {
+    for from in ["kit/web", "tests/kit/web"] {
         for file in fs::read_dir(root.join(from)).unwrap() {
             let file = file.unwrap();
             fs::copy(file.path(), folder.path().join(file.file_name())).unwrap();

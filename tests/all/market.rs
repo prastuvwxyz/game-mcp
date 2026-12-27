@@ -19,13 +19,13 @@ fn small() -> OpenOptions {
     }
 }
 
-/// What the rules alone say, from tests/kit/stalls.js.
+/// What the rules alone say, from tests/kit/web/stalls.js.
 fn rules() -> Value {
     let folder = tempfile::tempdir().unwrap();
     for file in ["cards.js", "prove.js", "big.js", "beat.js"] {
-        let kit = fs::read_to_string(Path::new(ROOT).join("kit").join(file)).unwrap();
+        let kit = fs::read_to_string(Path::new(ROOT).join("kit/web").join(file)).unwrap();
         let copy = fs::read_to_string(Path::new(ROOT).join("examples/market").join(file)).unwrap();
-        assert!(kit == copy, "copy kit/{file} to examples/market again");
+        assert!(kit == copy, "copy kit/web/{file} to examples/market again");
         fs::write(folder.path().join(file), kit).unwrap();
     }
     for file in [
@@ -33,8 +33,8 @@ fn rules() -> Value {
         "examples/market/shadow-rules.js",
         "examples/market/satay-rules.js",
         "examples/market/gong-rules.js",
-        "kit/economy.js",
-        "tests/kit/stalls.js",
+        "kit/web/economy.js",
+        "tests/kit/web/stalls.js",
     ] {
         let from = Path::new(ROOT).join(file);
         fs::copy(&from, folder.path().join(from.file_name().unwrap())).unwrap();

@@ -147,7 +147,7 @@ game-mcp terrain examples/terrains/island.json my-game/island   # tiles as .glb,
 
 ![An island from a recipe: cliffs, a beach, a path up to the snow, with trees and stones made by `model make`](docs/terrain.jpg)
 
-Hills, cliffs, flat places, paths, water and snow from a few lines of JSON. Out come tiles for near and far that fit each other without gaps, and the ground as numbers: `kit/terrain.js` tells how high it is, what it is and where one can stand, on the same triangles that are drawn. It says when a place cannot be reached on foot. `game-mcp guide terrain` explains it.
+Hills, cliffs, flat places, paths, water and snow from a few lines of JSON. Out come tiles for near and far that fit each other without gaps, and the ground as numbers: `kit/web/terrain.js` tells how high it is, what it is and where one can stand, on the same triangles that are drawn. It says when a place cannot be reached on foot. `game-mcp guide terrain` explains it.
 
 ### Check a 3D model
 
@@ -192,9 +192,9 @@ The whole tool list is about 8 KB. Unity's own MCP mode lists 205 tools in 167 K
 
 ## Techniques and code to copy
 
-`game-mcp guide kit/path.js --copy-to my-game/kit` puts a file in your game. `game-mcp guide` lists short pages: build workflow, genres, online, 2D, light, terrain, optimisation, and `techniques`, which says what solves which problem and when you do not need it.
+`game-mcp guide kit/web/path.js --copy-to my-game/kit` puts a file in your game. `game-mcp guide` lists short pages: build workflow, genres, online, 2D, light, terrain, optimisation, and `techniques`, which says what solves which problem and when you do not need it.
 
-[`kit/`](kit) has the code for the common ones, in plain JavaScript without dependencies, each file on its own: path finding and flow fields, enemy states and sight, platform movement, combat, camera and hit feel, seeded worlds and loot, RPG stats and saves, online prediction, maps from text or Tiled, rain and post-processing. The rules are tested in a real browser.
+[`kit/`](kit) has the code for the common ones, to copy into your own game, each file on its own: [`kit/web`](kit/web) in plain JavaScript without dependencies, [`kit/unity`](kit/unity) with the rules in C#, [`kit/server`](kit/server) for a server. There is path finding and flow fields, enemy states and sight, platform movement, combat, camera and hit feel, seeded worlds and loot, RPG stats and saves, online prediction, maps from text or Tiled, rain and post-processing. The rules are tested in a real browser.
 
 [`examples/village`](examples/village) is one map drawn flat and in 3D, and the look of a scene built up in eight stages. Keys 1 to 8, V for 2D. The pages `guide scene` and `guide look` explain them.
 
@@ -210,11 +210,11 @@ The whole tool list is about 8 KB. Unity's own MCP mode lists 205 tools in 167 K
 
 [`examples/world`](examples/world) is four square kilometres that never hold more than 20 MB of tiles, with trees that get simpler the further away they are: 0.4 million triangles instead of 27. `guide heavy` explains it.
 
-[`examples/duel`](examples/duel) is a fight against three waves, with combo, parry, dodge and heavy blows. `guide combat` explains it. Its rules, `kit/fight.js` and `kit/melee.js`, are there in C# for Unity too, and a test plays both side by side.
+[`examples/duel`](examples/duel) is a fight against three waves, with combo, parry, dodge and heavy blows. `guide combat` explains it. Its rules, `kit/web/fight.js` and `kit/web/melee.js`, are there in C# for Unity too, and a test plays both side by side.
 
 ![Left a parry at the last moment, right the blows after it](examples/duel/duel.jpg)
 
-[`examples/lantern`](examples/lantern) is a small 2D platform game on plain canvas: slopes, planks to jump through, dash, tiles that join, light in the dark. The level is text. A test lets `kit/solve.js` find a way to every firefly, and plays its keys in the page. Key V shows the same level in 2.5D: the earth gets depth, light and shadow, and the drawn keeper stands in it. The rules do not change. `guide 2.5d` explains it.
+[`examples/lantern`](examples/lantern) is a small 2D platform game on plain canvas: slopes, planks to jump through, dash, tiles that join, light in the dark. The level is text. A test lets `kit/web/solve.js` find a way to every firefly, and plays its keys in the page. Key V shows the same level in 2.5D: the earth gets depth, light and shadow, and the drawn keeper stands in it. The rules do not change. `guide 2.5d` explains it.
 
 ![A keeper with a lantern on a hill at dusk, and dashing over a pit](examples/lantern/lantern.jpg)
 
@@ -224,7 +224,7 @@ The whole tool list is about 8 KB. Unity's own MCP mode lists 205 tools in 167 K
 
 ![Four stalls under bulbs, and two leather puppets on a lit screen above a hand of cards](examples/market/market.jpg)
 
-[`examples/shop`](examples/shop) is a corner shop seen from above: fill the bag, give change, decide who may pay later, and pay the rent in the evening. A test lets four keepers run it for thirty days in a moment (`kit/days.js`): the good one lives, who does nothing loses it, nobody gets stuck. Then it plays two days in the page, key by key. `guide simulator` explains it.
+[`examples/shop`](examples/shop) is a corner shop seen from above: fill the bag, give change, decide who may pay later, and pay the rent in the evening. A test lets four keepers run it for thirty days in a moment (`kit/web/days.js`): the good one lives, who does nothing loses it, nobody gets stuck. Then it plays two days in the page, key by key. `guide simulator` explains it.
 
 ![The shop with two shelves, a queue at the counter and a scooter outside, and the book in the evening](examples/shop/shop.jpg)
 
@@ -232,7 +232,7 @@ The whole tool list is about 8 KB. Unity's own MCP mode lists 205 tools in 167 K
 
 ![The fox with scarf, hat and lantern, the things and packs for sale, and the book of what came in and went out](examples/wallet/wallet.jpg)
 
-A gamepad works too: `pad:a`, `stick:left,1,0`, and it is on a person's tape. `kit/input.js` turns keys, gamepad and screen buttons into actions; `examples/lantern` uses it.
+A gamepad works too: `pad:a`, `stick:left,1,0`, and it is on a person's tape. `kit/web/input.js` turns keys, gamepad and screen buttons into actions; `examples/lantern` uses it.
 
 ## One command for a team, and for CI
 

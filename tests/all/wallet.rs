@@ -1,4 +1,4 @@
-//! `kit/wallet.rs` as rules, and `examples/wallet`: bought twice, told twice, refunded, killed in between.
+//! `kit/server/wallet.rs` as rules, and `examples/wallet`: bought twice, told twice, refunded, killed in between.
 
 use std::{
     fs,
@@ -13,7 +13,7 @@ use std::{
 use game_mcp::{adapter::engine, domain::script::parse, port::OpenOptions};
 use serde_json::{Value, json};
 
-#[path = "../../kit/wallet.rs"]
+#[path = "../../kit/server/wallet.rs"]
 #[allow(dead_code)]
 mod rules;
 use rules::{Done, Purse, Reason, Refusal, Wallet};

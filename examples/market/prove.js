@@ -1,5 +1,5 @@
 // Proof for puzzles: there is a way, this is the shortest one, there is no way, there is exactly one answer. Guide: puzzle.
-// kit/solve.js is for games of skill: it finds a way soon, but proves nothing.
+// kit/web/solve.js is for games of skill: it finds a way soon, but proves nothing.
 
 /**
  * Tries everything, nearest first, so the first way found is the shortest.

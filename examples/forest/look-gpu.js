@@ -1,4 +1,4 @@
-// Rain and post-processing for WebGPURenderer (three.js, TSL); kit/look.js is the same for WebGLRenderer.
+// Rain and post-processing for WebGPURenderer (three.js, TSL); kit/web/look.js is the same for WebGLRenderer.
 // Pass THREE from 'three/webgpu' and TSL from 'three/tsl'.
 
 /** Rain around the camera, moved by the GPU in one draw. `time` is a uniform of seconds, so a test sees the same drops. */

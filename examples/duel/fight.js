@@ -1,5 +1,5 @@
 // Attack, combo, block, parry, dodge, stun, in whole steps of 1/60 s: the same fight on every machine.
-// The game says who touches whom, and moves people. In C#: kit/Fight.cs. kit/combo.js checks moves.
+// The game says who touches whom, and moves people. In C#: kit/unity/Fight.cs. kit/web/combo.js checks moves.
 
 /** Stun of the victim by a hit or behind a block, and how long both freeze. */
 export const LEVELS = [

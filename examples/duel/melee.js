@@ -1,5 +1,5 @@
 // Around a fight: who is touched, whom a blow goes for, whose turn it is to attack, and health and damage on the screen.
-// Places are { x, y } on the ground with an `angle` in radians. In 3D pass { x: it.x, y: it.z }. The same in C#: kit/Melee.cs.
+// Places are { x, y } on the ground with an `angle` in radians. In 3D pass { x: it.x, y: it.z }. The same in C#: kit/unity/Melee.cs.
 
 const turned = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
 
