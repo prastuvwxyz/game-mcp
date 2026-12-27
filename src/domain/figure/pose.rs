@@ -10,7 +10,7 @@ use serde::Serialize;
 use super::{
     Spot,
     outline::{Outline, distance, mix},
-    recipe::{Bone, Joints, Part, Recipe, Side},
+    recipe::{Bone, Joints, Part, Recipe, Side, View},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ValueEnum)]
@@ -354,7 +354,11 @@ pub fn poses(recipe: &Recipe, action: Option<Move>, frames: u32) -> Vec<Pose> {
                 - angle(recipe.joints.shoulder, recipe.joints.elbow); 2],
             ..Bend::default()
         };
-        let mut pose = stand(&recipe.joints, &still, reach(&recipe.joints));
+        let depth = match recipe.view {
+            View::Side => reach(&recipe.joints),
+            View::Front => 0.0,
+        };
+        let mut pose = stand(&recipe.joints, &still, depth);
         pose.hangs = recipe.parts.iter().map(|_| None).collect();
         pose.cloths = recipe
             .parts

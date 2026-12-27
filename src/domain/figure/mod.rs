@@ -7,6 +7,7 @@ mod outline;
 mod paint;
 mod pose;
 mod recipe;
+mod style;
 
 use std::thread;
 
@@ -15,10 +16,12 @@ use serde::Serialize;
 
 pub use pose::Move;
 pub use recipe::Recipe;
+pub use style::Style;
 
 use super::effect::Drawn;
 use outline::bounds;
 use paint::Scene;
+use recipe::View;
 
 pub(crate) type Spot = [f32; 2];
 
@@ -31,6 +34,7 @@ pub struct Sheet {
     pub file: String,
     #[serde(rename = "move")]
     pub action: Option<Move>,
+    pub style: Style,
     pub columns: u32,
     pub rows: u32,
     pub frames: u32,
@@ -56,6 +60,7 @@ pub struct Finding {
 pub fn draw(
     recipe: &Recipe,
     action: Option<Move>,
+    style: Style,
     height: u32,
     frames: Option<u32>,
 ) -> Result<(Drawn, Sheet)> {
@@ -69,6 +74,13 @@ pub fn draw(
         frames >= 4 || action.is_none(),
         "a move needs at least 4 frames"
     );
+    ensure!(
+        action.is_none() || recipe.view == View::Side,
+        "a figure in a front view stands still; draw it from the side for a move"
+    );
+    let gaps = recipe.gaps();
+    let look = style.look();
+    let recipe = &look.fit(recipe);
     let poses = pose::poses(recipe, action, frames);
     let scenes: Vec<Scene> = poses.iter().map(|pose| Scene::new(recipe, pose)).collect();
     let standing = pose::poses(recipe, None, 1);
@@ -78,9 +90,17 @@ pub fn draw(
     let scale = height as f32 / (ground - top);
     let [low, high] = bounds(scenes.iter().flat_map(Scene::corners));
     // Room for the line around the figure and its glow, and 2 pixels that keep frames apart.
-    let room = 4.0 + recipe.line * height as f32 / 400.0 * 2.0 + height as f32 * 0.02;
-    let from = [0, 1].map(|n| low[n] * scale - room);
-    let sides = [0, 1].map(|n| (high[n] * scale + room - from[n]).ceil());
+    let cell = look.cell(height);
+    let line = recipe.line * look.line.max(1.0) * (1.0 + look.swell);
+    let room = 4.0 + cell as f32 * 2.0 + line * height as f32 / 400.0 * 2.0 + height as f32 * 0.02;
+    // Large pixels lie on one grid in all frames, and the ground is a border between two of them.
+    let grid = |n: f32, zero: f32| ((n - zero) / cell as f32).floor() * cell as f32 + zero;
+    let from = [
+        grid(low[0] * scale - room, 0.0),
+        grid(low[1] * scale - room, ground * scale),
+    ];
+    let sides =
+        [0, 1].map(|n| ((high[n] * scale + room - from[n]) / cell as f32).ceil() * cell as f32);
     // Before they become whole numbers and are multiplied: a tiny body with a huge weapon would go past the end.
     ensure!(
         sides
@@ -101,7 +121,12 @@ pub fn draw(
         "{frames} frames of {width}x{tall} pixels do not fit in a sheet of {MAX_SIDE}; use fewer or a smaller height"
     );
     let pictures = each(&scenes, |scene| {
-        scene.paint(recipe, from, scale, [width as usize, tall as usize])
+        scene.paint(
+            recipe,
+            &look,
+            (from, scale, cell as usize),
+            [width as usize, tall as usize],
+        )
     });
     let whole = (columns * width) as usize;
     let mut pixels = vec![0; whole * (rows * tall) as usize * 4];
@@ -122,6 +147,7 @@ pub fn draw(
     let sheet = Sheet {
         file: String::new(),
         action,
+        style,
         columns,
         rows,
         frames,
@@ -131,8 +157,7 @@ pub fn draw(
         looped: action.is_some_and(Move::looped),
         foot: foot.map(|n| n.round() as u32),
         lands,
-        findings: recipe
-            .gaps()
+        findings: gaps
             .into_iter()
             .map(|problem| Finding {
                 problem,
@@ -168,6 +193,10 @@ fn each<T: Sync, R: Send>(all: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
+    use clap::ValueEnum;
+
     use super::*;
 
     /// A body of plain blocks. The shin starts at this height; the knee is at 70.
@@ -224,14 +253,15 @@ mod tests {
 
     #[test]
     fn the_same_recipe_gives_the_same_picture() {
-        let draw = || draw(&figure(), Some(Move::Run), 48, None).unwrap();
+        let draw = || draw(&figure(), Some(Move::Run), Style::default(), 48, None).unwrap();
         assert!(draw() == draw());
     }
 
     #[test]
     fn a_foot_is_on_the_ground_in_every_frame_but_the_flight() {
         for (action, off) in [(Move::Idle, 2), (Move::Attack, 5), (Move::Run, 14)] {
-            let (drawn, sheet) = draw(&figure(), Some(action), 100, None).unwrap();
+            let (drawn, sheet) =
+                draw(&figure(), Some(action), Style::default(), 100, None).unwrap();
             for low in lowest(&drawn, &sheet) {
                 let far = sheet.foot[1].abs_diff(low);
                 assert!(far <= off, "{action:?}: {far} pixels from the ground");
@@ -241,7 +271,8 @@ mod tests {
 
     #[test]
     fn no_frame_touches_the_next() {
-        let (drawn, sheet) = draw(&figure(), Some(Move::Attack), 80, None).unwrap();
+        let (drawn, sheet) =
+            draw(&figure(), Some(Move::Attack), Style::default(), 80, None).unwrap();
         for y in 0..drawn.height {
             for x in 0..drawn.width {
                 let edge = |n: u32, side: u32| [0, side - 1].contains(&(n % side));
@@ -254,8 +285,63 @@ mod tests {
     }
 
     #[test]
+    fn every_style_fits_its_frame_and_is_not_like_another() {
+        let mut seen = Vec::new();
+        for style in Style::value_variants() {
+            let (drawn, sheet) = draw(&figure(), Some(Move::Run), *style, 96, Some(4)).unwrap();
+            assert!(!seen.contains(&drawn.pixels), "{style:?}");
+            for low in lowest(&drawn, &sheet) {
+                let far = sheet.foot[1].abs_diff(low);
+                assert!(far <= 14, "{style:?}: {far} pixels from the ground");
+            }
+            for (n, pixel) in drawn.pixels.as_chunks::<4>().0.iter().enumerate() {
+                let (x, y) = (n as u32 % drawn.width, n as u32 / drawn.width);
+                if x % sheet.width == 0 || y % sheet.height == 0 {
+                    assert_eq!(pixel[3], 0, "{style:?} touches the frame before");
+                }
+            }
+            seen.push(drawn.pixels);
+        }
+    }
+
+    #[test]
+    fn pixels_are_square_and_have_few_colours() {
+        for (style, side, most) in [
+            (Style::EightBit, 4, 5),
+            (Style::SixteenBit, 2, 8),
+            (Style::OneBit, 1, 2),
+        ] {
+            let (drawn, _) = draw(&figure(), Some(Move::Idle), style, 192, Some(4)).unwrap();
+            let pixels = drawn.pixels.as_chunks::<4>().0;
+            let colours: HashSet<_> = pixels.iter().filter(|pixel| pixel[3] > 0).collect();
+            assert!(colours.len() <= most, "{style:?}: {}", colours.len());
+            assert!(colours.iter().all(|pixel| pixel[3] == 255), "{style:?}");
+            let at = |x: u32, y: u32| pixels[(y * drawn.width + x) as usize];
+            for y in 0..drawn.height {
+                for x in 0..drawn.width {
+                    assert_eq!(at(x, y), at(x / side * side, y / side * side), "{style:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_front_view_is_a_mirror_and_stands_still() {
+        let front = Recipe::read(&blocks(66).replacen('{', r#"{"view": "front", "#, 1)).unwrap();
+        let (drawn, _) = draw(&front, None, Style::Silhouette, 100, None).unwrap();
+        let cover = |x: u32, y: u32| drawn.pixels[((y * drawn.width + x) * 4 + 3) as usize];
+        // The foot goes from 6 left of the middle to 16 right of it; its twin the other way.
+        let row = drawn.height - 14;
+        let wide = |x: &u32| cover(*x, row) > 200;
+        let first = (0..drawn.width).find(wide).unwrap();
+        let last = (0..drawn.width).rev().find(wide).unwrap();
+        assert!((31..=36).contains(&(last - first)), "{}", last - first);
+        assert!(draw(&front, Some(Move::Run), Style::Flat, 100, None).is_err());
+    }
+
+    #[test]
     fn a_loop_has_no_jump_where_it_starts_again() {
-        let (drawn, sheet) = draw(&figure(), Some(Move::Run), 80, None).unwrap();
+        let (drawn, sheet) = draw(&figure(), Some(Move::Run), Style::default(), 80, None).unwrap();
         let frame = |n: u32| {
             let (left, top) = (
                 n % sheet.columns * sheet.width,
@@ -304,7 +390,14 @@ mod tests {
         blade.shapes[0].points[1].at = [9999.0, 50.0];
         recipe.parts.push(blade);
         for frames in [4, 64] {
-            let error = draw(&recipe, Some(Move::Run), 1024, Some(frames)).unwrap_err();
+            let error = draw(
+                &recipe,
+                Some(Move::Run),
+                Style::default(),
+                1024,
+                Some(frames),
+            )
+            .unwrap_err();
             assert!(error.to_string().contains("too large"), "{error}");
         }
     }
@@ -331,7 +424,7 @@ mod tests {
             let error = format!("{:#}", Recipe::read(&good.replace(old, new)).unwrap_err());
             assert!(error.contains(says), "{error}");
         }
-        assert!(draw(&figure(), None, 5000, None).is_err());
-        assert!(draw(&figure(), Some(Move::Run), 1024, Some(64)).is_err());
+        assert!(draw(&figure(), None, Style::default(), 5000, None).is_err());
+        assert!(draw(&figure(), Some(Move::Run), Style::default(), 1024, Some(64)).is_err());
     }
 }

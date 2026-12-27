@@ -4,7 +4,8 @@ use super::{
     Spot,
     outline::{Around, Edge, Outline, STEPS, bounds, distance, mix, nearest},
     pose::{Chain, Place, Pose},
-    recipe::{Bone, Recipe, Shape, Side, Stuff},
+    recipe::{Bone, Recipe, Shape, Side, Stuff, View},
+    style::{Colours, Finish, Ink, Look, Texture, mirrored},
 };
 use crate::domain::{
     effect::colour,
@@ -24,13 +25,22 @@ const SKY: Tint = [0.42, 0.47, 0.66];
 /// Where a shape is, and the way back to the drawing of the recipe, so that scratches stay on the thing.
 enum Way<'a> {
     Stiff(Place),
-    Soft { chain: &'a Chain, ends: [Spot; 2] },
+    /// Mirrored at half of this.
+    Mirror(Place, f32),
+    Soft {
+        chain: &'a Chain,
+        ends: [Spot; 2],
+    },
 }
 
 impl Way<'_> {
     fn apply(&self, at: Spot) -> Spot {
         match self {
             Self::Stiff(place) => place.apply(at),
+            Self::Mirror(place, wide) => {
+                let [x, y] = place.apply(at);
+                [wide - x, y]
+            }
             Self::Soft { chain, ends } => {
                 let [along, aside] = Self::own(*ends, at);
                 let last = chain.len() - 1;
@@ -51,6 +61,7 @@ impl Way<'_> {
     fn back(&self, at: Spot) -> Spot {
         match self {
             Self::Stiff(place) => place.back(at),
+            Self::Mirror(place, wide) => place.back([wide - at[0], at[1]]),
             Self::Soft { chain, ends } => {
                 let last = chain.len() - 1;
                 let (mut best, mut own) = (f32::MAX, [0.0; 2]);
@@ -92,6 +103,8 @@ struct Piece<'a> {
     way: Way<'a>,
     outline: Outline,
     far: bool,
+    /// Belongs to the weapon.
+    held: bool,
     order: i32,
     seed: u64,
     radius: f32,
@@ -128,9 +141,12 @@ impl<'a> Scene<'a> {
                 if !part.is_on(side) {
                     continue;
                 }
-                let far = side == Side::Far;
+                let front = recipe.view == View::Front;
+                let far = side == Side::Far && !front;
                 let place = if part.behind {
                     -1000
+                } else if front {
+                    0
                 } else {
                     part.above
                         .map_or(order(part.on, far), |bone| order(bone, far))
@@ -138,7 +154,10 @@ impl<'a> Scene<'a> {
                 for (count, shape) in part.shapes.iter().enumerate() {
                     let way = match (part.cloth, pose.cloth(number)) {
                         (Some(ends), Some(chain)) => Way::Soft { chain, ends },
-                        _ => Way::Stiff(pose.place(number, part, side)),
+                        _ => match mirrored(recipe, side) {
+                            Some(wide) => Way::Mirror(pose.place(number, part, side), wide),
+                            None => Way::Stiff(pose.place(number, part, side)),
+                        },
                     };
                     let rest = Outline::of(&shape.points);
                     pieces.push(Piece {
@@ -150,6 +169,7 @@ impl<'a> Scene<'a> {
                         shape,
                         way,
                         far,
+                        held: part.on == Bone::Weapon,
                         // A part above a bone comes after it.
                         order: place * 2 + i32::from(part.above.is_some()),
                         seed: hash((number * 64 + count) as u64),
@@ -172,9 +192,7 @@ impl<'a> Scene<'a> {
         let body = self
             .pieces
             .iter()
-            .filter(|piece| {
-                matches!(piece.way, Way::Stiff(_)) && piece.order != order(Bone::Weapon, false) * 2
-            })
+            .filter(|piece| !matches!(piece.way, Way::Soft { .. }) && !piece.held)
             .flat_map(|piece| piece.outline.bounds());
         let [low, high] = bounds(body);
         [low[1], high[1]]
@@ -184,14 +202,16 @@ impl<'a> Scene<'a> {
     pub fn paint(
         &self,
         recipe: &Recipe,
-        from: Spot,
-        scale: f32,
+        look: &Look,
+        (from, scale, cell): (Spot, f32, usize),
         [width, height]: [usize; 2],
     ) -> Vec<u8> {
         let far = recipe.light[0].hypot(recipe.light[1]);
         let mut canvas = Canvas {
             width: width * FINE,
             height: height * FINE,
+            look: *look,
+            cell,
             from,
             scale,
             unit: self.unit(scale),
@@ -203,7 +223,7 @@ impl<'a> Scene<'a> {
             canvas.piece(recipe, piece);
         }
         canvas.shine();
-        canvas.finish()
+        canvas.finish(&palette(recipe, look))
     }
 
     /// One pixel of a figure 400 high.
@@ -214,6 +234,9 @@ impl<'a> Scene<'a> {
 }
 
 struct Canvas {
+    look: Look,
+    /// The side of a large pixel.
+    cell: usize,
     width: usize,
     height: usize,
     from: Spot,
@@ -304,7 +327,8 @@ fn stones(seed: u64, at: Spot) -> (f32, u64) {
 }
 
 impl Ramp {
-    fn of(kind: Stuff, base: Tint, far: bool) -> Self {
+    fn of(look: &Look, kind: Stuff, base: Tint, far: bool) -> Self {
+        let base = saturate(base, look.saturation);
         // Shadows turn to blue and light to yellow: grey steps look like plastic.
         let (deep, dark, light, high) = match kind {
             Stuff::Metal => (0.26, 0.56, 1.5, 2.15),
@@ -324,7 +348,13 @@ impl Ramp {
             ],
             shine: warm(high * 1.2, 0.55),
         };
-        if far {
+        match look.colours {
+            Colours::Own => {}
+            Colours::BlackWhite => ramp.black_white(kind),
+            Colours::Wash => ramp.wash(kind, base),
+            Colours::Black => ramp.black(),
+        }
+        if far && look.colours == Colours::Own {
             let away = |tone: Tint| blend(times(tone, 0.72), [0.09, 0.09, 0.14], 0.20);
             ramp.stops = ramp.stops.map(away);
             ramp.shine = away(ramp.shine);
@@ -332,25 +362,102 @@ impl Ramp {
         ramp
     }
 
-    /// Steps with clean borders, over a soft change: a painted look with depth.
-    fn at(&self, tone: f32, soft: f32) -> Tint {
-        const BORDERS: [f32; 4] = [-0.50, -0.10, 0.36, 0.78];
-        let mut steps = self.stops[0];
-        let mut even = self.stops[0];
-        for (n, border) in BORDERS.iter().enumerate() {
+    /// Three tones that stay apart when the picture becomes black and white.
+    fn black_white(&mut self, kind: Stuff) {
+        let tones = match kind {
+            Stuff::Glow => [1.0; 5],
+            Stuff::Cloth | Stuff::Skin | Stuff::Hair => [0.0, 0.0, 0.5, 0.5, 1.0],
+            _ => [0.0, 0.0, 0.0, 0.0, 0.5],
+        };
+        self.stops = tones.map(|tone| [tone; 3]);
+        self.shine = [1.0; 3];
+    }
+
+    /// Ink with more and more water; cloth keeps its colour, and all ends in the white of the paper.
+    fn wash(&mut self, kind: Stuff, base: Tint) {
+        const PAPER: Tint = [0.97, 0.96, 0.93];
+        if matches!(kind, Stuff::Glow) {
+            return;
+        }
+        let ink = match kind {
+            Stuff::Cloth | Stuff::Skin | Stuff::Hair => blend(base, [0.95, 0.35, 0.2], 0.35),
+            _ => [0.10, 0.10, 0.12],
+        };
+        let water = match kind {
+            Stuff::Cloth | Stuff::Skin | Stuff::Hair => [0.0, 0.10, 0.26, 0.48, 0.80],
+            _ => [0.0, 0.26, 0.58, 0.88, 1.0],
+        };
+        self.stops = water.map(|share| blend(ink, PAPER, share));
+        self.stops[0] = blend(ink, [0.04; 3], 0.6);
+        self.shine = PAPER;
+    }
+
+    fn black(&mut self) {
+        self.stops = [0.012, 0.016, 0.022, 0.030, 0.30].map(|tone| [tone, tone, tone * 1.15]);
+        self.shine = [0.85, 0.62, 0.42];
+    }
+
+    fn at(&self, look: &Look, tone: f32, soft: f32) -> Tint {
+        let tone = tone + look.light;
+        let mut steps = self.stops[look.first];
+        for (border, stop) in look.steps {
             steps = blend(
                 steps,
-                self.stops[n + 1],
+                self.stops[*stop],
                 smooth(border - soft, border + soft, tone),
             );
+        }
+        if look.even <= 0.0 {
+            return steps;
+        }
+        let mut even = self.stops[0];
+        for (n, border) in [-0.50, -0.10, 0.36, 0.78].iter().enumerate() {
             even = blend(
                 even,
                 self.stops[n + 1],
                 ((tone - border) / 0.44 + 0.5).clamp(0.0, 1.0),
             );
         }
-        blend(steps, even, 0.5)
+        blend(steps, even, look.even)
     }
+}
+
+fn saturate(tone: Tint, by: f32) -> Tint {
+    let grey = tone[0] * 0.3 + tone[1] * 0.59 + tone[2] * 0.11;
+    tone.map(|n| (grey + (n - grey) * by).clamp(0.0, 1.0))
+}
+
+fn grey(tone: Tint) -> f32 {
+    tone[0] * 0.3 + tone[1] * 0.59 + tone[2] * 0.11
+}
+
+/// The colours a picture with few colours may use. It comes from the recipe, so every frame has the same.
+fn palette(recipe: &Recipe, look: &Look) -> Vec<Tint> {
+    let Finish::Pixels { tones, .. } = look.finish else {
+        return Vec::new();
+    };
+    let which: &[usize] = match tones {
+        0..=2 => &[1, 3],
+        3 | 4 => &[0, 1, 2, 4],
+        _ => &[0, 1, 2, 3, 4],
+    };
+    let mut colours = vec![NIGHT.map(|n| n * 0.6)];
+    for material in recipe.materials.values() {
+        let base = tint(&material.colour);
+        if material.kind == Stuff::Glow {
+            colours.extend([times(base, 0.75), base, blend(base, [1.0, 0.95, 0.6], 0.6)]);
+            continue;
+        }
+        let ramp = Ramp::of(look, material.kind, base, false);
+        colours.extend(which.iter().map(|n| ramp.stops[*n]));
+        if tones > 2 {
+            colours.push(ramp.shine);
+        }
+        if let Some(fire) = material.cracks.as_deref().map(tint) {
+            colours.extend([fire, blend(fire, [1.0, 0.93, 0.62], 0.6)]);
+        }
+    }
+    colours
 }
 
 /// Everything about a piece that is the same for all its pixels, in pixels.
@@ -368,6 +475,9 @@ struct Tools<'a> {
     studs: Vec<Spot>,
     trim: Option<(Ramp, Vec<Spot>, f32)>,
     scratches: Vec<[Spot; 2]>,
+    /// The corners and their middle, for facets.
+    corners: Vec<Spot>,
+    middle: Spot,
 }
 
 impl Canvas {
@@ -396,7 +506,7 @@ impl Canvas {
                 .map(|n| outline.line[n % count])
                 .collect();
             (
-                Ramp::of(made.kind, tint(&made.colour), piece.far),
+                Ramp::of(&self.look, made.kind, tint(&made.colour), piece.far),
                 along,
                 trim.width * self.scale,
             )
@@ -406,7 +516,7 @@ impl Canvas {
         let mut dice = Dice::new(piece.seed, 7);
         let [low, high] = Outline::of(&shape.points).bounds();
         let count = if material.kind == Stuff::Metal {
-            (radius / self.unit * material.wear * 0.5) as usize
+            (radius / self.unit * material.wear * self.look.detail * 0.5) as usize
         } else {
             0
         };
@@ -418,10 +528,15 @@ impl Canvas {
                 [at, [at[0] + turn.cos() * long, at[1] - turn.sin() * long]].map(show)
             })
             .collect();
+        let corners: Vec<Spot> = shape.points.iter().map(|dot| show(dot.at)).collect();
+        let middle =
+            [0, 1].map(|n| corners.iter().map(|at| at[n]).sum::<f32>() / corners.len() as f32);
         Tools {
-            ramp: Ramp::of(material.kind, tint(&material.colour), piece.far),
+            corners,
+            middle,
+            ramp: Ramp::of(&self.look, material.kind, tint(&material.colour), piece.far),
             kind: material.kind,
-            wear: material.wear,
+            wear: material.wear * self.look.detail,
             fire: match material.kind {
                 Stuff::Glow => Some(tint(&material.colour)),
                 _ => material.cracks.as_deref().map(tint),
@@ -446,7 +561,7 @@ impl Canvas {
         let tools = self.tools(recipe, piece);
         let u = self.unit;
         let [low, high] = tools.outline.bounds();
-        let around = 9.0 * u + recipe.line * u;
+        let around = 9.0 * u + recipe.line * self.look.line * u * (1.0 + self.look.swell);
         let span = |n: usize, most: usize| {
             let from = ((low[n] - around) * FINE as f32).max(0.0) as usize;
             let to = ((high[n] + around) * FINE as f32).max(0.0) as usize;
@@ -491,8 +606,8 @@ impl Canvas {
         if !glows && under > 0.02 && edge.depth < u {
             // The shape is between the light and what lies under it.
             let shade = lit.edge([at[0] + away[0], at[1] + away[1]]).depth;
-            let shade = smooth(-3.6 * u, 2.4 * u, shade) * 0.62;
-            let close = smooth(-5.0 * u, 0.0, edge.depth) * 0.22;
+            let shade = (smooth(-3.6 * u, 2.4 * u, shade) * 0.62 * self.look.shadow).min(0.92);
+            let close = smooth(-5.0 * u, 0.0, edge.depth) * 0.22 * self.look.shadow;
             let keep = (1.0 - shade) * (1.0 - close);
             for n in 0..3 {
                 self.colour[place][n] *= keep;
@@ -500,13 +615,29 @@ impl Canvas {
             }
         }
         // Thin inside the figure, wide around it.
-        let line = recipe.line * u * if under > 0.5 { 0.55 } else { 1.0 };
+        let line =
+            recipe.line * self.look.line * u * if under > 0.5 { self.look.inner } else { 1.0 };
+        let line = if self.look.swell > 0.0 {
+            // A pen that is pressed: wide on the side of the shadow, thin where the light falls.
+            let press = 0.5 - 0.5 * dot(edge.out, self.light);
+            let hand = noise(tools.piece.seed ^ 21, at.map(|n| n / (16.0 * u)));
+            line * (1.0 - self.look.swell
+                + self.look.swell * (0.25 + 1.1 * press) * (0.4 + 1.2 * hand))
+        } else {
+            line
+        };
         let whole = ((edge.depth + line) * FINE as f32 + 0.5).clamp(0.0, 1.0);
         if whole <= 0.0 {
             return;
         }
         let cover = (edge.depth * FINE as f32 + 0.5).clamp(0.0, 1.0);
-        let ink = if glows {
+        let ink = if self.look.ink == Ink::Black {
+            [0.02, 0.02, 0.03]
+        } else if self.look.ink == Ink::White {
+            [1.0; 3]
+        } else if self.look.line == 0.0 {
+            tools.ramp.stops[1]
+        } else if glows {
             times(tools.ramp.stops[2], 0.45)
         } else {
             blend(times(tools.ramp.stops[0], 0.42), NIGHT, 0.35)
@@ -541,7 +672,10 @@ impl Canvas {
         if tools.kind == Stuff::Glow {
             let base = tools.fire.unwrap_or(SUN);
             let hot = smooth(0.0, tools.radius * 0.8, edge.depth);
-            let tone = blend(base, [1.0, 0.95, 0.74], hot * 0.85);
+            let tone = blend(base, [1.0, 0.86, 0.45], hot * 0.75);
+            if self.look.colours == Colours::BlackWhite {
+                return ([1.0; 3], [0.0; 3]);
+            }
             let dim = if piece.far { 0.6 } else { 1.0 };
             return (times(tone, dim), times(base, (0.55 + 0.6 * hot) * dim));
         }
@@ -610,7 +744,7 @@ impl Canvas {
                         let core = (1.0 - smooth(half * 0.15, half * 0.7, gap)) * heat;
                         let dim = if piece.far { 0.55 } else { 1.0 };
                         fire = times(base, near * near * heat * 0.55 * dim);
-                        let light = blend(base, [1.0, 0.93, 0.62], core);
+                        let light = blend(base, [1.0, 0.86, 0.45], core * 0.8);
                         hot = Some((times(light, dim), line * smooth(0.02, 0.25, heat)));
                     }
                     None => {
@@ -631,13 +765,32 @@ impl Canvas {
             face.slope[1] += way[0] * lean;
         }
 
+        let mut facet = 0;
+        match self.look.texture {
+            Texture::Facets => (face, facet) = facets(tools, at),
+            Texture::Clay => {
+                face = round(edge, tools.radius, 0.9);
+                // The skin of a finger, in rings, only here and there.
+                let press = [0, 1].map(|n| (noise(seed ^ (31 + n), [0.5, 0.5]) - 0.5) * wide * 2.0);
+                let ring = distance([along, across], press) * 1.9;
+                let there = smooth(0.45, 0.7, noise(seed ^ 33, own.map(|n| n / 11.0)));
+                face.tone += ring.sin() * 0.10 * there;
+                face.tone += (noise(seed ^ 34, own.map(|n| n / 9.0)) - 0.5) * 0.5;
+                face.tone += (noise(seed ^ 35, own.map(|n| n / 1.2)) - 0.5) * 0.08;
+            }
+            Texture::Paper => {
+                face.slope = face.slope.map(|n| n * 0.35);
+                face.tone += (noise(seed ^ 36, own.map(|n| n / 0.8)) - 0.5) * 0.12;
+            }
+            Texture::None | Texture::Hatch => {}
+        }
         let light = self.lit(&face);
         let soft = match tools.kind {
             Stuff::Metal | Stuff::Stone => 0.035,
             Stuff::Hair => 0.06,
             _ => 0.10,
         };
-        let mut tone = tools.ramp.at(light, soft);
+        let mut tone = tools.ramp.at(&self.look, light, soft);
         let shine = self.shine_at(&face);
         let gloss = match tools.kind {
             Stuff::Metal => 0.75,
@@ -645,27 +798,65 @@ impl Canvas {
             Stuff::Leather => 0.18,
             _ => 0.05,
         };
-        tone = blend(tone, tools.ramp.shine, shine * gloss);
+        tone = blend(tone, tools.ramp.shine, shine * gloss * self.look.shine);
         // Light from the sky comes back from the ground, on the side the lamp does not reach.
         let back = (-dot(face.slope, self.light)).max(0.0);
         tone = blend(
             tone,
             SKY,
-            (back * 0.22).min(0.2) * if piece.far { 0.4 } else { 1.0 },
+            (back * 0.22).min(0.2) * self.look.plates.min(1.0) * if piece.far { 0.4 } else { 1.0 },
         );
 
-        if tools.kind == Stuff::Metal {
-            tone = self.worked(tools, at, edge, own, tone);
+        if self.look.texture == Texture::Hatch && (-0.42..0.02).contains(&light) {
+            // Lines for the half shadow.
+            let line = (at[0] * 0.8 + at[1] * 0.6) / (2.7 * u);
+            let thin = (line - line.floor() - 0.5).abs() * 2.0;
+            tone = blend(tone, tools.ramp.stops[2], smooth(0.35, 0.65, thin + light));
+        }
+        if self.look.texture == Texture::Paper {
+            tone = times(tone, 0.94 + 0.12 * noise(seed ^ 37, own.map(|n| n / 0.7)));
+            // The cut edge is paler.
+            let lit = smooth(-0.2, 0.4, dot(edge.out, self.light));
+            tone = blend(
+                tone,
+                tools.ramp.stops[4],
+                lit * smooth(1.1 * u, 0.6 * u, edge.depth) * 0.7,
+            );
+        }
+        if self.look.plates == 0.0 {
+            // No light on the edges.
+        } else if tools.kind == Stuff::Metal {
+            let done = self.worked(tools, at, edge, own, tone);
+            tone = blend(tone, done, self.look.plates);
         } else if tools.kind != Stuff::Skin {
             // A thin edge of light, where the thing turns to the lamp.
             let lit = smooth(0.25, 0.7, dot(edge.out, self.light));
             let band = smooth(0.2 * u, 0.6 * u, edge.depth) * smooth(1.9 * u, 1.2 * u, edge.depth);
-            tone = blend(tone, tools.ramp.stops[4], lit * band * 0.55);
+            tone = blend(
+                tone,
+                tools.ramp.stops[4],
+                lit * band * 0.55 * self.look.plates,
+            );
         }
         let mut tone = times(tone, 1.0 - dark.min(0.85));
+        if let (Texture::Facets, Some(base)) = (self.look.texture, tools.fire) {
+            // Whole facets burn, not cracks.
+            hot = (share(hash(facet)) > 0.62).then_some((base, 1.0));
+            fire = if hot.is_some() {
+                times(base, 0.5)
+            } else {
+                [0.0; 3]
+            };
+            tone = tools.ramp.at(&self.look, light, soft);
+        }
         if let Some((colour, share)) = hot {
+            let colour = if self.look.colours == Colours::BlackWhite {
+                [1.0; 3]
+            } else {
+                colour
+            };
             tone = blend(tone, colour, share);
-            tone = [0, 1, 2].map(|n| tone[n] + fire[n] * 0.45);
+            tone = [0, 1, 2].map(|n| tone[n] + fire[n] * 0.45 * self.look.glow);
         }
         self.cut(tools, at, &mut tone);
         self.studs(tools, at, &mut tone);
@@ -779,7 +970,7 @@ impl Canvas {
             let slope = by.map(|n| n / size / (1.05 - far * far).max(0.15).sqrt());
             let face = Surface { slope, tone: 0.1 };
             let ball = blend(
-                tools.ramp.at(self.lit(&face), 0.05),
+                tools.ramp.at(&self.look, self.lit(&face), 0.05),
                 tools.ramp.shine,
                 self.shine_at(&face),
             );
@@ -828,7 +1019,7 @@ impl Canvas {
             tone: (noise(tools.piece.seed ^ 11, own.map(|n| n / 4.5)) - 0.5) * 0.45,
         };
         let band = blend(
-            ramp.at(self.lit(&face), 0.05),
+            ramp.at(&self.look, self.lit(&face), 0.05),
             ramp.shine,
             self.shine_at(&face) * 0.8,
         );
@@ -862,19 +1053,22 @@ impl Canvas {
             let cover = colour[3];
             let light = [0, 1, 2].map(|n| near[place][n] * 0.55 + wide[place][n] * 0.75);
             // Beside the figure only a little of it is left.
-            let air = near[place][0].max(near[place][1]).min(1.0) * 0.45 * (1.0 - cover);
+            let air = near[place][0].max(near[place][1]).min(1.0)
+                * 0.45
+                * self.look.glow.min(1.6)
+                * (1.0 - cover);
             for n in 0..3 {
                 // It never gets brighter than white.
                 let own = colour[n];
                 colour[n] = own
-                    + (cover - own).max(0.0) * light[n].min(1.0) * 0.8
+                    + (cover - own).max(0.0) * light[n].min(1.0) * 0.8 * self.look.glow.min(1.2)
                     + light[n].min(1.0) * air;
             }
             colour[3] = cover + air;
         }
     }
 
-    fn finish(&self) -> Vec<u8> {
+    fn finish(&self, palette: &[Tint]) -> Vec<u8> {
         let (width, height) = (self.width / FINE, self.height / FINE);
         let share = 1.0 / (FINE * FINE) as f32;
         let small: Vec<[f32; 4]> = (0..width * height)
@@ -890,6 +1084,21 @@ impl Canvas {
                 all
             })
             .collect();
+        let small = match self.look.finish {
+            Finish::None => small,
+            Finish::Brush { strokes } => brush(&small, width, self.unit, strokes),
+            Finish::Pixels { dots, .. } => pixels(&small, width, self.cell, true, |tones, x, y| {
+                let push = (BAYER[y % 4][x % 4] / 16.0 - 0.47) * 0.10 * dots;
+                most(palette, tones, push)
+            }),
+            Finish::BlackWhite { .. } => pixels(&small, width, self.cell, false, |tones, x, y| {
+                let bright = tones.iter().map(|tone| grey(*tone)).sum::<f32>() / tones.len() as f32;
+                [f32::from(bright > 0.62 || bright > 0.34 && (x + y) % 2 == 0); 3]
+            }),
+        };
+        if self.cell > 1 {
+            return small.iter().flat_map(|own| bytes(*own)).collect();
+        }
         let sharp = |n: usize| {
             let own = small[n];
             let (x, y) = (n % width, n / width);
@@ -905,23 +1114,226 @@ impl Canvas {
                 own[k] + (own[k] - mean) * 0.5
             })
         };
-        (0..small.len())
-            .flat_map(|n| {
-                let [r, g, b, cover] = sharp(n);
-                let cover = cover.clamp(0.0, 1.0);
-                let byte = |n: f32| (n * 255.0).round().clamp(0.0, 255.0) as u8;
-                if cover < 0.004 {
-                    return [0; 4];
-                }
-                [
-                    byte(r / cover),
-                    byte(g / cover),
-                    byte(b / cover),
-                    byte(cover),
-                ]
-            })
-            .collect()
+        (0..small.len()).flat_map(|n| bytes(sharp(n))).collect()
     }
+}
+
+fn bytes([r, g, b, cover]: [f32; 4]) -> [u8; 4] {
+    let cover = cover.clamp(0.0, 1.0);
+    let byte = |n: f32| (n * 255.0).round().clamp(0.0, 255.0) as u8;
+    if cover < 0.004 {
+        return [0; 4];
+    }
+    [
+        byte(r / cover),
+        byte(g / cover),
+        byte(b / cover),
+        byte(cover),
+    ]
+}
+
+const BAYER: [[f32; 4]; 4] = [
+    [0.0, 8.0, 2.0, 10.0],
+    [12.0, 4.0, 14.0, 6.0],
+    [3.0, 11.0, 1.0, 9.0],
+    [15.0, 7.0, 13.0, 5.0],
+];
+
+/// The colour that most of these tones are nearest to. A mean would be a colour that nobody drew. Fire counts more:
+/// thin cracks are what the eye looks for.
+fn most(palette: &[Tint], tones: &[Tint], push: f32) -> Tint {
+    let mut votes = vec![0.0_f32; palette.len()];
+    for tone in tones {
+        let tone = tone.map(|n| n + push);
+        let far = |other: &Tint| {
+            // Eyes see a change of brightness first.
+            let by = [0, 1, 2].map(|n| other[n] - tone[n]);
+            by[0] * by[0] * 0.5 + by[1] * by[1] + by[2] * by[2] * 0.3
+        };
+        let near = palette
+            .iter()
+            .enumerate()
+            .min_by(|a, b| far(a.1).total_cmp(&far(b.1)));
+        if let Some((n, colour)) = near {
+            votes[n] += if colour[0] > 0.9 && colour[2] < 0.6 {
+                1.8
+            } else {
+                1.0
+            };
+        }
+    }
+    (0..palette.len())
+        .max_by(|a, b| votes[*a].total_cmp(&votes[*b]))
+        .map_or([0.0; 3], |n| palette[n])
+}
+
+/// Large square pixels: each is drawn or not, and has one colour. `line`: a dark one around the figure.
+fn pixels(
+    from: &[[f32; 4]],
+    width: usize,
+    cell: usize,
+    line: bool,
+    choose: impl Fn(&[Tint], usize, usize) -> Tint,
+) -> Vec<[f32; 4]> {
+    let height = from.len() / width;
+    let (across, down) = (width / cell, height / cell);
+    let cells: Vec<Option<Tint>> = (0..across * down)
+        .map(|n| {
+            let (x, y) = (n % across, n / across);
+            let own: Vec<_> = (0..cell)
+                .flat_map(|dy| &from[(y * cell + dy) * width + x * cell..][..cell])
+                .filter(|own| own[3] > 0.5)
+                .map(|own| [0, 1, 2].map(|k| own[k] / own[3]))
+                .collect();
+            (own.len() * 2 > cell * cell).then(|| choose(&own, x, y))
+        })
+        .collect();
+    let full = |x: usize, y: usize| cells[y * across + x].is_some();
+    (0..from.len())
+        .map(|n| {
+            let (x, y) = (n % width / cell, n / width / cell);
+            if x >= across || y >= down {
+                return [0.0; 4];
+            }
+            if let Some([r, g, b]) = cells[y * across + x] {
+                return [r, g, b, 1.0];
+            }
+            let beside = x > 0 && full(x - 1, y)
+                || x + 1 < across && full(x + 1, y)
+                || y > 0 && full(x, y - 1)
+                || y + 1 < down && full(x, y + 1);
+            if line && beside {
+                [0.03, 0.025, 0.05, 1.0]
+            } else {
+                [0.0; 4]
+            }
+        })
+        .collect()
+}
+
+/// Every place takes the colour of the quietest of four squares around it: small things melt, borders stay.
+fn brush(from: &[[f32; 4]], width: usize, unit: f32, strokes: bool) -> Vec<[f32; 4]> {
+    let height = from.len() / width;
+    let reach = (unit * 2.6).round().clamp(1.0, 7.0) as usize;
+    (0..from.len())
+        .map(|n| {
+            let own = from[n];
+            let (x, y) = (n % width, n / width);
+            if own[3] < 0.02 || x < reach || y < reach || x + reach >= width || y + reach >= height
+            {
+                return own;
+            }
+            let (mut best, mut tone) = (f32::MAX, own);
+            for (left, top) in [
+                (x - reach, y - reach),
+                (x, y - reach),
+                (x - reach, y),
+                (x, y),
+            ] {
+                let count = ((reach + 1) * (reach + 1)) as f32;
+                let (mut sum, mut squares) = ([0.0; 4], 0.0);
+                for row in top..=top + reach {
+                    for there in &from[row * width + left..][..=reach] {
+                        sum = [0, 1, 2, 3].map(|k| sum[k] + there[k]);
+                        let bright = grey([there[0], there[1], there[2]]);
+                        squares += bright * bright;
+                    }
+                }
+                let mean = sum.map(|all| all / count);
+                let bright = grey([mean[0], mean[1], mean[2]]);
+                // An empty place is no colour.
+                let spread = squares / count - bright * bright + (1.0 - mean[3]) * 0.2;
+                if spread < best {
+                    (best, tone) = (spread, mean);
+                }
+            }
+            let share = own[3] / tone[3].max(0.05);
+            let tone = [0, 1, 2].map(|k| tone[k] * share);
+            let tone = if strokes {
+                stroke(from, width, unit, [x, y], tone)
+            } else {
+                tone
+            };
+            let [r, g, b] = tone.map(|n| n.min(own[3]));
+            [r, g, b, own[3]]
+        })
+        .collect()
+}
+
+/// The stroke of a brush that lies on top here: it carries the colour of its own middle, and bristles leave marks.
+fn stroke(from: &[[f32; 4]], width: usize, unit: f32, [x, y]: [usize; 2], tone: Tint) -> Tint {
+    /// Between two strokes, half a length and half a width, against the unit.
+    const EACH: f32 = 5.0;
+    const HALF: Spot = [8.5, 2.3];
+    let at = [x as f32 / unit, y as f32 / unit];
+    let cell = at.map(|n| (n / EACH).floor() as i64);
+    let near = (0..25).filter_map(|n| {
+        let place = [cell[0] + n % 5 - 2, cell[1] + n / 5 - 2];
+        let id = hash((place[0] as u64) << 24 ^ place[1] as u64);
+        let middle = [
+            (place[0] as f32 + share(hash(id))) * EACH,
+            (place[1] as f32 + share(hash(id ^ 1))) * EACH,
+        ];
+        // Neighbours go nearly the same way.
+        let turn = noise(43, middle.map(|k| k / 34.0)) * 5.0 + share(hash(id ^ 2)) * 0.7;
+        let by = [at[0] - middle[0], at[1] - middle[1]];
+        let along = by[0] * turn.cos() + by[1] * turn.sin();
+        let across = by[1] * turn.cos() - by[0] * turn.sin();
+        let end = HALF[0] * (0.7 + 0.5 * noise(id, [across * 1.6, 0.0]));
+        (along.abs() < end && across.abs() < HALF[1]).then_some((id, middle, along, across))
+    });
+    let Some((id, middle, along, across)) = near.max_by_key(|found| found.0) else {
+        return tone;
+    };
+    let place = middle.map(|n| (n * unit).max(0.0) as usize);
+    let there = from
+        .get(place[1] * width + place[0])
+        .filter(|there| there[3] > 0.98 && place[0] < width);
+    // Where the stroke would carry a colour far away from its own, a painter lifts the brush.
+    let carried = there.map_or(tone, |there| {
+        let other = [there[0], there[1], there[2]];
+        let far = (0..3).map(|k| (other[k] - tone[k]).abs()).sum::<f32>();
+        blend(tone, other, 0.75 * smooth(0.75, 0.25, far))
+    });
+    let bristle = noise(id, [across / 0.42 + 9.0, along / 9.0]);
+    let ridge = smooth(HALF[1] * 0.70, HALF[1], across.abs());
+    times(
+        carried,
+        0.86 + 0.30 * bristle + 0.10 * ridge * across.signum(),
+    )
+}
+
+/// A triangle from the middle to two corners, and its number: flat, as in a model with few triangles.
+fn facets(tools: &Tools, at: Spot) -> (Surface, u64) {
+    let count = tools.corners.len();
+    let cross =
+        |a: Spot, b: Spot, c: Spot| (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    let two = |n: usize| (tools.corners[n], tools.corners[(n + 1) % count]);
+    let inside = |n: &usize| {
+        let (a, b) = two(*n);
+        let sides = [
+            cross(tools.middle, a, at),
+            cross(a, b, at),
+            cross(b, tools.middle, at),
+        ];
+        sides.iter().all(|n| *n >= 0.0) || sides.iter().all(|n| *n <= 0.0)
+    };
+    let to = |n: &usize| {
+        let (a, b) = two(*n);
+        distance(nearest(at, a, b).0, at)
+    };
+    let own = (0..count)
+        .find(inside)
+        .or_else(|| (0..count).min_by(|a, b| to(a).total_cmp(&to(b))))
+        .unwrap_or(0);
+    let (a, b) = two(own);
+    let seed = hash(tools.piece.seed ^ own as u64);
+    let half = mix(a, b, 0.5);
+    let far = distance(half, tools.middle).max(1e-3);
+    let lean = 0.45 + 0.35 * share(seed);
+    let slope = [0, 1].map(|n| (half[n] - tools.middle[n]) / far * lean);
+    let tone = (share(hash(seed)) - 0.5) * 0.35;
+    (Surface { slope, tone }, seed)
 }
 
 fn bevel(radius: f32, u: f32) -> f32 {

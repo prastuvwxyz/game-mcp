@@ -16,11 +16,13 @@ const MOST_SHAPES: usize = 400;
 const MOST_POINTS: usize = 64;
 const REACH: f32 = 10_000.0;
 
-/// The figure stands upright, seen from the side, and looks to the right. All places are in one drawing: x to the
+/// The figure stands upright, its arm hangs down. All places are in one drawing: x to the
 /// right, y down, in any unit.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Recipe {
+    #[serde(default)]
+    pub view: View,
     /// Where the light comes from.
     #[serde(default = "light")]
     pub light: Spot,
@@ -30,6 +32,17 @@ pub struct Recipe {
     pub materials: BTreeMap<String, Material>,
     pub joints: Joints,
     pub parts: Vec<Part>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum View {
+    /// Looks to the right. It can move.
+    #[default]
+    Side,
+    /// Looks at us, for a portrait, a menu, a card. Draw the arm and the leg on the left of the picture: the other
+    /// side is the same in a mirror. Parts lie in the order of the recipe.
+    Front,
 }
 
 #[derive(Debug, Clone, Deserialize)]

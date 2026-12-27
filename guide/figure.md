@@ -6,6 +6,10 @@ You write **edges and materials**. The tool does the rest the same way each time
 
 Moves: `idle`, `run`, `attack`. Without `--move`: one picture as it stands. `--height` is the figure in pixels: 256 for a phone, 460 for a large hero. Look at `--height 900` while you work.
 
+## Styles
+
+`--style` draws the same recipe in another look, with other proportions, line, light and surface: `realistic`, `semi-realistic` (default), `stylized`, `chibi`, `anime`, `comic`, `cartoon`, `painted`, `8-bit`, `16-bit`, `pixel`, `1-bit`, `flat`, `low-poly`, `clay`, `paper`, `ink`, `silhouette`. One style for everything in a game. For the pixel styles take a height that is a multiple of 48 (8-bit), 110 (16-bit), 160 (pixel) or 150 (1-bit), and show it with the nearest filter.
+
 ## Recipe
 
 The figure **stands upright, seen from the side, looks to the right, and its arm hangs down**. All places are in one drawing, for example 1000 high; x to the right, y down.
@@ -42,6 +46,8 @@ The figure **stands upright, seen from the side, looks to the right, and its arm
 | `behind` | behind the whole body: a cape |
 | `above` | in front of that bone: a hip plate `"above": "thigh"`, a shoulder plate `"above": "upper_arm"` |
 
+`"view": "front"` looks at us, for a portrait or a menu; it cannot move. Draw the arm and leg on the left of the picture, the other side is the same in a mirror, and list the parts from back to front.
+
 Later shapes lie in front of earlier ones. `weapon` is where the hand holds it, and its tip; draw it lying to the right.
 
 ## Make it good
@@ -53,7 +59,7 @@ Later shapes lie in front of earlier ones. `weapon` is where the hand holds it, 
 5. **Three colours and one that glows.** Dark for most, one strong for cloth, a little gold at the edges, fire at the eyes and the weapon.
 6. Small things are lost at 256 pixels: nothing thinner than 1/100 of the height.
 
-A whole hero: [`examples/figure/knight.json`](https://github.com/prastuvwxyz/game-mcp/blob/main/examples/figure/knight.json).
+A whole hero: [`examples/figure`](https://github.com/prastuvwxyz/game-mcp/tree/main/examples/figure), from the side and from the front.
 
 ## Show it
 

@@ -18,7 +18,7 @@ use crate::{
     },
     domain::{
         effect::{Kind, Recipe},
-        figure::Move,
+        figure::{Move, Style},
         report::Outcome,
         script::{self, Action},
         walk::{Walk, Walker},
@@ -179,6 +179,8 @@ enum Command {
         /// Without it: one picture of the figure as it stands in the recipe.
         #[arg(long = "move", value_enum)]
         action: Option<Move>,
+        #[arg(long, value_enum, default_value_t)]
+        style: Style,
         /// Of the figure, in pixels.
         #[arg(long, default_value_t = 320)]
         height: u32,
@@ -465,10 +467,11 @@ pub fn run() -> Result<ExitCode> {
             recipe,
             file,
             action,
+            style,
             height,
             frames,
         } => {
-            let sheet = figure::make(&recipe, &file, action, height, frames)?;
+            let sheet = figure::make(&recipe, &file, action, style, height, frames)?;
             println!("{}", serde_json::to_string_pretty(&sheet)?);
             return Ok(clean(sheet.findings.is_empty()));
         }
