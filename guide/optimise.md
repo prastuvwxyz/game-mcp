@@ -18,6 +18,7 @@ Starting points from practice, not laws. Test on the weakest phone you support.
 
 `game-mcp speed my-game press:Enter step:300` plays the script, then times the frame it ends on with the real graphics card. End on the heaviest moment: the big fight, the widest view.
 
+- **start**: how long a player waits. `ready_ms` until the page is at rest, `longest_ms` the longest time in which no tap is answered, `busiest` the script that did it, `mb` and `files` what was loaded. Its `findings` say what is too much. Time the start on this machine; a phone is often 3 to 5 times slower.
 - **causes**, the most costly first. Each was left out and the time compared, so it is measured, not guessed. `saves_ms` is what you win without it. An empty list: nothing stands out.
 - **its pixels**: costs less in a smaller window. A simpler material, less see-through area. **draw calls**: too many separate things. **triangles**: guide heavy. **rules**: your own code.
 - **saves_at_half_size_ms** is large: the whole picture costs pixels. Lower the pixel ratio before anything else.
@@ -42,7 +43,8 @@ Too heavy to `play` or `look` at in software, or WebGPU only: `--gpu` (MCP: `ope
 4. Too many pixels: pixel ratio at most 2, fewer full-screen effects, less transparent overlap.
 5. Shadows: one light, a smaller map, bake the rest.
 6. Work that need not be done each step: spread path finding and AI over several steps.
-7. Loading (guide heavy): compress meshes (Draco or Meshopt) and textures (KTX2; ASTC in Unity), load the next level while playing.
+7. A slow start: things that code makes at every start. Make them once and keep them as files (.glb), make the rest when it is needed, a little in each step, or in a Worker. Show a picture that moves meanwhile.
+8. Loading (guide heavy): compress meshes (Draco or Meshopt) and textures (KTX2; ASTC in Unity), load the next level while playing.
 
 ## Reliable
 

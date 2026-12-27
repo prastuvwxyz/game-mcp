@@ -8,6 +8,7 @@ use serde_json::Value;
 use crate::domain::{
     report::{Report, Shot},
     script::Action,
+    speed::Start,
     walk::{Paths, Walk},
 };
 
@@ -31,6 +32,11 @@ pub trait Game: Send {
     /// How long one frame takes until the graphics card is done, for a game opened with `gpu`. With `causes`,
     /// also what takes the time.
     fn speed(&self, causes: bool) -> Result<Value>;
+
+    /// Waits until a game that was just opened is there, and tells how long a player waits for it. None where that cannot be told.
+    fn start(&self) -> Result<Option<Start>> {
+        Ok(None)
+    }
 
     /// Runs code inside the game: JavaScript on the web, C# in Unity.
     fn eval(&self, code: &str) -> Result<String>;
