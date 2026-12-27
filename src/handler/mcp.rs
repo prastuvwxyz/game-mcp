@@ -172,6 +172,8 @@ struct IdeasParams {
     parts: Option<Vec<String>>,
     /// horror, idle...
     genre: Option<String>,
+    /// For several.
+    together: Option<bool>,
     many: Option<usize>,
     /// timing, tap...
     avoid: Option<Vec<String>>,
@@ -281,7 +283,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "See the scene as text: a tree of objects with position, material, place on screen, and why something is NOT SEEN; or all about one object. three.js, PixiJS, Phaser, Unity."
+        description = "The scene as text: a tree of objects with position, material, place on screen, and why something is NOT SEEN; or all about one object. three.js, PixiJS, Phaser, Unity."
     )]
     async fn inspect(
         &self,
@@ -300,7 +302,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Path finding over the 3D scene as it is now: can a walker reach these objects, how far, by which way, where does it get stuck?"
+        description = "Path finding over the 3D scene: can a walker reach these objects, how far, by which way, where does it get stuck?"
     )]
     async fn path(
         &self,
@@ -462,7 +464,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Before you design gameplay: ways to play any activity in any genre, no two alike."
+        description = "Before you design gameplay: ways to play any activity in any genre, and a plan."
     )]
     async fn ideas(
         &self,
@@ -477,6 +479,7 @@ impl GameServer {
                 parts: params.parts.unwrap_or_default(),
                 avoid: params.avoid.unwrap_or_default(),
                 genre: params.genre,
+                is_together: params.together.unwrap_or(false),
                 many: params.many,
                 seed: params.seed.unwrap_or(1).into(),
             };
@@ -486,7 +489,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Short how-to: workflow, genres, online, 2D, light, economy, optimisation, the hook, techniques (AI, movement, saves...) with tested code to copy (kit/...)."
+        description = "Short how-to: workflow, genres, online, 2D, light, optimisation, the hook, techniques (AI, movement, saves...) with tested code to copy (kit/...)."
     )]
     async fn guide(
         &self,
@@ -503,7 +506,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "For a person to play: make the game a Mac app in its Build folder and start it. Again after a change. Unity takes minutes. Closes the open game."
+        description = "For a person to play: make the game a Mac app in its Build folder and start it. Unity takes minutes. Closes the open game."
     )]
     async fn app(
         &self,

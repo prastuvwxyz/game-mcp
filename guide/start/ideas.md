@@ -15,13 +15,14 @@ These are to think with, not facts to quote: most pages were read as excerpts, s
 
 ## From a deal to a game
 
-1. **Name the activities first**, then deal: three ways for each, and a twist.
+1. **Name the activities first**, then deal: three ways for each, a twist, and a plan from the first ones. Ways that need other people or a voice come only with `--together`.
 2. **Fit them to the story.** "Chase it down" in a gym is a hen that got loose. Say in one sentence what the player does with the hands, and what there is to decide. An odd pair is worth a second look before you throw it away.
 3. **Write ten, keep two.** The makers of WarioWare planned more than a thousand small games for about two hundred. Do not fall in love with the first.
 4. **Compare the plan**: `game-mcp ideas --check plan.json`, or `plan` in the tool.
 
 ```json
-{ "parts": [{ "name": "weights", "asks": "risk", "hands": "place", "choice": "one more plate, or keep what I have" }] }
+{ "parts": [{ "name": "weights", "asks": "risk", "hands": "place", "does": "puts plates on the bar until it bends",
+              "choice": "one more plate, or keep what I have", "gives": "strength for the match" }] }
 ```
 
 5. **Build one, in grey boxes.** Let a person play it for a minute. Go on to the next only when they start again without being asked. Never build all at once.
