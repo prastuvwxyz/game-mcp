@@ -164,15 +164,16 @@ struct ModelParams {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 struct IdeasParams {
-    /// What the game is about.
     about: Option<String>,
-    /// Its activities. Empty: ideas for a whole game.
+    /// Its activities; one alone is shown as many games.
     parts: Option<Vec<String>>,
-    /// Such as timing, tap.
+    /// horror, idle...
+    genre: Option<String>,
+    many: Option<usize>,
+    /// timing, tap...
     avoid: Option<Vec<String>>,
-    /// Another, other ideas.
     seed: Option<u32>,
-    /// Your own, as JSON: are its parts too alike? (guide: ideas)
+    /// JSON: are its parts too alike? (guide: ideas)
     plan: Option<String>,
 }
 
@@ -442,7 +443,9 @@ impl GameServer {
         .await
     }
 
-    #[tool(description = "Before you design or add gameplay: ways to play, no two alike.")]
+    #[tool(
+        description = "Before you design gameplay: ways to play any activity in any genre, no two alike."
+    )]
     async fn ideas(
         &self,
         Parameters(params): Parameters<IdeasParams>,
@@ -455,9 +458,11 @@ impl GameServer {
                 about: params.about.unwrap_or_default(),
                 parts: params.parts.unwrap_or_default(),
                 avoid: params.avoid.unwrap_or_default(),
+                genre: params.genre,
+                many: params.many,
                 seed: params.seed.unwrap_or(1).into(),
             };
-            said(ideas::told(&ideas::deal(&wish)?))
+            said(ideas::page(&wish)?)
         })
         .await
     }

@@ -30,7 +30,7 @@ use crate::{
         walk::{Walk, Walker},
     },
     port::{Game, Look, OpenOptions},
-    usecase::{measure, speed, sweep, test},
+    usecase::{choices, measure, speed, sweep, test},
 };
 use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -62,6 +62,12 @@ enum Command {
         /// The scene of a won game. With --seeds: also play with a careless and an idle bot, and compare.
         #[arg(long, requires = "seeds")]
         win: Option<String>,
+        /// With --seeds and --score: does it matter what the player chooses? `fair,greedy`; the bot reads CHOICE.
+        #[arg(long, value_delimiter = ',', requires_all = ["seeds", "score"], conflicts_with = "win")]
+        choices: Vec<String>,
+        /// The number in the state that a player wants more of, such as coins.
+        #[arg(long, requires = "choices")]
+        score: Option<String>,
     },
     /// Check a game as its game-mcp.toml says, and write a report with pictures. See `guide team`.
     ///
@@ -229,12 +235,18 @@ enum Command {
         /// Not wanted: timing, tap, ... Once for each.
         #[arg(long)]
         avoid: Vec<String>,
+        /// horror, puzzle, idle, cozy, ... Its rules come along. Without one, a single part is shown in many.
+        #[arg(long)]
+        genre: Option<String>,
+        /// How many ways for each part, 1 to 16. Default 3, or 8 for a single part.
+        #[arg(long)]
+        many: Option<usize>,
         #[arg(long, default_value_t = 1)]
         seed: u64,
         /// Instead: a plan (JSON) to look at. Exits 3 when its parts are too much alike.
         #[arg(long, conflicts_with_all = ["about", "parts", "avoid"])]
         check: Option<PathBuf>,
-        /// Instead: every way there is, one line each.
+        /// Instead: every way, activity and genre there is.
         #[arg(long, conflicts_with_all = ["about", "parts", "avoid", "check"])]
         all: bool,
     },
@@ -389,6 +401,25 @@ pub fn run() -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
     match Cli::parse().command {
+        Command::Play {
+            game,
+            seeds: Some(seeds),
+            choices,
+            score: Some(score),
+            ..
+        } => {
+            let compared = choices::compare(
+                |options| engine::open(&game.target, options),
+                engine::at_once(&game.target, &game.options()),
+                &game.actions()?,
+                &game.options(),
+                seeds,
+                &choices,
+                &score,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&compared)?);
+            return Ok(clean(compared.findings.is_empty()));
+        }
         Command::Play {
             game,
             seeds: Some(seeds),
@@ -648,11 +679,22 @@ pub fn run() -> Result<ExitCode> {
             for way in ideas::ways() {
                 println!("{way}");
             }
+            for activity in ideas::activities() {
+                println!("\n{}", activity.name);
+                for way in activity.ways {
+                    println!("  {way}");
+                }
+            }
+            for genre in ideas::genres() {
+                println!("\n{genre}");
+            }
         }
         Command::Ideas {
             about,
             parts,
             avoid,
+            genre,
+            many,
             seed,
             check: None,
             all: false,
@@ -661,9 +703,11 @@ pub fn run() -> Result<ExitCode> {
                 about,
                 parts,
                 avoid,
+                genre,
+                many,
                 seed,
             };
-            println!("{}", ideas::told(&ideas::deal(&wish)?));
+            println!("{}", ideas::page(&wish)?);
         }
         Command::Guide {
             topic,

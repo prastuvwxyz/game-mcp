@@ -210,6 +210,19 @@ pub fn run(
     options: &OpenOptions,
     seeds: u32,
 ) -> Result<Sweep> {
+    Ok(summarise(&play_all(
+        open, at_once, actions, options, seeds,
+    )?))
+}
+
+/// The report of every seed, in order.
+pub(super) fn play_all(
+    open: impl Fn(&OpenOptions) -> Result<Box<dyn Game>> + Sync,
+    at_once: usize,
+    actions: &[Action],
+    options: &OpenOptions,
+    seeds: u32,
+) -> Result<Vec<(u32, Result<Report>)>> {
     ensure!(
         (1..=MAX_SEEDS).contains(&seeds),
         "seeds must be 1 to {MAX_SEEDS}"
@@ -240,7 +253,7 @@ pub fn run(
             .collect()
     });
     results.sort_unstable_by_key(|(seed, _)| *seed);
-    Ok(summarise(&results))
+    Ok(results)
 }
 
 fn summarise(results: &[(u32, Result<Report>)]) -> Sweep {
@@ -352,7 +365,7 @@ fn collect(state: &Value, path: &str, values: &mut BTreeMap<String, Vec<f64>>) {
     }
 }
 
-fn spread(mut numbers: Vec<f64>) -> Spread {
+pub(super) fn spread(mut numbers: Vec<f64>) -> Spread {
     numbers.sort_unstable_by(f64::total_cmp);
     Spread {
         min: numbers[0],

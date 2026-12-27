@@ -1,0 +1,1571 @@
+[
+{
+ "genre": "hyper-casual",
+ "feels": "A small, instant physical pleasure that needs no learning and fits in a spare minute.",
+ "loop": "One gesture, an instant result, the next level. Voodoo's stated ideal for an average session is about 40 to 45 seconds.",
+ "tension": "Very light: one visible chance to slip. Voodoo asks for forgiving games; in Roller Splat the player cannot even die.",
+ "asks": [
+  "timing",
+  "aim",
+  "steer",
+  "care"
+ ],
+ "decides": [
+  "Now, or one moment later?",
+  "Take the safe line or the greedy one that passes a bonus?",
+  "Hold on longer or let go?"
+ ],
+ "rules": [
+  "One core mechanic; find it before any art.",
+  "Playable with one hand by a first-time player on a moving bus.",
+  "Understood in a few seconds from watching alone.",
+  "A mistake costs little; avoid instant-death hazards.",
+  "Each short session still gives some progress.",
+  "Do not stack challenges, controls and threats on top of each other."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell: hold to raise, release inside the green zone, add a plate, repeat (idea).",
+  "Cooking: slice a row of vegetables with one tap each and never hit the board pin (idea).",
+  "Cleaning: swipe until the last strip of dirt is gone; Soap Cutting does the same with slicing layers of soap.",
+  "Mowing a lawn: move over the grass until all of it is cut; Voodoo names Grass Cut among its best performers.",
+  "Painting a floor: roll a ball until every tile is coloured, as in Roller Splat."
+ ],
+ "worn_out": [
+  "Runner with plus and times gates that grow a crowd",
+  "A bare tap-to-stop meter with no feel behind it",
+  "Bright faceless figures on a floating road"
+ ],
+ "fresh": [
+  "The pleasure of the material itself, with sound first: Soap Cutting.",
+  "Total coverage with no way to lose: Roller Splat.",
+  "A new joke on the same single verb in each level: What the Golf?"
+ ],
+ "check": "Give it to somebody with no words, one hand only. They should act correctly within a few seconds and start a second round unasked. Remove all rewards: if the gesture alone is dull, the prototype failed.",
+ "sources": [
+  "https://www.gameanalytics.com/blog/voodoo-guide-mobile-game-design-keep-things-simple",
+  "https://www.pocketgamer.biz/five-things-to-consider-when-designing-hyper-casual-games",
+  "https://apps.apple.com/us/app/-/id1487932387"
+ ]
+},
+{
+ "genre": "hybrid-casual",
+ "feels": "Easy action now, and the feeling that I come back stronger next time.",
+ "loop": "Play a run with simple controls, pick upgrades, die or finish, spend the loot on lasting upgrades, run again. An Archero dungeon has usually about 50 short stages; run time in minutes was not found.",
+ "tension": "Inside the run: the crowd grows and one life is left. Outside: the next stage needs a bit more power than you have.",
+ "asks": [
+  "steer",
+  "risk",
+  "plan",
+  "timing"
+ ],
+ "decides": [
+  "Which of three random skills fits what I already have?",
+  "Dodge now or stand and do damage?",
+  "Which piece of gear gets the scarce coins?",
+  "Fuse three equal items now or keep them?"
+ ],
+ "rules": [
+  "The core must be fun at once with hyper-casual controls; the meta sits on top of it.",
+  "Automate one half of the action: in Archero the player moves and shooting aims itself.",
+  "Offer a small choice often: one of three skills at each level-up.",
+  "Let luck make each run different, but expect players to blame the game for bad draws.",
+  "Every run, also a lost one, must pay something into lasting progress.",
+  "Do not add deep RPG layers: Habby's titles that moved away from the simple formula earned far less."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell: one-thumb sets where each cleared set offers three training perks, and muscle stays between runs (idea).",
+  "Cooking: move the cook, the pan throws food by itself at a growing queue, pick one of three spices (idea).",
+  "Cleaning: walk a vacuum through waves of dust that grow around you, choose a new nozzle at each level (idea).",
+  "Delivering parcels: steer a scooter, parcels throw themselves, and tips upgrade the scooter for good (idea).",
+  "Weeding a garden: walk near weeds to pull them, choose a tool each round, keep the shed upgrades (idea)."
+ ],
+ "worn_out": [
+  "Survivor-style hordes with fantasy heroes (Survivor.io and its copies)",
+  "Six gear slots, chests and three-to-one fusion with no new idea",
+  "Stat gains that nobody can feel in play"
+ ],
+ "fresh": [
+  "Turn-light, text-like adventure instead of action: Capybara Go! by Habby.",
+  "Shoot-and-bounce ball play with a skill draft: PunBall; note that it earned much less.",
+  "A peaceful job as the run, with tools as the skills (idea; no strong example found)."
+ ],
+ "check": "Test twice. First with all upgrades off: is one run fun? Then five runs in a row: can the player say what they chose, and feel run five differ from run one?",
+ "sources": [
+  "https://www.deconstructoroffun.com/blog/2019/8/9/why-archero-banked-25m-but-leaves-25m-hanging-hlx9n",
+  "https://www.deconstructoroffun.com/blog/2025/7/31/habbys-hybridcasual-empire-the-template-that-built-a-powerhouse",
+  "https://www.gameanalytics.com/blog/six-games-that-successfully-layer-in-meta-mechanics"
+ ]
+},
+{
+ "genre": "puzzle (logic)",
+ "feels": "The moment when something impossible becomes obvious, and I found it myself.",
+ "loop": "Look, try, get stuck, see the hidden rule, solve. One level lasts as long as the thought does, from a minute to an evening.",
+ "tension": "No clock. The pressure is the gap between what you believe about the rules and what they really allow.",
+ "asks": [
+  "logic",
+  "space",
+  "plan",
+  "words"
+ ],
+ "decides": [
+  "Which of my assumptions is wrong?",
+  "What must be true one step before the end?",
+  "Which piece must not move yet?",
+  "Undo, or follow this line further?"
+ ],
+ "rules": [
+  "Start from a surprising interaction, then build the smallest level that needs it.",
+  "Show every piece and rule; hide nothing the solution needs.",
+  "Use the fewest pieces that still work; remove false clues.",
+  "Each level teaches a new angle, not the old one in new clothes.",
+  "Teach one part alone, then combine it with earlier ones.",
+  "Close the accidental solutions, and keep few rules active at the start."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell: load the plates in an order that never tips the bar, with few moves (idea).",
+  "Cooking: roll each sausage so every side is grilled exactly once, as in Stephen's Sausage Roll.",
+  "Cleaning: find the hidden order in which household things want to lie, as in A Little to the Left.",
+  "Unpacking after a move: find the place where each object may belong in this home, as in Unpacking.",
+  "Parking or leaving a full garage: slide the blocking cars in the right order, as in Rush Hour."
+ ],
+ "worn_out": [
+  "Plain crate pushing with a new skin",
+  "Sudoku, sliding tiles or pipes used as a lock on a door",
+  "Difficulty made only by more pieces"
+ ],
+ "fresh": [
+  "The rules themselves are pieces on the board: Baba Is You.",
+  "Tidying as a question about taste and order: A Little to the Left.",
+  "A life story read from objects: Unpacking."
+ ],
+ "check": "Watch a tester in silence. The point is there if they stop moving, think, then say 'oh!' and solve it quickly. If they solve it by random tries, or need a hidden fact, it failed.",
+ "sources": [
+  "https://www.gamedeveloper.com/design/designing-i-baba-is-you-i-s-delightfully-innovative-rule-writing-system",
+  "https://gamedeveloper.com/design/how-to-make-a-good-puzzle---an-explorable-explanation",
+  "https://www.gamedeveloper.com/design/unpacking-the-design-pillars-of-a-chill-puzzle-game",
+  "https://www.gamedeveloper.com/design/the-methodical-catharsis-of-tidying-in-a-little-to-the-left"
+ ]
+},
+{
+ "genre": "match and merge",
+ "feels": "Making order out of a mess, with small bursts of luck that feel like my own cleverness.",
+ "loop": "Match: read the board, swap, watch the cascade, reach the goal before the moves end; a classic session is 2 to 4 minutes. Merge: tap a generator, join equal items, fill an order, on one board that stays for good.",
+ "tension": "Match: moves run out. Merge: space and energy run out, and unfinished orders wait. Suika Game: the box overflows.",
+ "asks": [
+  "space",
+  "plan",
+  "logic",
+  "risk"
+ ],
+ "decides": [
+  "Make a match now or set up a bigger one?",
+  "Use the booster here or save it?",
+  "Which items deserve a place on a crowded board?",
+  "Which order do I finish first?"
+ ],
+ "rules": [
+  "One clear goal per match level, with a limited number of moves.",
+  "Match closes when a level ends; merge stays open. Choose one, they feel different.",
+  "In merge, board space is the real puzzle: every item must cost room.",
+  "Two equal things always make the same next thing, so the player can plan the chain.",
+  "Let cascades surprise, but the first move must be the player's idea.",
+  "Test each level with players and tune its moves from the results."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell: join two small plates into the next plate until the bar holds the target weight (idea).",
+  "Cooking: join ingredients step by step into the dish a guest ordered; Travel Town and Gossip Harbor work with such orders.",
+  "Cleaning: join old things into tools that clear and repair a neglected house, as in Merge Mansion.",
+  "Shopping for fruit: drop fruit into a box, equal ones grow into a bigger one, as in Suika Game.",
+  "Sorting laundry: match three equal socks from a messy pile before the tray is full."
+ ],
+ "worn_out": [
+  "Candy or jewels with the same four power-ups",
+  "A ruined house and a crying family between levels",
+  "Energy that stops play every few minutes"
+ ],
+ "fresh": [
+  "Let physics decide where things land: Suika Game.",
+  "Let the merged thing be a living town plan: Triple Town.",
+  "Matching as a fight or a journey: Puzzle Quest."
+ ],
+ "check": "Ask the player before a move what they expect. The point is there if they plan two steps ahead and still get surprised. In merge, check that somebody hesitates over which item to keep.",
+ "sources": [
+  "https://www.deconstructoroffun.com/blog/does-merge-2-monetize-better-than-match-3",
+  "https://www.gamedeveloper.com/business/how-to-crack-the-match-3-code---part-1",
+  "https://en.wikipedia.org/wiki/Merge_Mansion",
+  "https://en.wikipedia.org/wiki/Suika_Game",
+  "https://gameworldobserver.com/2019/09/27/playrix-levels-elements-match-3"
+ ]
+},
+{
+ "genre": "physics puzzle",
+ "feels": "I built or threw something, and now I hold my breath to see if it works.",
+ "loop": "Plan, build or aim, let go, watch, change one thing, try again. An attempt takes seconds, a level some minutes.",
+ "tension": "The wait after letting go, and a structure that keeps moving while you build.",
+ "asks": [
+  "balance",
+  "space",
+  "plan",
+  "aim",
+  "timing"
+ ],
+ "decides": [
+  "Where is the weak point, and do I support it or add a counterweight?",
+  "Spend one more piece or trust it?",
+  "Change the angle or the force?",
+  "Go high and thin or low and safe?"
+ ],
+ "rules": [
+  "Same input should give the same result; reduce random engine differences.",
+  "Failure must come from the player's plan, not from the engine; let things settle before the test starts.",
+  "Keep one core mechanic and vary it with new materials and obstacles.",
+  "Make restart or undo quick; World of Goo has a limited undo.",
+  "Let many solutions work, not only the designer's.",
+  "Make the failure worth watching; surprising accidents are half of the fun."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell: drive the legs and keep a real, heavy bar level; Ego Lifting Simulator uses physics-driven lifts.",
+  "Cooking: slide and stack ingredients in a pan that obeys physics; Omelet You Cook is a physics cooking roguelike.",
+  "Office chores: bring the projector to the meeting by hand, or shoot it through the wall with a cable, as in Good Job!.",
+  "Cleaning: tilt the room so all the rubbish rolls into one bag, breaking as little as possible (idea).",
+  "Moving house: carry a sofa with a friend through doors that are too small, as in Moving Out."
+ ],
+ "worn_out": [
+  "Slingshot at towers of boxes",
+  "Bridge building with a cost limit and a truck",
+  "Limp ragdolls as the only joke"
+ ],
+ "fresh": [
+  "A living, wobbling building material: World of Goo.",
+  "The messy way is a valid answer: Good Job!.",
+  "The player still steers a little after the start: When Ski Lifts Go Wrong."
+ ],
+ "check": "Count what happens after a failure. The point is there if the tester laughs or groans, names the cause, and changes one thing. If they say 'it was random', repair the physics first.",
+ "sources": [
+  "https://gamedeveloper.com/design/finding-the-fun-world-of-goo",
+  "https://www.gamedeveloper.com/design/how-i-when-ski-lifts-go-wrong-i-hits-the-right-mix-of-blood-and-physics-puzzles",
+  "https://en.wikipedia.org/wiki/Good_Job!",
+  "https://store.steampowered.com/app/4516970/Ego_Lifting_Simulator/",
+  "https://www.pcgamer.com/games/roguelike/this-breakfast-based-cooking-roguelike-is-already-my-latest-craving"
+ ]
+},
+{
+ "genre": "idle/incremental",
+ "feels": "Watching my small thing become enormous, even while I am away.",
+ "loop": "Earn, buy a producer, earn faster, hit a wall, reset for a lasting bonus, pass the old wall quickly. Visits are short; the waiting time between them can be minutes, hours or days.",
+ "tension": "No danger. The pull is the next price, just out of reach, and the question when to reset.",
+ "asks": [
+  "plan",
+  "trade",
+  "logic"
+ ],
+ "decides": [
+  "Which producer gives the most for its price now?",
+  "Buy now or save for the big one?",
+  "Reset now or push a little further?",
+  "Invest in fast producers or in ones that work while I sleep?"
+ ],
+ "rules": [
+  "Costs grow exponentially, income grows slower; so every plan reaches a wall. AdVenture Capitalist's lemonade stand costs 1.07 times more each time.",
+  "Give jumps at round numbers, such as double output at 25 and 50 owned.",
+  "Let different producers be the best at different times.",
+  "A reset must take the player clearly past the old wall.",
+  "Cap what is stored offline, with different fill times, so there is a reason to return.",
+  "Open a new kind of system when the old one becomes flat, as Universal Paperclips does."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell: each rep adds strength, strength lifts by itself, then a new weight class resets you with a bonus (idea).",
+  "Cooking: one hand-made pancake pays for a cook, cooks pay for a kitchen, kitchens pay for a chain (idea).",
+  "Cleaning: wipe one tile by hand, then buy mops, robots and a company that cleans planets (idea).",
+  "Selling lemonade: buy stands, hire managers, buy the next business, as in AdVenture Capitalist.",
+  "Office work: make one paperclip by hand and end by turning the universe into them, as in Universal Paperclips."
+ ],
+ "worn_out": [
+  "Cookie Clicker with another object to click",
+  "Watching an ad to double the offline income",
+  "Numbers with letters that change nothing you see"
+ ],
+ "fresh": [
+  "A story with a real ending: Universal Paperclips.",
+  "The interface itself grows into another game: A Dark Room.",
+  "The idle work sits beside your real work on the desktop: Rusty's Retirement."
+ ],
+ "check": "Simulate the purchases in a sheet first: is there a wall, and does the reset beat it? Then let someone play ten minutes, stop, and come back. They should know at once what to buy, and want to.",
+ "sources": [
+  "https://gamedeveloper.com/design/the-math-of-idle-games-part-i",
+  "https://ericguan.substack.com/p/idle-game-design-principles",
+  "https://en.wikipedia.org/wiki/Universal_Paperclips",
+  "https://kolibrigames.com/blog/lets-build-a-restaurant/"
+ ]
+},
+{
+ "genre": "cozy",
+ "feels": "A safe and kind place where nothing is demanded of me.",
+ "loop": "Wander, do a small familiar task, see the place get a little nicer, meet somebody. A day or a visit is the unit; stop at any moment.",
+ "tension": "None by design: safety, plenty and softness. Interest comes from curiosity, taste, routine and people.",
+ "asks": [
+  "care",
+  "express",
+  "craft",
+  "people"
+ ],
+ "decides": [
+  "What do I feel like doing today?",
+  "Where does this look right?",
+  "Who would like this gift?",
+  "Keep it, give it or show it?"
+ ],
+ "rules": [
+  "No danger, loss or threat of loss; every activity is optional.",
+  "Basic needs are met; never make the player struggle for food or shelter.",
+  "The act itself feels good; do not turn it into payment for a reward.",
+  "Soft colours, light and sound; nothing sudden or loud.",
+  "Small human-sized places, with a harsher world outside to make them warm.",
+  "No scarcity, countdown or fear of missing out, also not in the shop."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell: help the regulars of a small village gym, one easy set and one talk at a time (idea).",
+  "Cooking: cook with a full pantry for someone who had a bad day, and no dish can fail (idea).",
+  "Cleaning: put a room in order at your own speed until it feels like home, close to Unpacking.",
+  "Gardening: shake a tree, pick the fruit, or leave it for tomorrow, as in Animal Crossing.",
+  "Making tea: serve warm drinks and listen to the guests, as in Coffee Talk."
+ ],
+ "worn_out": [
+  "Inheriting a run-down farm from a grandparent",
+  "Pastel looks over a harsh grind with timers",
+  "Fetch lists from villagers who have no life of their own"
+ ],
+ "fresh": [
+  "Sad themes in a safe frame: Spiritfarer.",
+  "A person's life told only by their things: Unpacking.",
+  "Cozy rest inside a hard game: the bonfires in Dark Souls."
+ ],
+ "check": "Tell the tester they can do nothing for two minutes. If they feel guilty, hurried or bored, find out why. Check that nothing gets worse by waiting, and that they move something only because it looks nicer.",
+ "sources": [
+  "https://lostgarden.com/2018/01/24/cozy-games/",
+  "https://www.gamedeveloper.com/design/unpacking-the-design-pillars-of-a-chill-puzzle-game",
+  "https://medium.com/kitfox-games/designing-for-coziness-d33d2519a59e"
+ ]
+},
+{
+ "genre": "simulation/job simulator",
+ "feels": "I do a real job properly, with good tools, and I see that it is done.",
+ "loop": "Take a job, prepare the tool, work through the object part by part, get paid, buy a better tool. A job lasts from minutes to more than an hour.",
+ "tension": "Usually none from a clock. It comes from the size of the job, the last missed spot, and doing it right. Joke simulators get it from clumsy control.",
+ "asks": [
+  "care",
+  "craft",
+  "plan",
+  "steer"
+ ],
+ "decides": [
+  "Strong and narrow, or weak and wide?",
+  "In which order do I go through the object?",
+  "Which tool do I buy next?",
+  "Do I accept this harder job?"
+ ],
+ "rules": [
+  "Keep everything out of the way of the core act; cut set-up work that is not fun.",
+  "Clean and dirty, done and not done, must differ at one glance.",
+  "Give a sight and a sound each time one part is finished.",
+  "Name the parts so the last bit can be found.",
+  "Aim for work that feels authentic but is far faster than in life.",
+  "The act stays the same, so each object must have a new shape."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell: control each rep, watch your diet and your body changes; Ego Lifting Simulator, in early access.",
+  "Cooking: weigh, cut, fry and plate with real steps, as in Cooking Simulator.",
+  "Cleaning: wash a vehicle part by part and hear each part ring as done, as in PowerWash Simulator.",
+  "Mowing a lawn: choose the mower, set the height and drive clean stripes, as in Lawn Mowing Simulator.",
+  "Repairing a car: find the broken part, take it out in the right order, fit a new one, as in Car Mechanic Simulator."
+ ],
+ "worn_out": [
+  "A first-person shop with shelves to fill and a till",
+  "Broken physics sold as the joke",
+  "Long walks and menus between the good parts"
+ ],
+ "fresh": [
+  "The job uncovers a story: the letters in PowerWash Simulator.",
+  "A job seen by robots who misunderstand it: Job Simulator.",
+  "A rare craft with its own knowledge; Game Informer names Dressmaker and Cozy Game Restoration."
+ ],
+ "check": "Give one object and one tool, no money. The point is there if testers finish the last 5 percent by choice and look back at the result. Ask what 'done' looked like; they must have known.",
+ "sources": [
+  "https://80.lv/articles/level-design-of-powerwash-simulator",
+  "https://gameinformer.com/feature/2026/12/22/rise-grind",
+  "https://store.steampowered.com/app/4516970/Ego_Lifting_Simulator/",
+  "https://www.thexboxhub.com/exclusive-interview-with-skyhook-games-as-they-cut-in-with-lawn-mowing-simulator/"
+ ]
+},
+{
+ "genre": "management/tycoon",
+ "feels": "I built this place, and it runs because of my decisions.",
+ "loop": "Watch the flow, find where it jams, spend to fix it, grow, and meet the next jam. A PlateUp! run is up to 15 in-game days; tycoon levels often take an hour or more.",
+ "tension": "Money, space and staff are short, and each solution moves the problem somewhere else.",
+ "asks": [
+  "plan",
+  "trade",
+  "space",
+  "people",
+  "risk"
+ ],
+ "decides": [
+  "Which bottleneck do I fix first?",
+  "Grow now or keep a reserve?",
+  "Hire, train or buy a machine?",
+  "Where does this room go so people walk less?",
+  "Which extra difficulty do I accept for the reward?"
+ ],
+ "rules": [
+  "Draw how each system feeds the next, starting from the one that needs the most.",
+  "Do the sums through all steps; small ratios grow into large shortages.",
+  "Friction must come from strategy, never from repeated busywork.",
+  "Let values swing; staying between 50 and 80 percent is dull.",
+  "Cut a need that only makes people walk and play an animation.",
+  "Losing must teach or pay something, or players just reload."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell: run a gym where everyone wants the same rack at six o'clock (idea).",
+  "Cooking: arrange a restaurant so food, plates and guests do not cross, and pick one of two cards that make it harder between days, as in PlateUp!.",
+  "Cleaning: send cleaning teams through a hotel so rooms are ready before new guests arrive (idea).",
+  "Commuting: draw bus and train lines as stations fill up, as in Mini Metro.",
+  "Raising a school class: plan rooms and lessons around students' moods, as in Two Point Campus."
+ ],
+ "worn_out": [
+  "One building chain that always works, repeated",
+  "Timers and paid speed-ups",
+  "Bars for food and water in every setting"
+ ],
+ "fresh": [
+  "You also do the work with your own hands: PlateUp!.",
+  "The setting has its own special value, such as the mental state in RimWorld.",
+  "The place fights back when it grows: They Are Billions."
+ ],
+ "check": "Let testers play until something jams. Can they point to the cause on the screen, and do two testers fix it in different ways? If one answer is always right, there is no management.",
+ "sources": [
+  "https://www.gamedeveloper.com/design/what-developers-need-to-know-about-making-a-management-simulator",
+  "https://www.gamedeveloper.com/design/what-should-we-do-with-mediocre-gameplay-depth-in-management-games-",
+  "https://en.wikipedia.org/wiki/PlateUp!",
+  "https://www.pocketgamer.biz/interview/75320/why-kolibri-games-favours-the-games-as-a-service-approach-with-idle-restaurant-tycoon/"
+ ]
+},
+{
+ "genre": "rhythm",
+ "feels": "My hands and the music become one thing.",
+ "loop": "Hear the cue, answer on the beat, repeat with a twist, get a rating. A Rhythm Heaven stage lasts about 1 to 2 minutes.",
+ "tension": "The beat does not wait. Holding a steady pulse while the pattern, or the picture, tries to pull you off it.",
+ "asks": [
+  "rhythm",
+  "timing",
+  "memory",
+  "express"
+ ],
+ "decides": [
+  "Trust my ear or my eye?",
+  "Which pulse do I hold when two run at once?",
+  "Play safe or go for the perfect rating?",
+  "Raise the speed or stay?"
+ ],
+ "rules": [
+  "Sound leads: the player should be able to play from the cue alone.",
+  "Every press answers at once with a sharp, clear sound.",
+  "Everything on the screen moves on the beat, also the idle animation.",
+  "Decide how dense the inputs are first, then choose or write the music.",
+  "Let the player practise the pattern before the real stage.",
+  "Offer wider hit windows and a visible beat; add calibration for device delay."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell: tap quarter notes for one side and sixteenths for the other so the bar stays level, as in Rhythm Weightlifter.",
+  "Eating: bite the pizza on the beat as the box throws it, as in Melatonin.",
+  "Cooking: chop, stir and flip as a drum pattern where each dish adds one voice (idea).",
+  "Cleaning: scrub and wring in a call and answer, with the squeak as the note (idea).",
+  "Shopping: watch the sequence, then copy it on the beat, as Melatonin's shopping level does."
+ ],
+ "worn_out": [
+  "Notes falling down four lanes",
+  "Neon tunnels with electronic music",
+  "A beat laid over a game that ignores it"
+ ],
+ "fresh": [
+  "Playing badly is the fun: Trombone Champ.",
+  "No music at all, the player keeps the time: Rhythm Weightlifter.",
+  "Rhythm as a medical examination: Rhythm Doctor."
+ ],
+ "check": "Turn the picture off and play by ear; then turn the sound off. By ear it should still work, without sound it should get clearly worse. Testers should nod or tap their foot.",
+ "sources": [
+  "https://iwataasks.nintendo.com/interviews/ds/rhythm-heaven/0/2",
+  "https://www.gamedeveloper.com/design/finding-the-beat-through-environmental-cues-in-the-rhythm-game-melatonin",
+  "https://en.wikipedia.org/wiki/Rhythm_Heaven",
+  "https://apps.apple.com/app/id6755708164",
+  "https://www.axios.com/2022/10/17/video-game-trombone-champ"
+ ]
+},
+{
+ "genre": "party",
+ "feels": "Laughing at and with the people in this room.",
+ "loop": "A short round that anybody can join, a loud result, then a new task. A WarioWare microgame lasts 3 to 5 seconds; a full party session is far longer.",
+ "tension": "Other people, the clock, and being seen. In Overcooked there is always more to do than hands to do it.",
+ "asks": [
+  "people",
+  "timing",
+  "express",
+  "risk"
+ ],
+ "decides": [
+  "Help my friend or do my own part?",
+  "Who does the dishes now?",
+  "Bluff or tell the truth?",
+  "Play to win or to make them laugh?"
+ ],
+ "rules": [
+  "Rules clear in one sentence or one word.",
+  "One task at a time, few kinds of input, simple enough for the least technical guest.",
+  "Say clearly when the game waits for you, and limit the time.",
+  "Laughter before winning; weak players must stay in and matter.",
+  "Break the routine: change the layout in the middle of the round so people must talk.",
+  "Test with groups of different sizes, and watch them instead of asking."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell: two players each hold one end and must shout to keep it level (idea).",
+  "Cooking: share one badly planned kitchen that moves while orders run out, as in Overcooked.",
+  "Cleaning: one player tidies a room while the others quietly make it dirty (idea).",
+  "Moving house: carry the furniture together and throw it out of the window, as in Moving Out.",
+  "Picking your nose: one word, 'Pick!', a few seconds, done, as in WarioWare."
+ ],
+ "worn_out": [
+  "A board with dice and a collection of unrelated mini-games",
+  "A prompt box that expects the players to be funny alone",
+  "Knocking each other off a platform"
+ ],
+ "fresh": [
+  "Two people know different halves: Keep Talking and Nobody Explodes.",
+  "Shared control of one body or one tool: Heave Ho.",
+  "Guests without a seat still take part: the audience in Quiplash."
+ ],
+ "check": "Test with a real group, not alone. Listen: if the room is silent, it failed. Watch the worst player and the ones waiting. Do they ask for one more round, and retell a moment afterwards?",
+ "sources": [
+  "https://www.builtinchicago.org/articles/jackbox-games-design-party-pack",
+  "https://superjumpmagazine.com/overcooked-how-design-creates-teamwork",
+  "https://en.wikipedia.org/wiki/WarioWare",
+  "https://iwataasks.nintendo.com/interviews/ds/diy/0/2",
+  "https://mcvuk.com/development-news/the-develop-post-mortem-overcooked/"
+ ]
+},
+{
+ "genre": "word and trivia",
+ "feels": "Pulling something out of my own head, and showing that I knew it.",
+ "loop": "Read, search the mind, answer, learn the truth, next one. A question takes seconds; Wordle was meant for about three minutes a day.",
+ "tension": "The word on the tip of the tongue, few guesses left, or a friend who may be faster.",
+ "asks": [
+  "words",
+  "memory",
+  "logic",
+  "people"
+ ],
+ "decides": [
+  "Guess now or use a try to learn more?",
+  "A safe short word or a risky long one?",
+  "How sure am I, and how much do I bet?",
+  "Which category suits me or hurts them?"
+ ],
+ "rules": [
+  "Remove obscure answers; losing to a word nobody knows feels bad.",
+  "A good question can be worked out, not only known.",
+  "The answer must be interesting also for those who missed it.",
+  "Check every fact and accept every correct form.",
+  "Aim for a mixed team of six to know about 60 to 80 percent.",
+  "The same puzzle for everybody gives them something to talk about, without spoiling it."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell: each longer word adds a plate, and a wrong letter drops the bar (idea).",
+  "Cooking: type the ingredients to cook under pressure, as in The Chef's Shift.",
+  "Cleaning: wipe letters off a dirty window until only a true word remains (idea).",
+  "Shopping: guess which of two products costs more, in the style of a higher-or-lower quiz.",
+  "Talking at dinner: invent a false answer that your friends believe, as in Fibbage."
+ ],
+ "worn_out": [
+  "A new daily five-letter guess with green and yellow",
+  "Four answers and a clock about capitals and films",
+  "Letters in a circle with a landscape behind"
+ ],
+ "fresh": [
+  "Words are the rules of the world: Baba Is You.",
+  "Spelling as a fight, longer words hit harder: Bookworm Adventures.",
+  "Sorting by a hidden link instead of knowing: Connections by the New York Times."
+ ],
+ "check": "Ask ten questions or words to five people of different ages. Good signs: 'I know this!', arguments about the answer, and 'oh, of course' after a miss. Bad sign: a shrug.",
+ "sources": [
+  "https://techcrunch.com/?p=2256733",
+  "https://www.lesswrong.com/posts/ne6iygGE58yXmEtTq/how-to-write-a-good-quiz",
+  "https://www.npr.org/2022/01/12/1071840091",
+  "https://en.wikipedia.org/wiki/Bookworm_Adventures",
+  "https://en.wikipedia.org/wiki/Cook,_Serve,_Delicious!"
+ ]
+},
+{
+ "genre": "card/deckbuilder",
+ "feels": "My small pile of cards turns into a machine that I designed.",
+ "loop": "Draw a hand, spend limited energy, see the result, win, add one card, go on. A turn takes under a minute, a full run about an hour.",
+ "tension": "Never enough energy or hands for all you want, luck of the draw, and one life for the whole run.",
+ "asks": [
+  "plan",
+  "risk",
+  "logic",
+  "trade"
+ ],
+ "decides": [
+  "Attack or protect this turn?",
+  "Take one of three cards, or none to keep the deck thin?",
+  "Follow the plan or answer what luck gave me?",
+  "The safe path or the hard fight with a better prize?",
+  "Play the hand now or throw cards away for a better one?"
+ ],
+ "rules": [
+  "Show what the enemy will do next, with numbers, so each hand is a real problem.",
+  "Limit each turn: Slay the Spire gives three energy and a fresh hand.",
+  "Offer a few random cards and let the player refuse.",
+  "Every card needs a purpose in some deck; one that is never picked does not exist.",
+  "Allow broken combinations, but make them rare and earned.",
+  "Log picks and wins, then change one thing at a time."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell: play breath, grip and push cards against a weight that shows its next pull (idea).",
+  "Cooking: build combos from food and kitchen-tool cards while watching the hero's appetite and cholesterol, as in Casse-Croute Deckbuilder.",
+  "Cleaning: each room shows how it will get dirty next, and your tools are the hand; no real cleaning deckbuilder was found (idea).",
+  "Serving guests: feed them from your deck by day and fight them at night, as in A Recipe for Survival.",
+  "Commuting: play a hand of routes, coffee and excuses against a rising delay (idea)."
+ ],
+ "worn_out": [
+  "Slay the Spire in another fantasy world with the same map",
+  "Strike and defend starting cards with new names",
+  "Poker hands plus odd jokers after Balatro"
+ ],
+ "fresh": [
+  "No enemy, only a target score that rises: Balatro and Luck be a Landlord.",
+  "The cards are people or places on a table that you stack: Stacklands.",
+  "The card starts a physical act: Cozy Cooking, where cards open small games."
+ ],
+ "check": "Print it on paper: ten cards, one opponent, five fights. The point is there if two testers make different decks, if they sometimes refuse a card, and if a turn makes them stop and think.",
+ "sources": [
+  "https://en.wikipedia.org/wiki/Slay_the_Spire",
+  "https://gamedeveloper.com/design/how-i-slay-the-spire-i-s-devs-use-data-to-balance-their-roguelike-deck-builder",
+  "https://en.wikipedia.org/wiki/Balatro",
+  "https://www.gamesradar.com/exploring-balatros-hype-its-ingenious-twists-on-poker-and-its-mysterious-creator",
+  "https://www.vgdb.co/games/casse-croute-deckbuilder",
+  "https://store.steampowered.com/app/3812460"
+ ]
+},
+{
+ "genre": "sports",
+ "feels": "A fair contest that my body and my nerve decide.",
+ "loop": "Get in position, act, see the result at once, score, go again. A standard Rocket League match lasts five minutes.",
+ "tension": "An opponent, a score and a clock, and the one shot that counts more than all the others.",
+ "asks": [
+  "timing",
+  "aim",
+  "people",
+  "risk",
+  "steer"
+ ],
+ "decides": [
+  "Full power with a small target, or a safe shot?",
+  "Go for the ball or cover the goal?",
+  "Spend my stamina or boost now or keep it for the end?",
+  "Do what works, or what they do not expect?"
+ ],
+ "rules": [
+  "The goal is clear to a spectator without words.",
+  "Use real forces and direct control, so skill can grow without end.",
+  "Moves must be able to fail; simple moves combine into hard ones.",
+  "Avoid one fixed trick that makes everybody play the same.",
+  "Put strength and accuracy in one act, as golf's three-tap swing does.",
+  "The result must feel earned: the player sees why it went wrong."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell: three tries, you choose the weight, and one shaky lift can win the whole meet.",
+  "Cooking: flip a pancake over a bar that rises each round, highest clean catch wins (idea).",
+  "Cleaning: sweep in front of a sliding stone to guide it, which is curling.",
+  "Throwing rubbish away: score points for the far bin, with wind from the fan, as in Paper Toss.",
+  "Carrying shopping bags: a race on foot where each step must keep the eggs whole (idea)."
+ ],
+ "worn_out": [
+  "Licensed football with yearly player numbers",
+  "A golf power bar with nothing new around it",
+  "Button hammering for running"
+ ],
+ "fresh": [
+  "The sport is a joke with a new rule in each hole: What the Golf?.",
+  "Swap one part of a known sport and keep the goal: Rocket League.",
+  "A sport that never existed, with its own simple rules: Windjammers."
+ ],
+ "check": "Two testers, no upgrades, ten rounds. The better one should win more often, but not always. Look for a rematch asked without help and for a shot they describe to somebody else.",
+ "sources": [
+  "https://gamedeveloper.com/design/game-design-deep-dive-rocket-jumping-in-i-rocket-league-i-",
+  "https://en.wikipedia.org/wiki/Rocket_League",
+  "https://filmstories.co.uk/features/killer-feature-golfs-innovative-control-method/",
+  "https://www.gamedeveloper.com/business/road-to-the-igf-triband-s-i-what-the-golf-i-"
+ ]
+},
+{
+ "genre": "racing",
+ "feels": "Speed that I hold just under control.",
+ "loop": "Straight, brake, turn, exit, repeat, and learn the track lap by lap. A race takes a few minutes in arcade games.",
+ "tension": "Speed against grip, and rivals close in front and behind.",
+ "asks": [
+  "steer",
+  "timing",
+  "risk",
+  "memory"
+ ],
+ "decides": [
+  "Brake now or later?",
+  "The short, tight line or the wide, fast one?",
+  "Drift for boost or keep the grip?",
+  "Spend the boost here or save it for the straight?",
+  "Risk the shortcut?"
+ ],
+ "rules": [
+  "Design the line first: entry, inner point, exit; separate corners with landmarks.",
+  "Exits wider than entries, and lanes about 1.6 car widths, so mistakes can be saved.",
+  "Sell speed with the camera, sound and things passing by, not only with a higher number.",
+  "In arcade racing a drift keeps speed; boost pays for danger, as in Burnout.",
+  "Keep rivals near, but hide the help; visible cheating kills trust.",
+  "Make the end of the race count as much as its start."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell: run a course with the bar on your shoulders, where fast turns tip it (idea).",
+  "Cooking: drive a toy car between plates and food on the breakfast table, as in Tiny Tires.",
+  "Cleaning: a vacuum race where the dust on the best line gives boost, but slows you when the bag is full (idea).",
+  "Going to work: get the car to the finish with legs or an umbrella instead of wheels, as in What the Car?.",
+  "Mowing the lawn: race on mowers where the cut path is faster for whoever follows (idea)."
+ ],
+ "worn_out": [
+  "Three laps with item boxes and a blue shell",
+  "Neon city drifting with a car shop",
+  "Endless runner lanes called a race"
+ ],
+ "fresh": [
+  "The vehicle changes in each level and breaks the rules of racing: What the Car?.",
+  "Everyday objects as racers, rooms as tracks: Inanimate Racer.",
+  "The race is against your own ghost and thousands of restarts: Trackmania."
+ ],
+ "check": "Use one car, one corner and a clock. The point is there if testers repeat the corner to be faster, and their tenth try beats the first. Then add one rival: does their driving change?",
+ "sources": [
+  "https://gamedeveloper.com/design/a-rational-approach-to-racing-game-track-design",
+  "https://gamedeveloper.com/design/rubber-banding-as-a-design-requirement",
+  "https://gamedesignskills.com/game-design/racing/",
+  "https://en.wikipedia.org/wiki/What_the_Car%3F",
+  "https://80.lv/articles/check-out-this-unity-powered-racing-game-inspired-by-micro-machines"
+ ]
+},
+{
+ "genre": "horror (survival and psychological)",
+ "feels": "To feel dread in a safe place: to be weak, to not know, and to go on anyway.",
+ "loop": "Enter an unsafe place, listen, do a small job, get out or reach a safe spot; then the same place has changed. One round is about 5 to 15 minutes.",
+ "tension": "From what the player expects, not from what hits them. Survival horror adds too few supplies; psychological horror adds doubt about what is real.",
+ "asks": [
+  "risk",
+  "search",
+  "memory",
+  "stealth",
+  "plan"
+ ],
+ "decides": [
+  "Go and look at the noise, or finish the job first?",
+  "Use the light or the bullet now, or keep it?",
+  "Run, hide or stand still?",
+  "Is that thing different from last time?"
+ ],
+ "rules": [
+  "Pick the kind of fear first, then judge each mechanic by 'is it scary?', not 'is it more fun?' (Thomas Grip).",
+  "Leave gaps: an unsettling place and a sound let the player scare themselves.",
+  "Do not hand out power that ends the fear; weapon upgrades can be fun and still spoil horror.",
+  "An empty place goes stale. Let something real happen now and then so the threat stays believable.",
+  "Every system serves the fear: puzzles, story and controls too.",
+  "Alternate tension and safety; fear without rest becomes noise."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell (idea): alone in a gym at night, you must hold the bar and cannot turn round while something moves in the mirror.",
+  "Cooking: in Happy's Humble Burger Farm you run a night shift at a burger place, and the third mistake brings the mascot.",
+  "Cleaning (idea): you mop the same corridor each night, and the stain comes back a little closer to your door.",
+  "Serving coffee: in The Closing Shift you work evenings in a cafe while you come to feel that someone is watching you.",
+  "Checking the doors before bed (idea): the routine is always the same, so one door you did not open is enough."
+ ],
+ "worn_out": [
+  "Jump scares with a loud sound",
+  "Abandoned hospital or asylum with notes on the floor",
+  "A mascot that chases you"
+ ],
+ "fresh": [
+  "The routine job as the horror: the chore teaches what is normal, then breaks it (The Closing Shift).",
+  "Spot what is wrong in a place you know well, and turn back if you see it.",
+  "No fight at all against the big creatures, so size and darkness do the work (Subnautica)."
+ ],
+ "check": "Give a tester 5 minutes with sound on and do not explain. It works if they slow down, stop at a door or look behind them BEFORE anything has attacked. Then remove the threat: if the play feels the same, there was no dread.",
+ "sources": [
+  "https://gamedeveloper.com/design/four-ways-to-design-for-horror-from-i-amnesia-i-dev-frictional-games",
+  "https://store.epicgames.com/p/happys-humble-burger-farm-d16675",
+  "https://store.steampowered.com/app/1843090/The_Closing_Shift",
+  "https://www.gamedeveloper.com/design/video-inside-the-design-of-i-subnautica-i-"
+ ]
+},
+{
+ "genre": "stealth",
+ "feels": "To be the clever one in the room: to know more than the guards and leave no trace.",
+ "loop": "Watch, find the pattern, plan, move, hide, watch again. One encounter is about 1 to 3 minutes.",
+ "tension": "From being near discovery while you know the rules. The wait before you move is the peak.",
+ "asks": [
+  "stealth",
+  "plan",
+  "timing",
+  "space",
+  "risk"
+ ],
+ "decides": [
+  "Wait one more patrol, or go now?",
+  "Go round, distract or take out?",
+  "Take the extra prize or leave clean?",
+  "Seen for a moment: hide, or run?"
+ ],
+ "rules": [
+  "Make hidden or seen clear at a glance. Mark of the Ninja uses only two states, light and dark.",
+  "Show what the guards know: clear alert levels, and a mark where they last saw you.",
+  "Show how far a sound travels before the player makes it.",
+  "Keep the controls easy, so failure comes from the plan and not from aim.",
+  "Make failure cheap: a checkpoint between every real encounter and a quick restart.",
+  "Keep the space small enough to hold in the head; Nels Anderson suggests one screen plus 0.5 to 0.75 of a screen in 2D."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell (idea): lift the weights in a flat at night, and put each plate down so softly that the neighbour below does not wake.",
+  "Cooking (idea): make a midnight snack in a sleeping house; each tool has a noise ring, and the kettle is a countdown.",
+  "Cleaning: in Serial Cleaner you remove bodies and evidence while the police are still in the room.",
+  "Gardening: in Untitled Goose Game you are the pest who steals a gardener's things behind their back.",
+  "Wrapping a present (idea): hide the box, paper and tape while the person walks about the house."
+ ],
+ "worn_out": [
+  "Vision cones and tall grass with no other idea",
+  "Fail at once when seen",
+  "Crawling through air vents"
+ ],
+ "fresh": [
+  "Social stealth: you are in plain sight and must look normal.",
+  "Mischief in place of killing.",
+  "Turn-based stealth where all is known and each turn costs you (Invisible, Inc.)."
+ ],
+ "check": "Ask the tester before each move: 'What will the guard do?' They should be right most of the time. When caught, they should say 'my fault, because...'. If they only run through and it works, there is no stealth.",
+ "sources": [
+  "https://gamedeveloper.com/design/-i-mark-of-the-ninja-i-s-five-stealth-design-rules",
+  "https://www.gamedeveloper.com/design/lesson-the-problems-of-modern-stealth-design-and-how-invisible-inc-solves-them",
+  "https://en.wikipedia.org/wiki/Serial_Cleaner"
+ ]
+},
+{
+ "genre": "action/fighting",
+ "feels": "To feel strong and exact: to read the other one and answer at the right moment.",
+ "loop": "Read the wind-up, choose an answer, commit, take the opening, step back. One exchange is seconds; one fight is about 1 to 3 minutes.",
+ "tension": "From commitment: every strike leaves you open. In a versus game it also comes from guessing the other person's mind.",
+ "asks": [
+  "timing",
+  "rhythm",
+  "risk",
+  "space",
+  "memory"
+ ],
+ "decides": [
+  "Attack now or wait for the opening?",
+  "Block, dodge or hit first?",
+  "Quick and weak, or slow and strong?",
+  "Spend the big move now or keep it?"
+ ],
+ "rules": [
+  "Give every attack three readable parts: wind-up, strike, recovery.",
+  "Warn before every hit the player can avoid, and let the warning say WHICH hit is coming.",
+  "Make the wind-up longer than a person's reaction (about 0.25 seconds, a rule of thumb from a blog) plus the time the answer takes.",
+  "Make it hard by overlapping clear questions, never by hiding what happens.",
+  "Give the player's own moves a cost: recovery time, stamina or lost ground.",
+  "Sell each hit: a short freeze, a push, a sound."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell (idea): the bar is the opponent; it 'attacks' by tipping, and you answer with the right brace, then drive in the opening.",
+  "Cooking: in Battle Chef Brigade you fight monsters for ingredients, then cook them in a matching puzzle.",
+  "Cleaning (idea): each stain has a tell and a weak side; scrub at the wrong moment and it spreads.",
+  "Exercise at home: in Ring Fit Adventure squats and presses are the attacks, and holding the ring to your belly is the block.",
+  "Folding sheets (idea): a duel with the wind on the washing line; grab the corner in the lull and brace in the gust."
+ ],
+ "worn_out": [
+  "Dodge-roll and stamina copied from Dark Souls",
+  "Long combo lists nobody needs",
+  "Bosses that get one more health bar"
+ ],
+ "fresh": [
+  "Fight in time with the music.",
+  "One hit ends it, so the whole fight is reading.",
+  "Real body effort as the attack (Ring Fit Adventure)."
+ ],
+ "check": "One enemy, two attacks, grey boxes. After five tries the tester should be able to name each attack from its wind-up and get hit less. If pressing buttons fast does as well as reading, it has failed.",
+ "sources": [
+  "https://gamedeveloper.com/design/enemy-attacks-and-telegraphing",
+  "https://www.gamedeveloper.com/game-platforms/anatomy-of-an-enemy-attack-in-dark-souls-3",
+  "https://silvasessood.blogspot.com/2021/11/combat-design-in-video-games.html",
+  "https://en.wikipedia.org/wiki/Ring_Fit_Adventure",
+  "https://www.endlessmode.com/video-games/battle-chef-brigade/were-thankful-for-the-combat-cooking-puzzle-game-b"
+ ]
+},
+{
+ "genre": "shooter",
+ "feels": "To command a space from a distance: see, aim, hit, move on.",
+ "loop": "Spot, choose a target, move, shoot, refill, move again. One fight is about 30 seconds to 2 minutes.",
+ "tension": "From too many targets and too little time, ammo or cover. Where you stand matters as much as how well you aim.",
+ "asks": [
+  "aim",
+  "space",
+  "risk",
+  "timing",
+  "plan"
+ ],
+ "decides": [
+  "Which target first?",
+  "Which weapon for this distance?",
+  "Push forward or fall back?",
+  "Refill now or finish the fight?"
+ ],
+ "rules": [
+  "Give each enemy its own job, so the mix makes the puzzle.",
+  "Decide what pulls the player: DOOM puts health and ammo inside the enemies, so going forward is the way to heal.",
+  "Give every weapon a place where it is wrong; a rocket at close range hurts you.",
+  "Moving must be useful, not only dodging.",
+  "Make a hit clear by sight and sound at once.",
+  "If aim works on the place as well as on people, new players can help: in Splatoon, ink is also road."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell (idea): you are the spotter with an air cannon; shoot support under whichever side of the bar drops.",
+  "Cooking (idea): fire ingredients across a kitchen into moving pans; each pan wants its own order and its own angle.",
+  "Cleaning: PowerWash Simulator is a first-person water gun with no enemies; you weigh pressure, reach and spread.",
+  "Painting a wall: in Splatoon you cover the ground with ink, swim fast in your own colour and slow down in theirs.",
+  "Taking photos of animals: in Pokemon Snap you aim a camera from a moving cart."
+ ],
+ "worn_out": [
+  "Grey soldiers behind waist-high walls",
+  "Red barrels",
+  "Wave after wave in one arena with a bigger number each time"
+ ],
+ "fresh": [
+  "Aim that repairs, cleans or paints instead of killing (PowerWash Simulator, Splatoon).",
+  "Time moves only when you move.",
+  "Enemies as the supply (DOOM, DOOM Eternal)."
+ ],
+ "check": "One room, one weapon, three kinds of target. Watch where the tester stands: if they can win from one spot, or shoot targets in any order with the same result, the point is missing.",
+ "sources": [
+  "https://gdcvault.com/play/1024940/Embracing-Push-Forward-Combat-in",
+  "https://www.gamedeveloper.com/design/the-aggressive-resource-management-of-i-doom-eternal-i-",
+  "https://iwataasks.nintendo.com/interviews/wiiu/splatoon/0/3/",
+  "https://80.lv/articles/level-design-of-powerwash-simulator"
+ ]
+},
+{
+ "genre": "platformer",
+ "feels": "To feel at home in a body: to run, jump and land just where you meant to.",
+ "loop": "See the gap, try, fall, try again, get through. One screen takes about 10 to 60 seconds when done well.",
+ "tension": "From the jump you cannot take back. In a gentle platformer it comes from curiosity about what is up there.",
+ "asks": [
+  "timing",
+  "space",
+  "rhythm",
+  "steer",
+  "risk"
+ ],
+ "decides": [
+  "Jump now or half a step later?",
+  "Safe path or the one with the prize?",
+  "Keep speed or stop and look?",
+  "Spend the air move early or late?"
+ ],
+ "rules": [
+  "Make plain running and jumping pleasant in an empty room first.",
+  "Lean towards the player: a jump just after the ledge, a press just before landing and a clipped corner should still count (Celeste).",
+  "Restart in about a second, near the place of failure.",
+  "Teach one idea per area: safe, then risky, then mixed.",
+  "Let the player see the landing before the jump.",
+  "Never change the jump rules without showing it."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell (idea): you carry the bar through the level; its width blocks gaps, and its weight makes jumps short but breaks floors.",
+  "Cooking (idea): you are the egg; roll and hop from shelf to pan before you cool or crack.",
+  "Cleaning: in Dustforce you sweep leaves and dust off floors, walls and ceilings in one unbroken combo.",
+  "Walking to work: in Baby Steps each leg is lifted by hand, so a small hill is the level.",
+  "Hanging out washing (idea): the lines are ropes to run on, and each sheet you peg becomes the next platform."
+ ],
+ "worn_out": [
+  "Ice level, lava level, moving platforms in that order",
+  "Collecting coins that buy nothing",
+  "'Hard like Celeste' without its kindness"
+ ],
+ "fresh": [
+  "The path is work done well: a clean line is a clean room (Dustforce).",
+  "No failure, only a small mountain and people on it.",
+  "The body itself is the puzzle."
+ ],
+ "check": "Take out all goals and enemies. If the tester still plays with the movement for a minute, the base is good. Then add one gap: after a miss they should say 'too early' or 'too late', not 'it did not jump'.",
+ "sources": [
+  "https://maddymakesgames.com/articles/celeste_and_forgiveness/index.html",
+  "https://en.wikipedia.org/wiki/Dustforce"
+ ]
+},
+{
+ "genre": "metroidvania",
+ "feels": "To grow into a place: the wall that stopped you becomes a door you know how to open.",
+ "loop": "Explore, meet a lock, remember it, find an ability, go back, open more. One loop is about 20 to 60 minutes; in a small game make it 5.",
+ "tension": "From being lost but curious, and from the distance to the last save point.",
+ "asks": [
+  "memory",
+  "search",
+  "space",
+  "plan",
+  "timing"
+ ],
+ "decides": [
+  "Which open path now?",
+  "Go on hurt, or go back to save?",
+  "Does the new ability open something I saw before?",
+  "Look for a secret or follow the main way?"
+ ],
+ "rules": [
+  "Show the lock before the key.",
+  "An ability must change how you move or fight everywhere, not open one coloured door.",
+  "Start weak, but let the first minute already feel good.",
+  "Connect the map in loops, with more than one way to important places.",
+  "Make the way back different: new moves make old rooms quicker, or show something new.",
+  "Limit how many locks are open at once, and put the most important lock near its key (from a study of Metroid Dread)."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell (idea): each new weight you can lift is a key; the gate you could not raise on day one opens on day five, on a map you know by heart.",
+  "Cooking (idea): each recipe changes your body; chilli bread lets you breathe fire, so old rooms open again.",
+  "Cleaning (idea): new tools reach new dirt, and under the dirt are doors, maps and old writing.",
+  "Moving into an old house (idea): you learn to mend lights, then pipes, then the lift, and each repair opens another floor.",
+  "Learning a language: in Chants of Sennaar each word you work out makes signs in earlier places readable."
+ ],
+ "worn_out": [
+  "Double jump, dash, wall jump, in that order",
+  "Red door, red key",
+  "A dark fallen kingdom full of insects or knights"
+ ],
+ "fresh": [
+  "Knowledge is the key: nothing in the hero changes, only what you know.",
+  "Tools with many uses that nobody explains.",
+  "A small map of about an hour."
+ ],
+ "check": "Build five rooms, one lock and one ability. The tester should pass the lock, get the ability and go back WITHOUT being told, and use the ability for something else on the way. If they need an arrow, the lock was not memorable.",
+ "sources": [
+  "https://www.gamedeveloper.com/design/the-foundation-of-metroidvania-design",
+  "https://pcgamer.com/how-to-design-a-great-metroidvania-map",
+  "https://amara.org/videos/Aci4iDbgsAtY/en/3747254"
+ ]
+},
+{
+ "genre": "roguelike/roguelite",
+ "feels": "To make the best of what you were given this time, lose, and know more next time.",
+ "loop": "Start a run, take what is offered, build something, meet harder tests, die or win, start again. A roguelite run is often 20 to 60 minutes, a room 1 to 3.",
+ "tension": "From losing the whole run, and from greed: one more risk for one more prize.",
+ "asks": [
+  "risk",
+  "plan",
+  "logic",
+  "memory",
+  "express"
+ ],
+ "decides": [
+  "Which of these three rewards fits what I have?",
+  "Hard path with a prize or easy path?",
+  "Heal or upgrade?",
+  "Hold on to my plan or change it for this lucky find?"
+ ],
+ "rules": [
+  "A lost run ends. Keep only knowledge or small unlocks.",
+  "Mix the content each time, but keep the rules fixed so learning counts.",
+  "Offer a few choices that change HOW you play; a flat +5% is not a choice.",
+  "Let parts combine in ways you did not plan.",
+  "Show enough to make a loss feel fair: Slay the Spire began to show enemy intent because hidden moves did not fit with permanent death.",
+  "Count what players pick and what wins, then fix the outliers (Slay the Spire's metrics-driven balance)."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell (idea): each run is a meeting with odd bars and odd plates; after each lift choose one of three changes to your body or your grip.",
+  "Cooking: in PlateUp! you run a restaurant for up to 15 days, buy random equipment and choose one of two cards that make it harder.",
+  "Cleaning (idea): each house is dealt new; tools combine (foam plus fan), and a messy bonus room can end the run.",
+  "Exploring a house: in Blue Prince you draw each next room from three plans and the house resets every day.",
+  "Playing cards: Balatro takes poker hands and lets jokers bend the scoring."
+ ],
+ "worn_out": [
+  "Three upgrade cards with small percentages",
+  "Permanent stat upgrades that make skill unimportant",
+  "Another card battler on a branching map"
+ ],
+ "fresh": [
+  "The run is a place you lay out, not a hero you build.",
+  "Bend a game that everybody knows.",
+  "Shared runs, where friends divide the build between them (PlateUp!)."
+ ],
+ "check": "Play five runs in a row. The builds must differ, and the tester must be able to tell what killed them. Good sign: they press 'again' before you ask. Bad sign: the same pick is right every time.",
+ "sources": [
+  "https://en.wikipedia.org/wiki/Roguelike",
+  "https://en.wikipedia.org/wiki/Slay_the_Spire",
+  "https://gdconf.com/news/learn-slay-spires-successful-metrics-driven-approach-game-balancing-gdc-2019",
+  "https://en.wikipedia.org/wiki/PlateUp!"
+ ]
+},
+{
+ "genre": "survival and crafting",
+ "feels": "To turn an unkind place into a home with your own hands.",
+ "loop": "Gather, make, eat, prepare for night, go a little further. One day is about 10 to 20 minutes.",
+ "tension": "From needs that always fall and from trips away from safety: how far can I go and still get back?",
+ "asks": [
+  "plan",
+  "search",
+  "craft",
+  "risk",
+  "space"
+ ],
+ "decides": [
+  "Go further or turn back now?",
+  "Eat it, plant it or cook it?",
+  "Better tool or better shelter first?",
+  "What do I leave behind when the bag is full?"
+ ],
+ "rules": [
+  "A need is a clock. It must send the player out to do something interesting, not only fill a bar.",
+  "Do not wrap it in quests: Klei found that rewards from outside told players that the activity itself was not worth doing.",
+  "Let players find out the rules themselves, and make the finding safe enough to try.",
+  "Each tool must open a new place or a new problem.",
+  "Let troubles meet: hungry AND dark AND far away makes the story.",
+  "Give a base worth coming back to."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell (idea): strength is a need that falls; what you can carry home today depends on what you ate and lifted yesterday.",
+  "Cooking: in Don't Starve what you put in the pot decides if the night goes well.",
+  "Cleaning (idea): in a sealed shelter dirt is the enemy; water washes the filter, the food or you, never all three.",
+  "Fishing: in Dredge you must sell the catch and be back before dark.",
+  "Camping with a child (idea): make warmth, light and a story each night; the child's fear is the meter."
+ ],
+ "worn_out": [
+  "Punch a tree, make an axe",
+  "A hunger bar that only nags",
+  "A huge crafting tree with twenty kinds of plank"
+ ],
+ "fresh": [
+  "No guns: solve danger with tools, light and distance (Subnautica).",
+  "A place that needs you, not only you that need it.",
+  "A short survival game with an end."
+ ],
+ "check": "Play one day and one night. The tester should make a plan aloud ('first wood, then back before dark') and break it at least once. If the need bar can be removed and nothing changes, it is only a chore.",
+ "sources": [
+  "https://support.klei.com/hc/en-us/articles/360035456011-Intrinsic-vs-Extrinsic-rewards",
+  "https://pcgamer.com/how-survival-games-get-hunger-and-thirst-wrong-and-how-to-fix-it",
+  "https://pcgamer.com/the-significance-of-subnauticas-cascading-failures",
+  "https://mcvuk.com/development-news/subnautica-dev-our-game-is-a-vote-towards-a-world-with-less-guns/"
+ ]
+},
+{
+ "genre": "RPG",
+ "feels": "To become somebody: to grow, to choose who you are, and to have the world notice.",
+ "loop": "Talk, take a task, face a test, earn something, grow, choose. One task is about 10 to 30 minutes, one fight 1 to 5.",
+ "tension": "From tests that your build may or may not pass, and from choices that shut other doors.",
+ "asks": [
+  "plan",
+  "people",
+  "express",
+  "risk",
+  "words"
+ ],
+ "decides": [
+  "What kind of person am I building?",
+  "Fight, talk or sneak?",
+  "Who comes with me?",
+  "Try this check now or come back stronger?"
+ ],
+ "rules": [
+  "A stat must change what you can do or say, not only a number.",
+  "Let different builds solve the same problem in different ways.",
+  "Make failure lead somewhere: in Disco Elysium a failed red check cannot be retried, but the story goes on, at times for the better.",
+  "Growth must be visible in the world: an old enemy is easy, a person greets you differently.",
+  "Give the player's strength and the enemy's weakness a simple match; Ring Fit Adventure uses colours for arms, legs, core and yoga.",
+  "Keep the grind short: new choices, not more of the same fight."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell: in Ring Fit Adventure your real exercises are the attack moves, and levelling up opens stronger ones.",
+  "Cooking: in Cuisineer you go into dungeons for ingredients and run a restaurant with them.",
+  "Cleaning (idea): a cleaner's guild; each home has a person with a reason for the mess, and your class is patience, strength or tact.",
+  "Going out for a drink with a friend (idea): a party of four with moods for health; you win the evening if everybody opens up.",
+  "Asking for a raise (idea): a boss fight in words, with evidence you gathered as your equipment."
+ ],
+ "worn_out": [
+  "Kill ten rats",
+  "The chosen one and the dark lord",
+  "Skill trees full of +2%"
+ ],
+ "fresh": [
+  "Your skills are voices that argue with you (Disco Elysium).",
+  "Enemies you can talk down, so mercy is a real play style.",
+  "Dice you spend on an ordinary hard day."
+ ],
+ "check": "One problem, two different characters. If both testers did the same thing, there is no role. Ask 'who is your character?': they should answer with a trait shown by a choice, not a level.",
+ "sources": [
+  "https://en.wikipedia.org/wiki/Ring_Fit_Adventure",
+  "https://www.gameanalytics.com/blog/disco-elysium-rezzed-2018-interview",
+  "https://gamebanshee.com/3wx38",
+  "https://nodal.gg/game/cuisineer-1963570"
+ ]
+},
+{
+ "genre": "turn-based tactics",
+ "feels": "To find the clever move in a bad position, with time to think.",
+ "loop": "Read the board, plan, move the pieces, see the answer. One turn is about 1 to 3 minutes, one battle 5 to 30.",
+ "tension": "From having fewer moves than problems. There is no clock; the pressure is that you cannot save everything.",
+ "asks": [
+  "space",
+  "plan",
+  "logic",
+  "risk",
+  "trade"
+ ],
+ "decides": [
+  "Which problem do I leave unsolved?",
+  "Attack, push or block?",
+  "Risk this one to save that one?",
+  "Goal now, or safety first?"
+ ],
+ "rules": [
+  "Show what the enemy will do next, so a loss feels like your own fault (Into the Breach).",
+  "When a clever idea makes the board unclear, drop the idea: its makers chose clarity every time.",
+  "Moving things must matter as much as damaging them.",
+  "Give something to protect that is not your own pieces; there, cities are the real life bar.",
+  "Keep it small: 8x8 tiles and 3 mechs are enough.",
+  "Check your maps for positions that cannot be solved, and remove them."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell (idea): each turn you give a few points of effort to legs, back, grip and breath; the bar shows where it will tip next.",
+  "Cooking (idea): the stove is the board; you see which pot boils over next turn, and you have three moves.",
+  "Cleaning (idea): dirt shows where it will spread next turn; push it into a corner, or give up the carpet to save the bed.",
+  "Seating guests at a wedding (idea): each guest shows who they will annoy next; move three people per course.",
+  "Breaking up a food fight in a school canteen (idea): push, block and swap places so that no throw hits the teacher."
+ ],
+ "worn_out": [
+  "Half cover, full cover, 95 percent and a miss",
+  "Fantasy knights on a grid with a love story",
+  "Fog that hides the one enemy that kills you"
+ ],
+ "fresh": [
+  "All is known, no luck: a fresh puzzle each turn (Into the Breach).",
+  "Throw people out of windows and take the turn back if you like.",
+  "Plan everybody at once, then watch it happen."
+ ],
+ "check": "One board, one turn, on paper. The tester should go quiet, then find a move that solves two problems. Offer it to three people: if all see the best move at once it is too plain; if nobody can say why they lost, it is unclear.",
+ "sources": [
+  "https://www.gamedeveloper.com/design/reimagining-failure-in-strategy-game-design-in-i-into-the-breach-i-",
+  "https://gamedeveloper.com/design/-i-into-the-breach-i-dev-on-ui-design-sacrifice-cool-ideas-for-the-sake-of-clarity-every-time-",
+  "https://gamedeveloper.com/game-platforms/road-to-the-igf-subset-games-i-into-the-breach-i-"
+ ]
+},
+{
+ "genre": "real-time strategy and tower defence",
+ "feels": "To build a machine of many parts and watch it hold, or just fail to hold.",
+ "loop": "Earn, build, get tested by a wave or a rival, repair, build better. One wave is about 30 to 90 seconds; a map 5 to 30 minutes.",
+ "tension": "RTS: your attention is too small for all the places that need it. Tower defence: the wave is coming and you have money for one thing.",
+ "asks": [
+  "plan",
+  "space",
+  "trade",
+  "timing",
+  "risk"
+ ],
+ "decides": [
+  "Grow the economy or defend now?",
+  "One strong thing or many weak ones?",
+  "Where on the path?",
+  "Look after the base or the front?"
+ ],
+ "rules": [
+  "Show the whole field on one screen, without scrolling, in tower defence.",
+  "Let the player read every number and pause to give orders (tower defence).",
+  "Every threat has several good answers; avoid the enemy that only one tower can hit.",
+  "No hand chores such as clicking each coin, if thinking is the point.",
+  "Few building types, each with its own job.",
+  "Spending on growth must make you weaker now."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell (idea): you run the body from inside; send blood, breath and heat to the muscles before each heavier set arrives.",
+  "Cooking (idea): seen from above, place cooks and counters on the path of the orders, and the dinner rush is the wave.",
+  "Cleaning: in Pikmin you lead a small crowd that carries things home, and good order of work wins the day.",
+  "Weeding a garden: in Plants vs. Zombies the plants you set in lanes are the defence.",
+  "Getting children ready for school (idea): four children, one hall, one clock; you give orders, and each one drifts off when you look away."
+ ],
+ "worn_out": [
+  "Orcs on a winding path",
+  "Tower level 1, 2, 3 with a bigger gun",
+  "Gold mine, barracks, rush"
+ ],
+ "fresh": [
+  "Leave the defence to dig for supplies, and get back before the wave.",
+  "Lanes instead of a path, so the enemy meets your defence head on (Plants vs. Zombies).",
+  "Command by leading a crowd on foot, not with a cursor."
+ ],
+ "check": "One path, two buildings, three waves. The tester should lose wave three, change the PLACE of something and win. If only more money helps, there is no strategy. For RTS: they should say 'I forgot the base'.",
+ "sources": [
+  "https://gamedeveloper.com/design/optimizing-tower-defense-for-focus-and-thinking---defender-s-quest",
+  "https://en.wikipedia.org/wiki/George_Fan",
+  "https://en.wikipedia.org/wiki/Tower_defense",
+  "https://arxiv.org/pdf/1803.02943"
+ ]
+},
+{
+ "genre": "detective/mystery",
+ "feels": "To have the 'aha' yourself: to join small facts into the one story that fits.",
+ "loop": "Look, collect, compare, form a theory, state it, learn if it holds. One case is about 10 to 40 minutes.",
+ "tension": "From not knowing, and from your own doubt. Usually no clock and no death.",
+ "asks": [
+  "logic",
+  "search",
+  "memory",
+  "words",
+  "people"
+ ],
+ "decides": [
+  "Which fact does not fit?",
+  "Am I sure enough to say it?",
+  "Whom do I believe?",
+  "Which lead next?"
+ ],
+ "rules": [
+  "The player states the answer; the game must not say it first.",
+  "Make guessing dear: Obra Dinn confirms fates in groups of three, so luck does not pay.",
+  "A wrong answer must not tell too much.",
+  "Clues belong to the story, not to a lock.",
+  "If one clue lets testers skip the chain, take it out; allow several orders for the rest.",
+  "Test each case early with ugly art: watch what people say, not only if they solve it."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell (idea): who swapped the plates? Chalk marks, a logbook and the wear on the bar show who really lifted what.",
+  "Cooking: in Venba you work out the missing steps of a stained family recipe from what is left on the page.",
+  "Cleaning (idea): you are the cleaner after the party; work out what happened from the mess before you wipe the proof away.",
+  "Looking after plants: in Strange Horticulture you name unknown plants from a book and customers' needs.",
+  "Sorting a dead relative's desk (idea): letters, receipts and photos; put the names to the faces."
+ ],
+ "worn_out": [
+  "Glowing footprints in 'detective vision'",
+  "A cork board where the game draws the string",
+  "The butler, the rich family, the storm"
+ ],
+ "fresh": [
+  "Fill in the sentence of what happened, with words you found.",
+  "A whole small town simulated, so the case is not written by hand.",
+  "The ordinary mystery: no murder, only a life to read from its things (Unpacking)."
+ ],
+ "check": "One scene, five clues, one question. Two of three testers should solve it, and each should explain WHY. If they got it by trying answers, make the check stricter; if they knew at once, a clue says too much.",
+ "sources": [
+  "https://en.wikipedia.org/wiki/Return_of_the_Obra_Dinn",
+  "https://www.gamedeveloper.com/road-to-igf-2023/-the-case-of-the-golden-idol-i-used-frequent-testing-to-improve-its-mystery-solving",
+  "https://filmstories.co.uk/features/exploring-return-of-the-obra-dinns-rule-of-three/",
+  "https://en.wikipedia.org/wiki/Venba_(video_game)"
+ ]
+},
+{
+ "genre": "narrative/visual novel",
+ "feels": "To care about someone and feel that you had a part in what happened.",
+ "loop": "Read or do a small thing, choose, see how someone takes it, go on. One scene is about 3 to 10 minutes; Venba is a little over an hour in all.",
+ "tension": "From caring: what will this do to them? Often no way to lose at all.",
+ "asks": [
+  "people",
+  "words",
+  "care",
+  "express",
+  "memory"
+ ],
+ "decides": [
+  "Say it or keep quiet?",
+  "Whose side?",
+  "Be honest or be kind?",
+  "Spend the last evening on whom?"
+ ],
+ "rules": [
+  "Every choice needs a reason on both sides; no plain right answer.",
+  "React soon, even with one line; pay back later as well.",
+  "Do not branch everything: count small choices and let the total decide the ending.",
+  "For a dangerous choice, make the player confirm it while the warnings grow.",
+  "Let the doing carry the theme: Venba's torn recipe book is the culture that is getting lost.",
+  "Objects can tell it without words: Unpacking shows a life through eight moves."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell (idea): you spot your father at the gym each year; the bar gets lighter, and the talk between sets is the game.",
+  "Cooking: in Venba you mend a mother's recipes, each chapter a year in a family's life abroad.",
+  "Cleaning (idea): empty your grandmother's house; keep, give away or throw out, and each thing makes someone speak.",
+  "Unpacking boxes: in Unpacking where you may put your things in a shared flat says how the relationship goes.",
+  "Making coffee for strangers: in Coffee Talk the drink you make changes how their evening goes."
+ ],
+ "worn_out": [
+  "'They will remember that' with no result",
+  "School romance with one route per person",
+  "The hero with lost memory"
+ ],
+ "fresh": [
+  "The story is told by what your hands do (Venba, Unpacking).",
+  "The chat window is the whole stage.",
+  "Your work desk is the moral choice."
+ ],
+ "check": "One scene with one choice. The tester should stop before choosing, and afterwards say a character's name and what they felt. If they ask 'which one is better?', the choice is a test, not a story.",
+ "sources": [
+  "https://emshort.blog/2016/11/05/small-scale-structures-in-cyoa/",
+  "https://www.ifwiki.org/Standard_Patterns_in_Choice-Based_Games",
+  "https://en.wikipedia.org/wiki/Venba_(video_game)",
+  "https://en.wikipedia.org/wiki/Unpacking_(video_game)"
+ ]
+},
+{
+ "genre": "escape room/adventure",
+ "feels": "To be stuck, look again and see it: everything in the room was telling you.",
+ "loop": "Look around, find something odd, link two things, open the next part. One puzzle is about 2 to 10 minutes; a real escape room is mostly 60.",
+ "tension": "From being stuck in front of something that must have an answer. A clock is common in real rooms, less so in computer games.",
+ "asks": [
+  "search",
+  "logic",
+  "memory",
+  "space",
+  "words"
+ ],
+ "decides": [
+  "What here is odd?",
+  "Do these two things belong together?",
+  "Leave this puzzle and try another?",
+  "Ask for a hint now?"
+ ],
+ "rules": [
+  "Show the problem before its solution (Ron Gilbert's 'backwards puzzles').",
+  "Make the goal clear and the first small goal plain.",
+  "Reward what the player meant; never punish them for the wrong button.",
+  "No dead ends: never need a thing they can no longer fetch.",
+  "Ask 'why is this here?' of every puzzle and object; it must fit the place and story (Scott Nicholson).",
+  "Keep more than one puzzle open, so being stuck in one is not the end."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell (idea): locked in an old gym; the right weights in the right order on each machine move the walls, and the training log is the code.",
+  "Cooking (idea): the recipe is the way out; each step you do rightly makes steam, heat or a smell that shows the next clue.",
+  "Cleaning (idea): wiping dust is the search; what you clean first and what you leave dirty both matter.",
+  "Opening a strange box: The Room is one beautiful box after another to turn, press and slide.",
+  "Mending a radio (idea): each part you fix brings in one more station, and the voices hold the next step."
+ ],
+ "worn_out": [
+  "A four-digit code on the back of a painting",
+  "A blacklight and invisible ink",
+  "Use everything on everything"
+ ],
+ "fresh": [
+  "Two people see different halves and must talk.",
+  "Space itself is the puzzle: a thing's size depends on how you look at it.",
+  "No text at all, only touch."
+ ],
+ "check": "One room, three linked puzzles, no help. At each solution the tester should say 'of course'. If they say 'how should I know that?', the link is missing. Write down each place where they tried a sensible thing and got no answer.",
+ "sources": [
+  "https://grumpygamer.com/why_adventure_games_suck",
+  "https://meaningfulplay.msu.edu/proceedings2016/abstract.php?paperid=29",
+  "https://blogs.tuni.fi/playlab/features/inconsistency-is-the-bane-of-escape-rooms/"
+ ]
+},
+{
+ "genre": "co-op and social deduction",
+ "feels": "To be with people: to shout, laugh, save each other, or lie to their faces.",
+ "loop": "Co-op: split the work, it breaks, talk, fix. Social deduction: work, something happens, meet, accuse, vote. A co-op level is about 3 to 5 minutes, a deduction round 10 to 15.",
+ "tension": "Co-op: the clock and the narrow kitchen. Social deduction: somebody here is lying, and it may be you.",
+ "asks": [
+  "people",
+  "plan",
+  "words",
+  "timing",
+  "risk"
+ ],
+ "decides": [
+  "Who does what now?",
+  "Drop my job to help you?",
+  "Whom do I trust?",
+  "Say what I saw, or wait?"
+ ],
+ "rules": [
+  "No one can do it alone: design jobs that need a hand-over.",
+  "Use few actions; the trouble comes from people, not from buttons.",
+  "A clock made better panic than lives in Overcooked's tests.",
+  "Break the routine: when a team finds a perfect loop, move the floor.",
+  "In deduction, give everybody ordinary work: it splits people up and gives them something to lie about.",
+  "Keep the liar's load low: Among Us dropped real tasks for impostors, as it was too stressful and left too little time for deduction."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell (idea): each player holds one end; the bar only goes up level, so you must breathe and count together. Deduction twist: one of you is not really lifting.",
+  "Cooking: in Overcooked the kitchen splits, slides and moves, so you must keep telling each other what you need.",
+  "Cleaning: Viscera Cleanup Detail lets friends mop up after somebody else's battle, and they also make the mess worse.",
+  "Moving house: in Moving Out two people carry one sofa through a door that is too small.",
+  "Office work: in Dale & Dawson Stationery Supplies most people work, some only pretend, and the manager must find out who."
+ ],
+ "worn_out": [
+  "Overcooked with another trade",
+  "Among Us with another map",
+  "Pressing a button together to open a door"
+ ],
+ "fresh": [
+  "Voice that fades with distance, so being lost is funny and frightening.",
+  "One sees, the other does.",
+  "Everybody shares one body or one rope."
+ ],
+ "check": "Put two to four real people in a room and count words. They must need to speak within a minute. If one good player can do it all in silence, it is not co-op. In deduction, listen for a false claim that somebody believes. An AI tester cannot prove this one.",
+ "sources": [
+  "https://mcvuk.com/the-develop-post-mortem-overcooked/",
+  "https://en.wikipedia.org/wiki/Among_Us",
+  "https://en.wikipedia.org/wiki/Overcooked",
+  "https://en.wikipedia.org/wiki/Viscera_Cleanup_Detail"
+ ]
+},
+{
+ "genre": "sandbox/open world",
+ "feels": "To go where you like and find out 'what happens if'.",
+ "loop": "See something, go there, get pulled aside, try something, set your own next goal. One detour is about 2 to 10 minutes.",
+ "tension": "Mostly none, and that is right. Light pressure from weather, weapons that wear out, or your own plan.",
+ "asks": [
+  "search",
+  "craft",
+  "space",
+  "express",
+  "plan"
+ ],
+ "decides": [
+  "Where to next?",
+  "What happens if I put these together?",
+  "Go round, over or through?",
+  "Finish my plan or follow this new thing?"
+ ],
+ "rules": [
+  "Let the land call: large shapes to aim at, middle ones that hide a surprise, small ones for pace (the triangle rule of Breath of the Wild).",
+  "Write few rules that hold for everything: fire cooks an apple wherever they meet, not only in a kitchen.",
+  "Accept every solution that follows the rules, also the silly one.",
+  "Do not block the way; make it harder instead.",
+  "Scarcity helps: things that wear out make players try others.",
+  "From each place, show at least one more place worth a walk."
+ ],
+ "turns_an_activity": [
+  "Lifting a barbell (idea): anything can be lifted if you find the grip; the town's rocks, carts and statues are your gym, and moving them changes the town.",
+  "Cooking: in Breath of the Wild you throw things in a pot, or leave an apple near a fire, and see what you get.",
+  "Cleaning (idea): a drowned city under mud; wash any part in any order, and people move back into what you clear.",
+  "Walking the dog (idea): no map marks; the dog's nose picks the way, and each day the town smells different.",
+  "Delivering parcels: in Death Stranding the load on your back and the ground under you are the whole game."
+ ],
+ "worn_out": [
+  "Climb the tower to fill the map with icons",
+  "A hundred camps, all the same",
+  "Collect 200 feathers"
+ ],
+ "fresh": [
+  "A tiny world with deep rules.",
+  "Leave help for strangers: roads and ladders that others use.",
+  "No goals, only good building pieces."
+ ],
+ "check": "Put the tester on a hill and say nothing for 10 minutes. They should name their own goal, leave the straight line at least twice, and try one thing you did not plan that WORKS. If they ask 'what must I do?', the land does not call.",
+ "sources": [
+  "https://gamedeveloper.com/design/5-design-lessons-learned-from-i-the-legend-of-zelda-breath-of-the-wild-i-",
+  "https://www.nintendolife.com/news/2017/10/zelda_breath_of_the_wilds_ingenious_design_is_all_about_triangles_apparently",
+  "https://gamesbeat.com/the-legend-of-zelda-breath-of-the-wild-makes-chemistry-just-as-important-as-physics/"
+ ]
+}
+]

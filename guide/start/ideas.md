@@ -2,7 +2,16 @@
 
 Five activities invented in a row are most often one: wait, then tap. A boxing game was built like that: bag, rope, barbell and water, four pictures, one game. All tests were green and its player called it boring.
 
-`ideas` deals from about 150 ways to play. In a shell: `game-mcp ideas "a small gym" --part "heavy bag" --part "skipping" --part "the match"`. Another `--seed`, other ideas. `--avoid timing` when there is enough of it. Without a part: ideas for a whole game.
+`ideas` knows how real games play 48 activities, from lifting to lock picking, in over 400 ways, what 31 genres do, and 150 ways for anything else. In a shell:
+
+- `game-mcp ideas --part barbell`: **one activity, many games**, each in another genre. `--many 16` for more.
+- `game-mcp ideas --part cooking --genre horror`: with the rules of that genre, what is worn out in it, and how to test that its point is there.
+- `game-mcp ideas "a small gym" --part "heavy bag" --part "skipping" --part "the match"`: each part another way. Without a part: a whole game.
+- Another `--seed`, other ideas. `--avoid timing` when there is enough of it.
+
+These are to think with, not facts to quote: most pages were read as excerpts, some lines are from memory, and a way without `seen in` is an idea of our own.
+
+**Choose the pressure first, then the activity.** Genres differ by where the pressure comes from: a clock, a wall of prices, a wrong belief, somebody who lies, or nothing at all.
 
 ## From a deal to a game
 
@@ -16,7 +25,8 @@ Five activities invented in a row are most often one: wait, then tap. A boxing g
 ```
 
 5. **Build one, in grey boxes.** Let a person play it for a minute. Go on to the next only when they start again without being asked. Never build all at once.
-6. **Play it without looking**: `sweep` with `win` (guide: balance) also has a hasty player who presses any key. When he wins, there is no game yet.
+6. **Does the choice matter?** `play --seeds 20 --choices fair,greedy --score coins` (guide: balance). In a trial each of four games had a choice that hardly changed the result.
+7. **Play it without looking**: `sweep` with `win` (guide: balance) also has a hasty player who presses any key. When he wins, there is no game yet.
 
 ## The two things that make a game feel new
 
@@ -27,7 +37,7 @@ Same `asks` and same `hands`: the same game, whatever the picture shows. A new e
 
 ## A choice in every one
 
-If there is one right thing to do, and only the moment counts, it wears out in a minute. Good choices: now or later, safe or large, this or that but not both, what will the other one do. Ask: what does a clever player do differently from a quick one?
+If there is one right thing to do, and only the moment counts, it wears out in a minute. Good choices: now or later, safe or large, this or that but not both, what will the other one do. Ask: what does a clever player do differently from a quick one? A few games live from a feeling and need none, such as packing away what belonged to somebody; then do not fake one.
 
 ## Hands on a phone
 
