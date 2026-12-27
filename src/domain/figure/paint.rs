@@ -99,6 +99,8 @@ impl Way<'_> {
 }
 
 struct Piece<'a> {
+    /// The number of its part in the recipe.
+    part: usize,
     shape: &'a Shape,
     way: Way<'a>,
     outline: Outline,
@@ -230,6 +232,7 @@ impl<'a> Scene<'a> {
                     };
                     let rest = Outline::of(&shape.points);
                     pieces.push(Piece {
+                        part: number,
                         outline: Outline {
                             line: rest.line.iter().map(|at| way.apply(*at)).collect(),
                         },
@@ -285,6 +288,38 @@ impl<'a> Scene<'a> {
             .chain(trail)
     }
 
+    /// Parts drawn for this figure that lie wholly behind others: nobody sees them.
+    pub fn hidden(&self, recipe: &Recipe) -> Vec<String> {
+        // Who draws the whole figure draws under-layers, that show when it moves.
+        if !recipe.parts.iter().any(|part| part.ready) {
+            return Vec::new();
+        }
+        let seen: Vec<usize> = self
+            .pieces
+            .iter()
+            .enumerate()
+            .filter(|(n, piece)| {
+                piece.shape.cut
+                    || piece.outline.line.iter().any(|at| {
+                        !self.pieces[n + 1..].iter().any(|over| {
+                            over.part != piece.part
+                                && !over.shape.cut
+                                && !over.shape.patch
+                                && over.outline.holds(*at)
+                        })
+                    })
+            })
+            .map(|(_, piece)| piece.part)
+            .collect();
+        recipe
+            .parts
+            .iter()
+            .enumerate()
+            .filter(|(n, part)| !part.ready && !seen.contains(n))
+            .map(|(_, part)| part.name.clone())
+            .collect()
+    }
+
     /// Its highest and its lowest place, without what waves or is held.
     pub fn span(&self) -> Spot {
         let body = self
@@ -324,7 +359,22 @@ impl<'a> Scene<'a> {
             })
             .map(pixel)
             .collect();
+        // What is held burns, not the eyes.
+        let ember = recipe
+            .parts
+            .iter()
+            .filter(|part| part.on != Bone::Head)
+            .flat_map(|part| &part.shapes)
+            .find_map(|shape| {
+                let made = &recipe.materials[&shape.of];
+                match made.kind {
+                    Stuff::Glow => Some(tint(&made.colour)),
+                    _ => made.cracks.as_deref().map(tint),
+                }
+            })
+            .unwrap_or(SUN);
         let mut canvas = Canvas {
+            ember,
             lined: recipe.line > 0.0,
             hearth,
             ground: ground * scale - from[1],
@@ -360,6 +410,7 @@ struct Canvas {
     lined: bool,
     /// Places where something burns, for the light on edges near them.
     hearth: Vec<Spot>,
+    ember: Tint,
     /// Cloth lies on it, in pixels from the top.
     ground: f32,
     look: Look,
@@ -1006,6 +1057,7 @@ impl Canvas {
         const COPPER: [Tint; 2] = [[0.31, 0.185, 0.13], [0.80, 0.43, 0.23]];
         const SHEEN: Tint = [0.38, 0.45, 0.51];
         const PLANE: Tint = [0.092, 0.106, 0.124];
+        const CREASE: Tint = [0.33, 0.36, 0.40];
         let u = self.unit;
         let piece = tools.piece;
         // Neighbours grow together: no mist shines through the joints of the armour.
@@ -1089,6 +1141,16 @@ impl Canvas {
                 tone = blend(tone, STROKE, stroke);
             }
         }
+        if tools.kind != Stuff::Glow {
+            // Lines catch a little light, strongest in their middle.
+            for line in &tools.lines {
+                let (side, along) = beside(at, line);
+                let half = 0.85 * u * (along * (1.0 - along) * 4.0).max(0.0).sqrt();
+                let there = smooth(half + 0.3 * u, half - 0.3 * u, side.abs());
+                let dim = if piece.other { 0.35 } else { 1.0 };
+                tone = blend(tone, CREASE, there * smooth(0.0, 0.3 * u, half) * dim);
+            }
+        }
         if let (Some([a, b]), true) = (tools.ridge, piece.held) {
             // Of a blade, the half that looks up catches the grey of the sky.
             let way = [b[0] - a[0], b[1] - a[1]];
@@ -1110,7 +1172,12 @@ impl Canvas {
                     .iter()
                     .map(|fire| distance(*fire, at))
                     .fold(f32::MAX, f32::min);
-                let edge = blend(COPPER[0], COPPER[1], smooth(26.0 * u, 3.0 * u, far));
+                let [cool, hot] = if is_fire(self.ember) {
+                    COPPER
+                } else {
+                    [0.34, 0.85].map(|by| times(self.ember, by))
+                };
+                let edge = blend(cool, hot, smooth(26.0 * u, 3.0 * u, far));
                 tone = blend(tone, edge, line);
             }
         }
@@ -2037,9 +2104,14 @@ fn curve(line: &[Spot]) -> Vec<Spot> {
         .collect()
 }
 
+/// Orange: only fire is yellow in its heart and red around it. Any other colour stays what it is.
+fn is_fire([r, g, b]: Tint) -> bool {
+    r > 0.5 && (0.35..0.82).contains(&(g / r)) && b < g * 0.7
+}
+
 /// Of a thing that shines in the dark: its body, its heart, and its light around it.
 fn embers(own: Tint) -> [Tint; 3] {
-    if own[0] >= own[2] {
+    if is_fire(own) {
         [
             blend(own, [0.93, 0.56, 0.32], 0.55),
             [1.0, 0.75, 0.44],
