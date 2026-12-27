@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 use super::{
     Spot,
-    body::{MIDDLE, Sex},
+    body::{self, MIDDLE, Sex},
     recipe::{Bone, Dot, Part, Shape, Side},
 };
 use crate::domain::random::Dice;
@@ -839,7 +839,7 @@ impl Piece {
 }
 
 /// How high a weapon lies on the dummy.
-const GRIP: f32 = 560.0;
+const GRIP: f32 = body::GRIP[1];
 
 /// The lower end of cloth, from one corner to the other: teeth and notches, none like the one before.
 fn hem(from: Spot, to: Spot, deep: f32, torn: f32, dice: &mut Dice) -> Vec<Dot> {

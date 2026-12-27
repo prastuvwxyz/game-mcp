@@ -45,7 +45,7 @@ pub const MIDDLE: f32 = 400.0;
 const NECK: Spot = [MIDDLE, 165.0];
 const WAIST: Spot = [MIDDLE, 400.0];
 /// Where the hand holds a weapon.
-const GRIP: Spot = [MIDDLE, 560.0];
+pub const GRIP: Spot = [MIDDLE, 560.0];
 const DUMMY: Limbs = Limbs {
     shoulder: [MIDDLE, 222.0],
     elbow: [MIDDLE, 380.0],

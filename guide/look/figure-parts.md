@@ -55,11 +55,11 @@ Without `body` the recipe has `joints`, and parts for every bone. The figure **s
 | `side` | for arms and legs: near, far, or both (default). The far one is made darker |
 | `ridge` | an edge across a plate: one half to the light, one away |
 | `trim` | a raised band: `{"of": "gold", "width": 8, "along": [2, 5]}`, from point 2 to point 5 |
-| `lines`, `studs`, `folds` | cuts, rivets, folds of cloth from where it is pulled to where it ends. Three or more places make a soft curve |
+| `lines`, `studs`, `folds` | cuts, rivets, folds of cloth from where it is pulled to where it ends. Three or more places make a soft curve; each is `[x, y]`, without a 1 |
 | `patch`, `cut` | on a shape, `"cut": true`: only colour on what is there; a hole |
 | `veins` | cracks with fire that you place yourself, for a stone with `cracks`: lines that meet |
 | `hang` | on a part, not a shape: it swings from this place, `[430, 440]`: hip plates, belt ends, a lantern |
-| `cloth` | on a part: `[held, free end]`, two places: cape, scarf, long hair. It bends and waves |
+| `cloth` | on a part: `[held, free end]`, two places: cape, scarf, long hair. It bends and waves. A part hangs or is cloth, not both |
 | `behind` | behind the whole body: a cape |
 | `above` | in front of that bone: a hip plate `"above": "thigh"`, a shoulder plate `"above": "upper_arm"` |
 
