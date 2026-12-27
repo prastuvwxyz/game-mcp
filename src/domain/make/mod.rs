@@ -405,8 +405,8 @@ mod tests {
             .all(|((a, b), count)| *count == 1 && edges.get(&(*b, *a)) == Some(&1))
     }
 
-    #[test]
-    fn every_example_is_closed_within_its_triangles_and_true_to_its_recipe() {
+    /// Every example is closed, within its triangles and true to its recipe. In halves, for two parts of CI.
+    fn check_every_second_example(first: usize) {
         let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/models");
         let check = |path: &std::path::Path| {
             let recipe = Recipe::read(&std::fs::read_to_string(path).unwrap(), None).unwrap();
@@ -419,18 +419,30 @@ mod tests {
                 assert!(closed(piece), "{path:?}: {}", piece.name);
             }
         };
-        let paths: Vec<_> = std::fs::read_dir(folder)
+        let mut paths: Vec<_> = std::fs::read_dir(folder)
             .unwrap()
             .map(|entry| entry.unwrap().path())
             .filter(|path| path.extension().is_some_and(|kind| kind == "json"))
             .collect();
         assert!(paths.len() >= 19, "only {} examples", paths.len());
+        paths.sort();
+        let paths: Vec<_> = paths.into_iter().skip(first).step_by(2).collect();
         // Four at a time: most of the work is done on one core.
         std::thread::scope(|scope| {
             for part in paths.chunks(paths.len().div_ceil(4)) {
                 scope.spawn(move || part.iter().for_each(|path| check(path)));
             }
         });
+    }
+
+    #[test]
+    fn examples_are_true_to_their_recipes_first_half() {
+        check_every_second_example(0);
+    }
+
+    #[test]
+    fn examples_are_true_to_their_recipes_second_half() {
+        check_every_second_example(1);
     }
 
     #[test]

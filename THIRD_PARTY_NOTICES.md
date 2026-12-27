@@ -43,3 +43,8 @@ MIT License
 Copyright (c) 2016-2026 Arseny Kapoulkine
 
 The permission and the disclaimer are the same as above.
+
+## Symphonia
+
+Sounds are read with Symphonia, https://github.com/pdeljanov/Symphonia, used unchanged under the
+Mozilla Public License 2.0, https://mozilla.org/MPL/2.0/. Its source is at that address.

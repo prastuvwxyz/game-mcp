@@ -29,6 +29,8 @@ A flash, a freeze of 0.05 s, a push back, a sound with slightly changing pitch, 
 
 ## Sound
 
+How to make them, and what hits what: `guide sound`.
+
 - Browsers and phones play nothing before the first touch: start the sound then.
 - Three volumes: music, effects, speech. Music goes down while someone speaks.
 - Three to five versions of a frequent sound. At most about eight of the same at once.

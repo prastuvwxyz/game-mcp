@@ -11,7 +11,7 @@ use super::{
     Spot,
     outline::{Outline, distance, mix},
     paint::Mark,
-    recipe::{Bone, Joints, Manner, Part, Recipe, Side, Stance, View},
+    recipe::{Bone, Hold, Joints, Manner, Part, Recipe, Side, Stance, View},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ValueEnum)]
@@ -76,6 +76,8 @@ struct Table {
     /// Near arm and elbow with a heavy thing in the hand, which keeps the arm low.
     armed: Option<[Track; 2]>,
     weapon: Track,
+    /// How much the other hand holds the weapon too, 0 to 1.
+    both_hands: Track,
     /// Shoulders and hips turn with the step.
     twist: f32,
     /// In legs: how far it goes ahead of its place, and comes back.
@@ -139,6 +141,7 @@ const IDLE: Table = Table {
         [34.0, 35.0, 36.0, 36.4, 35.8, 34.8, 33.8, 33.4],
     ],
     weapon: [62.0, 62.8, 63.6, 64.0, 63.6, 62.8, 62.0, 61.6],
+    both_hands: [0.0; 8],
     flight: [0.0; 8],
     wind: [260.0, 160.0],
     weight: 1100.0,
@@ -700,6 +703,21 @@ const CLEAVE: Table = Table {
     ..IDLE
 };
 
+/// One who is heavy runs with the blade in front: up over the head from there.
+const HIGH_CLEAVE: Table = Table {
+    seconds: 0.66,
+    arm: [
+        [-33.0, 72.0, 158.0, 130.0, 62.0, 30.0, 8.0, -6.0],
+        [38.0, 60.0, 74.0, 0.0, -66.0, -70.0, -26.0, 6.0],
+    ],
+    elbow: [
+        [57.0, 60.0, 66.0, 26.0, 6.0, 10.0, 22.0, 32.0],
+        [94.0, 80.0, 56.0, 34.0, 20.0, 20.0, 26.0, 36.0],
+    ],
+    weapon: [77.0, 160.0, 262.0, 196.0, 74.0, 36.0, 46.0, 62.0],
+    ..CLEAVE
+};
+
 const DASH: Table = Table {
     seconds: 0.4,
     frames: 12,
@@ -732,6 +750,248 @@ const DASH: Table = Table {
     wind: [1900.0, 260.0],
     weight: 520.0,
     ..IDLE
+};
+
+/// With a spear: the point always in front, both hands on the shaft.
+const SPEAR_IDLE: Table = Table {
+    both_hands: [1.0; 8],
+    ..IDLE
+};
+
+const SPEAR_WALK: Table = Table {
+    armed: Some([
+        [4.0, 5.0, 8.0, 11.0, 12.0, 11.0, 8.0, 5.0],
+        [46.0, 46.0, 44.0, 42.0, 42.0, 42.0, 44.0, 46.0],
+    ]),
+    weapon: [76.0, 76.0, 77.0, 78.0, 78.0, 78.0, 77.0, 76.0],
+    both_hands: [1.0; 8],
+    ..WALK
+};
+
+const SPEAR_ARM: [Track; 2] = [
+    [-22.0, -20.0, -15.0, -10.0, -8.0, -10.0, -15.0, -20.0],
+    [66.0, 66.0, 64.0, 62.0, 62.0, 62.0, 64.0, 66.0],
+];
+const SPEAR_LEVEL: Track = [84.0, 85.0, 87.0, 88.0, 88.0, 88.0, 87.0, 85.0];
+
+const SPEAR_RUN: Table = Table {
+    armed: Some(SPEAR_ARM),
+    weapon: SPEAR_LEVEL,
+    both_hands: [1.0; 8],
+    ..RUN
+};
+
+const SPEAR_LIGHT_RUN: Table = Table {
+    armed: Some(SPEAR_ARM),
+    weapon: SPEAR_LEVEL,
+    both_hands: [1.0; 8],
+    ..LIGHT_RUN
+};
+
+const SPEAR_DASH: Table = Table {
+    arm: [
+        [4.0, -20.0, -34.0, -36.0, -34.0, -24.0, -8.0, 4.0],
+        [6.0, 30.0, -50.0, -62.0, -60.0, -30.0, 0.0, 6.0],
+    ],
+    elbow: [
+        [44.0, 64.0, 74.0, 76.0, 74.0, 64.0, 50.0, 44.0],
+        [36.0, 60.0, 30.0, 14.0, 16.0, 40.0, 40.0, 36.0],
+    ],
+    weapon: [76.0, 86.0, 92.0, 92.0, 92.0, 90.0, 82.0, 76.0],
+    both_hands: [1.0; 8],
+    ..DASH
+};
+
+/// Drawn back to the hip, then all of the body behind the point.
+const SPEAR_LIGHT_ATTACK: Table = Table {
+    seconds: 0.46,
+    frames: 18,
+    looped: false,
+    times: [0.0, 0.13, 0.28, 0.38, 0.47, 0.66, 0.85, 1.0],
+    lands: Some(0.47),
+    cuts: 0.18,
+    lean: [0.0, -2.0, -8.0, 22.0, 44.0, 42.0, 18.0, 0.0],
+    tip: [0.0, 0.0, -3.0, 10.0, 22.0, 21.0, 8.0, 0.0],
+    turn: [0.0, 0.3, 0.5, 0.7, 0.8, 0.8, 0.4, 0.0],
+    ahead: [0.0, -0.06, -0.12, 0.50, 0.95, 0.95, 0.50, 0.0],
+    thigh: [
+        [-10.0, -12.0, -6.0, -50.0, -66.0, -64.0, -34.0, -10.0],
+        [15.0, 30.0, 50.0, 72.0, 70.0, 68.0, 38.0, 15.0],
+    ],
+    knee: [
+        [9.0, 22.0, 36.0, 8.0, 2.0, 4.0, 16.0, 9.0],
+        [17.0, 44.0, 72.0, 66.0, 62.0, 60.0, 38.0, 17.0],
+    ],
+    foot: [[0.0, 0.0, 0.0, -42.0, -53.0, -51.0, -20.0, 0.0], [0.0; 8]],
+    arm: [
+        [4.0, -34.0, -62.0, 40.0, 88.0, 84.0, 34.0, 4.0],
+        [6.0, 30.0, 40.0, -30.0, -84.0, -80.0, -30.0, 6.0],
+    ],
+    elbow: [
+        [44.0, 90.0, 116.0, 40.0, 2.0, 4.0, 34.0, 44.0],
+        [36.0, 40.0, 40.0, 24.0, 8.0, 10.0, 24.0, 36.0],
+    ],
+    weapon: [76.0, 86.0, 92.0, 91.0, 90.0, 88.0, 80.0, 76.0],
+    both_hands: [1.0, 1.0, 1.0, 0.6, 0.0, 0.0, 0.5, 1.0],
+    wind: [900.0, 280.0],
+    weight: 640.0,
+    ..IDLE
+};
+
+const SPEAR_ATTACK: Table = Table {
+    seconds: 0.76,
+    weight: 900.0,
+    ..SPEAR_LIGHT_ATTACK
+};
+
+const SPEAR_THRUST: Table = Table {
+    arm: [
+        [-36.0, -58.0, -72.0, 44.0, 88.0, 86.0, 34.0, 4.0],
+        [-60.0, 0.0, 40.0, -30.0, -86.0, -82.0, -30.0, 6.0],
+    ],
+    elbow: [
+        [76.0, 100.0, 112.0, 34.0, 0.0, 2.0, 32.0, 44.0],
+        [16.0, 40.0, 40.0, 20.0, 8.0, 10.0, 24.0, 36.0],
+    ],
+    weapon: [92.0, 92.0, 92.0, 91.0, 90.0, 89.0, 80.0, 76.0],
+    both_hands: [1.0, 1.0, 1.0, 0.5, 0.0, 0.0, 0.5, 1.0],
+    ..THRUST
+};
+
+/// Out of a run the spear stays where it is, and the step drives it in.
+const SPEAR_CLEAVE: Table = Table {
+    lean: [27.0, 24.0, 18.0, 30.0, 46.0, 46.0, 20.0, 0.0],
+    arm: [
+        [-8.0, -44.0, -68.0, 30.0, 86.0, 82.0, 34.0, 4.0],
+        [38.0, 30.0, 30.0, -20.0, -80.0, -78.0, -28.0, 6.0],
+    ],
+    elbow: [
+        [62.0, 94.0, 116.0, 46.0, 2.0, 4.0, 32.0, 44.0],
+        [94.0, 80.0, 56.0, 34.0, 14.0, 14.0, 26.0, 36.0],
+    ],
+    weapon: [88.0, 90.0, 92.0, 92.0, 90.0, 88.0, 80.0, 76.0],
+    both_hands: [1.0, 1.0, 1.0, 0.6, 0.0, 0.0, 0.5, 1.0],
+    ..CLEAVE
+};
+
+/// An axe or a hammer is dragged low behind, and both hands bring it down.
+const DRAGGING: [Track; 2] = [
+    [-56.0, -54.0, -49.0, -44.0, -42.0, -44.0, -49.0, -54.0],
+    [6.0, 7.0, 10.0, 13.0, 14.0, 13.0, 10.0, 7.0],
+];
+const DRAGGED: Track = [-52.0, -51.0, -48.0, -46.0, -45.0, -46.0, -48.0, -51.0];
+
+const HEAVY_RUN: Table = Table {
+    armed: Some(DRAGGING),
+    weapon: DRAGGED,
+    ..RUN
+};
+
+const HEAVY_LIGHT_RUN: Table = Table {
+    armed: Some(DRAGGING),
+    weapon: DRAGGED,
+    ..LIGHT_RUN
+};
+
+const HEAVY_ATTACK: Table = Table {
+    weapon: [46.0, 160.0, 266.0, 200.0, 66.0, 42.0, 44.0, 46.0],
+    both_hands: [0.0, 0.5, 1.0, 1.0, 1.0, 1.0, 0.4, 0.0],
+    ..ATTACK
+};
+
+/// Once around from below: 318 is -42.
+const HEAVY_CLEAVE: Table = Table {
+    seconds: 0.66,
+    arm: [
+        [318.0, 262.0, 190.0, 134.0, 62.0, 30.0, 8.0, -6.0],
+        [38.0, 60.0, 74.0, 0.0, -66.0, -70.0, -26.0, 6.0],
+    ],
+    elbow: [
+        [14.0, 26.0, 52.0, 26.0, 6.0, 10.0, 22.0, 32.0],
+        [94.0, 80.0, 56.0, 34.0, 20.0, 20.0, 26.0, 36.0],
+    ],
+    weapon: [315.0, 304.0, 270.0, 200.0, 70.0, 40.0, 42.0, 46.0],
+    both_hands: [0.0, 0.0, 0.7, 1.0, 1.0, 0.9, 0.3, 0.0],
+    ..CLEAVE
+};
+
+/// A staff stands upright beside the one who holds it, and leans into a run.
+const STAFF_WALK: Table = Table {
+    armed: Some([
+        [22.0, 23.0, 26.0, 29.0, 30.0, 29.0, 26.0, 23.0],
+        [40.0, 40.0, 38.0, 36.0, 36.0, 36.0, 38.0, 40.0],
+    ]),
+    weapon: [172.0, 173.0, 176.0, 179.0, 180.0, 179.0, 176.0, 173.0],
+    ..WALK
+};
+
+const STAFF_ARM: [Track; 2] = [
+    [2.0, 3.0, 7.0, 11.0, 12.0, 11.0, 7.0, 3.0],
+    [62.0, 62.0, 60.0, 58.0, 58.0, 58.0, 60.0, 62.0],
+];
+const LEANING: Track = [126.0, 127.0, 130.0, 133.0, 134.0, 133.0, 130.0, 127.0];
+
+const STAFF_RUN: Table = Table {
+    armed: Some(STAFF_ARM),
+    weapon: LEANING,
+    ..RUN
+};
+
+const STAFF_LIGHT_RUN: Table = Table {
+    armed: Some(STAFF_ARM),
+    weapon: LEANING,
+    ..LIGHT_RUN
+};
+
+const STAFF_DASH: Table = Table {
+    arm: [
+        [18.0, 0.0, -12.0, -14.0, -12.0, 0.0, 12.0, 18.0],
+        [6.0, 30.0, -50.0, -62.0, -60.0, -30.0, 0.0, 6.0],
+    ],
+    elbow: [
+        [44.0, 64.0, 72.0, 72.0, 70.0, 60.0, 48.0, 44.0],
+        [36.0, 60.0, 30.0, 14.0, 16.0, 40.0, 40.0, 36.0],
+    ],
+    weapon: [176.0, 138.0, 110.0, 106.0, 108.0, 126.0, 162.0, 176.0],
+    ..DASH
+};
+
+const STAFF_LIGHT_ATTACK: Table = Table {
+    weapon: [176.0, 214.0, 262.0, 186.0, 82.0, 58.0, 112.0, 176.0],
+    both_hands: [0.0, 0.5, 1.0, 0.8, 0.0, 0.0, 0.0, 0.0],
+    ..LIGHT_ATTACK
+};
+
+const STAFF_ATTACK: Table = Table {
+    weapon: [176.0, 214.0, 266.0, 196.0, 72.0, 56.0, 112.0, 176.0],
+    both_hands: [0.0, 0.5, 1.0, 1.0, 0.8, 0.6, 0.0, 0.0],
+    ..ATTACK
+};
+
+const STAFF_THRUST: Table = Table {
+    arm: [
+        [-14.0, -48.0, -70.0, 44.0, 88.0, 86.0, 40.0, 18.0],
+        [-60.0, 0.0, 50.0, -30.0, -86.0, -82.0, -30.0, 6.0],
+    ],
+    elbow: [
+        [72.0, 96.0, 108.0, 34.0, 0.0, 2.0, 30.0, 44.0],
+        [16.0, 40.0, 40.0, 20.0, 8.0, 10.0, 24.0, 36.0],
+    ],
+    weapon: [106.0, 98.0, 92.0, 91.0, 90.0, 92.0, 140.0, 176.0],
+    ..THRUST
+};
+
+const STAFF_CLEAVE: Table = Table {
+    arm: [
+        [12.0, 76.0, 156.0, 128.0, 68.0, 44.0, 24.0, 18.0],
+        [38.0, 60.0, 74.0, 0.0, -66.0, -70.0, -26.0, 6.0],
+    ],
+    elbow: [
+        [58.0, 66.0, 60.0, 26.0, 4.0, 10.0, 34.0, 44.0],
+        [94.0, 80.0, 56.0, 34.0, 20.0, 20.0, 26.0, 36.0],
+    ],
+    weapon: [134.0, 196.0, 262.0, 192.0, 82.0, 56.0, 120.0, 176.0],
+    ..CLEAVE
 };
 
 /// What a figure that looks at us does while it waits: the wind comes from the left.
@@ -898,7 +1158,34 @@ impl Move {
         }
     }
 
-    fn table(self, manner: Manner) -> &'static Table {
+    fn table(self, manner: Manner, hold: Hold) -> &'static Table {
+        let light = manner == Manner::Light;
+        match (hold, self) {
+            (Hold::Blade, Self::Cleave) if !light => return &HIGH_CLEAVE,
+            (Hold::Blade, _) => {}
+            (Hold::Spear, Self::Idle) => return &SPEAR_IDLE,
+            (Hold::Spear, Self::Walk) => return &SPEAR_WALK,
+            (Hold::Spear, Self::Run) if light => return &SPEAR_LIGHT_RUN,
+            (Hold::Spear, Self::Run) => return &SPEAR_RUN,
+            (Hold::Spear, Self::Dash) => return &SPEAR_DASH,
+            (Hold::Spear, Self::Attack) if light => return &SPEAR_LIGHT_ATTACK,
+            (Hold::Spear, Self::Attack) => return &SPEAR_ATTACK,
+            (Hold::Spear, Self::Thrust) => return &SPEAR_THRUST,
+            (Hold::Spear, Self::Cleave) => return &SPEAR_CLEAVE,
+            (Hold::Heavy, Self::Run) if light => return &HEAVY_LIGHT_RUN,
+            (Hold::Heavy, Self::Run) => return &HEAVY_RUN,
+            (Hold::Heavy, Self::Attack) => return &HEAVY_ATTACK,
+            (Hold::Heavy, Self::Cleave) => return &HEAVY_CLEAVE,
+            (Hold::Staff, Self::Walk) => return &STAFF_WALK,
+            (Hold::Staff, Self::Run) if light => return &STAFF_LIGHT_RUN,
+            (Hold::Staff, Self::Run) => return &STAFF_RUN,
+            (Hold::Staff, Self::Dash) => return &STAFF_DASH,
+            (Hold::Staff, Self::Attack) if light => return &STAFF_LIGHT_ATTACK,
+            (Hold::Staff, Self::Attack) => return &STAFF_ATTACK,
+            (Hold::Staff, Self::Thrust) => return &STAFF_THRUST,
+            (Hold::Staff, Self::Cleave) => return &STAFF_CLEAVE,
+            _ => {}
+        }
         match (self, manner) {
             (Self::Run, Manner::Light) => return &LIGHT_RUN,
             (Self::Jump, Manner::Light) => return &LIGHT_JUMP,
@@ -926,7 +1213,7 @@ impl Move {
 
     fn seen(self, recipe: &Recipe) -> &'static Table {
         match recipe.view {
-            View::Side => self.table(recipe.manner),
+            View::Side => self.table(recipe.manner, recipe.hold),
             View::Front => self.faced().map_or(&FRONT, |faced| &faced.of),
         }
     }
@@ -945,7 +1232,7 @@ impl Move {
     }
 
     pub fn looped(self) -> bool {
-        self.table(Manner::Heavy).looped
+        self.table(Manner::Heavy, Hold::Blade).looped
     }
 
     /// When it leaves the ground, is highest, and lands.
@@ -1186,6 +1473,9 @@ pub fn poses(recipe: &Recipe, action: Option<Move>, frames: u32) -> Vec<Pose> {
     }
     let Some(action) = action else {
         let mut pose = stand(recipe, &still(recipe));
+        if recipe.hold == Hold::Spear {
+            grab(recipe, &mut pose, 1.0);
+        }
         pose.hangs = recipe.parts.iter().map(|_| None).collect();
         pose.cloths = recipe
             .parts
@@ -1197,10 +1487,11 @@ pub fn poses(recipe: &Recipe, action: Option<Move>, frames: u32) -> Vec<Pose> {
     let dance = |action: Move, frames: u32| {
         Dance {
             recipe,
-            table: action.table(recipe.manner),
+            table: action.table(recipe.manner, recipe.hold),
             frames: frames as usize,
             // Half turned, it stands as it is drawn; from the side it is drawn with a hanging arm and needs a stance.
             rest: recipe.far_joints.map(|_| still(recipe)),
+            waits: action == Move::Idle,
         }
         .poses()
     };
@@ -1260,6 +1551,7 @@ pub fn ahead(recipe: &Recipe, action: Move, frames: u32) -> Vec<f32> {
         table,
         frames: frames as usize,
         rest: None,
+        waits: false,
     };
     let leg = reach(&recipe.joints);
     (0..dance.frames)
@@ -1343,6 +1635,7 @@ fn front(recipe: &Recipe, action: Option<Move>, frames: usize) -> Vec<Pose> {
         table: faced.map_or(&FRONT, |faced| &faced.of),
         frames,
         rest: None,
+        waits: false,
     };
     let mut poses: Vec<Pose> = match faced {
         Some(faced) => dance.faced(faced),
@@ -1466,6 +1759,39 @@ fn reach(joints: &Joints) -> f32 {
     distance(joints.hip, joints.knee) + distance(joints.knee, joints.ankle)
 }
 
+/// The other hand goes to the shaft, behind the first one, as far as the arm is long.
+fn grab(recipe: &Recipe, pose: &mut Pose, share: f32) {
+    let (Some([grip, tip]), Some(weapon)) = (recipe.joints.weapon, &pose.weapon) else {
+        return;
+    };
+    if share <= 0.0 {
+        return;
+    }
+    let own = recipe.limbs(Side::Far);
+    let long = distance(own.shoulder, own.elbow) + distance(own.elbow, own.wrist);
+    let behind = long
+        * if recipe.hold == Hold::Heavy {
+            0.30
+        } else {
+            0.62
+        };
+    let way = distance(grip, tip).max(1e-3);
+    let held = weapon.apply([0, 1].map(|n| grip[n] - (tip[n] - grip[n]) / way * behind));
+    let arm = &mut pose.limbs[1];
+    let start = arm[0].apply(own.shoulder);
+    let goal = mix(arm[2].apply(own.wrist), held, share);
+    let far = distance(start, goal).max(1e-3);
+    let goal = mix(start, goal, (long * 0.995 / far).min(1.0));
+    let [upper, fore, _] = bend([own.shoulder, own.elbow, own.wrist], start, goal, 1.0);
+    // The hand goes on in the line of the arm.
+    let hand = Place {
+        from: own.wrist,
+        to: goal,
+        ..fore
+    };
+    [arm[0], arm[1], arm[2]] = [upper, fore, hand];
+}
+
 fn stand(recipe: &Recipe, bend: &Bend) -> Pose {
     let joints = &recipe.joints;
     let leg = reach(joints);
@@ -1549,6 +1875,8 @@ struct Dance<'a> {
     frames: usize,
     /// The numbers it stands with, when that is how it is drawn.
     rest: Option<Bend>,
+    /// Stands in its place: the feet stay, and it only breathes.
+    waits: bool,
 }
 
 /// Small steps of the springs in one frame.
@@ -1599,7 +1927,7 @@ impl Dance<'_> {
         let Some(rest) = self.rest.as_ref().map(rest) else {
             return keys;
         };
-        if self.waits() {
+        if self.waits {
             return keys.map(|key| key - track[0] + rest);
         }
         if !self.table.looped {
@@ -1621,10 +1949,6 @@ impl Dance<'_> {
             .map_or([self.table.joins, false], |[leaves, _, lands]| {
                 [leaves == 0.0, lands == 1.0]
             })
-    }
-
-    fn waits(&self) -> bool {
-        std::ptr::eq(self.table, &IDLE)
     }
 
     fn bends(&self) -> Vec<Bend> {
@@ -1670,7 +1994,7 @@ impl Dance<'_> {
                     weapon: weapon[n],
                     twist: table.twist * (TAU * time).cos(),
                     turn: self.rest.map_or(0.0, |_| table.at(&table.turn, time)),
-                    sinks: (self.waits() && self.rest.is_some())
+                    sinks: (self.waits && self.rest.is_some())
                         .then(|| 0.012 * (1.0 - (TAU * time).cos())),
                 }
             })
@@ -1687,6 +2011,11 @@ impl Dance<'_> {
             // Around the belly.
             let belly = pose.pelvis.apply(mix(joints.hip, joints.waist, 0.7));
             pose.roll(belly, roll);
+            grab(
+                self.recipe,
+                pose,
+                self.table.at(&self.table.both_hands, self.time(n)),
+            );
         }
         let lifts = self.lifts(&poses, leg);
         for (n, (pose, lift)) in poses.iter_mut().zip(&lifts).enumerate() {

@@ -7,7 +7,7 @@ use serde::Deserialize;
 use super::{
     Spot,
     body::{self, MIDDLE, Sex},
-    recipe::{Bone, Dot, Part, Shape, Side},
+    recipe::{Bone, Dot, Hold, Part, Shape, Side},
 };
 use crate::domain::random::Dice;
 
@@ -89,6 +89,17 @@ impl Kind {
     fn is_on_limb(self) -> bool {
         matches!(self, Self::Pauldron | Self::Bracer | Self::Greave)
     }
+}
+
+/// How the weapon among them is held.
+pub fn hold(pieces: &[Piece]) -> Option<Hold> {
+    pieces.iter().find_map(|piece| match piece.kind {
+        Kind::Sword => Some(Hold::Blade),
+        Kind::Spear => Some(Hold::Spear),
+        Kind::Axe | Kind::Hammer => Some(Hold::Heavy),
+        Kind::Staff => Some(Hold::Staff),
+        _ => None,
+    })
 }
 
 /// All pieces of a figure, in the order in which they lie.
@@ -811,7 +822,7 @@ impl Piece {
             sharp: corner,
         };
         self.held(vec![
-            self.bar(-280.0 * l, end + 10.0, 7.5),
+            self.bar(-515.0, end + 10.0, 7.5),
             // A claw, open to the front, around the gem.
             self.shape(vec![
                 dot(-20.0, -10.0, true),

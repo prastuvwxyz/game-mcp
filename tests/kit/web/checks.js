@@ -31,6 +31,8 @@ import { prove, answers } from './prove.js';
 import { Big, price, affordable } from './big.js';
 import { songClock, tempo, Judge, lateness, Ahead } from './beat.js';
 import { Input, BUTTONS } from './input.js';
+import { Pile, choose as chooseSounds, Sounds } from './sound.js';
+import { WEAPONS, MATERIALS, blow, strike } from './blows.js';
 import { Predict, Others, changed, limit } from './net.js';
 
 const failures = [];
@@ -39,6 +41,49 @@ const same = (what, got, want) => { checks++; if (JSON.stringify(got) !== JSON.s
 const near = (what, got, want, by = 1e-6) => { checks++; if (!(Math.abs(got - want) <= by)) failures.push(`${what}: got ${got}, want ${want}`); };
 const map = (...rows) => (x, y) => rows[y]?.[x] === '.';
 const length = path => path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - path[i].x, p.y - path[i].y), 0);
+
+// sound: every blow has its parts, no clip comes twice in a row, and it plays from real files
+{
+  const dice = random(3), pile = new Pile(7, dice), drawn = Array.from({ length: 700 }, () => pile.draw());
+  same('no clip twice in a row', drawn.some((it, i) => it === drawn[i - 1]), false);
+  same('every clip comes equally often', [0, 1, 2, 3, 4, 5, 6].map(it => drawn.filter(one => one === it).length), Array(7).fill(100));
+  same('a pile of one still gives', [new Pile(1).draw(), new Pile(1).draw()], [0, 0]);
+  const names = new Set(Object.values(WEAPONS).flatMap(it => [...it.swing, ...it.contact, ...Object.values(it.on ?? {}).flat()]).concat(Object.values(MATERIALS).flatMap(it => ['cut', 'stab', 'blunt', 'tail'].flatMap(way => it[way] ?? []))).map(it => it.pile));
+  const piles = Object.fromEntries([...names].map(it => [it, new Pile(10, dice)]));
+  const kinds = new Set();
+  for (const weapon in WEAPONS) for (const material in MATERIALS) {
+    const parts = blow(weapon, material), chosen = chooseSounds(parts, piles, { force: 1, random: dice });
+    if (chosen.length < 2 || chosen.some(it => !(it.loud > 0 && it.rate > 0.3 && it.rate < 3))) failures.push(`${weapon} on ${material}: ${JSON.stringify(chosen)}`);
+    kinds.add(JSON.stringify(parts));
+  }
+  same('each weapon sounds different on each material', kinds.size, Object.keys(WEAPONS).length * Object.keys(MATERIALS).length);
+  const ring = material => blow('sword', material).find(it => it.pile === 'clash').loud;
+  same('flesh swallows the ring of a sword', ring('flesh') < 0.4 * ring('stone'), true);
+  const loud = force => chooseSounds([{ pile: 'thud' }], piles, { force, random: () => 0.5 })[0].loud;
+  same('a touch is softer', loud(0.1) < 0.5 * loud(1), true);
+  same('a touch leaves out the wet tail', chooseSounds(blow('sword', 'flesh'), piles, { force: 0.1, random: () => 0 }).some(it => it.pile === 'flesh-tail'), false);
+  same('a missing pile is left out', chooseSounds(blow('sword', 'flesh'), { slice: new Pile(2) }, { random: dice }).map(it => it.pile), ['slice']);
+  // The files are what `game-mcp sound make` wrote.
+  const files = await (await fetch('sounds/sounds.json')).json(), sounds = new Sounds(files, { folder: 'sounds/', random: dice });
+  await sounds.ready();
+  const clip = await sounds.buffer('swish', 0), heard = clip.getChannelData(0), top = heard.reduce((best, it, i) => Math.abs(it) > Math.abs(heard[best]) ? i : best, 0);
+  near('the blow is at 0.03 s', top / clip.sampleRate, 0.03, 0.01);
+  same('all clips are there', sounds.buffers.size, Object.values(files).flat().length);
+  // Audio that is stuck, then one that runs: two sounds at once share the new one, and nothing is thrown.
+  const contexts = [], node = () => new Proxy({}, { get: (_, key) => key === 'connect' ? it => it : key === 'start' ? () => started++ : key === 'stop' ? () => {} : { value: 0 }, set: () => true });
+  let started = 0;
+  const context = state => ({ state, currentTime: 5, destination: {}, resume: () => new Promise(() => {}), async close() { this.state = 'closed'; }, createDynamicsCompressor: node, createGain: node, createStereoPanner: node, createBufferSource: node });
+  const make = () => { const one = context(contexts.length ? 'running' : 'interrupted'); contexts.push(one); return one; };
+  const stuck = new Sounds(files, { folder: 'sounds/', make, touched: () => true });
+  await stuck.ready();
+  const both = await Promise.all([stuck.play([{ pile: 'swish' }]), stuck.play([{ pile: 'thud' }])]);
+  same('both are heard, on one new context', [both.map(it => it.length), started, contexts.map(it => it.state)], [[1, 1], 2, ['closed', 'running']]);
+  const early = new Sounds(files, { folder: 'sounds/', make: () => context('suspended'), touched: () => false });
+  same('before a click it is silent and says so', [await early.play([{ pile: 'thud' }]), early.trouble], [[], 'no click or key yet']);
+  const broken = new Sounds({ ...files, gone: ['gone.wav'] }, { folder: 'sounds/', make: () => context('running') });
+  same('a missing file leaves the others', (await broken.play([{ pile: 'gone' }, { pile: 'thud' }])).map(it => it.pile), ['thud']);
+  same('and is named', broken.trouble.startsWith('gone.wav'), true);
+}
 
 // input: keys and a gamepad that is held here
 {

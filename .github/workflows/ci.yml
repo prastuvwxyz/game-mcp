@@ -50,7 +50,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3]
+        # Each of these is a required check of main.
+        part: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -64,9 +65,9 @@ jobs:
           key: test-${{ hashFiles('rust-version.txt', 'Cargo.toml', 'Cargo.lock') }}
           restore-keys: test-
       - run: cargo test --locked --no-run
-      # Every fourth test of the whole list, so a new test is always in one part.
+      # Every sixth test of the whole list, so a new test is always in one part.
       - run: |
-          cargo test --locked -- --list | sed -n 's/: test$//p' | awk 'NR % 4 == ${{ matrix.part }}' | tee part.txt
+          cargo test --locked -- --list | sed -n 's/: test$//p' | awk 'NR % ${{ strategy.job-total }} == ${{ matrix.part }}' | tee part.txt
           test -s part.txt
           xargs cargo test --locked -- --exact < part.txt
       # These measure time: after the others, and one by one. WebGPU needs a graphics card.
