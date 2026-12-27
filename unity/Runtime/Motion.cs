@@ -73,7 +73,7 @@ namespace GameMcp
             if (_places >= MostPlaces) return;
             if (Steps.Length > 0) Steps.Append(',');
             // A game may draw only once a frame, and many steps are played in one. Its state tells more then.
-            Steps.Append("{\"state\":").Append(game is FrameGame ? "null" : StateJson.Text(game.State)).Append(",\"things\":[");
+            Steps.Append("{\"frame\":").Append(Time.frameCount).Append(",\"state\":").Append(game is FrameGame ? "null" : StateJson.Text(game.State)).Append(",\"things\":[");
             bool isFirst = true;
             foreach (GameObject it in GameMcp.Look.Everything())
             {
