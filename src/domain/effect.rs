@@ -34,6 +34,10 @@ pub enum Kind {
     Hit,
     /// Soft clouds from a foot that lands or runs. It does not glow.
     Dust,
+    /// Water thrown up from the ground, in a crown of drops.
+    Splash,
+    /// The ground breaks under a heavy blow: a flat ring, cracks that glow, stones that fly.
+    Slam,
 }
 
 impl Kind {
@@ -55,6 +59,8 @@ pub struct Recipe {
     pub seconds: f32,
     /// Another number gives another shape.
     pub seed: u64,
+    /// Flat shapes with a hard, torn edge, in the colours as they are named, and few frames: drawn, not lit.
+    pub ink: bool,
 }
 
 impl Recipe {
@@ -62,6 +68,8 @@ impl Recipe {
         let (colours, frames, seconds) = match kind {
             // A blow is read in a moment; a longer star looks like a flower.
             Kind::Hit => (["#ffffff", "#ffe08a", "#ff8a2a"], 9, 0.18),
+            Kind::Splash => (["#ffffff", "#9fe4ff", "#2f8fd8"], 18, 0.6),
+            Kind::Slam => (["#fff0d0", "#ff9a3a", "#7a2a12"], 20, 0.8),
             Kind::Dust => (["#fff3dc", "#c9ae84", "#7d6246"], 16, 0.6),
             _ => (["#fff6d8", "#ffb020", "#e0301c"], 16, 0.5),
         };
@@ -72,6 +80,7 @@ impl Recipe {
             size: 256,
             seconds,
             seed: 1,
+            ink: false,
         }
     }
 }
@@ -100,6 +109,15 @@ pub struct Drawn {
 }
 
 impl Recipe {
+    /// Ink: about 12 pictures a second, as by hand. More would look like a machine.
+    pub fn in_ink(self) -> Self {
+        Self {
+            frames: ((self.seconds * 13.0).round() as u32).max(4),
+            ink: true,
+            ..self
+        }
+    }
+
     pub fn draw(&self) -> Result<Drawn> {
         ensure!(
             (1..=256).contains(&self.frames),
@@ -132,11 +150,18 @@ impl Recipe {
         let mut pixels = vec![0; width * rows as usize * side * 4];
         for (number, frame) in frames.iter().enumerate() {
             let (column, row) = (number % columns as usize, number / columns as usize);
-            for (y, line) in frame.heat.chunks_exact(side).enumerate() {
-                let start = ((row * side + y) * width + column * side) * 4;
-                let target = pixels[start..start + side * 4].as_chunks_mut::<4>().0;
-                for (pixel, &heat) in target.iter_mut().zip(line) {
-                    *pixel = paint(&colours, heat);
+            let fine = frame.side / side;
+            for (y, line) in pixels[row * side * width * 4..][..side * width * 4]
+                .chunks_exact_mut(width * 4)
+                .enumerate()
+            {
+                let target = &mut line[column * side * 4..][..side * 4];
+                for (x, pixel) in target.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                    *pixel = if self.ink {
+                        frame.inked(&colours, [x, y], fine)
+                    } else {
+                        paint(&colours, frame.heat[y * side + x])
+                    };
                 }
             }
         }
@@ -158,7 +183,7 @@ impl Recipe {
             size: self.size,
             seconds: self.seconds,
             looped: self.kind == Kind::Flame,
-            glows: self.kind.glows(),
+            glows: self.kind.glows() && !self.ink,
         }
     }
 
@@ -179,20 +204,30 @@ impl Recipe {
     }
 
     fn frame(&self, number: u32) -> Frame {
-        let mut frame = Frame::new(self.size as usize);
+        // Hard edges are drawn larger and made smaller.
+        let fine = if self.ink { 2 } else { 1 };
+        let mut frame = Frame::new(self.size as usize * fine);
+        frame.bold = if self.ink { 1.9 } else { 1.0 };
         match self.kind {
             // A loop has no last moment: frame 0 follows the last one.
             Kind::Flame => flame(&mut frame, number as f32 / self.frames as f32, self.seed),
             kind => {
                 let time = (number as f32 + 0.5) / self.frames as f32;
+                // The last picture of ink is still a shape, not a hair.
+                let time = if self.ink { time * 0.86 } else { time };
                 match kind {
                     Kind::Lightning => lightning(&mut frame, time, number, self.seed),
                     Kind::Slash => slash(&mut frame, time, self.seed),
                     Kind::Hit => hit(&mut frame, time, self.seed),
                     Kind::Dust => dust(&mut frame, time, self.seed),
+                    Kind::Splash => splash(&mut frame, time, self.seed),
+                    Kind::Slam => slam(&mut frame, time, self.seed),
                     Kind::Burst | Kind::Flame => burst(&mut frame, time, self.seed),
                 }
             }
+        }
+        if self.ink {
+            frame.tear(self.seed ^ mix(u64::from(number)));
         }
         frame.fade_border();
         frame
@@ -202,6 +237,8 @@ impl Recipe {
 /// How hot each pixel is: 0 is nothing, 1 the middle. Places run from 0 to 1, y down.
 struct Frame {
     side: usize,
+    /// How much thicker its lines are: thin ones break in ink.
+    bold: f32,
     heat: Vec<f32>,
 }
 
@@ -209,6 +246,7 @@ impl Frame {
     fn new(side: usize) -> Self {
         Self {
             side,
+            bold: 1.0,
             heat: vec![0.0; side * side],
         }
     }
@@ -223,6 +261,7 @@ impl Frame {
 
     /// A glowing line, thinner towards `b` when `tip` is smaller. Only pixels near it are visited.
     fn line(&mut self, a: Spot, b: Spot, [root, tip]: [f32; 2], strength: f32) {
+        let [root, tip] = [root, tip].map(|n| n * self.bold);
         let reach = root.max(tip) * 7.0;
         let span = |axis: usize| {
             let low = (a[axis].min(b[axis]) - reach).max(0.0) * self.side as f32;
@@ -244,6 +283,49 @@ impl Frame {
                 *pixel = pixel.max(heat * strength);
             }
         }
+    }
+
+    /// Every picture has another edge, as when a hand draws each one anew.
+    fn tear(&mut self, seed: u64) {
+        let (side, noise) = (self.side, Noise(seed));
+        for (i, pixel) in self.heat.iter_mut().enumerate() {
+            if *pixel > 0.02 {
+                let [x, y] = [i % side, i / side].map(|n| n as f32 / side as f32);
+                let rough =
+                    noise.at(x * 13.0, y * 13.0, 0) * 0.6 + noise.at(x * 34.0, y * 34.0, 0) * 0.4;
+                *pixel += (rough - 0.5) * 0.42;
+            }
+        }
+    }
+
+    /// The last colour is the outline, the first the heart; each pixel of the drawing has one of them.
+    fn inked(&self, colours: &[Colour], [x, y]: [usize; 2], fine: usize) -> [u8; 4] {
+        let mut sum = [0.0_f32; 4];
+        for part in 0..fine * fine {
+            let place = (y * fine + part / fine) * self.side + x * fine + part % fine;
+            let heat = self.heat[place];
+            if heat < 0.17 {
+                continue;
+            }
+            let last = colours.len() - 1;
+            let step = ((heat - 0.17) / 0.62 * colours.len() as f32) as usize;
+            let tone = colours[last - step.min(last)];
+            for n in 0..3 {
+                sum[n] += f32::from(tone[n]);
+            }
+            sum[3] += 1.0;
+        }
+        if sum[3] == 0.0 {
+            let [r, g, b] = colours[colours.len() - 1];
+            return [r, g, b, 0];
+        }
+        let [r, g, b] = [0, 1, 2].map(|n| (sum[n] / sum[3]).round() as u8);
+        [
+            r,
+            g,
+            b,
+            (sum[3] / (fine * fine) as f32 * 255.0).round() as u8,
+        ]
     }
 
     fn fade_border(&mut self) {
@@ -477,6 +559,110 @@ fn dust(frame: &mut Frame, time: f32, seed: u64) {
     });
 }
 
+fn splash(frame: &mut Frame, time: f32, seed: u64) {
+    const GROUND: f32 = 0.86;
+    let mut dice = Dice::new(seed, 0);
+    let noise = Noise(seed);
+    // A sheet of water that rises, tears, and falls.
+    let up = (time * std::f32::consts::PI).sin().max(0.0).powf(0.7);
+    let wide = 0.10 + 0.27 * ease(time * 1.2);
+    let left = 1.0 - smooth(0.35, 0.8, time);
+    frame.each(|[x, y]| {
+        let over = (x - 0.5) / wide;
+        if over.abs() > 1.25 || y > GROUND + 0.03 {
+            return 0.0;
+        }
+        let teeth = noise.at(x * 38.0, 3.0 + time * 2.0, 0).powi(2) * 0.8
+            + noise.at(x * 90.0, 9.0, 0) * 0.3;
+        // Highest at both sides: a crown seen from the front.
+        let high = 0.30 * up * (0.35 + 0.65 * over.abs().min(1.0).powi(2)) * (0.35 + teeth);
+        let high = high * smooth(1.25, 0.95, over.abs());
+        let inside = (GROUND - y) / high.max(1e-4);
+        if !(-0.2..1.0).contains(&inside) {
+            return 0.0;
+        }
+        let strands = noise.at(x * 40.0, y * 7.0 + time * 3.0, 0);
+        let edge = smooth(1.0, 0.86, inside) * smooth(-0.2, 0.0, inside);
+        // Thin water: only its edge and a few strands are white.
+        edge * (0.10 + 0.8 * smooth(0.55, 0.95, inside) + 0.45 * smooth(0.55, 0.8, strands)) * left
+    });
+    // Thick drops of ink would cover the one who stands there.
+    let drops = if frame.bold > 1.0 { 44 } else { 110 };
+    for _ in 0..drops {
+        let side = dice.between(-1.0, 1.0);
+        let speed = dice.between(0.35, 1.0);
+        let start = dice.between(0.0, 0.16);
+        let age = (time - start).max(0.0);
+        let at = |age: f32| {
+            [
+                0.5 + side * (0.05 + 0.46 * age * (0.6 + 0.4 * speed)),
+                GROUND - 2.15 * speed * age + 2.1 * age * age,
+            ]
+        };
+        let (now, before) = (at(age), at((age - 0.035).max(0.0)));
+        if age <= 0.0 || now[1] > GROUND + 0.02 {
+            continue;
+        }
+        let thick = dice.between(0.002, 0.0095) * (1.0 - age * 0.6);
+        frame.line(now, before, [thick, thick * 0.3], 0.95);
+    }
+}
+
+fn slam(frame: &mut Frame, time: f32, seed: u64) {
+    /// The ground is seen from the side: a circle on it is this flat.
+    const FLAT: f32 = 0.26;
+    const GROUND: f32 = 0.80;
+    let mut dice = Dice::new(seed, 0);
+    let noise = Noise(seed);
+    let grown = ease(time / 0.55);
+    let fade = 1.0 - smooth(0.35, 0.95, time);
+    frame.each(|[x, y]| {
+        let (dx, dy) = (x - 0.5, (y - GROUND) / FLAT);
+        let far = dx.hypot(dy);
+        let rough = noise.at(
+            dx / far.max(1e-4) * 4.0 + 9.0,
+            dy / far.max(1e-4) * 4.0 + 9.0,
+            0,
+        );
+        let ring = 1.0 - (far - 0.43 * grown * (0.88 + 0.12 * rough)).abs() / (0.05 * fade + 0.006);
+        let ring = ring * smooth(time * 0.9 - 0.2, time * 0.9 + 0.1, rough) * fade;
+        // The flash stands on the ground.
+        let up = (GROUND - y).max(0.0);
+        let flash = (1.3 - dx.abs() / (0.13 * (1.0 - up / 0.5).max(0.0) + 0.01))
+            * smooth(0.5, 0.1, up)
+            * smooth(-0.05, 0.0, GROUND + 0.03 - y)
+            * (1.0 - smooth(0.0, 0.28, time));
+        ring.max(flash).max(0.0)
+    });
+    for i in 0..9 {
+        let angle = (i as f32 + dice.between(-0.3, 0.3)) / 9.0 * TAU;
+        let far = dice.between(0.26, 0.44) * grown;
+        let end = [0.5 + angle.cos() * far, GROUND + angle.sin() * far * FLAT];
+        let crack = jagged([0.5, GROUND], end, 0.03, 3, &mut dice);
+        let last = (crack.len() - 1) as f32;
+        for (n, pair) in crack.windows(2).enumerate() {
+            let wide = [n, n + 1].map(|n| 0.006 * (1.0 - n as f32 / last) + 0.0008);
+            frame.line(pair[0], pair[1], wide, 0.9 * (1.0 - smooth(0.5, 1.0, time)));
+        }
+    }
+    for _ in 0..26 {
+        let side = dice.between(-1.0, 1.0);
+        let speed = dice.between(0.4, 1.0);
+        let at = |age: f32| {
+            [
+                0.5 + side * (0.04 + 0.42 * age),
+                GROUND - 1.9 * speed * age + 2.3 * age * age,
+            ]
+        };
+        let (now, before) = (at(time), at((time - 0.03).max(0.0)));
+        if now[1] > GROUND + 0.04 {
+            continue;
+        }
+        let thick = dice.between(0.004, 0.012) * (1.0 - time * 0.7);
+        frame.line(now, before, [thick, thick * 0.5], 0.8 * fade);
+    }
+}
+
 /// Soft hills between random heights at whole places.
 struct Noise(u64);
 
@@ -580,6 +766,29 @@ mod tests {
                 ..small(kind)
             };
             assert!(first != other.draw().unwrap().pixels, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn ink_is_made_of_its_colours_only() {
+        for kind in ALL {
+            let recipe = small(kind).in_ink();
+            let drawn = recipe.draw().unwrap();
+            assert!(recipe.frames < Recipe::new(kind).frames);
+            let mut colours: Vec<_> = drawn
+                .pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|pixel| pixel[3] == 255)
+                .copied()
+                .collect();
+            let all = colours.len();
+            colours.sort_unstable();
+            let mut runs: Vec<usize> = colours.chunk_by(|a, b| a == b).map(<[_]>::len).collect();
+            runs.sort_unstable_by(|a, b| b.cmp(a));
+            let flat: usize = runs.iter().take(4).sum();
+            assert!(all > 0 && flat * 2 > all, "{kind:?}: {flat} of {all}");
         }
     }
 
