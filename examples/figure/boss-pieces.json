@@ -1,0 +1,21 @@
+{
+  "line": 0,
+  "body": {"build": "heavy", "sex": "man", "of": "black"},
+  "materials": {
+    "black": {"kind": "metal", "colour": "#0a0a0c"},
+    "cloth": {"kind": "cloth", "colour": "#3a4046"},
+    "fire": {"kind": "glow", "colour": "#ff9a3a"}
+  },
+  "pieces": [
+    {"kind": "cloak", "of": "cloth", "wide": 1.2, "torn": 0.9},
+    {"kind": "helmet", "of": "black"},
+    {"kind": "horns", "of": "black", "long": 1.2, "curve": 0.8},
+    {"kind": "pauldron", "of": "black", "long": 1.8, "wide": 1.3},
+    {"kind": "axe", "of": "black", "edge": "fire", "wide": 1.3},
+    {"kind": "eye", "of": "fire"}
+  ],
+  "parts": [
+    {"name": "broken spear in its back", "on": "chest", "behind": true, "shapes": [
+      {"of": "black", "points": [[330, 262, 1], [176, 72, 1], [188, 66, 1], [186, 48, 1], [202, 58, 1], [352, 244, 1]]}]}
+  ]
+}

@@ -23,13 +23,13 @@ macro_rules! code {
 }
 
 #[rustfmt::skip]
-const TOPICS: [(&str, &str, &str); 89] = [
+const TOPICS: [(&str, &str, &str); 90] = [
     page!("start", "workflow", "from idea to a tested game, step by step"),
     page!("start", "hook", "the window.game / GameHook contract, with code"),
     page!("check", "tape", "record a person playing, and play it again as a test"),
     page!("check", "team", "one command that checks a game, compares pictures and writes a report, also in CI"),
     page!("start", "code", "how to lay out the code: folders, layers, names, tests, saves; three.js and Unity"),
-    page!("start", "ideas", "many different ways to play for a game and its parts, and a look at a plan: is it one game in many pictures?"),
+    page!("start", "ideas", "one activity as many games, in any genre; different ways for the parts of a game; is a plan one game in many pictures?"),
     page!("start", "genres", "what to build first and what to test: action, platformer, RPG, MMO, puzzle, racing, strategy..."),
     page!("rules", "puzzle", "levels that can be solved, proof of it, making levels, undo and hints"),
     code!("kit/web/prove.js", "code: the shortest way through a puzzle, or proof that there is none; is there exactly one answer?"),
@@ -46,7 +46,8 @@ const TOPICS: [(&str, &str, &str); 89] = [
     page!("look", "scene", "2D or 3D, how a scene and a map are made, step by step, and with which tools"),
     page!("look", "look", "model, base colour, texture, shading, light, fog, rain, post-processing: what each is, order, code"),
     page!("look", "character", "a 3D or 2D character made of parts: body, hair, armour, weapons; order, rules, code"),
-    page!("look", "figure", "a 2D hero or enemy from a recipe of shapes, drawn and moved: idle, run, attack; no image generator"),
+    page!("look", "figure", "a 2D hero or enemy, no image generator: a ready body, clothes, armour and weapons to choose, 15 moves, 18 styles"),
+    page!("look", "figure-parts", "what you draw yourself on a 2D figure: a part of its own, another body, a view from the front"),
     page!("look", "make", "a weapon, item, prop, tree or simple monster from a short recipe, with clips; no Blender"),
     page!("look", "effect", "hit, dust, slash, lightning, flame, burst: draw one as a sheet of frames, show it; the trail of a blade"),
     code!("kit/web/map.js", "code: a map from text or Tiled, for drawing, walls and path finding; tiles that join, turned tiles"),

@@ -81,6 +81,8 @@ game-mcp inspect examples/arena press:Enter step:60              # the scene as 
 game-mcp inspect examples/arena press:Enter step:60 --find hero  # one object in full
 game-mcp measure examples/arena press:Enter --steps 300          # time, draw calls, leaks, findings
 game-mcp ideas "a small gym" --part "heavy bag" --part "work"   # ways to play that differ from each other
+game-mcp ideas --part barbell --genre horror          # one activity, many games
+game-mcp play my-game --bot bot.js bot:7200 --seeds 20 --choices fair,greedy --score coins   # does the choice matter?
 game-mcp model keep my-game --thing hero --file hero.glb         # a thing that code makes at every start, as a light file
 game-mcp speed examples/forest press:Enter step:60               # how long it takes to start, fps on your graphics card, and what takes the time
 game-mcp play examples/arena press:Enter step:900 --seeds 20     # 20 seeds: who fails, how numbers spread
@@ -168,7 +170,7 @@ It reads the files only; no browser or engine starts. It prints triangles, piece
 game-mcp figure examples/figure/knight.json run.png --move run
 ```
 
-A hero or an enemy from a short recipe of shapes and materials, standing, running or striking, as one .png with all frames, in 18 styles from `realistic` to `8-bit` (`--style`). Line, light, wear and motion come from the tool, so it looks the same whichever AI model writes the recipe, and no image generator is needed: `game-mcp guide figure`.
+A hero or an enemy from a short recipe of shapes and materials, on a ready body with clothes, armour and weapons to choose and change, or all your own, standing, running or striking, as one .png with all frames, in 18 styles from `realistic` to `8-bit` (`--style`). Line, light, wear and motion come from the tool, so it looks the same whichever AI model writes the recipe, and no image generator is needed: `game-mcp guide figure`.
 
 ### Make a HUD and the settings
 
@@ -179,7 +181,7 @@ game-mcp hud racing --folder my-game/hud --thing sign --style comic --screen pho
 
 ![The same tool for six games: a duel in ink, a farm in wood, a race, a puzzle, a card game and a shop](docs/hud.jpg)
 
-38 genres, for a computer, a television and a phone held both ways. With `--folder` it writes a HUD and a settings menu that work, in the style of your game: frames made of a thing of its world (`--thing wood`, `ticket`, `brush`...), icons, and a plan in JSON to change. `--has speech,online` decides which of 178 settings the game needs, with the rules of the stores. `hud` in a script then looks at your running game: can the words be read on this very picture, does a phone's camera hide any? `game-mcp guide hud`, `hudlook`, `settings` and `screens` explain it.
+38 genres, for a computer, a television and a phone held both ways. With `--folder` it writes a HUD and a settings menu that work, in the style of your game: frames made of a thing of its world (`--thing wood`, `ticket`, `brush`...), icons, and a plan in JSON to change. `--has speech,online` decides which of 179 settings the game needs, with the rules of the stores. `hud` in a script then looks at your running game: can the words be read on this very picture, does a phone's camera hide any? `game-mcp guide hud`, `hudlook`, `settings` and `screens` explain it.
 
 ### Draw an effect
 

@@ -589,38 +589,33 @@ impl Look {
         new.stance.down *= body.leg[1];
         new.stance.side *= body.leg[1];
         new.far_joints = recipe.far_joints.map(|_| limbs(1));
-        for part in &mut new.parts {
-            self.fit_part(part, &place);
-        }
+        new.parts = new
+            .parts
+            .into_iter()
+            .map(|part| self.fit_part(part, &place))
+            .collect();
         new
     }
 
-    fn fit_part(&self, part: &mut Part, place: &impl Fn(Bone, Side, Spot) -> Spot) {
+    fn fit_part(&self, part: Part, place: &impl Fn(Bone, Side, Spot) -> Spot) -> Part {
         let (bone, side) = (part.on, part.side);
-        let put = |at: &mut Spot| *at = place(bone, side, *at);
-        part.hang.iter_mut().for_each(put);
-        part.cloth.iter_mut().flatten().for_each(put);
         let [from, right, down] =
             [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]].map(|at| place(bone, side, at));
         let wide = distance(from, right).min(distance(from, down));
+        let mut part = part.moved(|at| place(bone, side, at));
         for shape in &mut part.shapes {
             for dot in &mut shape.points {
-                put(&mut dot.at);
                 match self.corners {
                     Corners::AsDrawn => {}
                     Corners::Round => dot.sharp = false,
                     Corners::Sharp => dot.sharp = true,
                 }
             }
-            shape.ridge.iter_mut().flatten().for_each(put);
-            shape.folds.iter_mut().flatten().for_each(put);
-            shape.lines.iter_mut().flatten().for_each(put);
-            shape.veins.iter_mut().flatten().for_each(put);
-            shape.studs.iter_mut().for_each(put);
             if let Some(trim) = &mut shape.trim {
                 trim.width *= wide;
             }
         }
+        part
     }
 
     /// The side of one large pixel, when the figure is `height` pixels high.

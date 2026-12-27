@@ -186,3 +186,4 @@ save-copy | Account / Akun | Copy of my game / Salin simpanan | action | - | big
 delete-save | Account / Akun | Begin again / Mulai dari nol | action | - | difficulty story big-numbers | should | / | asks, and says what will be gone (XAG 115)
 bug | Account / Akun | Something is wrong / Laporkan masalah | action | - | | should | / | with version and device, after a yes
 reset-all | Account / Akun | All back to first values / Kembalikan semua | action | - | | must | / | asks first; keys and language stay
+gestures | Controls / Kontrol | Buttons instead of gestures / Tombol pengganti gestur | switch | off | gestures | must | For pinching, swiping, shaking, tilting / Untuk cubit, usap, goyang, miring | `--has gestures` when the game asks for more than a tap (XAG 107)

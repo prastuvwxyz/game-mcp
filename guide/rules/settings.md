@@ -1,6 +1,6 @@
 # Settings
 
-What is in the game decides, not its genre: people speak, so subtitles; the camera turns, so its speed and up-down. `game-mcp hud <genre> --has speech,online` lists them, `*` marks what a player cannot do without; `--list settings` has all 178 with reason and source. Code: `kit/web/settings.js` (kept, first values from the system), `kit/web/menu.js` (the menu).
+What is in the game decides, not its genre: people speak, so subtitles; the camera turns, so its speed and up-down. `game-mcp hud <genre> --has speech,online` lists them, `*` marks what a player cannot do without; `--list settings` has all 179 with reason and source. Code: `kit/web/settings.js` (kept, first values from the system), `kit/web/menu.js` (the menu).
 
 ## First values decide
 

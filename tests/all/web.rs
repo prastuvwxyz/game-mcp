@@ -338,6 +338,31 @@ fn a_game_that_wins_itself_is_told() {
     );
 }
 
+/// Two doors. Behind them is the same, or behind one always more, or it depends on the evening.
+#[test]
+fn a_choice_that_changes_nothing_is_told() {
+    let findings = |left: &str| {
+        let folder = page(&format!(
+            "game.state = {{ coins: 0, n: 0 }}; const evening = Number(new URLSearchParams(location.search).get('seed')) % 3;
+             game.press = code => {{ game.state.coins = code === 'ArrowLeft' ? {left} : 50; game.scene = 'won'; }};"
+        ));
+        let bot = "return [CHOICE === 'left' ? 'ArrowLeft' : 'ArrowRight']";
+        let compared = game_mcp::usecase::choices::compare(
+            |options| Ok(Box::new(WebGame::open(path(&folder), options)?)),
+            4,
+            &with_bot("bot:60", bot),
+            &OpenOptions::default(),
+            6,
+            &["left".to_owned(), "right".to_owned()],
+            "coins",
+        );
+        compared.unwrap().findings
+    };
+    assert!(findings("52")[0].starts_with("the choice changes nothing"));
+    assert!(findings("90")[0].starts_with("left is best with 6 of 6 seeds"));
+    assert_eq!(findings("evening === 1 ? 10 : 90"), [""; 0]);
+}
+
 #[cfg(unix)]
 #[test]
 fn chrome_and_the_server_end_when_game_mcp_is_killed() {

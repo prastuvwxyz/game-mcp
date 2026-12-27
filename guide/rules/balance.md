@@ -17,6 +17,18 @@ It fails when doing nothing wins, when pressing anything wins at least half as o
 
 Never weaken a limit to make the check pass. Change the game, or say why the limit was wrong.
 
+## Does the choice matter?
+
+Let the bot read the word `CHOICE`, and play each choice with the same seeds:
+
+```js
+const price = CHOICE === 'greedy' ? 90 : CHOICE === 'fair' ? 50 : guess(state.customer);
+```
+
+`game-mcp play . --bot bot.js press:Enter step:1 bot:7200 --seeds 20 --choices fair,greedy,read --score coins`
+
+(MCP: `sweep` with `choices` and `score`.) It fails when all end within a tenth of each other (the choice changes nothing), when one is best with nine of ten seeds (a right answer, not a choice), and when one is never best. Good is: another one wins, depending on the evening. That the clever way wins is right for a test of skill, and then no fault.
+
 ## The economy, days in a moment
 
 `kit/web/economy.js` (Unity: `kit/unity/Economy.cs`) calls your own rules, without a picture, so they must live apart from the drawing (guide: code).

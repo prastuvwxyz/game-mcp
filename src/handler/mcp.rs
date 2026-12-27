@@ -29,7 +29,7 @@ use crate::{
         walk::{Walk, Walker},
     },
     port::{Game, Look, OpenOptions},
-    usecase::{measure, speed, sweep},
+    usecase::{choices, measure, speed, sweep},
 };
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -37,7 +37,7 @@ use crate::{
 struct OpenParams {
     /// Folder with index.html or of a Unity project, localhost URL, or tape (guide: tape).
     target: String,
-    /// The same seed and script give the same result. Default 1.
+    /// Same seed and script, same result. Default 1.
     seed: Option<u32>,
     /// Pixels, web only. Default 1280.
     width: Option<u32>,
@@ -77,9 +77,9 @@ struct PlayParams {
 struct InspectParams {
     /// The #id, or part of a name or type (Light, Camera, enemy). Empty shows the tree.
     find: Option<String>,
-    /// Levels of the tree. Default 4.
+    /// Default 4.
     depth: Option<u32>,
-    /// Most objects to list. Default 60.
+    /// Default 60.
     limit: Option<u32>,
 }
 
@@ -111,7 +111,7 @@ struct SetParams {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 struct MeasureParams {
-    /// Steps to play while measuring, 1 to 600. Default 120.
+    /// 1 to 600. Default 120.
     steps: Option<u32>,
 }
 
@@ -142,12 +142,15 @@ struct SweepParams {
     script: String,
     /// As in play.
     bot: Option<String>,
-    /// How many seeds, 1 to 200. Default 10.
+    /// 1 to 200. Default 10.
     seeds: Option<u32>,
-    /// The first seed. Default 1.
+    /// The first one.
     seed: Option<u32>,
     /// Scene of a won game: compare skilled, careless, hasty and idle players.
     win: Option<String>,
+    /// Or: does it matter what the player chooses? (guide: balance)
+    choices: Option<Vec<String>>,
+    score: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -155,24 +158,25 @@ struct SweepParams {
 struct ModelParams {
     /// Paths. Several are the parts of one character.
     files: Vec<PathBuf>,
-    /// The budget for Unity instead of the web.
+    /// The budget for Unity.
     unity: Option<bool>,
-    /// Most triangles, all files together.
+    /// Most, all files together.
     triangles: Option<usize>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 struct IdeasParams {
-    /// What the game is about.
     about: Option<String>,
-    /// Its activities. Empty: ideas for a whole game.
+    /// Its activities; one alone is shown as many games.
     parts: Option<Vec<String>>,
-    /// Such as timing, tap.
+    /// horror, idle...
+    genre: Option<String>,
+    many: Option<usize>,
+    /// timing, tap...
     avoid: Option<Vec<String>>,
-    /// Another, other ideas.
     seed: Option<u32>,
-    /// Your own, as JSON: are its parts too alike? (guide: ideas)
+    /// JSON: are its parts too alike? (guide: ideas)
     plan: Option<String>,
 }
 
@@ -381,7 +385,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Play one script with many seeds, each in a new game: in which scene they end, which fail, and the spread of every number in the state. Closes the game."
+        description = "Play one script with many seeds, each in a new game: how they end, which fail, and the spread of every number. Closes the game."
     )]
     async fn sweep(
         &self,
@@ -395,6 +399,21 @@ impl GameServer {
                 ..default
             };
             *slot = None;
+            if let Some(choices) = params.choices {
+                let score = params.score.context(
+                    "`score` is missing: the number in the state that a player wants more of",
+                )?;
+                let compared = choices::compare(
+                    |options| engine::open(&params.target, options),
+                    engine::at_once(&params.target, &options),
+                    &actions,
+                    &options,
+                    params.seeds.unwrap_or(10),
+                    &choices,
+                    &score,
+                )?;
+                return said(serde_json::to_string(&compared)?);
+            }
             if let Some(win) = params.win {
                 let balance = sweep::balance(
                     |options| engine::open(&params.target, options),
@@ -442,7 +461,9 @@ impl GameServer {
         .await
     }
 
-    #[tool(description = "Before you design or add gameplay: ways to play, no two alike.")]
+    #[tool(
+        description = "Before you design gameplay: ways to play any activity in any genre, no two alike."
+    )]
     async fn ideas(
         &self,
         Parameters(params): Parameters<IdeasParams>,
@@ -455,9 +476,11 @@ impl GameServer {
                 about: params.about.unwrap_or_default(),
                 parts: params.parts.unwrap_or_default(),
                 avoid: params.avoid.unwrap_or_default(),
+                genre: params.genre,
+                many: params.many,
                 seed: params.seed.unwrap_or(1).into(),
             };
-            said(ideas::told(&ideas::deal(&wish)?))
+            said(ideas::page(&wish)?)
         })
         .await
     }
