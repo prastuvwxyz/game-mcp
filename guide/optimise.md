@@ -7,8 +7,8 @@ Measure, fix the first cause, measure again. Never several fixes at once.
 | | Phone | Desktop |
 |---|---|---|
 | Frame | 16.7 ms at 60, 33 ms at 30 | 16.7 ms |
-| Draw calls | under about 200 to 300 | under about 1000 |
-| Triangles | under about 500,000 to 1,000,000 | a few million |
+| Draw calls | under about 200 | under about 1000 |
+| Triangles | under about 500,000 | a few million |
 | Texture size | 1024, 2048 for the hero | 2048 |
 | First download (web) | under 10 MB | under 30 MB |
 
@@ -26,6 +26,12 @@ Starting points from practice, not laws. Test on the weakest phone you support.
 - `--against ../old-build`: which of two builds is faster, or that the difference is noise. Do nothing else on the machine meanwhile.
 
 Too heavy to `play` or `look` at in software, or WebGPU only: `--gpu` (MCP: `open` with `gpu`). Pictures then differ a little between machines, so not for tests that compare them.
+
+## On a real phone
+
+`game-mcp serve my-game --phone`, open the address on a phone in the same Wi-Fi, play for a minute or two. It prints when the game was there, then every 5 seconds the pictures a second, and FOUND for what is wrong. Do this early: a game that started in 5 s on a fast computer took 18 s on an iPhone, and ran at 60 fps for half a minute before the warm phone fell to 45. Everyone in that Wi-Fi can read the folder meanwhile.
+
+What helped there, in this order: models as files instead of made by code at every start (18 s became 1 s); all that never moves merged into one mesh for each material; half the pictures while nobody touches the screen and only small things move.
 
 ## Read `measure`
 

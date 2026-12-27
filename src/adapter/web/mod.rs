@@ -45,6 +45,7 @@ mod keys;
 mod leash;
 mod page;
 mod party;
+pub mod phone;
 mod play;
 pub mod safari;
 pub mod server;

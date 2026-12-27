@@ -13,6 +13,7 @@ mod mcp;
 mod model;
 mod motion;
 mod nature;
+mod phone;
 mod picture;
 mod player;
 mod safari;

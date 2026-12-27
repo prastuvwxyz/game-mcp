@@ -13,7 +13,11 @@ use crate::{
             picture, report, snapshots, suite, terrain,
         },
         guide,
-        web::{server::StaticServer, tape::Recorder},
+        web::{
+            phone::{self, Phone},
+            server::StaticServer,
+            tape::Recorder,
+        },
     },
     domain::{
         effect::{Kind, Recipe},
@@ -130,6 +134,10 @@ enum Command {
         /// Record what the person does in tapes/, to play it again as a test; see `guide tape`.
         #[arg(long)]
         record: bool,
+        /// Open it to phones on the same Wi-Fi, and print how soon it is there and how smoothly it runs on them.
+        /// Everyone on that Wi-Fi can then read the files of this folder.
+        #[arg(long, conflicts_with = "record")]
+        phone: bool,
         /// The random seed of a recording.
         #[arg(long, default_value_t = OpenOptions::default().seed)]
         seed: u32,
@@ -446,14 +454,23 @@ pub fn run() -> Result<ExitCode> {
             folder,
             port,
             record,
+            phone,
             seed,
         } => {
-            let server = if record {
+            let server = if phone {
+                let tell = Phone::new(|line| println!("{line}"));
+                StaticServer::for_phones(&folder, phone::home_address()?, port, tell)?
+            } else if record {
                 StaticServer::recording(&folder, port, Recorder::new(&folder, seed, replayed)?)?
             } else {
                 StaticServer::start(&folder, port)?
             };
             println!("{}  (Ctrl+C stops it)", server.url());
+            if phone {
+                println!(
+                    "Open this address on a phone in the same Wi-Fi and play for a minute or two. Everyone there can read this folder until you stop."
+                );
+            }
             loop {
                 std::thread::park();
             }
