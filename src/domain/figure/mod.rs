@@ -6,6 +6,7 @@
 mod body;
 mod outline;
 mod paint;
+mod piece;
 mod pose;
 mod recipe;
 mod style;
@@ -114,6 +115,7 @@ pub fn draw(
     let standing = pose::poses(recipe, None, 1);
     let still = Scene::new(recipe, &standing[0]);
     let [top, ground] = still.span();
+    let hidden = still.hidden(recipe);
     ensure!(ground - top > 1e-3, "the figure has no height");
     let scale = height as f32 / (ground - top);
     let [low, high] = bounds(scenes.iter().flat_map(Scene::corners));
@@ -222,6 +224,10 @@ pub fn draw(
                 problem,
                 fix: "let the shapes of both bones reach past the joint, or a gap opens when it bends",
             })
+            .chain(hidden.into_iter().map(|name| Finding {
+                problem: format!("nobody sees the part {name}: others cover all of it"),
+                fix: "move it out over the edge, or bring it forward with `above`, for example \"above\": \"upper_arm\"",
+            }))
             .collect(),
     };
     Ok((
@@ -674,7 +680,7 @@ mod tests {
         }
         assert!(widths[0] < widths[2] && widths[2] < widths[4], "{widths:?}");
 
-        let guide = include_str!("../../../guide/look/body.md");
+        let guide = include_str!("../../../guide/look/figure.md");
         let example = guide.split("```json").nth(1).unwrap();
         let example = Recipe::read(example.split("```").next().unwrap()).unwrap();
         assert!(example.gaps().is_empty());
@@ -689,6 +695,84 @@ mod tests {
             let error = format!("{:#}", Recipe::read(&wrong.to_string()).unwrap_err());
             assert!(error.contains(said), "{error}");
         }
+    }
+
+    #[test]
+    fn every_piece_fits_every_body_and_can_be_changed() {
+        let kinds = [
+            "eye", "hood", "hair", "ponytail", "helmet", "horns", "crest", "scarf", "cloak",
+            "coat", "cuirass", "pauldron", "bracer", "greave", "sword", "spear", "axe", "hammer",
+            "staff",
+        ];
+        let read = |build: &str, sex: &str, pieces: serde_json::Value| {
+            let recipe = serde_json::json!({
+                "body": {"build": build, "sex": sex, "of": "black"},
+                "materials": {"black": {"kind": "metal", "colour": "#0a0a0c"}},
+                "pieces": pieces,
+            });
+            Recipe::read(&recipe.to_string())
+        };
+        let outline = |recipe: &Recipe| {
+            let standing = pose::poses(recipe, None, 1);
+            Scene::new(recipe, &standing[0])
+                .corners()
+                .collect::<Vec<_>>()
+        };
+        for kind in kinds {
+            for (build, sex) in [("slim", "woman"), ("heavy", "man")] {
+                let one = |long: f32, wide: f32| {
+                    let piece = serde_json::json!({"kind": kind, "of": "black", "long": long, "wide": wide});
+                    let recipe = read(build, sex, serde_json::json!([piece])).unwrap();
+                    assert!(recipe.gaps().is_empty(), "{kind}");
+                    outline(&recipe)
+                };
+                let plain = one(1.0, 1.0);
+                assert!(plain.iter().flatten().all(|n| n.is_finite()));
+                assert_ne!(plain, one(1.6, 1.0), "{kind} long");
+                assert_ne!(plain, one(1.0, 1.6), "{kind} wide");
+                one(0.3, 0.3);
+                one(3.0, 3.0);
+            }
+        }
+        for (pieces, said) in [
+            (
+                r#"[{"kind": "sword", "of": "black"}, {"kind": "axe", "of": "black"}]"#,
+                "one weapon",
+            ),
+            (
+                r#"[{"kind": "cloak", "of": "black", "torn": 3}]"#,
+                "torn is from",
+            ),
+            (
+                r#"[{"kind": "cloak", "of": "black", "side": "near"}]"#,
+                "side is for",
+            ),
+            (r#"[{"kind": "cloak", "of": "red"}]"#, "no material red"),
+        ] {
+            let pieces = serde_json::from_str(pieces).unwrap();
+            let error = format!("{:#}", read("slim", "man", pieces).unwrap_err());
+            assert!(error.contains(said), "{error}");
+        }
+    }
+
+    #[test]
+    fn a_part_that_nobody_sees_is_told() {
+        let told = |part: &str| {
+            let recipe = format!(
+                r##"{{"body": {{"of": "black"}}, "materials": {{"black": {{"kind": "metal", "colour": "#0a0a0c"}}}},
+                "pieces": [{{"kind": "coat", "of": "black"}}], "parts": [{{"name": "lantern", {part},
+                "shapes": [{{"of": "black", "points": [[390, 480, 1], [410, 480, 1], [410, 520, 1], [390, 520, 1]]}}]}}]}}"##
+            );
+            let recipe = Recipe::read(&recipe).unwrap();
+            let (_, sheet) = draw(&recipe, None, Style::Silhouette, 64, None, Trail::None).unwrap();
+            sheet.findings
+        };
+        let covered = told(r#""on": "pelvis""#);
+        assert!(
+            covered.len() == 1 && covered[0].problem.contains("lantern"),
+            "{covered:?}"
+        );
+        assert!(told(r#""on": "pelvis", "above": "upper_arm""#).is_empty());
     }
 
     #[test]

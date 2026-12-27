@@ -9,6 +9,7 @@ use super::{
     Spot,
     body::{self, Body},
     outline::{Outline, distance},
+    piece::{self, Piece},
 };
 use crate::domain::effect::colour;
 
@@ -33,6 +34,9 @@ struct Written {
     joints: Option<Joints>,
     far_joints: Option<Limbs>,
     stance: Option<Stance>,
+    /// What a body wears that is there already; `parts` lie over it.
+    #[serde(default)]
+    pieces: Vec<Piece>,
     #[serde(default)]
     parts: Vec<Part>,
 }
@@ -75,10 +79,18 @@ impl Written {
                     self.far_joints.is_none(),
                     "a body has its joints: leave out `far_joints`"
                 );
-                let (joints, far, parts) = body.dress(self.parts)?;
+                let mut worn = piece::parts(&self.pieces, body.sex)?;
+                worn.extend(self.parts);
+                let (joints, far, parts) = body.dress(worn)?;
                 (joints, Some(far), parts)
             }
-            (None, Some(joints)) => (joints, self.far_joints, self.parts),
+            (None, Some(joints)) => {
+                ensure!(
+                    self.pieces.is_empty(),
+                    "pieces are cut for a `body`: this figure has `joints` of its own"
+                );
+                (joints, self.far_joints, self.parts)
+            }
             (Some(_), Some(_)) => bail!("a body has its joints: leave out `joints`"),
             (None, None) => bail!("a figure needs a `body`, or `joints`"),
         };
@@ -253,6 +265,9 @@ pub struct Part {
     /// Drawn behind the whole body: a cape.
     #[serde(default)]
     pub behind: bool,
+    /// Not from the recipe, but a body or a piece that is there already.
+    #[serde(skip)]
+    pub ready: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]

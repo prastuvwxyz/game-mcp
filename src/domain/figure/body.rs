@@ -41,7 +41,7 @@ pub enum Sex {
 }
 
 /// The line in the middle of the dummy.
-const MIDDLE: f32 = 400.0;
+pub const MIDDLE: f32 = 400.0;
 const NECK: Spot = [MIDDLE, 165.0];
 const WAIST: Spot = [MIDDLE, 400.0];
 /// Where the hand holds a weapon.
@@ -246,6 +246,7 @@ impl Body {
             cloth: None,
             above: None,
             behind: false,
+            ready: true,
         })
         .into()
     }
