@@ -102,6 +102,16 @@ function rolledAway(el, box) {
   return false;
 }
 
+/** The part that is not rolled out of a list. */
+function visible(el, { left, top, right, bottom }) {
+  for (let it = el.parentElement; it && it !== document.body; it = it.parentElement) {
+    if (getComputedStyle(it).overflow === 'visible') continue;
+    const view = it.getBoundingClientRect();
+    [left, top, right, bottom] = [Math.max(left, view.left), Math.max(top, view.top), Math.min(right, view.right), Math.min(bottom, view.bottom)];
+  }
+  return { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+}
+
 /** What is wrong with the buttons, fields and words at this screen size. */
 function layout() {
   const finger = navigator.maxTouchPoints > 0, smallest = finger ? SMALLEST.finger : SMALLEST.mouse;
@@ -127,7 +137,7 @@ function layout() {
   }
   all.forEach((a, i) => all.slice(i + 1).forEach(b => {
     if (related(a.el, b.el)) return;
-    const { w, h } = shared(a.box, b.box), small = Math.min(a.box.width * a.box.height, b.box.width * b.box.height);
+    const { w, h } = shared(visible(a.el, a.box), visible(b.el, b.box)), small = Math.min(a.box.width * a.box.height, b.box.width * b.box.height);
     if (w > 2 && h > 2 && w * h > small * 0.1) out.push(`${called(a.el)} and ${called(b.el)} lie on top of each other`);
   }));
   for (const ad of [...document.querySelectorAll(ADS.places)].filter(seen)) for (const { el, box, control } of all) {

@@ -568,7 +568,7 @@ fn same_as_all(hud: &Hud, found: &mut Found) {
     }
     let cards = hud.panels.iter().filter(|it| it.card).count();
     if cards >= 3 && hud.over_game {
-        found.note("cards", format!("{cards} dark, round, see-through cards: the look of every first draft. Take the frame from a thing in this game's world (guide: hudlook)"));
+        found.note("cards", format!("{cards} dark, see-through cards with round corners: the look of every first draft. A pill that is only as large as its number, or a frame from this game's world (guide: hudlook)"));
     }
     if hud.words.len() >= 5 && sizes(hud).len() == 1 {
         found.note("rank", "all words have one size, so nothing is more important: the number that decides the next second is the largest".to_owned());

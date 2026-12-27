@@ -10,16 +10,6 @@ const alphaOf = colour => { const parts = /rgba?\(([^)]+)\)/.exec(colour)?.[1].s
 const paints = style => alphaOf(style.backgroundColor) > 0.05 || style.backgroundImage !== 'none' || style.borderImageSource !== 'none' || parseFloat(style.borderTopWidth) > 0;
 const boxOf = box => [box.left, box.top, box.width, box.height].map(Math.round);
 
-/** The part that is not rolled out of a list. */
-function visible(el, { left, top, right, bottom }) {
-  for (let it = el.parentElement; it && it !== document.body; it = it.parentElement) {
-    if (getComputedStyle(it).overflow === 'visible') continue;
-    const view = it.getBoundingClientRect();
-    [left, top, right, bottom] = [Math.max(left, view.left), Math.max(top, view.top), Math.min(right, view.right), Math.min(bottom, view.bottom)];
-  }
-  return { left, top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
-}
-
 /** Words without a panel, an outline or a shadow stand right on the picture, which changes. */
 function isBare(el) {
   const own = getComputedStyle(el);
@@ -51,7 +41,7 @@ function hudNow() {
   const inMenu = all.some(el => { const { width, height } = el.getBoundingClientRect(); return width * height > area * 0.9 && alphaOf(getComputedStyle(el).backgroundColor) > 0.3 && inFront(el); });
   const panels = all.filter(el => { const { width, height } = el.getBoundingClientRect(); return width * height < area * 0.9 && (paints(getComputedStyle(el)) || el.matches('img,svg')) && inFront(el); }).map(el => {
     const style = getComputedStyle(el), alpha = alphaOf(style.backgroundColor), colour = style.backgroundColor.match(/[\d.]+/g)?.slice(0, 3).map(Number) ?? [255, 255, 255];
-    return { name: called(el), box: boxOf(el.getBoundingClientRect()), card: parseFloat(style.borderTopLeftRadius) >= 6 && alpha > 0.05 && alpha < 0.95 && Math.max(...colour) < 90, blurs: style.backdropFilter !== 'none' };
+    return { name: called(el), box: boxOf(el.getBoundingClientRect()), card: parseFloat(style.borderTopLeftRadius) >= 6 && parseFloat(style.borderTopLeftRadius) < el.offsetHeight * 0.45 && alpha > 0.05 && alpha < 0.95 && Math.max(...colour) < 90, blurs: style.backdropFilter !== 'none' };
   });
   // Only frames around something: a bar and its own ground are one thing.
   const frames = all.filter(el => paints(getComputedStyle(el)) && inFront(el) && el.textContent.trim()).filter(el => { const { width, height } = el.getBoundingClientRect(); return width * height < area * 0.5; });

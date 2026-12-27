@@ -7,6 +7,9 @@ use serde::Serialize;
 
 use crate::domain::hud::{plan::Plan, skin::Skin};
 
+/// Nunito, under the Open Font License: it may be shipped with a game, together with that text.
+const FONT: &[u8] = include_bytes!("font/nunito.woff2");
+const FONT_LICENCE: &str = include_str!("font/OFL.txt");
 const PREVIEW: &str = include_str!("hud.html");
 
 #[derive(Debug, Serialize)]
@@ -47,6 +50,10 @@ pub fn write(plan: &Plan, skin: &Skin, code: &[(&str, String)], folder: &Path) -
         fs::write(art.join(format!("{name}.svg")), svg)?;
     }
     fs::write(folder.join("skin.css"), skin.css(&pictures))?;
+    if skin.thing.is_soft() && !folder.join("font.woff2").exists() {
+        fs::write(folder.join("font.woff2"), FONT)?;
+        fs::write(folder.join("font-licence.txt"), FONT_LICENCE)?;
+    }
     let texts = [
         ("plan.json", serde_json::to_string_pretty(plan)?),
         ("index.html", PREVIEW.to_owned()),

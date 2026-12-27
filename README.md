@@ -176,12 +176,12 @@ A hero or an enemy from a short recipe of shapes and materials, on a ready body 
 
 ```sh
 game-mcp hud racing                                             # what belongs there, where, what goes wrong; settings, screens
-game-mcp hud racing --folder my-game/hud --thing sign --style comic --screen phone
+game-mcp hud racing --folder my-game/hud --screen sideways       # soft; with --style comic --thing sign, framed
 ```
 
-![The same tool for six games: a duel in ink, a farm in wood, a race, a puzzle, a card game and a shop](docs/hud.jpg)
+![A duel, a race, a farm and its settings, a puzzle, all made by the tool](docs/hud.jpg)
 
-38 genres, for a computer, a television and a phone held both ways. With `--folder` it writes a HUD and a settings menu that work, in the style of your game: frames made of a thing of its world (`--thing wood`, `ticket`, `brush`...), icons, and a plan in JSON to change. `--has speech,online` decides which of 179 settings the game needs, with the rules of the stores. `hud` in a script then looks at your running game: can the words be read on this very picture, does a phone's camera hide any? `game-mcp guide hud`, `hudlook`, `settings` and `screens` explain it.
+38 genres, for a computer, a television and a phone held both ways. With `--folder` it writes a HUD and a settings menu that work, soft and round as in the most downloaded games: pills, icons in the colour of their thing, an arc of buttons around the thumb, in four moods. For a world of its own, `--style comic --thing sign` draws frames of wood, tickets or ink instead. A plan in JSON says what is where. `--has speech,online` decides which of 179 settings the game needs, with the rules of the stores. `hud` in a script then looks at your running game: can the words be read on this very picture, does a phone's camera hide any? `game-mcp guide hud`, `hudlook`, `settings` and `screens` explain it.
 
 ### Draw an effect
 

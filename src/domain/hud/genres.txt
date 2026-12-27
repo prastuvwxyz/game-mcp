@@ -1,7 +1,7 @@
-# [names | what is in it | frames that suit its world]
+# [names | what is in it | what things lie on: a soft ground, then frames that suit its world]
 # id, place on a wide screen, place on a phone, when, marks. Places were compared with pictures of two or three games
 # of each genre on 2026-12-27. They differ between games: a map has no usual corner, so this is a first guess, not a rule.
-[action adventure, adventure, metroidvania | speech text camera shake flash combat difficulty story aim hold | plate page stone cloth]
+[action adventure, adventure, metroidvania | speech text camera shake flash combat difficulty story aim hold | glass plate page stone cloth]
 health tl tl always large,low
 stamina tl tl changed second
 goal tl tc changed bare
@@ -13,14 +13,14 @@ dodge - br always button
 pause - tr always button,small
 boss bc tc needed large
 saved br bl needed small,bare
-[platformer, platform | shake flash timing difficulty hold | wood tile page cloth]
+[platformer, platform | shake flash timing difficulty hold | candy wood tile page cloth]
 lives tl tl changed large
 money tr tr changed
 time tc tc changed
 jump - br always button,first
 stick - bl always
 pause - tr always button,small
-[shooter, fps, tps, third person shooter | speech camera first-person aim shake flash combat hold difficulty online chat | plate viewfinder tape sign]
+[shooter, fps, tps, third person shooter | speech camera first-person aim shake flash combat hold difficulty online chat | glass plate viewfinder tape sign]
 health bl tl always large,low
 armour bl tl changed second
 ammo br tr always large
@@ -36,7 +36,7 @@ reload - br always button
 use-item br br always button
 stick - bl always
 pause - tr always button,small
-[battle royale | speech camera aim shake flash combat hold online chat voice shop loot-boxes account | plate viewfinder tape ticket]
+[battle royale | speech camera aim shake flash combat hold online chat voice shop loot-boxes account | glass plate viewfinder tape ticket]
 health bc tl always large,low
 armour bc tl changed second
 items br bc always small
@@ -54,7 +54,7 @@ fire - br always button,first
 reload - br always button
 ping - br always button
 stick - bl always
-[moba | shake flash combat online chat voice shop account colours | plate stone banner tile]
+[moba | shake flash combat online chat voice shop account colours | glass plate stone banner tile]
 health bc world always large,low
 mana bc world always second
 skills bc - always
@@ -72,7 +72,7 @@ skill-2 - br always button
 skill-3 - br always button
 stick - bl always
 ping - br needed button
-[strategy, rts, real time strategy | speech text combat online chat colours camera hold | plate stone banner wood]
+[strategy, rts, real time strategy | speech text combat online chat colours camera hold | glass plate stone banner wood]
 money tr tl always
 wood tr tl always
 stone tr tl always
@@ -82,7 +82,7 @@ selected bc bc needed
 build br bc needed
 alerts ml tc needed
 time tc - always small
-[4x, grand strategy, civilization | speech text difficulty colours long-text | scroll stone card banner]
+[4x, grand strategy, civilization | speech text difficulty colours long-text | glass scroll stone card banner]
 money tl tl always
 income tl tl always
 date tr tr always
@@ -91,7 +91,7 @@ selected br bc needed
 end-turn br br always button,first
 map bl - always
 goal tr - changed bare
-[tower defense, tower defence | shake flash combat shop difficulty colours | wood stone tile sign]
+[tower defense, tower defence | shake flash combat shop difficulty colours | cream wood stone tile sign]
 lives tl tl always large
 money tl tl always large
 wave tr tr always
@@ -100,7 +100,7 @@ start-wave br br always button,first
 game-speed br br always button
 boss tc tc needed
 pause - tr always button,small
-[tactics, turn based tactics, turn based | speech text combat difficulty colours | page plate card tile]
+[tactics, turn based tactics, turn based | speech text combat difficulty colours | glass page plate card tile]
 turn-order tc tc always
 points bl tl always large
 selected bl bc needed
@@ -111,7 +111,7 @@ health world world always
 goal tr - changed bare
 end-turn br br always button,first
 undo - bl always button
-[action rpg, soulslike, souls, 3d slash | speech text camera shake flash combat hold difficulty timing | stone banner page plate]
+[action rpg, soulslike, souls, 3d slash | speech text camera shake flash combat hold difficulty timing | glass stone banner page plate]
 health tl tl always large,low
 mana tl tl always second
 stamina tl tl changed
@@ -126,7 +126,7 @@ prompt bc bc needed bare
 attack - br always button,first
 dodge - br always button
 stick - bl always
-[jrpg, rpg, turn based rpg | speech text combat difficulty story long-text | page scroll card cloth]
+[jrpg, rpg, turn based rpg | speech text combat difficulty story long-text | glass page scroll card cloth]
 team br bc always
 turn-order ml tc always
 choices bl bc needed
@@ -134,7 +134,7 @@ target tc tc needed
 super br bc changed second
 goal tr tr changed bare
 dialog bc bc needed
-[mmorpg, mmo | speech text camera shake flash combat online chat voice shop account | stone page plate banner]
+[mmorpg, mmo | speech text camera shake flash combat online chat voice shop account | glass stone page plate banner]
 health tl tl always large,low
 mana tl tl always second
 target tc tc needed
@@ -150,7 +150,7 @@ skill-1 - br always button
 skill-2 - br always button
 skill-3 - br always button
 stick - bl always
-[looter, loot arpg, diablo | shake flash combat hold online shop colours | stone plate banner page]
+[looter, loot arpg, diablo | shake flash combat hold online shop colours | glass stone plate banner page]
 health bl tl always large,low
 mana br tl always second
 skills bc - always
@@ -164,7 +164,7 @@ attack - br always button,first
 skill-1 - br always button
 skill-2 - br always button
 stick - bl always
-[roguelite, roguelike, survivors, bullet heaven | shake flash combat difficulty | card page cloth tile]
+[roguelite, roguelike, survivors, bullet heaven | shake flash combat difficulty | glass card page cloth tile]
 health tl tl always large,low
 xp tc tc always
 level tr tr always
@@ -176,7 +176,7 @@ damage world world needed
 dodge - br always button,first
 stick - bl always
 pause - tr always button,small
-[survival, crafting, survival crafting | camera shake flash combat hold difficulty online chat | wood cloth stone page]
+[survival, crafting, survival crafting | camera shake flash combat hold difficulty online chat | glass wood cloth stone page]
 health bl tl always large,low
 hunger bl tl changed
 warmth bl tl changed second
@@ -190,7 +190,7 @@ prompt bc bc needed bare
 attack - br always button,first
 jump - br always button
 stick - bl always
-[life sim, sims | speech text account shop | card cloth bubble page]
+[life sim, sims | speech text account shop | cream card cloth bubble page]
 selected bl bc always
 money bl tl always
 date bc tr always
@@ -198,7 +198,7 @@ game-speed bc tr always button,small
 queue tl - always small
 goal ml ml changed
 alerts tr tc needed
-[tycoon, management, business | text colours shop long-text | card sign ticket blackboard]
+[tycoon, management, business | text colours shop long-text | cream card sign ticket blackboard]
 money bl tl always large
 income bl tl always
 date br tr always
@@ -208,7 +208,7 @@ build bc bc needed
 alerts mr tc needed
 selected br bc needed
 goal ml - changed
-[farming, farm | text story | wood blackboard cloth page]
+[farming, farm | text story | cream wood blackboard cloth page]
 date tr tr always
 money tr tr always
 energy br tl always
@@ -217,7 +217,7 @@ crop world world needed
 goal ml ml changed
 use-item - br always button,first
 stick - bl always
-[city builder, city | text colours camera long-text | card sign plate tile]
+[city builder, city | text colours camera long-text | cream card sign plate tile]
 money bl tl always large
 income bl tl always
 people-count bl tr always
@@ -226,28 +226,28 @@ game-speed tr br always button
 build bc bc always
 alerts tl tc needed
 selected br bc needed
-[idle, incremental, clicker, idle rpg | shop account notifications flash big-numbers | ticket wood tile card]
+[idle, incremental, clicker, idle rpg | shop account notifications flash big-numbers | candy ticket wood tile card]
 money tc tc always large
 income tc tc always
 gems tr tr always
 upgrades mr bc always
 goal ml ml changed
 booster br br needed button
-[runner, endless runner, hyper casual, casual | shake flash ads shop timing | bubble sign ticket tape]
+[runner, endless runner, hyper casual, casual | shake flash ads shop timing | candy bubble sign ticket tape]
 score tc tc always large
 money tr tr always
 best tl tl changed small
 pause - tr always button,small
-[match 3, puzzle, casual puzzle | flash ads shop notifications colours account | bubble wood card cloth]
+[match 3, puzzle, casual puzzle | flash ads shop notifications colours account | candy bubble wood card cloth]
 targets tc tc always
 moves tr tr always large
 score tl tl changed
 board mc mc always
 booster bc bc always button
-undo bl bl always button
-hint br br needed button
+undo bc bc always button
+hint bc bc needed button
 pause - tl always button,small
-[card, card game, deckbuilder | text flash combat colours long-text | card page scroll banner]
+[card, card game, deckbuilder | text flash combat colours long-text | cream card page scroll banner]
 hand bc bc always
 points bl bl always large
 health tl tl always low
@@ -257,7 +257,7 @@ intent world world always
 relics tc tc always small
 end-turn br br always button,first
 money tr tr changed
-[gacha, hero collector | speech text flash combat online shop loot-boxes account notifications long-text | card banner scroll ticket]
+[gacha, hero collector | speech text flash combat online shop loot-boxes account notifications long-text | glass card banner scroll ticket]
 team bc bc always
 turn-order tl tl always
 super bc bc changed second
@@ -267,30 +267,30 @@ auto tr tr always button,small
 game-speed tr tr always button,small
 skill-1 br br always button,first
 skill-2 br br always button
-[fighting, fight, boxing | shake flash combat timing colours difficulty online | banner brush sign plate]
+[fighting, fight, boxing | shake flash combat timing colours difficulty online | glass banner brush sign plate]
 health tl tl always large,low
 rival tr tr always large,low
 time tc tc always large
 rounds tl tl always small
 super bl ml always second
 rival-super br mr always second
-combo ml ml needed large,bare
+combo ml ml needed large,bare,large
 attack - br always button,first
 skill-1 - br always button
 guard-button - br always button
 jump - br always button
 stick - bl always
-[duel, side view duel, 2d slash | shake flash combat timing difficulty | brush page stone banner]
+[duel, side view duel, 2d slash | shake flash combat timing difficulty | glass brush page stone banner]
 health tl tl always large,low
 rival tr tr always large,low
 stamina tl tl changed second
-combo ml ml needed bare
+combo ml ml needed bare,large
 attack - br always button,first
 dodge - br always button
 guard-button - br always button
 stick - bl always
 pause - tc always button,small
-[racing, driving, kart | camera shake flash online colours | sign plate tape ticket]
+[racing, driving, kart | camera shake flash online colours | clear sign plate tape ticket]
 position tl tl always large
 lap tr tr always
 time tr tr always
@@ -301,7 +301,7 @@ gap tc tc needed bare
 players ml - always small
 boost - br always button,first
 brake - bl always button
-[sports, football, basketball | speech camera online shop account colours | banner sign card ticket]
+[sports, football, basketball | speech camera online shop account colours | clear banner sign card ticket]
 players tl tl always
 time tl tl always
 stamina bl bl changed
@@ -310,7 +310,7 @@ goal tc tc needed bare
 attack - br always button,first
 skill-1 - br always button
 stick - bl always
-[rhythm, music | flash timing music latency colours | tape ticket bubble card]
+[rhythm, music | flash timing music latency colours | candy tape ticket bubble card]
 lane mc mc always
 combo tc tc always large
 score tr tr always
@@ -318,14 +318,14 @@ health tl tl always low
 judge bc bc needed bare
 progress tc - always small
 pause - tl always button,small
-[horror, survival horror | speech camera first-person shake flash hold difficulty gore | page tape viewfinder cloth]
+[horror, survival horror | speech camera first-person shake flash hold difficulty gore | glass page tape viewfinder cloth]
 prompt bc bc needed bare
 ammo br br changed small
 health bl tl changed low
 goal tl tl changed bare
 use-item - br always button
 stick - bl always
-[stealth | speech camera hold difficulty aim | viewfinder page tape plate]
+[stealth | speech camera hold difficulty aim | glass viewfinder page tape plate]
 seen world world needed
 noise bc tc changed
 health bl tl changed low
@@ -334,16 +334,16 @@ map br tr always
 use-item bc br always button
 prompt bc bc needed bare
 stick - bl always
-[visual novel, story, dialog | speech text story long-text music | page card scroll cloth]
+[visual novel, story, dialog | speech text story long-text music | glass page card scroll cloth]
 dialog bc bc always
 choices mr bc needed
 auto br tr always button,small
 pause - tr always button,small
-[party, party game | shake flash online timing colours | bubble ticket tape sign]
+[party, party game | shake flash online timing colours | candy bubble ticket tape sign]
 players tc tc always large
 time tr tr always
 goal bc bc needed large
-[co op, co op shooter, coop | speech camera aim shake flash combat hold online chat voice difficulty | plate sign tape viewfinder]
+[co op, co op shooter, coop | speech camera aim shake flash combat hold online chat voice difficulty | glass plate sign tape viewfinder]
 health bl tl always large,low
 ammo br tr always
 team ml ml always
@@ -356,7 +356,7 @@ fire - br always button,first
 ping - br always button
 use-item br br always button
 stick - bl always
-[simulator, shop, shop simulator, job simulator | camera hold text | sign blackboard ticket wood]
+[simulator, shop, shop simulator, job simulator | camera hold text | cream sign blackboard ticket wood]
 money tl tl always large
 date tr tr always
 order mr ml needed
@@ -364,7 +364,7 @@ queue tc tc changed
 rating tl tl changed small
 prompt bc bc needed bare
 clean bc bc changed
-[flight, vehicle, truck, space | speech camera shake hold | viewfinder plate tape sign]
+[flight, vehicle, truck, space | speech camera shake hold | glass viewfinder plate tape sign]
 speed bl bl always large
 fuel bl bl changed low
 map br tr always
@@ -373,7 +373,7 @@ compass tc tc always bare
 health tl tl changed low
 boost - br always button,first
 stick - bl always
-[sandbox, minecraft | camera first-person hold online chat | stone wood tile cloth]
+[sandbox, minecraft | camera first-person hold online chat | clear stone wood tile cloth]
 items bc bc always
 health bl tl always low
 hunger br tl changed
@@ -381,7 +381,7 @@ air br tl changed second
 crosshair mc mc always bare
 jump - br always button,first
 stick - bl always
-[vr, virtual reality | speech camera first-person hold motion-sickness | plate cloth wood tape]
+[vr, virtual reality | speech camera first-person hold motion-sickness | glass plate cloth wood tape]
 health world world changed
 ammo world world changed
 goal world world needed

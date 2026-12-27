@@ -1,6 +1,23 @@
 # A HUD that belongs to this game
 
-A dark, round, see-through card with a glow comes from no world, so every first draft has it. Forbidding it does not help: the next habit is cream paper with a serif. **Begin with a thing.** In this world, what shows information? A school report, the board of a food stall, the dashboard of a minibus, a scroll, a visor.
+Two ways. **Soft** is what you get without `--style`: no frames, as in the games most people play. **Framed** (`--style comic --thing sign`) is for a world that asks for its own things.
+
+## Soft: what the most downloaded games do
+
+Seen in the store pictures of 36 games from the charts of the USA and Indonesia, on 2026-12-27:
+
+- **A value is a pill, only as large as its number**, and its icon is larger than the pill and hangs over its edge (Royal Match, Township, Pixel Flow!). Each icon has the colour of its thing: a gold coin, a red heart. One colour for all is what makes a HUD stiff.
+- **Action is round**: the main button half as large again as the others, coloured, the others clear glass in an arc around the thumb, signs without words (EA Sports FC, Badminton 27, Genshin Impact, Stumble Guys).
+- **Bars are thin with round ends** (Zenless Zone Zero, Ragnarok). No box around bar, icon and number together.
+- **Few**: two to four small things while playing. Block Blast! has three.
+- **Fat round letters**, white with a dark edge on the picture, dark on a light pill.
+- **It gives way**: pressed, a button shrinks and springs back; a bar that is hit shakes; a number that grows jumps.
+
+`--thing glass` (fights, wide worlds: flat signs, thin bars), `cream` (farm, shop, cards), `clear` (sport, races), `candy` (puzzle, runner, party); the genre chooses. Your own colours: `--colours`. The font, Nunito, may be shipped with its licence beside it.
+
+## Framed
+
+A large dark see-through card with a glow comes from no world, so every first draft has it. Forbidding it does not help: the next habit is cream paper with a serif. **Begin with a thing.** In this world, what shows information? A school report, the board of a food stall, the dashboard of a minibus, a scroll, a visor.
 
 ## Steps
 

@@ -380,9 +380,14 @@ fn genre(name: &str) -> Result<Genre> {
         })
 }
 
-/// Frames that suit the world of a genre; which of them, the seed decides.
-pub fn thing_for(name: &str, seed: u64) -> Result<Thing> {
-    let things = genre(name)?.things;
+/// What suits a genre: a soft ground, or a frame of its world, of which the seed decides.
+pub fn thing_for(name: &str, is_framed: bool, seed: u64) -> Result<Thing> {
+    let mut things = genre(name)?.things;
+    if is_framed {
+        things.remove(0);
+    } else {
+        things.truncate(1);
+    }
     let at = usize::try_from(seed.saturating_sub(1))? % things.len().max(1);
     let thing = things.get(at).context("a genre without things")?;
     Thing::from_str(thing, true).map_err(anyhow::Error::msg)

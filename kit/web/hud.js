@@ -35,7 +35,7 @@ export class Hud {
 
   #add(it, press, release) {
     const isButton = it.form === 'button', el = document.createElement(isButton ? 'button' : 'div');
-    el.className = `thing ${it.size ?? ''} ${it.first ? 'first' : ''} ${it.bare ? 'bare' : ''}`; el.id = `hud-${it.id}`;
+    el.className = `thing ${it.size ?? ''} ${it.first ? 'first' : ''} ${it.bare ? 'bare' : ''}`; el.id = `hud-${it.id}`; if (it.icon) el.dataset.icon = it.icon;
     if (it.icon) { const icon = el.appendChild(document.createElement('i')); icon.style.backgroundImage = `var(--${isButton ? 'key' : 'icon'}-${it.icon})`; }
     const own = { it, el, shown: null, changed: 0, late: 1, text: null, bar: null };
     if (it.form === 'bar') { own.bar = el.appendChild(document.createElement('div')); own.bar.className = `bar ${it.second ? 'second' : ''}`; own.bar.append(document.createElement('b'), document.createElement('b')); }
@@ -71,16 +71,16 @@ export class Hud {
     el.toggleAttribute('data-gone', value === null);
     if (value === null) return;
     if (this.draw[it.id]) { this.draw[it.id](el, value); return; }
-    if (it.form === 'button') { own.wait.style.transform = `scaleY(${value.wait ?? 0})`; el.setAttribute('aria-disabled', !!value.wait); return; }
+    if (it.form === 'button') { own.wait.style.setProperty('--wait', value.wait ?? 0); el.setAttribute('aria-disabled', !!value.wait); return; }
     if (own.bar) {
-      own.share = Math.max(0, Math.min(1, now / most)); if (first || own.share > own.late) own.late = own.share;
+      const before = own.share; own.share = Math.max(0, Math.min(1, now / most)); own.fell = before - own.share > 0.04; if (first || own.share > own.late) own.late = own.share;
       own.bar.lastChild.style.transform = `scaleX(${own.share})`; own.bar.firstChild.style.transform = `scaleX(${own.late})`;
       own.low = !!it.low && own.share <= it.low; el.classList.toggle('low', own.low);
     }
     if (own.pips) { own.icon.hidden = true; own.pips.replaceChildren(...Array.from({ length: most ?? now }, (_, i) => { const pip = own.icon.cloneNode(); pip.hidden = false; pip.classList.toggle('gone', i >= now); return pip; })); return; }
     if (it.form === 'sign') return;
     own.text.textContent = it.form === 'time' ? clock(now) : typeof now !== 'number' ? now : most !== undefined && it.form !== 'bar' ? `${compact(now)}/${compact(most)}` : compact(now);
-    if (!first && it.form === 'number') { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+    if (!first && (own.fell || it.form === 'number')) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
   }
 
   /** One message at a time, each for as long as it takes to read. */

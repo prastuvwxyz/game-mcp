@@ -1,0 +1,12 @@
+/* Glass: as in the big action games. Flat signs, thin bars, nothing that shines but what is ready. */
+:root:not([data-contrast=high]){
+.hud .thing:not(button,.bare){padding:.25em .8em .25em .6em;margin-left:0}
+.hud .thing:not(button)>i,.hud .r .thing:has(.bar)>i,.hud .thing:has(.bar)>i{width:1.25em;height:1.25em;margin:0;filter:drop-shadow(0 1px 2px rgb(0 0 0/.55))}
+.hud .thing:not(button):has(.bar){gap:.5em}
+.bar{height:.5em;background:rgb(10 14 28/.5);box-shadow:0 0 0 1.5px rgb(255 255 255/.3),0 .2em .6em rgb(0 0 0/.25)}
+.thing:not(.large) .bar{height:.36em}
+.bar b,.bar.second b:last-child{background:linear-gradient(90deg,var(--tint,var(--accent)),color-mix(in srgb,var(--tint,var(--accent)) 60%,#fff))}
+.hud .r .bar b{background:linear-gradient(270deg,var(--tint,var(--accent)),color-mix(in srgb,var(--tint,var(--accent)) 60%,#fff))}
+.bar b:first-child,.hud .r .bar b:first-child{background:rgb(255 255 255/.85)}
+.hud .r .low .bar b:last-child{background:#ff4150}
+}

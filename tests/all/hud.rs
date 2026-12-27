@@ -166,6 +166,12 @@ fn what_is_made_can_be_read_and_reached() {
             390,
             844,
         ),
+        // Soft, one for each ground.
+        (["moba", "--screen", "phone", "--language", "id"], 390, 844),
+        (["farming", "--screen", "sideways", "--seed", "1"], 844, 390),
+        (["racing", "--screen", "sideways", "--seed", "1"], 844, 390),
+        (["match 3", "--screen", "phone", "--seed", "1"], 390, 844),
+        (["action rpg", "--screen", "wide", "--seed", "1"], 1280, 720),
     ] {
         let folder = made(&words);
         let report = play(
@@ -198,6 +204,20 @@ fn a_thumb_presses_and_a_setting_is_kept() {
     );
     let report = play(&game, "expect:scene=play step:5 hud");
     assert!(report.is_clean(), "{report:?}");
+}
+
+#[test]
+fn the_tap_that_opens_the_menu_chooses_nothing_in_it() {
+    // The pause of a duel lies where the menu has its tabs.
+    let folder = made(&["duel", "--screen", "sideways"]);
+    let game = opened(&folder, 844, 390);
+    play(&game, "step:5 tap:422,34 step:5");
+    assert_eq!(game.eval("game.scene").unwrap(), "\"settings\"");
+    assert_eq!(
+        game.eval("game.menu.group === game.menu.groups[0]")
+            .unwrap(),
+        "true"
+    );
 }
 
 #[test]

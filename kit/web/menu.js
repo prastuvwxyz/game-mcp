@@ -21,6 +21,9 @@ export class SettingsMenu {
     this.groups = [...new Set(settings.list.map(it => it.group))]; this.group = this.groups[0];
     this.root = into.appendChild(make('div', { className: 'menu', hidden: true }));
     this.root.setAttribute('role', 'dialog'); this.root.setAttribute('aria-label', title);
+    // The finger that opened the menu is still down: its click must not choose what appeared under it.
+    this.root.addEventListener('pointerdown', () => { this.touched = true; });
+    this.root.addEventListener('click', e => { if (e.detail && !this.touched) { e.stopPropagation(); e.preventDefault(); } }, true);
     this.root.addEventListener('keydown', e => {
       const how = { ArrowUp: 'up', ArrowDown: 'down', Escape: 'back', KeyQ: 'before', KeyE: 'next' }[e.code];
       if (this.asks) { e.preventDefault(); this.asks(e.code); } else if (how) { e.preventDefault(); this.go(how); }
@@ -28,7 +31,7 @@ export class SettingsMenu {
     });
   }
 
-  open() { this.from = document.activeElement; this.root.hidden = false; this.#draw(); this.#stops()[0]?.focus(); }
+  open() { this.touched = false; this.from = document.activeElement; this.root.hidden = false; this.#draw(); this.#stops()[0]?.focus(); }
   shut() { this.asks = null; this.root.hidden = true; this.from?.focus?.(); this.close(); }
 
   go(how) {

@@ -1,4 +1,4 @@
-/* A HUD and its menus. Colours, frames and icons: skin.css (`game-mcp hud`); --hud-scale, --text-scale: settings.js. */
+/* A HUD and its menus; skin.css (`game-mcp hud`) comes after it. --hud-scale, --text-scale: settings.js. */
 .hud{position:fixed;z-index:1;inset:0;pointer-events:none;display:grid;grid-template:"tl tc tr" auto "ml . mr" minmax(0,1fr) "bl bc br" auto/minmax(auto,1fr) auto minmax(auto,1fr);gap:calc(8px*var(--hud-scale,1));
  padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
  font:700 calc(max(16px,2vh)*var(--text-scale,1))/1.15 var(--font);color:var(--ink);font-variant-numeric:tabular-nums;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:opacity .15s}
@@ -8,7 +8,7 @@
 .hud .l{align-items:flex-start}.hud .c{align-items:center}.hud .r{align-items:flex-end}.hud .middle{justify-content:center}.hud .middle.c{position:absolute;inset:0;z-index:-1}.hud .bottom{justify-content:flex-end}
 .hud .bottom.r,.hud .bottom.l{flex-flow:row wrap-reverse;align-content:flex-start;justify-content:flex-start}.hud .bottom.r{flex-direction:row-reverse}
 .thing{display:flex;align-items:center;gap:.4em;box-sizing:border-box;border:calc(var(--edge)*.5) solid transparent;border-image:var(--frame) var(--corner) fill/var(--edge) round;padding:0 .3em;transition:opacity .25s,transform .12s;white-space:nowrap}
-.thing.bare{border:0;padding:.15em 0;-webkit-text-stroke:.22em var(--paper);paint-order:stroke fill}
+.thing.bare{border:0;padding:.15em 0;-webkit-text-stroke:.3em var(--paper);paint-order:stroke fill}
 .thing[data-rest]{opacity:0}.thing[data-gone]{display:none}
 .thing i{width:1.5em;height:1.5em;flex:none;background:center/contain no-repeat}
 .thing i.gone{opacity:.32;transform:scale(.7)}.thing span i{display:inline-block;vertical-align:middle}.thing i[hidden]{display:none}
@@ -21,7 +21,7 @@
 .hud button{pointer-events:auto;position:relative;flex-direction:column;justify-content:center;min-width:calc(64px*var(--hud-scale,1));min-height:calc(64px*var(--hud-scale,1));font:inherit;font-size:.85em;color:var(--on-accent);background:none;border-image-source:var(--button);touch-action:none}
 .hud button.first{order:-1;min-width:calc(84px*var(--hud-scale,1));min-height:calc(84px*var(--hud-scale,1))}
 .hud button[data-down]{transform:translateY(3px) scale(.95)}
-.hud button u{position:absolute;inset:6px;background:var(--shade);opacity:.55;transform-origin:bottom;transform:scaleY(0)}
+.hud button u{position:absolute;inset:6px;background:var(--shade);opacity:.55;transform-origin:bottom;transform:scaleY(var(--wait,0))}
 .hud button span,.hud button i{position:relative;z-index:1}.hud button i{width:1.9em;height:1.9em}.hud button.small{min-width:48px;min-height:48px}.hud button.small span{display:none}
 .hud .r .thing:has(.bar){flex-direction:row-reverse}.hud .r .bar b{transform-origin:right}
 .pop{animation:pop .2s ease-out}@keyframes pop{40%{transform:scale(1.18)}}

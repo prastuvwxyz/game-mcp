@@ -273,10 +273,10 @@ enum Command {
         /// Where to put it.
         #[arg(long)]
         folder: Option<PathBuf>,
-        /// How it is drawn, as for `figure`.
-        #[arg(long, value_enum, default_value_t = Style::Flat)]
-        style: Style,
-        /// What the frames are made of. Without it, one that suits the genre; another seed, another one.
+        /// With frames, drawn as `figure` does. Without it the HUD is soft: round, no frames.
+        #[arg(long, value_enum)]
+        style: Option<Style>,
+        /// What things lie on. Without it, what suits the genre; another seed, another frame.
         #[arg(long, value_enum)]
         thing: Option<Thing>,
         /// Paper, ink, accent, second: '#f4e8cd,#2b2017,#b5382a'. Without them, those of the thing.
@@ -790,8 +790,8 @@ pub fn run() -> Result<ExitCode> {
                 return Ok(ExitCode::SUCCESS);
             };
             let plan = hud::plan_in(&folder)?.unwrap_or(plan);
-            let thing = thing.map_or_else(|| plan::thing_for(&genre, seed), Ok)?;
-            let skin = Skin::new(style, thing, &colours, seed)?;
+            let thing = thing.map_or_else(|| plan::thing_for(&genre, style.is_some(), seed), Ok)?;
+            let skin = Skin::new(style.unwrap_or(Style::Flat), thing, &colours, seed)?;
             let code = guide::hud_code()?;
             let made = hud::write(&plan, &skin, &code, &folder)?;
             println!("{}", serde_json::to_string_pretty(&made)?);
