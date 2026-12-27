@@ -17,7 +17,7 @@ use crate::{
     domain::{
         report::Outcome,
         script::parse_with_bot,
-        suite::{Models, Play, Suite, first},
+        suite::{Check, Models, Play, Suite, first},
     },
     port::{Case, OpenOptions},
 };
@@ -78,6 +78,22 @@ pub fn open(folder: &Path, only: &str) -> Result<Checks> {
             })
         })
         .collect::<Result<Vec<_>>>()?;
+    let safari: Vec<&Check> = suite.checks.iter().filter(|it| it.safari).collect();
+    let has_safari = !safari.is_empty() && cfg!(target_os = "macos");
+    for check in safari.into_iter().filter(|_| has_safari) {
+        let play = check.play.or(&suite.game.play);
+        cases.push(Case {
+            name: format!("{} in Safari", check.name),
+            target: target.clone(),
+            actions: script(folder, &check.script, &play)?,
+            options: OpenOptions {
+                safari: true,
+                ..options(&play)
+            },
+            seeds: check.seeds,
+            win: check.win.clone(),
+        });
+    }
     // A tape knows its own size and seed.
     let actions = script(folder, &suite.tapes.script, &Play::default()).context("in [tapes]")?;
     for tape in tapes(&game)? {
@@ -100,7 +116,7 @@ pub fn open(folder: &Path, only: &str) -> Result<Checks> {
     );
     Ok(Checks {
         cases,
-        one_by_one: suite.game.url.is_some(),
+        one_by_one: suite.game.url.is_some() || has_safari,
         target,
         percent: suite.snapshots.percent,
         folder: game,

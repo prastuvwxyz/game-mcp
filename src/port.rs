@@ -82,6 +82,8 @@ pub struct OpenOptions {
     pub touch: bool,
     /// Web only: draw with the graphics card of this machine. Fast, but no two machines draw the same picture.
     pub gpu: bool,
+    /// Web only: play in Safari, with what `safaridriver` can do.
+    pub safari: bool,
     /// Web only: a command that starts the game's own server, for `restart`.
     pub server: Option<String>,
     /// How long one call into the game may run, so an endless loop in the game ends as an error.
@@ -97,6 +99,7 @@ impl Default for OpenOptions {
             height: 720,
             touch: false,
             gpu: false,
+            safari: false,
             server: None,
             call_timeout: Duration::from_secs(20),
         }

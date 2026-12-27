@@ -53,6 +53,9 @@ pub struct Check {
     /// The scene of a won game: skill has to matter.
     pub win: Option<String>,
     pub players: Option<usize>,
+    /// Play it in Safari too. Left out where there is no Safari.
+    #[serde(default)]
+    pub safari: bool,
     #[serde(flatten)]
     pub play: Play,
 }

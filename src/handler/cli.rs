@@ -256,6 +256,9 @@ struct GameArgs {
     /// Draw with this machine's graphics card, web only: faster, and WebGPU works, but pictures differ between machines.
     #[arg(long)]
     gpu: bool,
+    /// Play in Safari, on a Mac: a window opens for the time of the script. Allow it once with `safaridriver --enable`.
+    #[arg(long)]
+    safari: bool,
     /// The command that starts the game's own server, for `restart` in the script. The target is then its
     /// localhost URL, web only.
     #[arg(long)]
@@ -283,6 +286,7 @@ impl GameArgs {
             players: self.players,
             touch: self.touch,
             gpu: self.gpu,
+            safari: self.safari,
             server: self.server.clone(),
             ..OpenOptions::default()
         }
@@ -311,7 +315,7 @@ pub fn run() -> Result<ExitCode> {
             if let Some(win) = win {
                 let balance = sweep::balance(
                     |options| engine::open(&game.target, options),
-                    engine::at_once(&game.target),
+                    engine::at_once(&game.target, &game.options()),
                     &game.actions()?,
                     &game.options(),
                     seeds,
@@ -322,7 +326,7 @@ pub fn run() -> Result<ExitCode> {
             }
             let sweep = sweep::run(
                 |options| engine::open(&game.target, options),
-                engine::at_once(&game.target),
+                engine::at_once(&game.target, &game.options()),
                 &game.actions()?,
                 &game.options(),
                 seeds,
@@ -346,7 +350,7 @@ pub fn run() -> Result<ExitCode> {
             let at_once = if checks.one_by_one {
                 1
             } else {
-                engine::at_once(&checks.target)
+                engine::at_once(&checks.target, &OpenOptions::default())
             };
             let mut outcomes = test::run(engine::open, at_once, &checks.cases);
             snapshots::check(&folder, &mut outcomes, checks.percent, accept)?;

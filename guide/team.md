@@ -27,6 +27,11 @@ script = "press:Enter bot:3600"
 seeds = 10                   # each with another seed
 win = "won"                  # also played carelessly and idle (guide: balance)
 
+[[check]]
+name = "The menu"
+script = "press:Enter step:60 layout shot:menu"
+safari = true                # in Safari too, on a Mac; elsewhere it is left out
+
 [tapes]
 script = "watch tape:free"   # how tapes/*.json are played; without this: "tape" (guide: tape)
 
@@ -59,6 +64,12 @@ Letters are drawn differently on Linux and on a Mac, so each system has its own 
 ## Videos
 
 `video:<name>` takes a short video from there to `video:end`, 30 seconds at most: `press:Enter video:boss bot:900 video:end`. It lands in the report and plays in every browser and on GitHub. It runs smoothly however slowly it was drawn, so it says nothing about speed, and has no sound. Web only. It is for people: an agent looks at a few shots instead. Videos are not compared.
+
+## Safari
+
+Every browser on an iPhone draws with Safari's engine. `game-mcp play <folder> … --safari` plays the script there: a window opens for as long as it runs, one at a time. Allow it once with `safaridriver --enable`. The game needs a `window.game` hook. Tapes, touch, videos, the network and several players stay with Chrome.
+
+`Math.sin` and its kind differ in the last digits, so after a minute numbers are close, not equal: write `expect:hero.hp>0`, not a long number. A server that compares states bit by bit must not let two browsers calculate the same thing. A Mac is not a phone: try memory, sound after the first touch, and the notch on a real one.
 
 ## On GitHub
 

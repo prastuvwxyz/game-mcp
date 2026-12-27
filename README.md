@@ -301,6 +301,7 @@ Unity already has [its own MCP mode](https://docs.unity.com/en-us/unity-cli/repl
 - It checks that a game works, not that it is fun.
 - WebGL is drawn in software so pictures match between machines. Only `speed`, and `--gpu`, use the real graphics card. What `speed` says is about your machine, not a phone.
 - Without a hook, a web worker, a CSS animation, a video or sound keeps its own time. WebRTC and WebTransport are not counted or slowed.
+- `--safari` plays a script in Safari on a Mac, for a folder with a hook. It opens a window, and does less than Chrome: `guide team`.
 - In Unity `click` and `layout` know Unity UI (uGUI and TextMesh Pro), not UI Toolkit, and `look` checks materials, textures and light, not the picture itself. Tapes, the gamepad, touch and videos are for the web.
 - A Unity screenshot has the size of the Game view, so `--width` and `--height` do nothing there; use `size`. An endless loop in a Unity game hangs the Editor; on the web it is stopped.
 - Only folders and localhost can be opened, and a game that navigates elsewhere is refused. The game's own code still runs in that browser and can reach the network, so open games you trust. `eval` runs any code the agent writes, in the page or in your Editor.
