@@ -11,6 +11,7 @@ mod random;
 pub mod report;
 pub mod script;
 pub mod shade;
+pub mod sound;
 pub mod speed;
 pub mod suite;
 pub mod walk;

@@ -1,0 +1,3 @@
+{ "sounds": {
+  "swish": { "versions": 3, "layers": [{ "way": "air", "tone": 700, "to": 3000, "long": 0.2, "lands": 0.03 }] },
+  "thud": { "versions": 2, "layers": [{ "way": "bubble", "tone": 90, "density": 1, "long": 0.2, "lands": 0.03 }] } } }
