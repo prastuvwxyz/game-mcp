@@ -34,6 +34,10 @@ pub enum Kind {
     Hit,
     /// Soft clouds from a foot that lands or runs. It does not glow.
     Dust,
+    /// Water thrown up from the ground, in a crown of drops.
+    Splash,
+    /// The ground breaks under a heavy blow: a flat ring, cracks that glow, stones that fly.
+    Slam,
 }
 
 impl Kind {
@@ -62,6 +66,8 @@ impl Recipe {
         let (colours, frames, seconds) = match kind {
             // A blow is read in a moment; a longer star looks like a flower.
             Kind::Hit => (["#ffffff", "#ffe08a", "#ff8a2a"], 9, 0.18),
+            Kind::Splash => (["#ffffff", "#9fe4ff", "#2f8fd8"], 18, 0.6),
+            Kind::Slam => (["#fff0d0", "#ff9a3a", "#7a2a12"], 20, 0.8),
             Kind::Dust => (["#fff3dc", "#c9ae84", "#7d6246"], 16, 0.6),
             _ => (["#fff6d8", "#ffb020", "#e0301c"], 16, 0.5),
         };
@@ -190,6 +196,8 @@ impl Recipe {
                     Kind::Slash => slash(&mut frame, time, self.seed),
                     Kind::Hit => hit(&mut frame, time, self.seed),
                     Kind::Dust => dust(&mut frame, time, self.seed),
+                    Kind::Splash => splash(&mut frame, time, self.seed),
+                    Kind::Slam => slam(&mut frame, time, self.seed),
                     Kind::Burst | Kind::Flame => burst(&mut frame, time, self.seed),
                 }
             }
@@ -475,6 +483,108 @@ fn dust(frame: &mut Frame, time: f32, seed: u64) {
         let body = smooth(0.0, 0.16, inside + rough * 0.3) * smooth(GROUND + 0.04, GROUND, y);
         body * (0.45 + 0.55 * light.clamp(0.0, 1.0))
     });
+}
+
+fn splash(frame: &mut Frame, time: f32, seed: u64) {
+    const GROUND: f32 = 0.86;
+    let mut dice = Dice::new(seed, 0);
+    let noise = Noise(seed);
+    // A sheet of water that rises, tears, and falls.
+    let up = (time * std::f32::consts::PI).sin().max(0.0).powf(0.7);
+    let wide = 0.10 + 0.27 * ease(time * 1.2);
+    let left = 1.0 - smooth(0.35, 0.8, time);
+    frame.each(|[x, y]| {
+        let over = (x - 0.5) / wide;
+        if over.abs() > 1.25 || y > GROUND + 0.03 {
+            return 0.0;
+        }
+        let teeth = noise.at(x * 38.0, 3.0 + time * 2.0, 0).powi(2) * 0.8
+            + noise.at(x * 90.0, 9.0, 0) * 0.3;
+        // Highest at both sides: a crown seen from the front.
+        let high = 0.30 * up * (0.35 + 0.65 * over.abs().min(1.0).powi(2)) * (0.35 + teeth);
+        let high = high * smooth(1.25, 0.95, over.abs());
+        let inside = (GROUND - y) / high.max(1e-4);
+        if !(-0.2..1.0).contains(&inside) {
+            return 0.0;
+        }
+        let strands = noise.at(x * 40.0, y * 7.0 + time * 3.0, 0);
+        let edge = smooth(1.0, 0.86, inside) * smooth(-0.2, 0.0, inside);
+        // Thin water: only its edge and a few strands are white.
+        edge * (0.10 + 0.8 * smooth(0.55, 0.95, inside) + 0.45 * smooth(0.55, 0.8, strands)) * left
+    });
+    for _ in 0..110 {
+        let side = dice.between(-1.0, 1.0);
+        let speed = dice.between(0.35, 1.0);
+        let start = dice.between(0.0, 0.16);
+        let age = (time - start).max(0.0);
+        let at = |age: f32| {
+            [
+                0.5 + side * (0.05 + 0.46 * age * (0.6 + 0.4 * speed)),
+                GROUND - 2.15 * speed * age + 2.1 * age * age,
+            ]
+        };
+        let (now, before) = (at(age), at((age - 0.035).max(0.0)));
+        if age <= 0.0 || now[1] > GROUND + 0.02 {
+            continue;
+        }
+        let thick = dice.between(0.002, 0.0095) * (1.0 - age * 0.6);
+        frame.line(now, before, [thick, thick * 0.3], 0.95);
+    }
+}
+
+fn slam(frame: &mut Frame, time: f32, seed: u64) {
+    /// The ground is seen from the side: a circle on it is this flat.
+    const FLAT: f32 = 0.26;
+    const GROUND: f32 = 0.80;
+    let mut dice = Dice::new(seed, 0);
+    let noise = Noise(seed);
+    let grown = ease(time / 0.55);
+    let fade = 1.0 - smooth(0.35, 0.95, time);
+    frame.each(|[x, y]| {
+        let (dx, dy) = (x - 0.5, (y - GROUND) / FLAT);
+        let far = dx.hypot(dy);
+        let rough = noise.at(
+            dx / far.max(1e-4) * 4.0 + 9.0,
+            dy / far.max(1e-4) * 4.0 + 9.0,
+            0,
+        );
+        let ring = 1.0 - (far - 0.43 * grown * (0.88 + 0.12 * rough)).abs() / (0.05 * fade + 0.006);
+        let ring = ring * smooth(time * 0.9 - 0.2, time * 0.9 + 0.1, rough) * fade;
+        // The flash stands on the ground.
+        let up = (GROUND - y).max(0.0);
+        let flash = (1.3 - dx.abs() / (0.13 * (1.0 - up / 0.5).max(0.0) + 0.01))
+            * smooth(0.5, 0.1, up)
+            * smooth(-0.05, 0.0, GROUND + 0.03 - y)
+            * (1.0 - smooth(0.0, 0.28, time));
+        ring.max(flash).max(0.0)
+    });
+    for i in 0..9 {
+        let angle = (i as f32 + dice.between(-0.3, 0.3)) / 9.0 * TAU;
+        let far = dice.between(0.26, 0.44) * grown;
+        let end = [0.5 + angle.cos() * far, GROUND + angle.sin() * far * FLAT];
+        let crack = jagged([0.5, GROUND], end, 0.03, 3, &mut dice);
+        let last = (crack.len() - 1) as f32;
+        for (n, pair) in crack.windows(2).enumerate() {
+            let wide = [n, n + 1].map(|n| 0.006 * (1.0 - n as f32 / last) + 0.0008);
+            frame.line(pair[0], pair[1], wide, 0.9 * (1.0 - smooth(0.5, 1.0, time)));
+        }
+    }
+    for _ in 0..26 {
+        let side = dice.between(-1.0, 1.0);
+        let speed = dice.between(0.4, 1.0);
+        let at = |age: f32| {
+            [
+                0.5 + side * (0.04 + 0.42 * age),
+                GROUND - 1.9 * speed * age + 2.3 * age * age,
+            ]
+        };
+        let (now, before) = (at(time), at((time - 0.03).max(0.0)));
+        if now[1] > GROUND + 0.04 {
+            continue;
+        }
+        let thick = dice.between(0.004, 0.012) * (1.0 - time * 0.7);
+        frame.line(now, before, [thick, thick * 0.5], 0.8 * fade);
+    }
 }
 
 /// Soft hills between random heights at whole places.

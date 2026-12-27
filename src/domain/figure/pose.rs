@@ -11,7 +11,7 @@ use super::{
     Spot,
     outline::{Outline, distance, mix},
     paint::Mark,
-    recipe::{Bone, Joints, Part, Recipe, Side, Stance, View},
+    recipe::{Bone, Joints, Manner, Part, Recipe, Side, Stance, View},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ValueEnum)]
@@ -27,6 +27,12 @@ pub enum Move {
     Jump,
     /// One blow from above with what is in the hand.
     Attack,
+    /// The next blow, from below.
+    Rise,
+    /// The last blow: over the head in the air, and down.
+    Spin,
+    /// Low and far forward, out of the way of a blow.
+    Dash,
     /// Thrown back by a blow.
     Hurt,
     /// Onto the knees and down. Its last frame stays.
@@ -60,6 +66,12 @@ struct Table {
     weapon: Track,
     /// Shoulders and hips turn with the step.
     twist: f32,
+    /// In legs: how far it goes ahead of its place, and comes back.
+    ahead: Track,
+    /// Turns over as a whole; less than 0 is forwards.
+    roll: Track,
+    /// The share of the move before the blow lands in which the blade leaves a trail.
+    cuts: f32,
     /// Does not get up again: any part of the body can lie on the ground.
     stays: bool,
     /// Both feet off the ground, 0 to 1.
@@ -88,6 +100,9 @@ const IDLE: Table = Table {
     turn: [0.0; 8],
     armed: None,
     twist: 0.0,
+    ahead: [0.0; 8],
+    roll: [0.0; 8],
+    cuts: 0.15,
     stays: false,
     tip: [2.0, 2.2, 2.4, 2.4, 2.2, 2.0, 1.8, 1.8],
     thigh: [[-7.0; 8], [15.0, 15.4, 15.8, 16.0, 15.8, 15.4, 15.0, 14.8]],
@@ -298,6 +313,199 @@ const ATTACK: Table = Table {
     ..IDLE
 };
 
+/// For one who is light: long steps, the weapon behind.
+const LIGHT_RUN: Table = Table {
+    seconds: 0.58,
+    frames: 18,
+    lean: [27.0, 30.0, 27.0, 23.0, 27.0, 30.0, 27.0, 23.0],
+    tip: [15.0, 16.0, 13.0, 10.0, 12.0, 14.0, 13.0, 12.0],
+    turn: [0.8; 8],
+    thigh: turned([48.0, 31.0, 2.0, -29.0, -42.0, -16.0, 36.0, 62.0]),
+    knee: turned([16.0, 34.0, 28.0, 14.0, 52.0, 112.0, 118.0, 66.0]),
+    foot: turned([12.0, 0.0, 0.0, -36.0, -76.0, -96.0, -50.0, 0.0]),
+    arm: turned([-48.0, -34.0, 2.0, 38.0, 52.0, 38.0, 2.0, -34.0]),
+    elbow: turned([82.0, 82.0, 88.0, 96.0, 100.0, 96.0, 88.0, 82.0]),
+    armed: Some([
+        [-66.0, -64.0, -58.0, -52.0, -50.0, -52.0, -58.0, -64.0],
+        [10.0, 12.0, 18.0, 24.0, 26.0, 24.0, 18.0, 12.0],
+    ]),
+    weapon: [-74.0, -72.0, -68.0, -65.0, -64.0, -65.0, -68.0, -72.0],
+    flight: [0.6, 0.0, 0.0, 1.0, 0.6, 0.0, 0.0, 1.0],
+    wind: [1700.0, 420.0],
+    weight: 600.0,
+    ..RUN
+};
+
+const LIGHT_JUMP: Table = Table {
+    seconds: 0.75,
+    frames: 18,
+    lean: [0.0, 30.0, 8.0, 14.0, 18.0, 10.0, 30.0, 0.0],
+    turn: [0.0, 0.5, 0.7, 0.7, 0.7, 0.6, 0.5, 0.0],
+    thigh: [
+        [-10.0, 6.0, -48.0, -38.0, -26.0, -6.0, 8.0, -10.0],
+        [15.0, 52.0, 16.0, 80.0, 72.0, 38.0, 54.0, 15.0],
+    ],
+    knee: [
+        [9.0, 70.0, 14.0, 44.0, 64.0, 34.0, 74.0, 9.0],
+        [17.0, 88.0, 12.0, 104.0, 88.0, 26.0, 90.0, 17.0],
+    ],
+    arm: [
+        [-6.0, -40.0, -46.0, -58.0, -64.0, -50.0, -40.0, -6.0],
+        [6.0, -46.0, 96.0, 74.0, 56.0, 64.0, 16.0, 6.0],
+    ],
+    elbow: [
+        [32.0, 20.0, 14.0, 16.0, 18.0, 20.0, 22.0, 32.0],
+        [36.0, 30.0, 26.0, 40.0, 46.0, 40.0, 40.0, 36.0],
+    ],
+    weapon: [62.0, -20.0, -52.0, -66.0, -70.0, -56.0, -10.0, 62.0],
+    wind: [700.0, 320.0],
+    weight: 800.0,
+    ..JUMP
+};
+
+/// A lunge: the blow is over before it is seen.
+const LIGHT_ATTACK: Table = Table {
+    seconds: 0.46,
+    frames: 16,
+    times: [0.0, 0.12, 0.27, 0.36, 0.44, 0.62, 0.82, 1.0],
+    lands: Some(0.44),
+    cuts: 0.18,
+    lean: [0.0, -8.0, -15.0, 15.0, 31.0, 30.0, 15.0, 0.0],
+    tip: [0.0, -3.0, -5.0, 9.0, 17.0, 16.0, 7.0, 0.0],
+    turn: [0.0, 0.3, 0.5, 0.7, 0.7, 0.7, 0.4, 0.0],
+    ahead: [0.0, -0.08, -0.14, 0.30, 0.52, 0.52, 0.26, 0.0],
+    thigh: [
+        [-10.0, -16.0, -12.0, -42.0, -55.0, -54.0, -32.0, -10.0],
+        [15.0, 26.0, 46.0, 60.0, 58.0, 56.0, 34.0, 15.0],
+    ],
+    knee: [
+        [9.0, 20.0, 38.0, 14.0, 5.0, 7.0, 14.0, 9.0],
+        [17.0, 34.0, 66.0, 54.0, 52.0, 52.0, 34.0, 17.0],
+    ],
+    foot: [
+        [0.0, 0.0, 0.0, -30.0, -44.0, -43.0, -18.0, 0.0],
+        [0.0, 0.0, -8.0, 10.0, 0.0, 0.0, 0.0, 0.0],
+    ],
+    arm: [
+        [-6.0, 60.0, 146.0, 122.0, 66.0, 34.0, 8.0, -6.0],
+        [6.0, 34.0, 58.0, -20.0, -76.0, -70.0, -28.0, 6.0],
+    ],
+    elbow: [
+        [32.0, 54.0, 66.0, 22.0, 3.0, 8.0, 20.0, 32.0],
+        [36.0, 40.0, 50.0, 36.0, 18.0, 20.0, 24.0, 36.0],
+    ],
+    weapon: [62.0, 150.0, 250.0, 180.0, 78.0, 36.0, 44.0, 62.0],
+    wind: [600.0, 300.0],
+    ..ATTACK
+};
+
+const RISE: Table = Table {
+    seconds: 0.46,
+    frames: 16,
+    looped: false,
+    times: [0.0, 0.12, 0.26, 0.36, 0.45, 0.62, 0.82, 1.0],
+    lands: Some(0.42),
+    cuts: 0.18,
+    lean: [0.0, 20.0, 29.0, 9.0, -11.0, -13.0, -6.0, 0.0],
+    tip: [0.0, 8.0, 12.0, 4.0, -5.0, -6.0, -2.0, 0.0],
+    turn: [0.0, 0.4, 0.6, 0.6, 0.5, 0.5, 0.3, 0.0],
+    ahead: [0.0, 0.0, 0.08, 0.36, 0.52, 0.50, 0.26, 0.0],
+    thigh: [
+        [-10.0, -4.0, -12.0, -36.0, -46.0, -44.0, -26.0, -10.0],
+        [15.0, 44.0, 58.0, 50.0, 34.0, 31.0, 22.0, 15.0],
+    ],
+    knee: [
+        [9.0, 44.0, 56.0, 22.0, 5.0, 6.0, 10.0, 9.0],
+        [17.0, 64.0, 82.0, 54.0, 24.0, 21.0, 18.0, 17.0],
+    ],
+    foot: [[0.0, 0.0, -8.0, -30.0, -42.0, -38.0, -16.0, 0.0], [0.0; 8]],
+    arm: [
+        [-6.0, -34.0, -58.0, 22.0, 126.0, 142.0, 70.0, -6.0],
+        [6.0, 36.0, 52.0, -10.0, -52.0, -50.0, -20.0, 6.0],
+    ],
+    elbow: [
+        [32.0, 18.0, 22.0, 8.0, 8.0, 22.0, 32.0, 32.0],
+        [36.0, 50.0, 56.0, 40.0, 26.0, 26.0, 28.0, 36.0],
+    ],
+    weapon: [62.0, -8.0, -68.0, 44.0, 176.0, 208.0, 130.0, 62.0],
+    wind: [560.0, 300.0],
+    weight: 800.0,
+    ..IDLE
+};
+
+const SPIN: Table = Table {
+    seconds: 0.72,
+    frames: 24,
+    looped: false,
+    times: [0.0, 0.12, 0.26, 0.40, 0.52, 0.62, 0.82, 1.0],
+    lands: Some(0.62),
+    cuts: 0.36,
+    lean: [0.0, 30.0, 34.0, 40.0, 38.0, 34.0, 16.0, 0.0],
+    tip: [0.0, 14.0, 12.0, 12.0, 14.0, 16.0, 8.0, 0.0],
+    turn: [0.0, 0.5, 0.7, 0.7, 0.7, 0.7, 0.4, 0.0],
+    ahead: [0.0, 0.0, 0.22, 0.55, 0.80, 0.92, 0.50, 0.0],
+    roll: [0.0, 8.0, -58.0, -196.0, -308.0, -360.0, -360.0, -360.0],
+    flight: [0.0, 0.0, 4.5, 8.0, 5.0, 0.0, 0.0, 0.0],
+    thigh: [
+        [-10.0, 8.0, 10.0, 62.0, 20.0, -52.0, -34.0, -10.0],
+        [15.0, 52.0, 78.0, 96.0, 82.0, 60.0, 36.0, 15.0],
+    ],
+    knee: [
+        [9.0, 66.0, 60.0, 112.0, 56.0, 8.0, 14.0, 9.0],
+        [17.0, 84.0, 104.0, 118.0, 88.0, 56.0, 36.0, 17.0],
+    ],
+    foot: [
+        [0.0, 0.0, -50.0, -30.0, -36.0, -42.0, -20.0, 0.0],
+        [0.0, 0.0, -30.0, -10.0, 0.0, 0.0, 0.0, 0.0],
+    ],
+    arm: [
+        [-6.0, -30.0, 96.0, 138.0, 120.0, 58.0, 18.0, -6.0],
+        [6.0, -40.0, 60.0, 80.0, 10.0, -72.0, -30.0, 6.0],
+    ],
+    elbow: [
+        [32.0, 20.0, 24.0, 20.0, 14.0, 4.0, 20.0, 32.0],
+        [36.0, 34.0, 70.0, 80.0, 50.0, 20.0, 26.0, 36.0],
+    ],
+    weapon: [62.0, -10.0, 116.0, 166.0, 150.0, 66.0, 44.0, 62.0],
+    wind: [500.0, 260.0],
+    weight: 760.0,
+    ..IDLE
+};
+
+const DASH: Table = Table {
+    seconds: 0.4,
+    frames: 12,
+    looped: false,
+    times: [0.0, 0.14, 0.28, 0.42, 0.56, 0.70, 0.86, 1.0],
+    lean: [0.0, 34.0, 52.0, 55.0, 54.0, 46.0, 22.0, 0.0],
+    tip: [0.0, 20.0, 34.0, 36.0, 35.0, 28.0, 12.0, 0.0],
+    turn: [0.0, 0.6, 0.8, 0.8, 0.8, 0.8, 0.4, 0.0],
+    thigh: [
+        [-10.0, -40.0, -64.0, -68.0, -66.0, -50.0, -26.0, -10.0],
+        [15.0, 50.0, 74.0, 76.0, 74.0, 62.0, 34.0, 15.0],
+    ],
+    knee: [
+        [9.0, 24.0, 10.0, 8.0, 10.0, 22.0, 18.0, 9.0],
+        [17.0, 66.0, 86.0, 88.0, 86.0, 74.0, 36.0, 17.0],
+    ],
+    foot: [
+        [0.0, -34.0, -62.0, -66.0, -64.0, -50.0, -20.0, 0.0],
+        [0.0; 8],
+    ],
+    arm: [
+        [-6.0, -44.0, -72.0, -76.0, -74.0, -58.0, -26.0, -6.0],
+        [6.0, 30.0, -50.0, -62.0, -60.0, -30.0, 0.0, 6.0],
+    ],
+    elbow: [
+        [32.0, 14.0, 6.0, 4.0, 6.0, 12.0, 24.0, 32.0],
+        [36.0, 60.0, 30.0, 14.0, 16.0, 40.0, 40.0, 36.0],
+    ],
+    weapon: [62.0, -40.0, -78.0, -82.0, -80.0, -56.0, 20.0, 62.0],
+    wind: [1900.0, 260.0],
+    weight: 520.0,
+    ..IDLE
+};
+
 /// What a figure that looks at us does while it waits: the wind comes from the left.
 const FRONT: Table = Table {
     seconds: 3.0,
@@ -444,7 +652,7 @@ impl Move {
     fn faced(self) -> Option<&'static Faced> {
         match self {
             // Its feet and its hand stay: see `carry`.
-            Self::Idle | Self::Jump => None,
+            Self::Idle | Self::Jump | Self::Rise | Self::Spin | Self::Dash => None,
             Self::Walk => Some(&FACED_WALK),
             Self::Run => Some(&FACED_RUN),
             Self::Attack => Some(&FACED_ATTACK),
@@ -453,44 +661,62 @@ impl Move {
         }
     }
 
-    fn table(self) -> &'static Table {
+    fn table(self, manner: Manner) -> &'static Table {
+        match (self, manner) {
+            (Self::Run, Manner::Light) => return &LIGHT_RUN,
+            (Self::Jump, Manner::Light) => return &LIGHT_JUMP,
+            (Self::Attack, Manner::Light) => return &LIGHT_ATTACK,
+            _ => {}
+        }
         match self {
             Self::Idle => &IDLE,
             Self::Walk => &WALK,
             Self::Run => &RUN,
             Self::Jump => &JUMP,
             Self::Attack => &ATTACK,
+            Self::Rise => &RISE,
+            Self::Spin => &SPIN,
+            Self::Dash => &DASH,
             Self::Hurt => &HURT,
             Self::Die => &DIE,
         }
     }
 
-    fn seen(self, view: View) -> &'static Table {
-        match view {
-            View::Side => self.table(),
+    fn seen(self, recipe: &Recipe) -> &'static Table {
+        match recipe.view {
+            View::Side => self.table(recipe.manner),
             View::Front => self.faced().map_or(&FRONT, |faced| &faced.of),
         }
     }
 
-    pub fn seconds(self, view: View) -> f32 {
-        self.seen(view).seconds
+    /// Only what is drawn from the side can do all of them.
+    pub fn is_for(self, view: View) -> bool {
+        view == View::Side || self == Self::Idle || self.faced().is_some()
     }
 
-    pub fn frames(self, view: View) -> u32 {
-        self.seen(view).frames
+    pub fn seconds(self, recipe: &Recipe) -> f32 {
+        self.seen(recipe).seconds
+    }
+
+    pub fn frames(self, recipe: &Recipe) -> u32 {
+        self.seen(recipe).frames
     }
 
     pub fn looped(self) -> bool {
-        self.table().looped
+        self.table(Manner::Heavy).looped
     }
 
     /// The share of the move that is over when the blow lands.
-    pub fn lands(self) -> Option<f32> {
-        self.table().lands
+    pub fn lands(self, recipe: &Recipe) -> Option<f32> {
+        self.seen(recipe).lands
     }
 }
 
 impl Table {
+    fn rolls(&self) -> bool {
+        self.roll.iter().any(|turn| *turn != 0.0)
+    }
+
     /// A curve through the keys, at a share of the move.
     fn at(&self, track: &Track, time: f32) -> f32 {
         let last = track.len() - 1;
@@ -651,12 +877,27 @@ impl Pose {
         self.cloths[number].as_ref()
     }
 
-    fn shift(&mut self, by: Spot) {
-        for place in [&mut self.pelvis, &mut self.chest, &mut self.head]
+    /// Turns all of it around one place.
+    fn roll(&mut self, around: Spot, degrees: f32) {
+        let turn = Place::new(around, around, degrees);
+        for place in self.places() {
+            place.to = turn.apply(place.to);
+            (place.cos, place.sin) = (
+                place.cos * turn.cos - place.sin * turn.sin,
+                place.sin * turn.cos + place.cos * turn.sin,
+            );
+        }
+    }
+
+    fn places(&mut self) -> impl Iterator<Item = &mut Place> {
+        [&mut self.pelvis, &mut self.chest, &mut self.head]
             .into_iter()
             .chain(self.limbs.as_flattened_mut())
             .chain(self.weapon.as_mut())
-        {
+    }
+
+    fn shift(&mut self, by: Spot) {
+        for place in self.places() {
             *place = place.moved(by);
         }
     }
@@ -702,7 +943,7 @@ pub fn poses(recipe: &Recipe, action: Option<Move>, frames: u32) -> Vec<Pose> {
     };
     Dance {
         recipe,
-        table: action.table(),
+        table: action.table(recipe.manner),
         frames: frames as usize,
         // Half turned, it stands as it is drawn; from the side it is drawn with a hanging arm and needs a stance.
         rest: recipe.far_joints.map(|_| still(recipe)),
@@ -710,17 +951,34 @@ pub fn poses(recipe: &Recipe, action: Option<Move>, frames: u32) -> Vec<Pose> {
     .poses()
 }
 
+/// How far a lunge carries the figure in each frame; nothing when it stays in its place.
+pub fn ahead(recipe: &Recipe, action: Move, frames: u32) -> Vec<f32> {
+    let table = action.seen(recipe);
+    if recipe.view == View::Front || table.ahead.iter().all(|far| *far == 0.0) {
+        return Vec::new();
+    }
+    let dance = Dance {
+        recipe,
+        table,
+        frames: frames as usize,
+        rest: None,
+    };
+    let leg = reach(&recipe.joints);
+    (0..dance.frames)
+        .map(|n| table.at(&table.ahead, dance.time(n)) * leg)
+        .collect()
+}
+
 /// For each frame, where the blade was just before, from the oldest place to the newest.
 pub fn trails(recipe: &Recipe, action: Move, frames: u32) -> Vec<Vec<Mark>> {
     const EACH: usize = 12;
-    /// The share of the move for which the air remembers.
-    const STAYS: f32 = 0.15;
-    let (Some([grip, tip]), Some(lands)) = (recipe.joints.weapon, action.lands()) else {
+    let (Some([grip, tip]), Some(lands)) = (recipe.joints.weapon, action.lands(recipe)) else {
         return vec![Vec::new(); frames as usize];
     };
     // Only the feet decide how high it stands.
     let mut bare = recipe.clone();
     bare.parts.retain(|part| part.on == Bone::Foot);
+    let cuts = action.seen(recipe).cuts;
     let count = (frames as usize - 1) * EACH + 1;
     let blades: Vec<[Spot; 2]> = poses(&bare, Some(action), count as u32)
         .iter()
@@ -732,16 +990,18 @@ pub fn trails(recipe: &Recipe, action: Move, frames: u32) -> Vec<Vec<Mark>> {
     let fast = |n: usize| {
         let step = distance(blades[n.max(1) - 1][1], blades[n.max(1)][1]) / long;
         // The way back up is not a blow.
-        let strikes = n as f32 / count as f32 > lands - STAYS;
+        let time = n as f32 / count as f32;
+        let strikes = time > lands - cuts && time < lands + 0.12;
         ((step * count as f32 - 11.0) / 7.0).clamp(0.0, 1.0) * f32::from(u8::from(strikes))
     };
-    let back = (STAYS * count as f32) as usize;
+    let back = (cuts * count as f32) as usize;
     (0..frames as usize)
         .map(|frame| {
             let now = frame * EACH;
             let marks: Vec<Mark> = (now.saturating_sub(back)..=now)
                 .map(|n| Mark {
                     blade: blades[n],
+                    number: n,
                     fresh: (1.0 - (now - n) as f32 / back as f32) * fast(n),
                 })
                 .collect();
@@ -1096,9 +1356,16 @@ impl Dance<'_> {
         let leg = reach(joints);
         let bends = self.bends();
         let mut poses: Vec<_> = bends.iter().map(|bend| stand(self.recipe, bend)).collect();
+        for (n, pose) in poses.iter_mut().enumerate() {
+            let roll = self.table.at(&self.table.roll, self.time(n));
+            // Around the belly.
+            let belly = pose.pelvis.apply(mix(joints.hip, joints.waist, 0.7));
+            pose.roll(belly, roll);
+        }
         let lifts = self.lifts(&poses, leg);
-        for (pose, lift) in poses.iter_mut().zip(&lifts) {
-            pose.shift([0.0, *lift]);
+        for (n, (pose, lift)) in poses.iter_mut().zip(&lifts).enumerate() {
+            let ahead = self.table.at(&self.table.ahead, self.time(n));
+            pose.shift([ahead * leg, *lift]);
         }
         // How hard the ground pushes, as the second difference of the height, in legs for each move squared.
         let push: Vec<f32> = (0..self.frames)
@@ -1206,7 +1473,7 @@ impl Dance<'_> {
             .iter()
             .filter(|part| {
                 let body = part.cloth.is_none() && !part.behind && part.on != Bone::Weapon;
-                part.on == Bone::Foot || self.table.stays && body
+                part.on == Bone::Foot || (self.table.stays || self.table.rolls()) && body
             })
             .flat_map(|part| {
                 let line: Vec<Spot> = part
@@ -1300,7 +1567,13 @@ impl Dance<'_> {
         };
         let table = self.table;
         // The tables speak of a leg of 300.
-        let size = leg / 300.0 * 9.0 * (table.seconds / RUN.seconds).powi(2);
+        // In a move of half a second cloth has no time to fall: it is made heavier, or hair stands on end.
+        let seconds = if self.rest.is_some() && !table.looped {
+            table.seconds.max(0.85)
+        } else {
+            table.seconds
+        };
+        let size = leg / 300.0 * 9.0 * (seconds / RUN.seconds).powi(2);
         let start = hold(0);
         let blows = |table: &Table| table.wind[0].atan2(table.weight);
         // Drawn in a wind: that wind stays, and the move adds to it. Straight back is the most.
@@ -1397,6 +1670,18 @@ impl Dance<'_> {
                     at[n] = [0, 1].map(|k| at[n][k] - by[k]);
                 }
                 at[0] = hand;
+            }
+        }
+        if self.rest.is_some() && !table.looped && !table.stays {
+            // It ends as it began, seen from where it is held.
+            let first: Chain = seen[0].clone();
+            for (n, chain) in seen.iter_mut().enumerate() {
+                let late = ((self.time(n) - 0.55) / 0.45).clamp(0.0, 1.0);
+                let late = late * late * (3.0 - 2.0 * late);
+                let by = [0, 1].map(|k| chain[0][k] - first[0][k]);
+                for (own, rest) in chain.iter_mut().zip(&first) {
+                    *own = mix(*own, [rest[0] + by[0], rest[1] + by[1]], late);
+                }
             }
         }
         seen

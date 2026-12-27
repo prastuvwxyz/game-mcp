@@ -76,3 +76,23 @@ fn the_silhouette_moves_in_every_direction() {
         }
     }
 }
+
+#[test]
+fn a_light_figure_strikes_three_times_and_comes_back() {
+    let folder = tempfile::tempdir().unwrap();
+    let recipe =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/figure/heroine-silhouette.json");
+    let file = folder.path().join("blow.png");
+    for action in [Move::Attack, Move::Rise, Move::Spin] {
+        let style = Style::Silhouette;
+        let sheet = make(&recipe, &file, Some(action), style, 64, None, true).unwrap();
+        assert!(sheet.findings.is_empty(), "{:?}", sheet.findings);
+        assert!(sheet.lands.is_some_and(|frame| frame < sheet.frames));
+        assert_eq!(sheet.ahead.len(), sheet.frames as usize);
+        assert!(sheet.ahead.iter().any(|far| *far > 4), "{action:?}");
+        assert_eq!(sheet.ahead.last(), Some(&0));
+    }
+    let front = recipe.with_file_name("knight-silhouette-front.json");
+    let style = Style::Silhouette;
+    assert!(make(&front, &file, Some(Move::Spin), style, 64, None, false).is_err());
+}

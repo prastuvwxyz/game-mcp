@@ -23,6 +23,8 @@ const REACH: f32 = 10_000.0;
 pub struct Recipe {
     #[serde(default)]
     pub view: View,
+    #[serde(default)]
+    pub manner: Manner,
     /// Where the light comes from.
     #[serde(default = "light")]
     pub light: Spot,
@@ -49,6 +51,16 @@ pub enum View {
     /// Looks at us, straight or half turned, for a portrait, a menu, a card. The near side is the left of the
     /// picture. A part for both sides is drawn on the left, and again in a mirror. Parts lie in the order of the recipe.
     Front,
+}
+
+/// How it runs, jumps and strikes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Manner {
+    #[default]
+    Heavy,
+    /// Slim and fast: a lunge instead of a chop.
+    Light,
 }
 
 #[derive(Debug, Clone, Deserialize)]

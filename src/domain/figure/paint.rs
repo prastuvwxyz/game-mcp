@@ -122,8 +122,20 @@ struct Piece<'a> {
 pub struct Mark {
     /// The middle of the blade, and its tip.
     pub blade: [Spot; 2],
+    /// Counted from the start of the move, so that its strands stay where they are.
+    pub number: usize,
     /// 1 where it is now, 0 where the air has closed again.
     pub fresh: f32,
+}
+
+/// One corner of a piece of a trail, in fine pixels.
+#[derive(Clone, Copy)]
+struct Corner {
+    at: Spot,
+    fresh: f32,
+    /// From the middle of the blade, 0, to its tip, 1.
+    out: f32,
+    along: f32,
 }
 
 /// All shapes of one frame, from the back to the front.
@@ -236,7 +248,11 @@ impl<'a> Scene<'a> {
 
     /// Low and high corner of every shape.
     pub fn corners(&self) -> impl Iterator<Item = Spot> {
-        let trail = self.trail.iter().flat_map(|mark| mark.blade);
+        // Drops fly past the tip.
+        let trail = self.trail.iter().flat_map(|mark| {
+            let [middle, tip] = mark.blade;
+            [middle, mix(middle, tip, 1.22)]
+        });
         self.pieces
             .iter()
             .flat_map(|piece| piece.outline.bounds())
@@ -658,7 +674,7 @@ impl Canvas {
         }
     }
 
-    /// Air that a blade has cut: strongest at the blade and at its tip.
+    /// Air that a blade has cut: strands of its fire or water, and drops that fly off.
     fn trail(&mut self, recipe: &Recipe, marks: &[Mark]) {
         if marks.is_empty() {
             return;
@@ -677,34 +693,35 @@ impl Canvas {
             })
             .map_or([0.82, 0.88, 0.94], |own| tint(own));
         let mut strong = vec![[0.0_f32; 2]; self.colour.len()];
-        // Three numbers at each corner: x and y, how fresh, how near to the tip.
-        type Corner = (Spot, f32, f32);
         for two in marks.windows(2) {
             let [a, b, c, d]: [Corner; 4] = [
-                (two[0].blade[0], two[0].fresh, 0.0),
-                (two[0].blade[1], two[0].fresh, 1.0),
-                (two[1].blade[0], two[1].fresh, 0.0),
-                (two[1].blade[1], two[1].fresh, 1.0),
+                (&two[0], 0, 0.0),
+                (&two[0], 1, 1.0),
+                (&two[1], 0, 0.0),
+                (&two[1], 1, 1.0),
             ]
-            .map(|(at, fresh, out)| {
-                let at = [0, 1].map(|n| (at[n] * self.scale - self.from[n]) * FINE as f32);
-                (at, fresh, out)
+            .map(|(mark, end, out)| Corner {
+                at: [0, 1].map(|n| (mark.blade[end][n] * self.scale - self.from[n]) * FINE as f32),
+                fresh: mark.fresh,
+                out,
+                along: mark.number as f32,
             });
             for corners in [[a, b, c], [b, c, d]] {
                 self.sweep(corners, &mut strong);
             }
         }
+        self.drops(marks, &mut strong);
         for (place, [share, hot]) in strong.into_iter().enumerate() {
             if share > 0.0 {
-                let tone = blend(times(base, 0.92), [1.0, 0.90, 0.72], hot * hot * 0.8);
+                let tone = blend(times(base, 0.92), [1.0, 0.97, 0.90], hot * hot * 0.9);
                 self.colour[place] = [tone[0], tone[1], tone[2], 1.0].map(|n| n * share);
-                self.fire[place] = times(base, share * hot * 0.35);
+                self.fire[place] = times(base, share * hot * 0.4);
             }
         }
     }
 
-    fn sweep(&self, corners: [(Spot, f32, f32); 3], strong: &mut [[f32; 2]]) {
-        let [a, b, c] = corners.map(|corner| corner.0);
+    fn sweep(&self, corners: [Corner; 3], strong: &mut [[f32; 2]]) {
+        let [a, b, c] = corners.map(|corner| corner.at);
         let cross = |a: Spot, b: Spot, c: Spot| {
             (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
         };
@@ -723,17 +740,75 @@ impl Canvas {
                 if shares.iter().any(|share| *share < -1e-4) {
                     continue;
                 }
-                let sum = |own: fn(&(Spot, f32, f32)) -> f32| {
+                let sum = |own: fn(&Corner) -> f32| {
                     (0..3).map(|n| shares[n] * own(&corners[n])).sum::<f32>()
                 };
-                let (fresh, out) = (sum(|own| own.1), sum(|own| own.2));
+                let (fresh, out) = (sum(|own| own.fresh), sum(|own| own.out));
+                let along = sum(|own| own.along);
+                // Strands run along the way of the blade; the old end falls apart into them.
+                let strand = 0.6 * noise(71, [along / 26.0, out * 15.0])
+                    + 0.4 * noise(72, [along / 11.0, out * 38.0]);
+                let torn = smooth(
+                    0.0,
+                    0.22,
+                    strand - (1.0 - fresh) * 0.62 - (0.55 - out) * 0.5,
+                );
+                // The way of the tip is one clean line.
+                let rim = smooth(0.90, 0.95, out) * smooth(0.05, 0.4, fresh);
                 // It grows thin towards its end, and stays longest where the tip went.
                 let inner = 1.0 - fresh.powf(0.7) * 0.95;
-                let share = smooth(inner, inner + 0.35, out)
-                    * smooth(1.0, 0.985, out)
-                    * smooth(0.0, 0.45, fresh);
+                let body = smooth(inner, inner + 0.3, out) * smooth(0.0, 0.3, fresh) * torn;
+                let share = body.max(rim) * smooth(1.0, 0.985, out);
                 let old = &mut strong[y * self.width + x];
-                *old = [old[0].max(share * 0.92), old[1].max(share * fresh)];
+                let hot = (fresh * (0.35 + 0.65 * strand)).max(rim * fresh.sqrt());
+                *old = [old[0].max(share * 0.95), old[1].max(share * hot)];
+            }
+        }
+    }
+
+    /// Thrown off by the tip, each at its own moment; they fly on and become small.
+    fn drops(&self, marks: &[Mark], strong: &mut [[f32; 2]]) {
+        let unit = self.unit * FINE as f32;
+        for two in marks.windows(2) {
+            for one in 0..3_i64 {
+                let own = |k: i64| dice(83 + k as u64, two[0].number as i64, one);
+                if own(0) > 0.62 || two[0].fresh <= 0.02 {
+                    continue;
+                }
+                let [old, new] = [two[0].blade[1], two[1].blade[1]]
+                    .map(|at| [0, 1].map(|n| (at[n] * self.scale - self.from[n]) * FINE as f32));
+                let step = distance(old, new).max(1e-3);
+                let way = [0, 1].map(|n| (new[n] - old[n]) / step);
+                let hilt =
+                    [0, 1].map(|n| (two[0].blade[0][n] * self.scale - self.from[n]) * FINE as f32);
+                let reach = distance(hilt, old).max(1e-3);
+                let out = [0, 1].map(|n| (old[n] - hilt[n]) / reach);
+                let age = 1.0 - two[0].fresh;
+                let far = age * (14.0 + 46.0 * own(1)) * unit;
+                let side = (own(2) * 1.3 - 0.35) * age * 34.0 * unit;
+                let at = [0, 1].map(|n| {
+                    old[n]
+                        + way[n] * far
+                        + out[n] * side
+                        + if n == 1 { age * age * 12.0 * unit } else { 0.0 }
+                });
+                let wide = (1.2 + 4.2 * own(3) * own(3)) * (1.0 - age * 0.75) * unit;
+                let long = wide * (1.0 + 2.2 * (1.0 - age));
+                let size = long.ceil() as i64 + 1;
+                for y in at[1] as i64 - size..=at[1] as i64 + size {
+                    for x in at[0] as i64 - size..=at[0] as i64 + size {
+                        if x < 0 || y < 0 || x >= self.width as i64 || y >= self.height as i64 {
+                            continue;
+                        }
+                        let by = [x as f32 + 0.5 - at[0], y as f32 + 0.5 - at[1]];
+                        let ahead = dot(by, way) / long;
+                        let aside = (by[0] * way[1] - by[1] * way[0]) / wide;
+                        let inside = (1.0 - ahead.hypot(aside)) * wide;
+                        let share = (inside + 0.5).clamp(0.0, 1.0);
+                        let place = &mut strong[y as usize * self.width + x as usize];
+                        *place = [place[0].max(share), place[1].max(share * 0.75)];
+                    }
+                }
             }
         }
     }
@@ -891,12 +966,11 @@ impl Canvas {
         // An edge far from the fire, and one beside it.
         const COPPER: [Tint; 2] = [[0.31, 0.185, 0.13], [0.80, 0.43, 0.23]];
         const PLANE: Tint = [0.125, 0.142, 0.160];
-        const HOT: Tint = [1.0, 0.76, 0.44];
-        const GLOW: Tint = [1.0, 0.40, 0.13];
         let u = self.unit;
         let piece = tools.piece;
         // Neighbours grow together: no mist shines through the joints of the armour.
-        let grown = if piece.behind || piece.shape.cut {
+        let bare = tools.kind == Stuff::Glow && !self.lined;
+        let grown = if piece.behind || piece.shape.cut || bare {
             0.0
         } else {
             0.9 * u
@@ -950,12 +1024,16 @@ impl Canvas {
         let mut fire = [0.0; 3];
         if tools.kind == Stuff::Glow {
             // Only the heart of it: a crack, not a lamp.
-            let base = blend(tools.fire.unwrap_or(SUN), [0.93, 0.56, 0.32], 0.55);
+            let [base, hot_tone, glow] = embers(tools.fire.unwrap_or(SUN));
             let rim = (tools.radius * 0.2).min(0.2 * u);
-            let heart = smooth(rim * 0.8, rim * 1.2, edge.depth);
+            let heart = if bare {
+                1.0
+            } else {
+                smooth(rim * 0.8, rim * 1.2, edge.depth)
+            };
             let hot = smooth(tools.radius * 0.5, tools.radius * 0.9, edge.depth);
-            tone = blend(tone, blend(base, HOT, hot * 0.8), heart);
-            fire = times(GLOW, heart * 1.5);
+            tone = blend(tone, blend(base, hot_tone, hot * 0.8), heart);
+            fire = times(glow, heart * 1.5);
         } else if tools.fire.is_some() && !tools.veins.is_empty() {
             let (light, share, heat) = self.lit_cracks(tools, at, 1.0);
             tone = blend(tone, light, share);
@@ -1005,11 +1083,10 @@ impl Canvas {
 
     /// Cracks of a silhouette: their tone, how much they cover, and the light they give. Dull ones give none.
     fn lit_cracks(&self, tools: &Tools, at: Spot, cover: f32) -> (Tint, f32, Tint) {
-        const GLOW: Tint = [1.0, 0.40, 0.13];
-        const HOT: Tint = [1.0, 0.72, 0.42];
         let u = self.unit;
         let own = tools.fire.unwrap_or(SUN);
-        let burns = smooth(0.75, 0.9, own[0]);
+        let burns = smooth(0.75, 0.9, own.into_iter().fold(0.0, f32::max));
+        let [_, hot, glow] = embers(own);
         // It burns where cracks meet, and goes out towards their ends.
         let heat = tools
             .nodes
@@ -1043,11 +1120,11 @@ impl Canvas {
                 )
             });
         let tone = times(own, 1.0 - 0.28 * burns * (1.0 - heat));
-        let tone = blend(tone, HOT, heat * burns * 0.85);
+        let tone = blend(tone, hot, heat * burns * 0.85);
         (
             tone,
             line * cover,
-            times(GLOW, near * heat * 0.42 * burns * cover),
+            times(glow, near * heat * 0.42 * burns * cover),
         )
     }
 
@@ -1903,6 +1980,19 @@ fn curve(line: &[Spot]) -> Vec<Spot> {
             })
         })
         .collect()
+}
+
+/// Of a thing that shines in the dark: its body, its heart, and its light around it.
+fn embers(own: Tint) -> [Tint; 3] {
+    if own[0] >= own[2] {
+        [
+            blend(own, [0.93, 0.56, 0.32], 0.55),
+            [1.0, 0.75, 0.44],
+            [1.0, 0.40, 0.13],
+        ]
+    } else {
+        [own, [0.94, 0.99, 1.0], times(own, 0.7)]
+    }
 }
 
 /// Places where cracks meet.

@@ -21,7 +21,6 @@ pub use style::Style;
 use super::effect::Drawn;
 use outline::bounds;
 use paint::{Scene, Stage};
-use recipe::View;
 
 pub(crate) type Spot = [f32; 2];
 
@@ -47,6 +46,9 @@ pub struct Sheet {
     pub foot: [u32; 2],
     /// The frame in which the blow lands: the time for the sound, the spark and the damage.
     pub lands: Option<u32>,
+    /// For each frame, how many pixels a lunge has carried it ahead of its place. Empty when it stays.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ahead: Vec<i32>,
     pub findings: Vec<Finding>,
 }
 
@@ -69,15 +71,15 @@ pub fn draw(
         (32..=1024).contains(&height),
         "height must be from 32 to 1024 pixels"
     );
-    let frames = action.map_or(1, |action| frames.unwrap_or(action.frames(recipe.view)));
+    let frames = action.map_or(1, |action| frames.unwrap_or(action.frames(recipe)));
     ensure!((1..=64).contains(&frames), "frames must be from 1 to 64");
     ensure!(
         frames >= 4 || action.is_none(),
         "a move needs at least 4 frames"
     );
     ensure!(
-        recipe.view == View::Side || action != Some(Move::Jump),
-        "from the front a figure cannot jump; the game lifts the one that runs"
+        action.is_none_or(|action| action.is_for(recipe.view)),
+        "this move is only drawn from the side"
     );
     let gaps = recipe.gaps();
     let look = style.look();
@@ -131,7 +133,7 @@ pub fn draw(
         scale,
         cell: cell as usize,
         // The feet of a jump are in the air.
-        ground: if action == Some(Move::Jump) {
+        ground: if matches!(action, Some(Move::Jump | Move::Spin)) {
             f32::MAX
         } else {
             ground
@@ -154,7 +156,7 @@ pub fn draw(
         ground * scale - from[1],
     ];
     let lands = action
-        .and_then(Move::lands)
+        .and_then(|action| action.lands(recipe))
         .map(|share| (share * (frames - 1) as f32).round() as u32);
     let sheet = Sheet {
         file: String::new(),
@@ -165,10 +167,14 @@ pub fn draw(
         frames,
         width,
         height: tall,
-        seconds: action.map_or(0.0, |action| action.seconds(recipe.view)),
+        seconds: action.map_or(0.0, |action| action.seconds(recipe)),
         looped: action.is_some_and(Move::looped),
         foot: foot.map(|n| n.round() as u32),
         lands,
+        ahead: action.map_or_else(Vec::new, |action| {
+            let all = pose::ahead(recipe, action, frames);
+            all.iter().map(|far| (far * scale).round() as i32).collect()
+        }),
         findings: gaps
             .into_iter()
             .map(|problem| Finding {

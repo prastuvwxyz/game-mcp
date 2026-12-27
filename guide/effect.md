@@ -9,6 +9,8 @@
 | flame | Torch, burning ground, a hot fist | yes |
 | burst | Explosion, a thing picked up | no |
 | hit | A blow that lands | no |
+| splash | Water thrown up: a landing in water, a blow of water | no |
+| slam | A heavy blow on the ground: a flat ring, cracks, stones. Its ground is at 0.80 of the height, that of a splash at 0.86 | no |
 | dust | A foot that lands, runs or stops; a heavy fall | no |
 
 Colours go from the hot middle to the edge: `--colours '#ffffff,#ffe45c,#ff7a1a'`. Take them from the character, so an effect says who did it. The middle is nearly white, or it does not look hot.

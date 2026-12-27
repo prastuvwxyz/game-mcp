@@ -4,7 +4,7 @@
 
 You write **edges and materials**. The tool does the rest the same way each time: line, light from one side, hammered metal, folds, cracks with fire in them, wear, shadows of one part on the next, steps, springs, waving cloth. So spend your words on the silhouette and on many small plates, not on colours for light and shadow.
 
-Moves: `idle`, `walk`, `run`, `jump` (on the spot: the game lifts it), `attack`, `hurt`, `die` (its last frame stays). `--trail` draws the way of the blade behind a blow. Without `--move`: one picture as it stands. `--height` is the figure in pixels: 256 for a phone, 460 for a large hero. Look at `--height 900` while you work.
+Moves: `idle`, `walk`, `run`, `jump` (on the spot: the game lifts it), `attack`, `rise` and `spin` (the second and third blow of a combo), `dash`, `hurt`, `die` (its last frame stays). `"manner": "light"` in the recipe is for one who is slim and fast: long steps, a lunge instead of a chop; without it all is heavy, for a knight or a boss. `--trail` draws the way of the blade behind a blow. Without `--move`: one picture as it stands. `--height` is the figure in pixels: 256 for a phone, 460 for a large hero. Look at `--height 900` while you work.
 
 ## Styles
 
@@ -48,7 +48,7 @@ The figure **stands upright, seen from the side, looks to the right, and its arm
 | `behind` | behind the whole body: a cape |
 | `above` | in front of that bone: a hip plate `"above": "thigh"`, a shoulder plate `"above": "upper_arm"` |
 
-`"view": "front"` looks at us, or away from us, straight or half turned; it has all moves but `jump`. For a game with four directions make three recipes: side, front, and back (the front without a face, the cape last); left is the side in a mirror, and the back is shown in a mirror so that the weapon stays in the same hand. Give it a `stance`, or it stands like a soldier: `{"down": 15, "side": 12, "lean": 4, "head": 4}` sinks the hip, puts it over one leg, and leans chest and head; feet and the hand on the weapon stay. List the parts from back to front. The near side is the left of the picture: a part for both sides is drawn there and mirrored. From the side `far_joints` say the same: it then stands as it is drawn, and every move starts and ends there. For a half turn draw both sides (`side`), and give the right one its `far_joints` (shoulder, elbow, wrist, hip, knee, ankle).
+`"view": "front"` looks at us, or away from us, straight or half turned; it has `idle`, `walk`, `run`, `attack`, `hurt` and `die`. For a game with four directions make three recipes: side, front, and back (the front without a face, the cape last); left is the side in a mirror, and the back is shown in a mirror so that the weapon stays in the same hand. Give it a `stance`, or it stands like a soldier: `{"down": 15, "side": 12, "lean": 4, "head": 4}` sinks the hip, puts it over one leg, and leans chest and head; feet and the hand on the weapon stay. List the parts from back to front. The near side is the left of the picture: a part for both sides is drawn there and mirrored. From the side `far_joints` say the same: it then stands as it is drawn, and every move starts and ends there. For a half turn draw both sides (`side`), and give the right one its `far_joints` (shoulder, elbow, wrist, hip, knee, ankle).
 
 Later shapes lie in front of earlier ones. `weapon` is where the hand holds it, and its tip; draw it lying to the right.
 
@@ -69,6 +69,7 @@ It prints `columns`, `rows`, `frames`, `width`, `height`, `seconds`, `looped`, `
 
 - Frame `n` is at column `n % columns`, row `floor(n / columns)`.
 - `foot` is the place in every frame that stands on the ground: put it on the position of the actor, or moves jump when they change. Its place differs between moves.
+- `ahead`, when it is there, is how far a lunge carries it in each frame. Draw it that much further back and move the actor by what it grows: then the feet stay where they landed, and a combo has no jump.
 - `lands` is the frame of the blow: sound, spark (guide effect) and damage belong there.
 - To look to the left, turn the sprite around (`scale.x = -1`).
 - In a 3D world: guide 2.5d, `kit/paper.js`.
