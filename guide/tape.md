@@ -18,7 +18,7 @@ A tape is opened like a game: `open` with the file as target, or `game-mcp play 
 
 ## In Unity
 
-The game needs a `GameHook` (guide: hook). Menu **game-mcp, Record a play**, click into the Game view, play. **F8** marks a bug, **F9** saves `tapes/<date>.json` in the project; then stop Play Mode. While it is recorded the game gets its keys and its steps from the recorder, as from game-mcp, so its own reading of the keyboard is off.
+The game needs a `GameHook` (guide: hook). Menu **game-mcp, Record a play**, click into the Game view, play. **F8** or the button marks a bug. Stopping Play Mode saves `tapes/<date>.json` in the project; **F9** or the button saves earlier. While it is recorded the game gets its keys and its steps from the recorder, as from game-mcp, so its own reading of the keyboard is off.
 
 `game-mcp play tapes/stuck.json tape`, `tape:1` and `tape:free` work as above. On the tape are keys and taps, not the mouse on its way, a gamepad, or what PlayerPrefs held: start from a new game. What moves by physics or real time instead of `Step` comes out differently.
 

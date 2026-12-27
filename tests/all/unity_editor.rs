@@ -247,12 +247,17 @@ fn a_person_is_recorded_in_unity_and_played_again() {
     }
     eval("GameMcp.Recorder.Mark();");
     pause(1500);
-    let said = eval("return GameMcp.Recorder.Finish();");
+    // Stopping saves; the console says where.
     command(&["editor.playmode", "stop"], &[]);
+    let said = command(&["console", "get"], &["--tail", "20"]);
     command(&["editor", "set_auto_tick"], &["--enabled", "false"]);
-    let tape: PathBuf = serde_json::from_str::<String>(said.trim())
-        .expect(&said)
-        .into();
+    let name = said
+        .rsplit("saved tapes/")
+        .next()
+        .and_then(|it| it.split(".json").next());
+    let tape: PathBuf = [project, "tapes", &format!("{}.json", name.expect(&said))]
+        .iter()
+        .collect();
 
     let play = |file: &PathBuf, script: &str| {
         let game = engine::open(file.to_str().unwrap(), &OpenOptions::default()).unwrap();
