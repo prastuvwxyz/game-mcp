@@ -88,7 +88,7 @@ fn a_light_figure_strikes_three_times_and_comes_back() {
         Move::Rise,
         Move::Spin,
         Move::Thrust,
-        Move::Slide,
+        Move::Sweep,
     ] {
         let style = Style::Silhouette;
         let sheet = make(&recipe, &file, Some(action), style, 64, None, Trail::Drawn).unwrap();

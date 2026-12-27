@@ -82,10 +82,10 @@ The same button: what she is doing chooses the move, `fighter.starts = { light: 
 |---|---|---|---|
 | is in the air | `aerial` | 7, 5, 9 | hangs until it is over, stops beside the enemy |
 | is in the second jump | `plunge` | 9, until the ground, 24 | up a little, then 2300 a second; lands in front of the enemy, with a ring of water or dust. Hold a frame between the marks of `air` |
-| dashes | `thrust` | 6, 4, 16 | the dash is cut short from its 7th step |
-| runs, not yet near | `slide` | 9, 6, 17 | carried on by 1150 a second, slowing down |
+| dashes | `thrust` | 7, 4, 15 | the dash is cut short from its 7th step |
+| runs, not yet near | `sweep` | 11, 6, 14 | begins in the pose of the run, and keeps its speed for a moment |
 
-Let the ground ones go on into the second blow of the combo, and `aerial` into `plunge`. A long way in costs a long `after`: `plunge` that misses is open.
+Begin in the pose she is in, never in the one she stands in: a run that stands up first looks broken. And the blow counts when the blade is in front, not before: `lands` of the sheet is that frame. Let the ground ones go on into the second blow of the combo, and `aerial` into `plunge`. A long way in costs a long `after`: `plunge` that misses is open.
 
 Walking: a tenth of a second to full speed. At once feels stiff, longer feels like ice.
 

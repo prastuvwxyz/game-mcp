@@ -542,10 +542,15 @@ mod tests {
             Move::Hurt,
             Move::Jump,
             Move::Thrust,
-            Move::Slide,
+            Move::Sweep,
         ] {
             let poses = pose::poses(&turned, Some(action), 24);
-            for pose in [&poses[0], &poses[23]] {
+            // Out of a dash or a run it begins as that looks.
+            let joins = matches!(action, Move::Thrust | Move::Sweep);
+            for pose in if joins { &poses[23..] } else { &poses[..] }
+                .iter()
+                .step_by(23)
+            {
                 for (a, b) in spots(pose).iter().zip(&still) {
                     assert!(
                         (a[0] - b[0]).hypot(a[1] - b[1]) < 3.0,
@@ -594,6 +599,33 @@ mod tests {
                 .bone(recipe::Bone::Chest, Side::Near)
                 .apply(heroine.joints.waist);
             assert!(hand[0] < waist[0] - 60.0, "{action:?}: {hand:?} {waist:?}");
+        }
+    }
+
+    #[test]
+    fn when_a_blow_lands_the_point_is_in_front() {
+        for file in ["heroine-silhouette", "knight-silhouette"] {
+            let path = format!("{}/examples/figure/{file}.json", env!("CARGO_MANIFEST_DIR"));
+            let recipe = Recipe::read(&std::fs::read_to_string(path).unwrap()).unwrap();
+            let leg = recipe.joints.ankle[1] - recipe.joints.hip[1];
+            for action in [
+                Move::Attack,
+                Move::Rise,
+                Move::Spin,
+                Move::Aerial,
+                Move::Thrust,
+                Move::Sweep,
+            ] {
+                let frames = action.frames(&recipe);
+                let lands = action.lands(&recipe).unwrap() * (frames - 1) as f32;
+                let n = lands.round() as usize;
+                let tip = pose::blades(&recipe, action, frames)[n][1];
+                let hip = pose::poses(&recipe, Some(action), frames)[n]
+                    .bone(recipe::Bone::Pelvis, Side::Near)
+                    .apply(recipe.joints.hip);
+                let ahead = (tip[0] - hip[0]) / leg;
+                assert!(ahead > 1.2, "{file} {action:?}: {ahead:.2} legs");
+            }
         }
     }
 
