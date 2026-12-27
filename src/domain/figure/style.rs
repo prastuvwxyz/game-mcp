@@ -466,7 +466,7 @@ impl Style {
                 plates: 1.0,
                 shine: 0.0,
                 shadow: 0.0,
-                glow: 0.9,
+                glow: 1.3,
                 engraved: 0.0,
                 ..BASE
             },

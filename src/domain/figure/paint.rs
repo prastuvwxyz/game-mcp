@@ -232,7 +232,21 @@ impl<'a> Scene<'a> {
         [width, height]: [usize; 2],
     ) -> Vec<u8> {
         let far = recipe.light[0].hypot(recipe.light[1]);
+        let pixel = |at: Spot| [0, 1].map(|n| at[n] * scale - from[n]);
+        let hearth = self
+            .pieces
+            .iter()
+            .filter(|_| look.colours == Colours::Black)
+            .flat_map(|piece| {
+                let glows = recipe.materials[&piece.shape.of].kind == Stuff::Glow;
+                let edge = piece.outline.line.iter().copied().filter(move |_| glows);
+                let veins = piece.shape.veins.iter().flatten();
+                edge.chain(veins.map(|at| piece.way.apply(*at)))
+            })
+            .map(pixel)
+            .collect();
         let mut canvas = Canvas {
+            hearth,
             width: width * FINE,
             height: height * FINE,
             look: *look,
@@ -259,6 +273,8 @@ impl<'a> Scene<'a> {
 }
 
 struct Canvas {
+    /// Places where something burns, for the light on edges near them.
+    hearth: Vec<Spot>,
     look: Look,
     /// The side of a large pixel.
     cell: usize,
@@ -736,7 +752,11 @@ impl Canvas {
         const FAR: Tint = [0.050, 0.062, 0.073];
         const BLACK: Tint = [0.004, 0.005, 0.007];
         const STROKE: Tint = [0.150, 0.158, 0.178];
-        const COPPER: Tint = [0.56, 0.29, 0.15];
+        // An edge far from the fire, and one beside it.
+        const COPPER: [Tint; 2] = [[0.31, 0.185, 0.13], [0.80, 0.43, 0.23]];
+        const PLANE: Tint = [0.125, 0.142, 0.160];
+        const HOT: Tint = [1.0, 0.76, 0.44];
+        const GLOW: Tint = [1.0, 0.40, 0.13];
         let u = self.unit;
         let piece = tools.piece;
         if piece.shape.patch {
@@ -770,22 +790,23 @@ impl Canvas {
         let mut fire = [0.0; 3];
         if tools.kind == Stuff::Glow {
             // Only the heart of it: a crack, not a lamp.
-            let base = tools.fire.unwrap_or(SUN);
+            let base = blend(tools.fire.unwrap_or(SUN), [0.93, 0.56, 0.32], 0.55);
             let rim = (tools.radius * 0.35)
                 .min(0.7 * u)
                 .max(tools.radius * 0.35 - 1.5 * u);
             let heart = smooth(rim * 0.8, rim * 1.2, edge.depth);
             let hot = smooth(tools.radius * 0.5, tools.radius * 0.9, edge.depth);
-            tone = blend(tone, blend(base, [1.0, 0.86, 0.45], hot), heart);
-            fire = times(base, heart);
+            tone = blend(tone, blend(base, HOT, hot * 0.8), heart);
+            fire = times(GLOW, heart * 1.5);
         } else if let (Some(base), false) = (tools.fire, tools.veins.is_empty()) {
+            let base = blend(base, [0.93, 0.56, 0.32], 0.55);
             let (line, near) = veins(tools, at, u * 0.8);
             tone = blend(
                 tone,
-                blend(base, [1.0, 0.86, 0.45], smooth(0.5, 1.0, line)),
+                blend(base, HOT, smooth(0.5, 1.0, line) * 0.7),
                 smooth(0.0, 0.2, line),
             );
-            fire = times(base, near * 0.4);
+            fire = times(GLOW, near * 0.4);
         } else if tools.kind == Stuff::Cloth && !piece.behind {
             // A few dry strokes for the folds.
             for fold in &tools.folds {
@@ -797,15 +818,30 @@ impl Canvas {
                 tone = blend(tone, STROKE, stroke);
             }
         }
+        if let (Some([a, b]), true) = (tools.ridge, piece.held) {
+            // Of a blade, the half that looks up catches the grey of the sky.
+            let way = [b[0] - a[0], b[1] - a[1]];
+            let side = way[0] * (at[1] - a[1]) - way[1] * (at[0] - a[0]);
+            let out = [-way[1] * side.signum(), way[0] * side.signum()];
+            if dot(out, self.light) > 0.0 {
+                tone = PLANE;
+            }
+        }
         if piece.burns && tools.kind != Stuff::Glow {
             // Drawn with a brush that runs dry here and there.
             let hand = noise(piece.seed ^ 62, at.map(|n| n / (13.0 * u)));
-            let wide = 1.25 * u * smooth(0.30, 0.60, hand);
-            tone = blend(
-                tone,
-                COPPER,
-                smooth(wide, wide * 0.55, edge.depth) * smooth(0.30, 0.42, hand),
-            );
+            let wide = 1.45 * u * smooth(0.30, 0.55, hand);
+            let depth = edge.depth + grown;
+            let line = smooth(wide, wide * 0.55, depth) * smooth(0.30, 0.42, hand);
+            if line > 0.0 {
+                let far = self
+                    .hearth
+                    .iter()
+                    .map(|fire| distance(*fire, at))
+                    .fold(f32::MAX, f32::min);
+                let edge = blend(COPPER[0], COPPER[1], smooth(26.0 * u, 3.0 * u, far));
+                tone = blend(tone, edge, line);
+            }
         }
         self.colour[place] = [0, 1, 2, 3].map(|n| {
             let new = if n < 3 { tone[n] } else { 1.0 };
