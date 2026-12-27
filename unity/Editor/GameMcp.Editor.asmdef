@@ -1,7 +1,17 @@
 {
     "name": "GameMcp.Editor",
     "rootNamespace": "GameMcp",
+    "references": [
+        "GameMcp"
+    ],
     "includePlatforms": [
         "Editor"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.modules.imgui",
+            "expression": "",
+            "define": "GAME_MCP_GUI"
+        }
     ]
 }

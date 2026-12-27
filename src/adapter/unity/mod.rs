@@ -27,8 +27,10 @@ use editor::{Editor, find_cli};
 
 mod app;
 mod editor;
+mod tape;
 
 pub use app::{build_app, build_app_with};
+pub use tape::project_of;
 
 /// Compiling and entering Play Mode reload the project's code, which takes a while in a big project.
 const RELOAD_TIMEOUT: Duration = Duration::from_secs(120);
@@ -57,6 +59,7 @@ pub struct UnityGame {
     size_before: Cell<Option<(i64, i64)>>,
     /// What may move as it likes, while the game is watched.
     watching: RefCell<Option<Vec<String>>>,
+    tape: Option<tape::Playing>,
 }
 
 impl UnityGame {
@@ -103,6 +106,7 @@ impl UnityGame {
             frames: false,
             size_before: Cell::new(None),
             watching: RefCell::default(),
+            tape: None,
         };
         // An Editor without focus stops updating; this keeps it going.
         game.command(&["editor", "set_auto_tick"], &["--enabled", "true"])?;
@@ -248,7 +252,12 @@ impl UnityGame {
     /// Several actions in one call: each call starts a process.
     fn send(&self, part: &[Action]) -> Result<()> {
         let watched = self.watching.borrow().is_some();
-        let calls: String = part.iter().filter_map(|it| call(it, watched)).collect();
+        let calls: String = part
+            .iter()
+            // With a tape a step is more than one call.
+            .filter(|it| self.tape.is_none() || !matches!(it, Action::Step(_)))
+            .filter_map(|it| call(it, watched))
+            .collect();
         if calls.is_empty() {
             return Ok(());
         }
@@ -266,7 +275,8 @@ impl UnityGame {
     /// Runs the actions, without a report and without an end to what is watched.
     fn run(&self, actions: &[Action], shots: &mut Vec<Shot>, checks: &mut Checks) -> Result<()> {
         // A loop, not a map: every part changes the game and may fail.
-        for part in actions.split_inclusive(ends_call) {
+        let plays = |action: &Action| matches!(action, Action::Step(_)) && self.tape.is_some();
+        for part in actions.split_inclusive(|it| ends_call(it) || plays(it)) {
             self.send(part)?;
             match part.last() {
                 Some(Action::Shot(name)) => shots.push(Shot {
@@ -298,6 +308,16 @@ impl UnityGame {
                         self.size_before.set(Some(self.size()?));
                     }
                     self.resize(i64::from(*width), i64::from(*height))?;
+                }
+                Some(Action::Step(count)) if self.tape.is_some() => self.step(*count)?,
+                Some(Action::Tape { mark, free }) => {
+                    let playing = self.tape.as_ref().context(
+                        "no tape is open; open the tape's file instead of the game (guide: tape)",
+                    )?;
+                    self.play_tape(playing, playing.left(*mark)?)?;
+                    if !free {
+                        checks.add(playing.differs());
+                    }
                 }
                 Some(Action::Click(words)) => {
                     // As an answer, or Unity wraps the words in a page of its own.
@@ -353,7 +373,10 @@ impl UnityGame {
     }
 
     fn step(&self, count: u32) -> Result<()> {
-        self.send(&[Action::Step(count)])
+        match &self.tape {
+            Some(playing) => self.play_tape(playing, count),
+            None => self.send(&[Action::Step(count)]),
+        }
     }
 
     fn bot(&self, code: &str, skill: Skill, steps: u32) -> Result<u32> {
@@ -414,6 +437,7 @@ fn ends_call(action: &Action) -> bool {
             | Action::WatchEnd
             | Action::Click(_)
             | Action::Layout
+            | Action::Tape { .. }
             | Action::Look { .. }
     )
 }
@@ -438,7 +462,6 @@ impl Game for UnityGame {
                     | Action::Away(_)
                     | Action::Look { hero: Some(_), .. }
                     | Action::Watch { picture: true, .. }
-                    | Action::Tape { .. }
                     | Action::Restart(_)
                     | Action::Reload
                     | Action::Video(_)
@@ -447,7 +470,7 @@ impl Game for UnityGame {
                     | Action::VideoEnd
                     | Action::Bot { live: true, .. }
             )),
-            "move, drag, wheel, type, touch, lift, away, watch:picture, look:<hero>, tape, reload, restart, video, pad, stick and a live bot work on the web only; in Unity use tap, click, press and hold"
+            "move, drag, wheel, type, touch, lift, away, watch:picture, look:<hero>, reload, restart, video, pad, stick and a live bot work on the web only; in Unity use tap, click, press and hold"
         );
         let (mut shots, mut checks) = (Vec::new(), Checks::default());
         let ended = self.run(actions, &mut shots, &mut checks);

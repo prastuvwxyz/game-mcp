@@ -3,6 +3,11 @@
     "rootNamespace": "GameMcp",
     "versionDefines": [
         {
+            "name": "com.unity.modules.imgui",
+            "expression": "",
+            "define": "GAME_MCP_GUI"
+        },
+        {
             "name": "com.unity.modules.physics",
             "expression": "",
             "define": "GAME_MCP_PHYSICS"

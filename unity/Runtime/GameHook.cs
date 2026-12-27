@@ -70,6 +70,7 @@ namespace GameMcp
         {
             Current = null;
             Motion.Forget();
+            Tape.Forget();
             Manual = UnityEditor.SessionState.GetBool(ArmedKey, false);
             _seed = UnityEditor.SessionState.GetInt(SeedKey, 0);
             Disarm();
