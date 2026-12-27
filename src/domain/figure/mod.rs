@@ -198,6 +198,7 @@ mod tests {
     use clap::ValueEnum;
 
     use super::*;
+    use crate::domain::figure::recipe::Side;
 
     /// A body of plain blocks. The shin starts at this height; the knee is at 70.
     fn blocks(shin: u32) -> String {
@@ -337,6 +338,39 @@ mod tests {
         let last = (0..drawn.width).rev().find(wide).unwrap();
         assert!((31..=36).contains(&(last - first)), "{}", last - first);
         assert!(draw(&front, Some(Move::Run), Style::Flat, 100, None).is_err());
+    }
+
+    #[test]
+    fn a_half_turned_figure_has_joints_of_its_own_on_the_right() {
+        let far = r#""far_joints": {"shoulder": [80, 24], "elbow": [80, 35], "wrist": [80, 49],
+            "hip": [80, 55], "knee": [80, 70], "ankle": [80, 90]}, "parts""#;
+        let turned = blocks(66).replacen("\"parts\"", far, 1);
+        let error = format!("{:#}", Recipe::read(&turned).unwrap_err());
+        assert!(error.contains("leave out far_joints"), "{error}");
+        let front = Recipe::read(&turned.replacen('{', r#"{"view": "front", "#, 1)).unwrap();
+        assert_eq!(front.limbs(Side::Far).knee, [80.0, 70.0]);
+    }
+
+    #[test]
+    fn fire_burns_where_a_vein_is_drawn() {
+        let stone = blocks(66).replace(
+            r##""kind": "skin", "colour": "#c08060""##,
+            r##""kind": "stone", "colour": "#303030", "cracks": "#ff6010""##,
+        );
+        let drawn = stone.replacen(
+            r#""of": "skin","#,
+            r#""of": "skin", "veins": [[[40, 52], [60, 52]]],"#,
+            1,
+        );
+        let bright = |text: &str| {
+            let recipe = Recipe::read(text).unwrap();
+            let (drawn, _) = draw(&recipe, None, Style::default(), 200, None).unwrap();
+            let pixels = drawn.pixels.as_chunks::<4>().0.iter();
+            pixels.filter(|pixel| pixel[0] > 200).count()
+        };
+        // The pelvis is the first shape: its own cracks go, and the line comes.
+        assert!(bright(&drawn) > 40);
+        assert_ne!(bright(&drawn), bright(&stone));
     }
 
     #[test]

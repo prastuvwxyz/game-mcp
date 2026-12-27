@@ -41,12 +41,13 @@ The figure **stands upright, seen from the side, looks to the right, and its arm
 | `ridge` | an edge across a plate: one half to the light, one away |
 | `trim` | a raised band: `{"of": "gold", "width": 8, "along": [2, 5]}`, from point 2 to point 5 |
 | `lines`, `studs`, `folds` | cuts, rivets, folds of cloth from where it is pulled to where it ends |
+| `veins` | cracks with fire that you place yourself, for a stone with `cracks`: lines that meet |
 | `hang` | this part swings from that place: hip plates, belt ends |
 | `cloth` | `[held, free end]`: cape, scarf, long hair. It bends and waves |
 | `behind` | behind the whole body: a cape |
 | `above` | in front of that bone: a hip plate `"above": "thigh"`, a shoulder plate `"above": "upper_arm"` |
 
-`"view": "front"` looks at us, for a portrait or a menu; it cannot move. Draw the arm and leg on the left of the picture, the other side is the same in a mirror, and list the parts from back to front.
+`"view": "front"` looks at us, for a portrait or a menu; straight or half turned; it cannot move. List the parts from back to front. The near side is the left of the picture: a part for both sides is drawn there and mirrored. For a half turn draw both sides (`side`), and give the right one its `far_joints` (shoulder, elbow, wrist, hip, knee, ankle).
 
 Later shapes lie in front of earlier ones. `weapon` is where the hand holds it, and its tip; draw it lying to the right.
 

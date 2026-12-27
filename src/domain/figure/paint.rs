@@ -154,7 +154,7 @@ impl<'a> Scene<'a> {
                 for (count, shape) in part.shapes.iter().enumerate() {
                     let way = match (part.cloth, pose.cloth(number)) {
                         (Some(ends), Some(chain)) => Way::Soft { chain, ends },
-                        _ => match mirrored(recipe, side) {
+                        _ => match mirrored(recipe, part, side) {
                             Some(wide) => Way::Mirror(pose.place(number, part, side), wide),
                             None => Way::Stiff(pose.place(number, part, side)),
                         },
@@ -472,6 +472,7 @@ struct Tools<'a> {
     ridge: Option<[Spot; 2]>,
     folds: Vec<[Spot; 2]>,
     lines: Vec<Vec<Spot>>,
+    veins: Vec<Vec<Spot>>,
     studs: Vec<Spot>,
     trim: Option<(Ramp, Vec<Spot>, f32)>,
     scratches: Vec<[Spot; 2]>,
@@ -548,6 +549,11 @@ impl Canvas {
                 .lines
                 .iter()
                 .map(|line| line.iter().copied().map(show).collect())
+                .collect(),
+            veins: shape
+                .veins
+                .iter()
+                .map(|line| curve(line).into_iter().map(show).collect())
                 .collect(),
             studs: shape.studs.iter().copied().map(show).collect(),
             trim,
@@ -672,7 +678,7 @@ impl Canvas {
         if tools.kind == Stuff::Glow {
             let base = tools.fire.unwrap_or(SUN);
             let hot = smooth(0.0, tools.radius * 0.8, edge.depth);
-            let tone = blend(base, [1.0, 0.86, 0.45], hot * 0.75);
+            let tone = blend(base, [1.0, 0.86, 0.38], hot * 0.85);
             if self.look.colours == Colours::BlackWhite {
                 return ([1.0; 3], [0.0; 3]);
             }
@@ -715,6 +721,18 @@ impl Canvas {
             Stuff::Skin => {
                 face.tone += (noise(seed, own.map(|n| n / 14.0)) - 0.5) * 0.14 * wear;
             }
+            Stuff::Stone if !tools.veins.is_empty() => {
+                let (stone, _) = stones(seed, own.map(|n| n / 15.0));
+                face.tone += (noise(seed ^ 8, own.map(|n| n / 11.0)) - 0.5) * 0.5;
+                face.tone += (noise(seed ^ 1, own.map(|n| n / 3.0)) - 0.5) * 0.30 * wear;
+                dark += (1.0 - smooth(0.01, 0.05, stone)) * 0.25 * wear;
+                let base = tools.fire.unwrap_or(SUN);
+                let (line, near) = veins(tools, at, u);
+                let dim = if piece.far { 0.55 } else { 1.0 };
+                fire = times(base, near * 0.22 * dim);
+                let light = blend(base, [1.0, 0.86, 0.38], smooth(0.75, 1.35, line));
+                hot = Some((times(light, dim), smooth(0.40, 0.55, line)));
+            }
             Stuff::Stone => {
                 let size = (wide * 0.62).clamp(5.0, 17.0);
                 // The cracks are not straight.
@@ -756,6 +774,7 @@ impl Canvas {
             Stuff::Glow => {}
         }
         self.folds(tools, at, &mut face);
+        let mut glint = 0.0;
         if let Some([a, b]) = tools.ridge {
             let long = distance(a, b).max(1e-6);
             let way = [0, 1].map(|n| (b[n] - a[n]) / long);
@@ -763,6 +782,8 @@ impl Canvas {
             let lean = 0.40 * smooth(0.0, 0.7 * u, side.abs()) * side.signum();
             face.slope[0] -= way[1] * lean;
             face.slope[1] += way[0] * lean;
+            // The edge itself catches the light.
+            glint = smooth(0.9 * u, 0.35 * u, side.abs()) * f32::from(tools.kind == Stuff::Metal);
         }
 
         let mut facet = 0;
@@ -799,6 +820,11 @@ impl Canvas {
             _ => 0.05,
         };
         tone = blend(tone, tools.ramp.shine, shine * gloss * self.look.shine);
+        tone = blend(
+            tone,
+            tools.ramp.shine,
+            glint * 0.5 * self.look.plates.min(1.0),
+        );
         // Light from the sky comes back from the ground, on the side the lamp does not reach.
         let back = (-dot(face.slope, self.light)).max(0.0);
         tone = blend(
@@ -902,14 +928,15 @@ impl Canvas {
         let seed = tools.piece.seed;
         let wide = tools.radius / u;
         let mut tone = tone;
-        if wide > 8.0 {
+        let engraved = self.look.engraved;
+        if wide > 8.0 && engraved > 0.0 {
             let border = bevel(tools.radius, u) + 1.2 * u;
             let off = edge.depth - border;
             let deep = smooth(0.75 * u, 0.3 * u, off.abs());
-            tone = times(tone, 1.0 - deep * 0.42);
+            tone = times(tone, 1.0 - deep * 0.42 * engraved);
             let far = off - 0.95 * u * dot(edge.out, self.light).signum();
             let lip = smooth(0.6 * u, 0.2 * u, far.abs());
-            tone = blend(tone, tools.ramp.stops[4], lip * 0.22);
+            tone = blend(tone, tools.ramp.stops[4], lip * 0.22 * engraved);
         }
         for [a, b] in &tools.scratches {
             let (spot, along) = nearest(at, *a, *b);
@@ -931,7 +958,9 @@ impl Canvas {
     }
 
     fn cut(&self, tools: &Tools, at: Spot, tone: &mut Tint) {
-        let u = self.unit;
+        // Without engraving a cut is only a thin line of ink.
+        let deep = 0.5 + 0.5 * (self.look.engraved * 2.5).min(1.0);
+        let u = self.unit * deep;
         for line in &tools.lines {
             let (mut best, mut near) = (f32::MAX, at);
             for two in line.windows(2) {
@@ -944,7 +973,7 @@ impl Canvas {
             let by = [at[0] - near[0], at[1] - near[1]];
             // The wall of the cut that looks to the lamp.
             let lip = smooth(1.7 * u, 1.0 * u, best) * f32::from(dot(by, self.light) < 0.0);
-            *tone = blend(*tone, tools.ramp.stops[4], lip * 0.45);
+            *tone = blend(*tone, tools.ramp.stops[4], lip * 0.45 * deep);
             *tone = blend(
                 *tone,
                 times(tools.ramp.stops[0], 0.6),
@@ -1301,6 +1330,47 @@ fn stroke(from: &[[f32; 4]], width: usize, unit: f32, [x, y]: [usize; 2], tone: 
         carried,
         0.86 + 0.30 * bristle + 0.10 * ridge * across.signum(),
     )
+}
+
+/// A soft line through these places.
+fn curve(line: &[Spot]) -> Vec<Spot> {
+    const PIECES: usize = 4;
+    let last = line.len() - 1;
+    (0..last * PIECES + 1)
+        .map(|step| {
+            let (n, t) = (step / PIECES, (step % PIECES) as f32 / PIECES as f32);
+            let at = |n: usize| line[n.min(last)];
+            let (a, b, c, d) = (at(n.saturating_sub(1)), at(n), at(n + 1), at(n + 2));
+            [0, 1].map(|k| {
+                0.5 * (2.0 * b[k]
+                    + (c[k] - a[k]) * t
+                    + (2.0 * a[k] - 5.0 * b[k] + 4.0 * c[k] - d[k]) * t * t
+                    + (3.0 * b[k] - a[k] - 3.0 * c[k] + d[k]) * t * t * t)
+            })
+        })
+        .collect()
+}
+
+/// How hot a place is from fire drawn by hand, and how much light falls on it. Lines melt together where they meet,
+/// and end in a point.
+fn veins(tools: &Tools, at: Spot, u: f32) -> (f32, f32) {
+    tools.veins.iter().fold((0.0, 0.0), |(line, light), vein| {
+        let last = (vein.len() - 1) as f32;
+        let (far, along) = vein
+            .windows(2)
+            .enumerate()
+            .map(|(n, two)| {
+                let (spot, part) = nearest(at, two[0], two[1]);
+                (distance(spot, at), (n as f32 + part) / last)
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .unwrap_or((f32::MAX, 0.0));
+        let half = u * (0.35 + 0.95 * (along * (1.0 - along) * 4.0).sqrt());
+        (
+            line + (-(far / half).powi(2)).exp(),
+            f32::max(light, (-(far / (half * 2.4)).powi(2)).exp()),
+        )
+    })
 }
 
 /// A triangle from the middle to two corners, and its number: flat, as in a model with few triangles.

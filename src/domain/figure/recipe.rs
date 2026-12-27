@@ -31,6 +31,8 @@ pub struct Recipe {
     pub line: f32,
     pub materials: BTreeMap<String, Material>,
     pub joints: Joints,
+    /// In a front view: the joints on the right of the picture. Without them it is a mirror of the left.
+    pub far_joints: Option<Limbs>,
     pub parts: Vec<Part>,
 }
 
@@ -40,8 +42,8 @@ pub enum View {
     /// Looks to the right. It can move.
     #[default]
     Side,
-    /// Looks at us, for a portrait, a menu, a card. Draw the arm and the leg on the left of the picture: the other
-    /// side is the same in a mirror. Parts lie in the order of the recipe.
+    /// Looks at us, straight or half turned, for a portrait, a menu, a card. The near side is the left of the
+    /// picture. A part for both sides is drawn on the left, and again in a mirror. Parts lie in the order of the recipe.
     Front,
 }
 
@@ -84,6 +86,18 @@ pub struct Joints {
     pub ankle: Spot,
     /// Where the weapon is held, and its tip.
     pub weapon: Option<[Spot; 2]>,
+}
+
+/// An arm and a leg.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Limbs {
+    pub shoulder: Spot,
+    pub elbow: Spot,
+    pub wrist: Spot,
+    pub hip: Spot,
+    pub knee: Spot,
+    pub ankle: Spot,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
@@ -166,6 +180,9 @@ pub struct Shape {
     /// Lines cut into the surface.
     #[serde(default)]
     pub lines: Vec<Vec<Spot>>,
+    /// Fire that breaks through, drawn by hand, in place of the cracks the material makes by itself.
+    #[serde(default)]
+    pub veins: Vec<Vec<Spot>>,
     /// Small round heads.
     #[serde(default)]
     pub studs: Vec<Spot>,
@@ -238,7 +255,25 @@ impl Recipe {
                 .check()
                 .with_context(|| format!("material {name}"))?;
         }
-        self.joints.check()?;
+        self.joints.check(self.view)?;
+        ensure!(
+            self.far_joints.is_none() || self.view == View::Front,
+            "from the side both arms and legs have the same joints: leave out far_joints"
+        );
+        let far = self.limbs(Side::Far);
+        ensure!(
+            [
+                far.shoulder,
+                far.elbow,
+                far.wrist,
+                far.hip,
+                far.knee,
+                far.ankle
+            ]
+            .into_iter()
+            .all(place),
+            "a place in far_joints is too far away"
+        );
         ensure!(!self.parts.is_empty(), "a figure needs at least one part");
         ensure!(self.parts.len() <= MOST_PARTS, "at most {MOST_PARTS} parts");
         let shapes: usize = self.parts.iter().map(|part| part.shapes.len()).sum();
@@ -254,35 +289,77 @@ impl Recipe {
         Ok(())
     }
 
+    /// The arm and the leg of one side.
+    pub fn limbs(&self, side: Side) -> Limbs {
+        let near = &self.joints;
+        let near = Limbs {
+            shoulder: near.shoulder,
+            elbow: near.elbow,
+            wrist: near.wrist,
+            hip: near.hip,
+            knee: near.knee,
+            ankle: near.ankle,
+        };
+        if side != Side::Far || self.view == View::Side {
+            return near;
+        }
+        self.far_joints.unwrap_or_else(|| {
+            let turn = |at: Spot| [self.joints.neck[0] * 2.0 - at[0], at[1]];
+            Limbs {
+                shoulder: turn(near.shoulder),
+                elbow: turn(near.elbow),
+                wrist: turn(near.wrist),
+                hip: turn(near.hip),
+                knee: turn(near.knee),
+                ankle: turn(near.ankle),
+            }
+        })
+    }
+
     /// Joints where a gap opens as soon as they bend: a shape of each bone has to reach over the joint.
     pub fn gaps(&self) -> Vec<String> {
         let joints = &self.joints;
-        let pairs = [
-            ("neck", joints.neck, [Bone::Chest, Bone::Head]),
-            ("shoulder", joints.shoulder, [Bone::Chest, Bone::UpperArm]),
-            ("elbow", joints.elbow, [Bone::UpperArm, Bone::Forearm]),
-            ("wrist", joints.wrist, [Bone::Forearm, Bone::Hand]),
-            ("waist", joints.waist, [Bone::Pelvis, Bone::Chest]),
-            ("hip", joints.hip, [Bone::Pelvis, Bone::Thigh]),
-            ("knee", joints.knee, [Bone::Thigh, Bone::Shin]),
-            ("ankle", joints.ankle, [Bone::Shin, Bone::Foot]),
-        ];
         let mut gaps = Vec::new();
-        // Loops: a bone may be missing on one side only, and each miss is a sentence of its own.
-        for (name, at, bones) in pairs {
-            for bone in bones {
-                for side in [Side::Near, Side::Far] {
+        // Loops: each miss is a sentence of its own.
+        for side in [Side::Near, Side::Far] {
+            let limbs = self.limbs(side);
+            let pairs = [
+                ("neck", joints.neck, [Bone::Chest, Bone::Head]),
+                ("shoulder", limbs.shoulder, [Bone::Chest, Bone::UpperArm]),
+                ("elbow", limbs.elbow, [Bone::UpperArm, Bone::Forearm]),
+                ("wrist", limbs.wrist, [Bone::Forearm, Bone::Hand]),
+                ("waist", joints.waist, [Bone::Pelvis, Bone::Chest]),
+                ("hip", limbs.hip, [Bone::Pelvis, Bone::Thigh]),
+                ("knee", limbs.knee, [Bone::Thigh, Bone::Shin]),
+                ("ankle", limbs.ankle, [Bone::Shin, Bone::Foot]),
+            ];
+            for (name, at, bones) in pairs {
+                for bone in bones {
+                    // The mirror of a part covers the mirror of a joint.
+                    let turned = |part: &Part| {
+                        self.view == View::Front
+                            && side == Side::Far
+                            && part.side == Side::Both
+                            && bone.is_limb()
+                    };
                     let mut wears = self
                         .parts
                         .iter()
-                        .filter(|part| part.on == bone && part.is_on(side))
+                        .filter(|part| part.on == bone && (!bone.is_limb() || part.is_on(side)))
                         .filter(|part| part.hang.is_none() && part.cloth.is_none())
-                        .flat_map(|part| &part.shapes)
+                        .flat_map(|part| part.shapes.iter().map(move |shape| (part, shape)))
                         .peekable();
                     if wears.peek().is_none() {
                         continue;
                     }
-                    let covered = wears.any(|shape| Outline::of(&shape.points).holds(at));
+                    let covered = wears.any(|(part, shape)| {
+                        let at = if turned(part) {
+                            [joints.neck[0] * 2.0 - at[0], at[1]]
+                        } else {
+                            at
+                        };
+                        Outline::of(&shape.points).holds(at)
+                    });
                     let said = format!("no shape on the {} covers the {name}", bone.name());
                     if !covered && !gaps.contains(&said) {
                         gaps.push(said);
@@ -310,7 +387,7 @@ impl Material {
 }
 
 impl Joints {
-    fn check(&self) -> Result<()> {
+    fn check(&self, view: View) -> Result<()> {
         let all = [
             ("neck", self.neck),
             ("shoulder", self.shoulder),
@@ -334,7 +411,7 @@ impl Joints {
             "the figure stands: the hip is above the knee, and the knee above the ankle"
         );
         ensure!(
-            down(self.shoulder, self.elbow) && down(self.elbow, self.wrist),
+            view == View::Front || down(self.shoulder, self.elbow) && down(self.elbow, self.wrist),
             "the arm hangs down: the shoulder is above the elbow, and the elbow above the wrist"
         );
         if let Some([grip, tip]) = self.weapon {
@@ -396,10 +473,19 @@ impl Shape {
             (3..=MOST_POINTS).contains(&self.points.len()),
             "a shape has 3 to {MOST_POINTS} points"
         );
-        let few = [self.folds.len(), self.lines.len(), self.studs.len()];
+        let few = [
+            self.folds.len(),
+            self.lines.len(),
+            self.studs.len(),
+            self.veins.len(),
+        ];
         ensure!(
             few.iter().all(|count| *count <= MOST_POINTS)
-                && self.lines.iter().all(|line| line.len() <= MOST_POINTS),
+                && self
+                    .lines
+                    .iter()
+                    .chain(&self.veins)
+                    .all(|line| line.len() <= MOST_POINTS),
             "at most {MOST_POINTS} folds, lines, studs, and points in a line"
         );
         let mut places = self
@@ -409,10 +495,14 @@ impl Shape {
             .chain(self.ridge.into_iter().flatten())
             .chain(self.folds.iter().flatten().copied())
             .chain(self.lines.iter().flatten().copied())
+            .chain(self.veins.iter().flatten().copied())
             .chain(self.studs.iter().copied());
         ensure!(places.all(place), "a place is too far away");
         ensure!(
-            self.lines.iter().all(|line| line.len() >= 2),
+            self.lines
+                .iter()
+                .chain(&self.veins)
+                .all(|line| line.len() >= 2),
             "a line needs two points"
         );
         if let Some(trim) = &self.trim {

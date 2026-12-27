@@ -6,7 +6,8 @@ use serde::Serialize;
 
 use super::{
     Spot,
-    recipe::{Bone, Joints, Part, Recipe, Side, View},
+    outline::distance,
+    recipe::{Bone, Joints, Limbs, Part, Recipe, Side, View},
 };
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, ValueEnum)]
@@ -161,8 +162,10 @@ pub struct Look {
     pub light: f32,
     /// Wear, scratches, weave.
     pub detail: f32,
-    /// Engraved borders and light on the edges of plates.
+    /// Light on the edges of plates.
     pub plates: f32,
+    /// A line cut along the border of a plate.
+    pub engraved: f32,
     pub shine: f32,
     /// Shadow of one part on the next.
     pub shadow: f32,
@@ -188,6 +191,7 @@ const BASE: Look = Look {
     light: 0.0,
     detail: 1.0,
     plates: 1.0,
+    engraved: 0.4,
     shine: 1.0,
     shadow: 1.0,
     glow: 1.0,
@@ -251,6 +255,7 @@ impl Style {
                 plates: 0.45,
                 shine: 0.5,
                 shadow: 0.7,
+                engraved: 0.0,
                 ..BASE
             },
             Self::Comic => Look {
@@ -265,6 +270,7 @@ impl Style {
                 shine: 0.3,
                 shadow: 1.2,
                 texture: Texture::Hatch,
+                engraved: 0.0,
                 ..BASE
             },
             Self::Cartoon => Look {
@@ -288,6 +294,7 @@ impl Style {
                 shadow: 0.0,
                 glow: 0.3,
                 saturation: 1.15,
+                engraved: 0.0,
                 ..BASE
             },
             Self::Painted => Look {
@@ -316,6 +323,7 @@ impl Style {
                 first: 1,
                 steps: &[(0.12, 3)],
                 shadow: 0.0,
+                engraved: 0.0,
                 ..BASE
             },
             Self::SixteenBit => Look {
@@ -330,6 +338,7 @@ impl Style {
                     tones: 4,
                     dots: 0.0,
                 },
+                engraved: 0.0,
                 ..BASE
             },
             Self::Pixel => Look {
@@ -345,7 +354,7 @@ impl Style {
                 ..BASE
             },
             Self::OneBit => Look {
-                line: 1.7,
+                line: 1.25,
                 inner: 1.0,
                 ink: Ink::White,
                 colours: Colours::BlackWhite,
@@ -356,6 +365,7 @@ impl Style {
                 shadow: 0.0,
                 glow: 0.0,
                 finish: Finish::BlackWhite { tall: 150 },
+                engraved: 0.0,
                 ..BASE
             },
             Self::Flat => Look {
@@ -369,6 +379,7 @@ impl Style {
                 shadow: 0.3,
                 glow: 0.0,
                 saturation: 1.35,
+                engraved: 0.0,
                 ..BASE
             },
             Self::LowPoly => Look {
@@ -382,6 +393,7 @@ impl Style {
                 shadow: 0.8,
                 glow: 0.5,
                 texture: Texture::Facets,
+                engraved: 0.0,
                 ..BASE
             },
             Self::Clay => Look {
@@ -402,6 +414,7 @@ impl Style {
                 shadow: 1.35,
                 glow: 0.5,
                 texture: Texture::Clay,
+                engraved: 0.0,
                 ..BASE
             },
             Self::Paper => Look {
@@ -416,6 +429,7 @@ impl Style {
                 shadow: 1.5,
                 glow: 0.15,
                 texture: Texture::Paper,
+                engraved: 0.0,
                 ..BASE
             },
             Self::Ink => Look {
@@ -433,6 +447,7 @@ impl Style {
                 glow: 0.4,
                 finish: Finish::Brush { strokes: false },
                 steps: ALL_TONES,
+                engraved: 0.0,
                 ..BASE
             },
             Self::Silhouette => Look {
@@ -444,9 +459,51 @@ impl Style {
                 shine: 0.0,
                 shadow: 0.0,
                 glow: 0.9,
+                engraved: 0.0,
                 ..BASE
             },
         }
+    }
+}
+
+/// An arm or a leg that becomes thicker or shorter: its three joints before and after.
+struct Limb {
+    old: [Spot; 3],
+    new: [Spot; 3],
+    /// Width, length.
+    by: Spot,
+}
+
+impl Limb {
+    fn new(old: [Spot; 3], start: Spot, by: Spot) -> Self {
+        let next = |from: usize, new: Spot| {
+            [0, 1].map(|n| new[n] + (old[from + 1][n] - old[from][n]) * by[1])
+        };
+        let middle = next(0, start);
+        Self {
+            old,
+            new: [start, middle, next(1, middle)],
+            by,
+        }
+    }
+
+    /// `piece` 0 and 1 stretch along the bone; 2 is the hand or foot and keeps its shape.
+    fn place(&self, piece: usize, at: Spot) -> Spot {
+        let from = self.old[piece];
+        let off = [at[0] - from[0], at[1] - from[1]];
+        let new = self.new[piece];
+        if piece == 2 {
+            return [0, 1].map(|n| new[n] + off[n] * self.by[0]);
+        }
+        let to = self.old[piece + 1];
+        let long = distance(from, to).max(1e-6);
+        let way = [0, 1].map(|n| (to[n] - from[n]) / long);
+        let along = (off[0] * way[0] + off[1] * way[1]) * self.by[1];
+        let across = (off[0] * way[1] - off[1] * way[0]) * self.by[0];
+        [
+            new[0] + way[0] * along + way[1] * across,
+            new[1] + way[1] * along - way[0] * across,
+        ]
     }
 }
 
@@ -460,62 +517,82 @@ impl Look {
             View::Side => old.waist[0],
             View::Front => old.neck[0],
         };
-        let hold = |old: Spot, new: Spot, by: Spot, at: Spot| {
-            [0, 1].map(|n| new[n] + (at[n] - old[n]) * by[n])
-        };
         let root = [axis, old.hip[1]];
-        let pelvis = |at| hold(root, root, body.torso, at);
-        let hip = pelvis(old.hip);
-        let knee = hold(old.hip, hip, [1.0, body.leg[1]], old.knee);
-        let ankle = hold(old.knee, knee, [1.0, body.leg[1]], old.ankle);
-        let shoulder = pelvis(old.shoulder);
-        let elbow = hold(old.shoulder, shoulder, [1.0, body.arm[1]], old.elbow);
-        let wrist = hold(old.elbow, elbow, [1.0, body.arm[1]], old.wrist);
-        // A foot and a hand keep their shape.
-        let foot = [body.leg[0], body.leg[0].min(1.1)];
-        let hand = [body.arm[0], body.arm[0].min(1.1)];
-        let grip = |at| hold(old.wrist, wrist, hand, at);
-        let neck = pelvis(old.neck);
-        let joints = Joints {
+        let trunk = |at: Spot| [0, 1].map(|n| root[n] + (at[n] - root[n]) * body.torso[n]);
+        let sides = [Side::Near, Side::Far].map(|side| {
+            let old = recipe.limbs(side);
+            [
+                Limb::new(
+                    [old.shoulder, old.elbow, old.wrist],
+                    trunk(old.shoulder),
+                    body.arm,
+                ),
+                Limb::new([old.hip, old.knee, old.ankle], trunk(old.hip), body.leg),
+            ]
+        });
+        let around = |at: Spot, old: Spot, new: Spot, by: f32| {
+            [0, 1].map(|n| new[n] + (at[n] - old[n]) * by)
+        };
+        let grip = |at: Spot| sides[0][0].place(2, at);
+        let neck = trunk(old.neck);
+        let place = |bone: Bone, side: Side, at: Spot| {
+            let [arm, leg] = &sides[usize::from(side == Side::Far)];
+            match bone {
+                Bone::Pelvis | Bone::Chest => trunk(at),
+                Bone::Head => around(at, old.neck, neck, body.head),
+                Bone::UpperArm => arm.place(0, at),
+                Bone::Forearm => arm.place(1, at),
+                Bone::Hand => arm.place(2, at),
+                Bone::Weapon => old
+                    .weapon
+                    .map_or(at, |[held, _]| around(at, held, grip(held), body.weapon)),
+                Bone::Thigh => leg.place(0, at),
+                Bone::Shin => leg.place(1, at),
+                Bone::Foot => leg.place(2, at),
+            }
+        };
+        let limbs = |side: usize| {
+            let [[shoulder, elbow, wrist], [hip, knee, ankle]] =
+                [&sides[side][0], &sides[side][1]].map(|limb| limb.new);
+            Limbs {
+                shoulder,
+                elbow,
+                wrist,
+                hip,
+                knee,
+                ankle,
+            }
+        };
+        let near = limbs(0);
+        let mut new = recipe.clone();
+        new.joints = Joints {
             neck,
-            shoulder,
-            elbow,
-            wrist,
-            waist: pelvis(old.waist),
-            hip,
-            knee,
-            ankle,
+            shoulder: near.shoulder,
+            elbow: near.elbow,
+            wrist: near.wrist,
+            waist: trunk(old.waist),
+            hip: near.hip,
+            knee: near.knee,
+            ankle: near.ankle,
             weapon: old
                 .weapon
-                .map(|[held, tip]| [grip(held), hold(held, grip(held), [body.weapon; 2], tip)]),
+                .map(|ends| ends.map(|at| place(Bone::Weapon, Side::Near, at))),
         };
-        let place = |bone: Bone, at: Spot| match bone {
-            Bone::Pelvis | Bone::Chest => pelvis(at),
-            Bone::Head => hold(old.neck, neck, [body.head; 2], at),
-            Bone::UpperArm => hold(old.shoulder, shoulder, body.arm, at),
-            Bone::Forearm => hold(old.elbow, elbow, body.arm, at),
-            Bone::Hand => grip(at),
-            Bone::Weapon => old
-                .weapon
-                .map_or(at, |[held, _]| hold(held, grip(held), [body.weapon; 2], at)),
-            Bone::Thigh => hold(old.hip, hip, body.leg, at),
-            Bone::Shin => hold(old.knee, knee, body.leg, at),
-            Bone::Foot => hold(old.ankle, ankle, foot, at),
-        };
-        let mut new = recipe.clone();
-        new.joints = joints;
+        new.far_joints = recipe.far_joints.map(|_| limbs(1));
         for part in &mut new.parts {
             self.fit_part(part, &place);
         }
         new
     }
 
-    fn fit_part(&self, part: &mut Part, place: &impl Fn(Bone, Spot) -> Spot) {
-        let bone = part.on;
-        let put = |at: &mut Spot| *at = place(bone, *at);
+    fn fit_part(&self, part: &mut Part, place: &impl Fn(Bone, Side, Spot) -> Spot) {
+        let (bone, side) = (part.on, part.side);
+        let put = |at: &mut Spot| *at = place(bone, side, *at);
         part.hang.iter_mut().for_each(put);
         part.cloth.iter_mut().flatten().for_each(put);
-        let wide = place(bone, [1.0, 0.0])[0] - place(bone, [0.0, 0.0])[0];
+        let [from, right, down] =
+            [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]].map(|at| place(bone, side, at));
+        let wide = distance(from, right).min(distance(from, down));
         for shape in &mut part.shapes {
             for dot in &mut shape.points {
                 put(&mut dot.at);
@@ -528,6 +605,7 @@ impl Look {
             shape.ridge.iter_mut().flatten().for_each(put);
             shape.folds.iter_mut().flatten().for_each(put);
             shape.lines.iter_mut().flatten().for_each(put);
+            shape.veins.iter_mut().flatten().for_each(put);
             shape.studs.iter_mut().for_each(put);
             if let Some(trim) = &mut shape.trim {
                 trim.width *= wide;
@@ -546,7 +624,8 @@ impl Look {
     }
 }
 
-/// In a front view the far side is the near one in a mirror.
-pub fn mirrored(recipe: &Recipe, side: Side) -> Option<f32> {
-    (recipe.view == View::Front && side == Side::Far).then_some(recipe.joints.neck[0] * 2.0)
+/// In a front view the far side of a part for both is the near one in a mirror.
+pub fn mirrored(recipe: &Recipe, part: &Part, side: Side) -> Option<f32> {
+    (recipe.view == View::Front && side == Side::Far && part.side == Side::Both)
+        .then_some(recipe.joints.neck[0] * 2.0)
 }
