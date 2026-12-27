@@ -30,6 +30,7 @@ fn a_knight_on_a_plain_ground_becomes_an_svg_and_a_larger_png() {
     let wish = Wish {
         crop: None,
         without: Vec::new(),
+        keep: Vec::new(),
         detail: 6,
         background: false,
     };

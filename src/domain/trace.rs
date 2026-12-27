@@ -1,6 +1,9 @@
 //! Traces a picture: areas of one colour become shapes with smooth edges, sharp at any size.
 
-use std::{collections::HashMap, fmt::Write as _};
+use std::{
+    collections::{HashMap, HashSet},
+    fmt::Write as _,
+};
 
 use anyhow::{Result, ensure};
 use serde::Serialize;
@@ -25,6 +28,8 @@ pub struct Wish {
     pub background: bool,
     /// Places in the picture that do not belong to the figure, as its shadow on the ground: their areas go.
     pub without: Vec<[u32; 2]>,
+    /// Places that stay, though they look like the background.
+    pub keep: Vec<[u32; 2]>,
 }
 
 /// One area of the picture.
@@ -96,19 +101,24 @@ pub fn trace(picture: &Drawn, wish: &Wish) -> Result<Traced> {
     );
     let grid = Grid::of(picture, [left, top, width, height].map(|n| n as usize));
     let mut areas = Areas::grow(&grid, wish.detail);
-    areas.absorb(&grid, (26 / wish.detail as usize).max(3) * FINE * FINE);
+    areas.absorb(&grid, (10 / wish.detail as usize).max(1) * FINE * FINE);
     let mut labels = areas.labels();
     blend(&grid, &mut labels, 15.0 / wish.detail as f32);
-    let mut without = Vec::new();
-    for [x, y] in &wish.without {
-        ensure!(
-            (left..left + width).contains(x) && (top..top + height).contains(y),
-            "the place {x},{y} is not in the part that is traced"
-        );
-        let [x, y] = [x - left, y - top].map(|n| n as usize * FINE);
-        without.push([x, y]);
-    }
-    clear(&grid, &mut labels, &without, wish.background);
+    let inside = |places: &[[u32; 2]]| -> Result<Vec<[usize; 2]>> {
+        places
+            .iter()
+            .map(|[x, y]| {
+                ensure!(
+                    (left..left + width).contains(x) && (top..top + height).contains(y),
+                    "the place {x},{y} is not in the part that is traced"
+                );
+                Ok([x - left, y - top].map(|n| n as usize * FINE + FINE / 2))
+            })
+            .collect()
+    };
+    let (without, keep) = (inside(&wish.without)?, inside(&wish.keep)?);
+    clear(&grid, &mut labels, &without, &keep, wish.background)?;
+    again(&grid, &mut labels, wish.detail);
     let shapes = shapes(&grid, &labels);
     ensure!(!shapes.is_empty(), "nothing is left without the background");
     Ok(Traced {
@@ -118,10 +128,32 @@ pub fn trace(picture: &Drawn, wish: &Wish) -> Result<Traced> {
     })
 }
 
+/// `of` for every number below `count`, on all cores.
+fn each<T: Send>(count: usize, of: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    let part = count.div_ceil(cores).max(1);
+    let of = &of;
+    std::thread::scope(|scope| {
+        let parts: Vec<_> = (0..count)
+            .step_by(part)
+            .map(|from| {
+                let own = from..(from + part).min(count);
+                scope.spawn(move || own.map(of).collect::<Vec<T>>())
+            })
+            .collect();
+        parts
+            .into_iter()
+            .flat_map(|part| part.join().expect("arithmetic does not fail"))
+            .collect()
+    })
+}
+
 struct Grid {
     wide: usize,
     tall: usize,
     colour: Vec<Tint>,
+    /// The colours before the edges were made hard.
+    first: Vec<Tint>,
     /// Nothing is painted here.
     clear: Vec<bool>,
 }
@@ -172,13 +204,14 @@ impl Grid {
         let mut grid = Self {
             wide,
             tall,
+            first: colour.clone(),
             colour,
             clear,
         };
-        for _ in 0..2 {
-            grid.follow();
-            grid.sharpen();
-        }
+        // More of either makes the lines of an eye one spot.
+        grid.follow();
+        grid.sharpen();
+        grid.sharpen();
         grid
     }
 
@@ -188,21 +221,19 @@ impl Grid {
         let light: Vec<f32> = self.colour.iter().map(|tint| bright(*tint)).collect();
         let at = |x: usize, y: usize| light[y.min(tall - 1) * wide + x.min(wide - 1)];
         // How much it changes to the right and down, multiplied: signs do not cancel out when they are spread.
-        let mut change: Vec<Tint> = (0..wide * tall)
-            .map(|n| {
-                let (x, y) = (n % wide, n / wide);
-                let (left, up) = (x.saturating_sub(1), y.saturating_sub(1));
-                let dx = at(x + 1, up) + 2.0 * at(x + 1, y) + at(x + 1, y + 1)
-                    - at(left, up)
-                    - 2.0 * at(left, y)
-                    - at(left, y + 1);
-                let dy = at(left, y + 1) + 2.0 * at(x, y + 1) + at(x + 1, y + 1)
-                    - at(left, up)
-                    - 2.0 * at(x, up)
-                    - at(x + 1, up);
-                [dx * dx, dy * dy, dx * dy]
-            })
-            .collect();
+        let mut change: Vec<Tint> = each(wide * tall, |n| {
+            let (x, y) = (n % wide, n / wide);
+            let (left, up) = (x.saturating_sub(1), y.saturating_sub(1));
+            let dx = at(x + 1, up) + 2.0 * at(x + 1, y) + at(x + 1, y + 1)
+                - at(left, up)
+                - 2.0 * at(left, y)
+                - at(left, y + 1);
+            let dy = at(left, y + 1) + 2.0 * at(x, y + 1) + at(x + 1, y + 1)
+                - at(left, up)
+                - 2.0 * at(x, up)
+                - at(x + 1, up);
+            [dx * dx, dy * dy, dx * dy]
+        });
         for _ in 0..3 {
             for step in [1, wide] {
                 let old = change.clone();
@@ -243,74 +274,79 @@ impl Grid {
             let y = (at[1].round().max(0.0) as usize).min(tall - 1);
             y * wide + x
         };
-        self.colour = (0..wide * tall)
-            .map(|n| {
-                let own = self.colour[n];
-                if ways[n] == [0.0; 2] {
-                    return own;
-                }
-                let (mut sum, mut all) = (own, 1.0);
-                for side in [1.0, -1.0] {
-                    let mut at = [(n % wide) as f32, (n / wide) as f32];
-                    let mut way = ways[n].map(|k| k * side);
-                    for step in 1..=3 * FINE {
-                        at = [0, 1].map(|k| at[k] + way[k]);
-                        let there = place(at);
-                        let next = ways[there];
-                        let along = next[0] * way[0] + next[1] * way[1];
-                        // Where lines cross it stops.
-                        if along.abs() < 0.6 {
-                            break;
-                        }
-                        way = next.map(|k| k * along.signum());
-                        let tint = self.colour[there];
-                        let far = step as f32 / (3 * FINE) as f32;
-                        let share = (1.0 - far * far) / (1.0 + (apart(own, tint) / 28.0).powi(2));
-                        for k in 0..3 {
-                            sum[k] += tint[k] * share;
-                        }
-                        all += share;
+        self.colour = each(wide * tall, |n| {
+            let own = self.colour[n];
+            if ways[n] == [0.0; 2] {
+                return own;
+            }
+            let (mut sum, mut all) = (own, 1.0);
+            for side in [1.0, -1.0] {
+                let mut at = [(n % wide) as f32, (n / wide) as f32];
+                let mut way = ways[n].map(|k| k * side);
+                for step in 1..=3 * FINE {
+                    at = [0, 1].map(|k| at[k] + way[k]);
+                    let there = place(at);
+                    let next = ways[there];
+                    let along = next[0] * way[0] + next[1] * way[1];
+                    // Where lines cross it stops.
+                    if along.abs() < 0.6 {
+                        break;
                     }
+                    way = next.map(|k| k * along.signum());
+                    let tint = self.colour[there];
+                    let far = step as f32 / (3 * FINE) as f32;
+                    let share = (1.0 - far * far) / (1.0 + (apart(own, tint) / 16.0).powi(2));
+                    for k in 0..3 {
+                        sum[k] += tint[k] * share;
+                    }
+                    all += share;
                 }
-                sum.map(|sum| sum / all)
-            })
-            .collect();
+            }
+            sum.map(|sum| sum / all)
+        });
     }
 
     /// Every place takes the colour of the calmest of the four squares it is a corner of (Kuwahara): a soft edge
     /// becomes a hard one where it was, and grain goes. Else each edge is a band of colours in between.
     fn sharpen(&mut self) {
         let (wide, tall) = (self.wide, self.tall);
-        let calm: Vec<(f32, Tint)> = (0..wide * tall)
-            .map(|n| {
-                let (x, y) = (n % wide, n / wide);
-                let (mut sum, mut square) = ([0.0; 3], [0.0; 3]);
-                for v in [y.saturating_sub(1), y, (y + 1).min(tall - 1)] {
-                    for u in [x.saturating_sub(1), x, (x + 1).min(wide - 1)] {
-                        let own = self.colour[v * wide + u];
-                        for k in 0..3 {
-                            sum[k] += own[k];
-                            square[k] += own[k] * own[k];
-                        }
+        let calm: Vec<(f32, Tint)> = each(wide * tall, |n| {
+            let (x, y) = (n % wide, n / wide);
+            let (mut sum, mut square) = ([0.0; 3], [0.0; 3]);
+            for v in [y.saturating_sub(1), y, (y + 1).min(tall - 1)] {
+                for u in [x.saturating_sub(1), x, (x + 1).min(wide - 1)] {
+                    let own = self.colour[v * wide + u];
+                    for k in 0..3 {
+                        sum[k] += own[k];
+                        square[k] += own[k] * own[k];
                     }
                 }
-                let mean = sum.map(|sum| sum / 9.0);
-                let spread = [0, 1, 2].map(|k| (square[k] / 9.0 - mean[k] * mean[k]).max(0.0));
-                (spread[0] * 0.30 + spread[1] * 0.55 + spread[2] * 0.15, mean)
-            })
-            .collect();
-        self.colour = (0..wide * tall)
-            .map(|n| {
-                let (x, y) = (n % wide, n / wide);
-                let across = [x.saturating_sub(1), (x + 1).min(wide - 1)];
-                let down = [y.saturating_sub(1), (y + 1).min(tall - 1)];
-                let four = down
-                    .into_iter()
-                    .flat_map(|v| across.map(|u| calm[v * wide + u]));
-                four.min_by(|a, b| a.0.total_cmp(&b.0))
-                    .map_or(self.colour[n], |(_, mean)| mean)
-            })
-            .collect();
+            }
+            let mean = sum.map(|sum| sum / 9.0);
+            let spread = [0, 1, 2].map(|k| (square[k] / 9.0 - mean[k] * mean[k]).max(0.0));
+            (spread[0] * 0.30 + spread[1] * 0.55 + spread[2] * 0.15, mean)
+        });
+        self.colour = each(wide * tall, |n| {
+            let (x, y) = (n % wide, n / wide);
+            let across = [x.saturating_sub(1), (x + 1).min(wide - 1)];
+            let down = [y.saturating_sub(1), (y + 1).min(tall - 1)];
+            let four = down
+                .into_iter()
+                .flat_map(|v| across.map(|u| calm[v * wide + u]));
+            four.min_by(|a, b| a.0.total_cmp(&b.0))
+                .map_or(self.colour[n], |(_, mean)| mean)
+        });
+    }
+
+    /// The four places beside one; none past the border.
+    fn around(&self, n: usize) -> [Option<usize>; 4] {
+        let (x, y) = (n % self.wide, n / self.wide);
+        [
+            (x > 0).then(|| n - 1),
+            (x + 1 < self.wide).then_some(n + 1),
+            (y > 0).then(|| n - self.wide),
+            (y + 1 < self.tall).then_some(n + self.wide),
+        ]
     }
 
     /// Each place with the one on its right and the one below.
@@ -405,13 +441,21 @@ impl Areas {
 
     /// Gives every area smaller than `least` to the neighbour that is most like it.
     fn absorb(&mut self, grid: &Grid, least: usize) {
+        let mut touch: Vec<(u32, u32)> = Vec::new();
+        for (a, b) in grid.pairs() {
+            if grid.clear[a] == grid.clear[b] {
+                let (a, b) = (self.root(a) as u32, self.root(b) as u32);
+                if a != b {
+                    touch.push((a.min(b), a.max(b)));
+                }
+            }
+        }
+        touch.sort_unstable();
+        touch.dedup();
         loop {
             let mut best: HashMap<usize, (f32, usize)> = HashMap::new();
-            for (a, b) in grid.pairs() {
-                if grid.clear[a] != grid.clear[b] {
-                    continue;
-                }
-                let (a, b) = (self.root(a), self.root(b));
+            for (a, b) in &touch {
+                let (a, b) = (self.root(*a as usize), self.root(*b as usize));
                 if a == b {
                     continue;
                 }
@@ -500,11 +544,120 @@ fn blend(grid: &Grid, labels: &mut [u32], most: f32) {
     }
 }
 
+/// How long the border is between each two areas that touch.
+fn borders(grid: &Grid, labels: &[u32]) -> Vec<([usize; 2], u32)> {
+    let mut all: HashMap<[usize; 2], u32> = HashMap::new();
+    for (a, b) in grid.pairs() {
+        if labels[a] != labels[b] {
+            let (a, b) = (labels[a] as usize, labels[b] as usize);
+            *all.entry([a.min(b), a.max(b)]).or_default() += 1;
+        }
+    }
+    all.into_iter().collect()
+}
+
+/// Compares the shapes with the picture and draws what was lost: the light in an eye, a spark, an engraving.
+fn again(grid: &Grid, labels: &mut [u32], detail: u32) {
+    let count = labels.iter().filter(|label| **label != NONE).max();
+    let mut next = count.map_or(0, |most| most + 1);
+    let mut all = vec![None; next as usize];
+    for (label, (fill, _)) in fills(grid, labels) {
+        all[label as usize] = Some(fill);
+    }
+    let most = 80.0 / detail as f32;
+    let miss = each(labels.len(), |n| {
+        let at = [n % grid.wide, n / grid.wide].map(|n| (n as f32 + 0.5) / FINE as f32);
+        let fill = all.get(labels[n] as usize).copied().flatten();
+        fill.is_some_and(|fill: Fill| apart(fill.at(at), grid.first[n]) > most)
+    });
+    let mut seen = vec![false; labels.len()];
+    for start in 0..labels.len() {
+        if !miss[start] || seen[start] {
+            continue;
+        }
+        seen[start] = true;
+        let (mut spot, mut done, mut edge) = (vec![start], 0, 0);
+        while done < spot.len() {
+            let n = spot[done];
+            done += 1;
+            for near in grid.around(n) {
+                match near {
+                    Some(near)
+                        if miss[near] && apart(grid.first[near], grid.first[start]) < most =>
+                    {
+                        if !seen[near] {
+                            seen[near] = true;
+                            spot.push(near);
+                        }
+                    }
+                    _ => edge += 1,
+                }
+            }
+        }
+        // Along every line lies a thin band that is off by less than a pixel: that is nothing.
+        if spot.len() >= 4 * FINE * FINE && spot.len() * 5 > edge * 4 {
+            for n in spot {
+                labels[n] = next;
+            }
+            next += 1;
+        }
+    }
+}
+
+/// Where the line around a kept area is open, its colour runs out along the line: that thin edge goes.
+fn peel(grid: &Grid, labels: &mut [u32], label: u32) {
+    let own: Vec<usize> = (0..labels.len()).filter(|n| labels[*n] == label).collect();
+    // The places up to so many steps from the first ones, inside the area.
+    let spread = |from: Vec<usize>, steps: usize| {
+        let mut seen: HashSet<usize> = from.iter().copied().collect();
+        let mut last = from;
+        for _ in 0..steps {
+            let next: Vec<usize> = last
+                .iter()
+                .flat_map(|n| grid.around(*n).into_iter().flatten())
+                .filter(|n| labels[*n] == label && seen.insert(*n))
+                .collect();
+            last = next;
+        }
+        seen
+    };
+    let touches = |n: usize, other: &dyn Fn(u32) -> bool| {
+        grid.around(n)
+            .into_iter()
+            .flatten()
+            .any(|near| other(labels[near]))
+    };
+    let reach = FINE + 1;
+    let edge = own.iter().copied().filter(|n| touches(*n, &|l| l != label));
+    let edge = spread(edge.collect(), reach - 1);
+    let core = own.iter().copied().filter(|n| !edge.contains(n)).collect();
+    let thick = spread(core, reach + 1);
+    // Only from the background inwards: a tip between two lines is thin too, and stays.
+    let mut open: Vec<usize> = own
+        .into_iter()
+        .filter(|n| !thick.contains(n) && touches(*n, &|l| l == NONE))
+        .collect();
+    while let Some(n) = open.pop() {
+        if labels[n] == label {
+            labels[n] = NONE;
+            let near = grid.around(n).into_iter().flatten();
+            open.extend(near.filter(|n| labels[*n] == label && !thick.contains(n)));
+        }
+    }
+}
+
 /// Takes away what lies behind the figure: all that reaches the border, holes in which it is seen again, and the
 /// bright rim that some pictures have around a figure.
-fn clear(grid: &Grid, labels: &mut [u32], without: &[[usize; 2]], background: bool) {
+fn clear(
+    grid: &Grid,
+    labels: &mut [u32],
+    without: &[[usize; 2]],
+    keep: &[[usize; 2]],
+    background: bool,
+) -> Result<()> {
     let (wide, tall) = (grid.wide, grid.tall);
     let count = labels.iter().max().map_or(0, |most| *most as usize + 1);
+    let borders = borders(grid, labels);
     let mut size = vec![0_u32; count];
     let mut sum = vec![[0.0_f64; 3]; count];
     let mut away = vec![false; count];
@@ -521,6 +674,15 @@ fn clear(grid: &Grid, labels: &mut [u32], without: &[[usize; 2]], background: bo
         away[label] |=
             grid.clear[n] || !background && (x == 0 || y == 0 || x + 1 == wide || y + 1 == tall);
     }
+    let mut stays = vec![false; count];
+    for [x, y] in keep {
+        let label = labels[y * wide + x] as usize;
+        ensure!(
+            !away[label],
+            "a place to keep is the background itself, up to the border of the picture"
+        );
+        stays[label] = true;
+    }
     let mean = |label: usize| sum[label].map(|sum| (sum / f64::from(size[label])) as f32);
     let behind: Vec<(Tint, u32)> = (0..count)
         .filter(|label| away[*label] && size[*label] as usize * 200 > wide * tall)
@@ -528,14 +690,11 @@ fn clear(grid: &Grid, labels: &mut [u32], without: &[[usize; 2]], background: bo
         .collect();
     // How different the areas around it are.
     let mut around = vec![(0.0_f32, 0_u32); count];
-    for (a, b) in grid.pairs() {
-        let (a, b) = (labels[a] as usize, labels[b] as usize);
-        if a != b {
-            let far = apart(mean(a), mean(b));
-            for label in [a, b] {
-                around[label].0 += far;
-                around[label].1 += 1;
-            }
+    for ([a, b], long) in &borders {
+        let far = apart(mean(*a), mean(*b));
+        for label in [*a, *b] {
+            around[label].0 += far * *long as f32;
+            around[label].1 += long;
         }
     }
     for label in 0..count {
@@ -548,6 +707,7 @@ fn clear(grid: &Grid, labels: &mut [u32], without: &[[usize; 2]], background: bo
             _ => continue,
         };
         away[label] |= !background
+            && !stays[label]
             && behind
                 .iter()
                 .any(|(ground, _)| apart(*ground, mean(label)) < most);
@@ -559,7 +719,10 @@ fn clear(grid: &Grid, labels: &mut [u32], without: &[[usize; 2]], background: bo
         let reach = 6 * FINE;
         let near = (y.saturating_sub(reach)..(y + reach + 1).min(tall))
             .flat_map(|v| (x.saturating_sub(reach)..(x + reach + 1).min(wide)).map(move |u| (u, v)))
-            .filter(|(u, v)| !away[labels[v * wide + u] as usize])
+            .filter(|(u, v)| {
+                let label = labels[v * wide + u] as usize;
+                !away[label] && !stays[label]
+            })
             .min_by_key(|(u, v)| u.abs_diff(*x).pow(2) + v.abs_diff(*y).pow(2));
         if let Some((u, v)) = near {
             pointed[labels[v * wide + u] as usize] = true;
@@ -568,15 +731,12 @@ fn clear(grid: &Grid, labels: &mut [u32], without: &[[usize; 2]], background: bo
     while pointed.contains(&true) {
         let mut side = vec![[0_u32; 3]; count];
         let mut like = vec![false; count];
-        for (a, b) in grid.pairs() {
-            let two = [labels[a] as usize, labels[b] as usize];
-            for [own, other] in [two, [two[1], two[0]]] {
-                if own != other {
-                    side[own][0] += 1;
-                    side[own][1] += u32::from(pointed[other]);
-                    side[own][2] += u32::from(pointed[other] || away[other]);
-                    like[own] |= pointed[other] && apart(mean(own), mean(other)) < 9.0;
-                }
+        for ([a, b], long) in &borders {
+            for [own, other] in [[*a, *b], [*b, *a]] {
+                side[own][0] += long;
+                side[own][1] += long * u32::from(pointed[other]);
+                side[own][2] += long * u32::from(pointed[other] || away[other]);
+                like[own] |= pointed[other] && apart(mean(own), mean(other)) < 9.0;
             }
         }
         let more: Vec<usize> = (0..count)
@@ -585,6 +745,7 @@ fn clear(grid: &Grid, labels: &mut [u32], without: &[[usize; 2]], background: bo
                 let thin = size[*label] < all * 3 * FINE as u32;
                 !pointed[*label]
                     && !away[*label]
+                    && !stays[*label]
                     && (like[*label] || thin && touch * 6 > all && outside * 5 > all * 3)
             })
             .collect();
@@ -602,12 +763,9 @@ fn clear(grid: &Grid, labels: &mut [u32], without: &[[usize; 2]], background: bo
     if let Some((ground, _)) = ground.filter(|_| !background) {
         loop {
             let mut side = vec![[0_u32; 2]; count];
-            for (a, b) in grid.pairs() {
-                let (a, b) = (labels[a] as usize, labels[b] as usize);
-                if a != b {
-                    side[a][usize::from(away[b])] += 1;
-                    side[b][usize::from(away[a])] += 1;
-                }
+            for ([a, b], long) in &borders {
+                side[*a][usize::from(away[*b])] += long;
+                side[*b][usize::from(away[*a])] += long;
             }
             let rim: Vec<usize> = (0..count)
                 .filter(|label| {
@@ -620,7 +778,11 @@ fn clear(grid: &Grid, labels: &mut [u32], without: &[[usize; 2]], background: bo
                     // The line of a floor: thin, long and level.
                     let [left, top, right, low] = span[*label];
                     let floor = thin && right - left > 9 * (low - top + 1) && outside > inside;
-                    !away[*label] && (thin && pale || open || floor)
+                    // The white rim around a figure, grown together with a gap. Light hair is darker than that.
+                    let white = outside * 10 > inside
+                        && bright(mean(*label)) > bright(*ground) - 3.0
+                        && apart(mean(*label), *ground) < 24.0;
+                    !away[*label] && !stays[*label] && (thin && pale || open || floor || white)
                 })
                 .collect();
             if rim.is_empty() {
@@ -636,8 +798,12 @@ fn clear(grid: &Grid, labels: &mut [u32], without: &[[usize; 2]], background: bo
             *label = NONE;
         }
     }
+    for label in (0..count).filter(|label| stays[*label]) {
+        peel(grid, labels, label as u32);
+    }
     level(grid, labels);
     slivers(grid, labels);
+    Ok(())
 }
 
 /// Takes away what is left of a floor beside a foot: at most 3 pixels thick, and level for more than 24.
@@ -682,14 +848,7 @@ fn slivers(grid: &Grid, labels: &mut [u32]) {
         while next < all.len() {
             let n = all[next];
             next += 1;
-            let (x, y) = (n % grid.wide, n / grid.wide);
-            let near = [
-                (x > 0).then(|| n - 1),
-                (x + 1 < grid.wide).then_some(n + 1),
-                (y > 0).then(|| n - grid.wide),
-                (y + 1 < grid.tall).then_some(n + grid.wide),
-            ];
-            for n in near {
+            for n in grid.around(n) {
                 match n {
                     Some(n) if labels[n] != NONE => {
                         if !seen[n] {
@@ -1200,6 +1359,7 @@ mod tests {
         detail: 6,
         background: false,
         without: Vec::new(),
+        keep: Vec::new(),
     };
 
     /// A picture of 120 x 80 from a rule for each pixel.
@@ -1284,6 +1444,17 @@ mod tests {
         };
         let drawn = trace(&picture, &without).unwrap().draw(80).unwrap();
         assert_eq!((at(&drawn, 99, 45)[3], at(&drawn, 25, 40)[3]), (0, 255));
+        let keep = Wish {
+            keep: vec![[45, 40]],
+            ..WISH
+        };
+        let drawn = trace(&picture, &keep).unwrap().draw(80).unwrap();
+        assert_eq!((at(&drawn, 45, 40)[3], at(&drawn, 2, 2)[3]), (255, 0));
+        let all = Wish {
+            keep: vec![[2, 2]],
+            ..WISH
+        };
+        assert!(trace(&picture, &all).is_err());
         let ground = Wish {
             background: true,
             ..WISH

@@ -271,6 +271,9 @@ enum Command {
         /// A place that is not of the figure, as its shadow on the ground: x,y in the picture. As often as you need.
         #[arg(long, value_name = "X,Y")]
         without: Vec<String>,
+        /// A place that stays, as white hair on a white ground: x,y in the picture. As often as you need.
+        #[arg(long, value_name = "X,Y")]
+        keep: Vec<String>,
         /// 1 to 10: how small a difference of colour still makes a shape.
         #[arg(long, default_value_t = 6)]
         detail: u32,
@@ -688,6 +691,7 @@ pub fn run() -> Result<ExitCode> {
             file,
             crop,
             without,
+            keep,
             detail,
             height,
             background,
@@ -696,15 +700,9 @@ pub fn run() -> Result<ExitCode> {
                 .map(|four| four.try_into())
                 .transpose()
                 .map_err(|_| anyhow::anyhow!("crop is left,top,width,height"))?;
-            let without = without
-                .iter()
-                .map(|place| {
-                    let (x, y) = place.split_once(',').context("a place is x,y")?;
-                    Ok([x.trim().parse()?, y.trim().parse()?])
-                })
-                .collect::<Result<_>>()?;
             let wish = trace::Wish {
-                without,
+                without: places(&without)?,
+                keep: places(&keep)?,
                 crop,
                 detail,
                 background,
@@ -891,4 +889,14 @@ fn play(game: &GameArgs, out: &Path) -> Result<ExitCode> {
     printed["shots"] = json!(files);
     println!("{}", serde_json::to_string_pretty(&printed)?);
     Ok(clean(report.is_clean()))
+}
+
+/// Places written as x,y.
+fn places(all: &[String]) -> Result<Vec<[u32; 2]>> {
+    all.iter()
+        .map(|place| {
+            let (x, y) = place.split_once(',').context("a place is x,y")?;
+            Ok([x.trim().parse()?, y.trim().parse()?])
+        })
+        .collect()
 }
