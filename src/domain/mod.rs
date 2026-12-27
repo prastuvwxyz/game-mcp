@@ -3,6 +3,7 @@
 pub mod compare;
 pub mod effect;
 pub mod expect;
+pub mod figure;
 pub mod make;
 mod random;
 pub mod report;

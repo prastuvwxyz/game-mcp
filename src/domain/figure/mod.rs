@@ -1,0 +1,304 @@
+//! Draws a jointed 2D figure from a few shapes, and moves it: one picture with all frames, for any engine.
+//!
+//! Who writes the recipe says where the edges are and what each thing is made of. Lines, light, shadows, wear and
+//! the way things move come from here, so they look the same whoever wrote it.
+
+mod outline;
+mod paint;
+mod pose;
+mod recipe;
+
+use std::thread;
+
+use anyhow::{Result, ensure};
+use serde::Serialize;
+
+pub use pose::Move;
+pub use recipe::Recipe;
+
+use super::effect::Drawn;
+use outline::bounds;
+use paint::Scene;
+
+pub(crate) type Spot = [f32; 2];
+
+/// The longest side of a sheet; phones do not show larger textures.
+const MAX_SIDE: u32 = 4096;
+
+/// How to show the sheet.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Sheet {
+    pub file: String,
+    #[serde(rename = "move")]
+    pub action: Option<Move>,
+    pub columns: u32,
+    pub rows: u32,
+    pub frames: u32,
+    /// Of one frame.
+    pub width: u32,
+    pub height: u32,
+    pub seconds: f32,
+    pub looped: bool,
+    /// The place in every frame that stands on the ground, under the hip.
+    pub foot: [u32; 2],
+    /// The frame in which the blow lands: the time for the sound, the spark and the damage.
+    pub lands: Option<u32>,
+    pub findings: Vec<Finding>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Finding {
+    pub problem: String,
+    pub fix: &'static str,
+}
+
+/// Draws a move, or the figure as it stands. `height` is the figure itself, in pixels.
+pub fn draw(
+    recipe: &Recipe,
+    action: Option<Move>,
+    height: u32,
+    frames: Option<u32>,
+) -> Result<(Drawn, Sheet)> {
+    ensure!(
+        (32..=1024).contains(&height),
+        "height must be from 32 to 1024 pixels"
+    );
+    let frames = action.map_or(1, |action| frames.unwrap_or(action.frames()));
+    ensure!((1..=64).contains(&frames), "frames must be from 1 to 64");
+    ensure!(
+        frames >= 4 || action.is_none(),
+        "a move needs at least 4 frames"
+    );
+    let poses = pose::poses(recipe, action, frames);
+    let scenes: Vec<Scene> = poses.iter().map(|pose| Scene::new(recipe, pose)).collect();
+    let standing = pose::poses(recipe, None, 1);
+    let still = Scene::new(recipe, &standing[0]);
+    let [top, ground] = still.span();
+    ensure!(ground - top > 1e-3, "the figure has no height");
+    let scale = height as f32 / (ground - top);
+    let [low, high] = bounds(scenes.iter().flat_map(Scene::corners));
+    // Room for the line around the figure and its glow, and 2 pixels that keep frames apart.
+    let room = 4.0 + recipe.line * height as f32 / 400.0 * 2.0 + height as f32 * 0.02;
+    let from = [0, 1].map(|n| low[n] * scale - room);
+    let [width, tall] = [0, 1].map(|n| (high[n] * scale + room - from[n]).ceil() as u32);
+    // As square as it can be; the side that is too long decides.
+    let columns = (1..=frames)
+        .min_by_key(|columns| (columns * width).max(frames.div_ceil(*columns) * tall))
+        .unwrap_or(1);
+    let rows = frames.div_ceil(columns);
+    ensure!(
+        columns * width <= MAX_SIDE && rows * tall <= MAX_SIDE,
+        "{frames} frames of {width}x{tall} pixels do not fit in a sheet of {MAX_SIDE}; use fewer or a smaller height"
+    );
+    let pictures = each(&scenes, |scene| {
+        scene.paint(recipe, from, scale, [width as usize, tall as usize])
+    });
+    let whole = (columns * width) as usize;
+    let mut pixels = vec![0; whole * (rows * tall) as usize * 4];
+    for (number, picture) in pictures.iter().enumerate() {
+        let (column, row) = (number % columns as usize, number / columns as usize);
+        for (y, line) in picture.chunks_exact(width as usize * 4).enumerate() {
+            let start = ((row * tall as usize + y) * whole + column * width as usize) * 4;
+            pixels[start..start + line.len()].copy_from_slice(line);
+        }
+    }
+    let foot = [
+        recipe.joints.hip[0] * scale - from[0],
+        ground * scale - from[1],
+    ];
+    let lands = action
+        .and_then(Move::lands)
+        .map(|share| (share * (frames - 1) as f32).round() as u32);
+    let sheet = Sheet {
+        file: String::new(),
+        action,
+        columns,
+        rows,
+        frames,
+        width,
+        height: tall,
+        seconds: action.map_or(0.0, Move::seconds),
+        looped: action.is_some_and(Move::looped),
+        foot: foot.map(|n| n.round() as u32),
+        lands,
+        findings: recipe
+            .gaps()
+            .into_iter()
+            .map(|problem| Finding {
+                problem,
+                fix: "let the shapes of both bones reach past the joint, or a gap opens when it bends",
+            })
+            .collect(),
+    };
+    Ok((
+        Drawn {
+            width: columns * width,
+            height: rows * tall,
+            pixels,
+        },
+        sheet,
+    ))
+}
+
+/// The same work for each one, on all cores.
+fn each<T: Sync, R: Send>(all: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let workers = thread::available_parallelism().map_or(1, usize::from);
+    thread::scope(|scope| {
+        let work = &work;
+        let parts: Vec<_> = all
+            .chunks(all.len().div_ceil(workers).max(1))
+            .map(|part| scope.spawn(move || part.iter().map(work).collect::<Vec<_>>()))
+            .collect();
+        parts
+            .into_iter()
+            .flat_map(|part| part.join().expect("drawing does not panic"))
+            .collect()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A body of plain blocks. The shin starts at this height; the knee is at 70.
+    fn blocks(shin: u32) -> String {
+        let block = |on: &str, x: [u32; 2], y: [u32; 2]| {
+            format!(
+                r#"{{"name": "{on}", "on": "{on}", "shapes": [{{"of": "skin", "points":
+                [[{0}, {2}, 1], [{1}, {2}, 1], [{1}, {3}, 1], [{0}, {3}, 1]]}}]}}"#,
+                x[0], x[1], y[0], y[1]
+            )
+        };
+        let parts = [
+            block("pelvis", [40, 60], [44, 60]),
+            block("chest", [38, 62], [18, 48]),
+            block("head", [42, 60], [0, 24]),
+            block("upper_arm", [45, 55], [20, 38]),
+            block("forearm", [46, 54], [32, 52]),
+            block("hand", [46, 54], [46, 58]),
+            block("thigh", [43, 57], [50, 76]),
+            block("shin", [44, 56], [shin, 94]),
+            block("foot", [44, 66], [86, 100]),
+        ];
+        format!(
+            r##"{{"materials": {{"skin": {{"kind": "skin", "colour": "#c08060"}}}},
+            "joints": {{"neck": [50, 21], "shoulder": [50, 24], "elbow": [50, 35], "wrist": [50, 49],
+            "waist": [50, 46], "hip": [50, 55], "knee": [50, 70], "ankle": [50, 90]}},
+            "parts": [{}]}}"##,
+            parts.join(",")
+        )
+    }
+
+    fn figure() -> Recipe {
+        Recipe::read(&blocks(66)).unwrap()
+    }
+
+    /// The lowest row of each frame in which something is drawn.
+    fn lowest(drawn: &Drawn, sheet: &Sheet) -> Vec<u32> {
+        (0..sheet.frames)
+            .map(|frame| {
+                let left = frame % sheet.columns * sheet.width;
+                let top = frame / sheet.columns * sheet.height;
+                (0..sheet.height)
+                    .rev()
+                    .find(|y| {
+                        (0..sheet.width).any(|x| {
+                            let place = ((top + y) * drawn.width + left + x) * 4 + 3;
+                            drawn.pixels[place as usize] > 200
+                        })
+                    })
+                    .unwrap_or(0)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_same_recipe_gives_the_same_picture() {
+        let draw = || draw(&figure(), Some(Move::Run), 48, None).unwrap();
+        assert!(draw() == draw());
+    }
+
+    #[test]
+    fn a_foot_is_on_the_ground_in_every_frame_but_the_flight() {
+        for (action, off) in [(Move::Idle, 2), (Move::Attack, 5), (Move::Run, 14)] {
+            let (drawn, sheet) = draw(&figure(), Some(action), 100, None).unwrap();
+            for low in lowest(&drawn, &sheet) {
+                let far = sheet.foot[1].abs_diff(low);
+                assert!(far <= off, "{action:?}: {far} pixels from the ground");
+            }
+        }
+    }
+
+    #[test]
+    fn no_frame_touches_the_next() {
+        let (drawn, sheet) = draw(&figure(), Some(Move::Attack), 80, None).unwrap();
+        for y in 0..drawn.height {
+            for x in 0..drawn.width {
+                let edge = |n: u32, side: u32| [0, side - 1].contains(&(n % side));
+                if edge(x, sheet.width) || edge(y, sheet.height) {
+                    let place = (y * drawn.width + x) as usize * 4 + 3;
+                    assert_eq!(drawn.pixels[place], 0, "{x}, {y}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_loop_has_no_jump_where_it_starts_again() {
+        let (drawn, sheet) = draw(&figure(), Some(Move::Run), 80, None).unwrap();
+        let frame = |n: u32| {
+            let (left, top) = (
+                n % sheet.columns * sheet.width,
+                n / sheet.columns * sheet.height,
+            );
+            (0..sheet.height)
+                .flat_map(|y| {
+                    let start = (((top + y) * drawn.width + left) * 4) as usize;
+                    drawn.pixels[start..start + sheet.width as usize * 4].to_vec()
+                })
+                .collect::<Vec<u8>>()
+        };
+        let change = |a: u32, b: u32| {
+            frame(a)
+                .iter()
+                .zip(frame(b))
+                .map(|(a, b)| u64::from(a.abs_diff(b)))
+                .sum::<u64>()
+        };
+        let most = (1..sheet.frames).map(|n| change(n - 1, n)).max().unwrap();
+        assert!(change(sheet.frames - 1, 0) <= most);
+    }
+
+    #[test]
+    fn a_joint_that_opens_is_found() {
+        assert_eq!(figure().gaps(), Vec::<String>::new());
+        let open = Recipe::read(&blocks(74)).unwrap();
+        assert_eq!(open.gaps(), ["no shape on the shin covers the knee"]);
+    }
+
+    #[test]
+    fn a_wrong_recipe_says_what_to_do() {
+        let good = blocks(66);
+        for (old, new, says) in [
+            (r#""of": "skin""#, r#""of": "steel""#, "no material steel"),
+            ("#c08060", "red", "not a colour"),
+            (
+                r#""knee": [50, 70]"#,
+                r#""knee": [50, 20]"#,
+                "above the knee",
+            ),
+            (r#""on": "foot""#, r#""on": "shin""#, "cannot stand"),
+            (
+                r#""on": "head""#,
+                r#""on": "weapon""#,
+                "joints needs `weapon`",
+            ),
+            ("[50, 90]", "[1e30, 90]", "too far away"),
+        ] {
+            let error = format!("{:#}", Recipe::read(&good.replace(old, new)).unwrap_err());
+            assert!(error.contains(says), "{error}");
+        }
+        assert!(draw(&figure(), None, 5000, None).is_err());
+        assert!(draw(&figure(), Some(Move::Run), 1024, Some(64)).is_err());
+    }
+}
