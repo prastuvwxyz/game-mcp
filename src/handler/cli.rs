@@ -25,6 +25,7 @@ use crate::{
         effect::{Kind, Recipe},
         figure::{Move, Style, Trail},
         hud::{
+            look::{look, look_for, looks},
             plan::{self, Language, Screen},
             skin::{Skin, Thing, icon_names},
         },
@@ -273,10 +274,14 @@ enum Command {
         /// Where to put it.
         #[arg(long)]
         folder: Option<PathBuf>,
-        /// With frames, drawn as `figure` does. Without it the HUD is soft: round, no frames.
+        /// Its look, from `--list looks`, or `all` to see them beside each other. Without it, one that suits the
+        /// genre; another seed, another one.
+        #[arg(long, conflicts_with_all = ["style", "thing"])]
+        look: Option<String>,
+        /// Instead of a look: frames made of a thing, drawn as `figure` does.
         #[arg(long, value_enum)]
         style: Option<Style>,
-        /// What things lie on. Without it, what suits the genre; another seed, another frame.
+        /// What the frames are made of. Without it, what suits the genre.
         #[arg(long, value_enum)]
         thing: Option<Thing>,
         /// Paper, ink, accent, second: '#f4e8cd,#2b2017,#b5382a'. Without them, those of the thing.
@@ -368,6 +373,7 @@ enum HudList {
     Settings,
     Screens,
     Icons,
+    Looks,
     /// Ways to show a value without a bar or a number.
     Ways,
 }
@@ -778,6 +784,7 @@ pub fn run() -> Result<ExitCode> {
             has,
             language,
             folder,
+            look: wanted,
             style,
             thing,
             colours,
@@ -789,11 +796,27 @@ pub fn run() -> Result<ExitCode> {
                 println!("{}\n{}", plan.told(), plan::ways_told(&plan, seed));
                 return Ok(ExitCode::SUCCESS);
             };
+            let known = plan.genre.clone();
             let plan = hud::plan_in(&folder)?.unwrap_or(plan);
-            let thing = thing.map_or_else(|| plan::thing_for(&genre, style.is_some(), seed), Ok)?;
-            let skin = Skin::new(style.unwrap_or(Style::Flat), thing, &colours, seed)?;
             let code = guide::hud_code()?;
-            let made = hud::write(&plan, &skin, &code, &folder)?;
+            if wanted.as_deref() == Some("all") {
+                let made = hud::write_all(&plan, &known, &code, &folder)?;
+                println!("{} looks: game-mcp serve {}", made.len(), folder.display());
+                return Ok(clean(made.iter().all(|it| it.findings.is_empty())));
+            }
+            let dress = if style.is_some() || thing.is_some() {
+                let thing = thing.map_or_else(|| plan::thing_for(&genre, seed), Ok)?;
+                hud::Dress::Framed(Skin::new(
+                    style.unwrap_or(Style::Flat),
+                    thing,
+                    &colours,
+                    seed,
+                )?)
+            } else {
+                let look = wanted.map_or_else(|| look_for(&known, seed), |it| look(&it))?;
+                hud::Dress::Look(look.with_colours(&colours)?)
+            };
+            let made = hud::write(&plan, &dress, &code, &folder)?;
             println!("{}", serde_json::to_string_pretty(&made)?);
             return Ok(clean(made.findings.is_empty()));
         }
@@ -817,6 +840,7 @@ fn hud_list(what: HudList) -> String {
         HudList::Settings => plan::settings().iter().map(ToString::to_string).collect(),
         HudList::Screens => plan::screens().iter().map(ToString::to_string).collect(),
         HudList::Icons => icon_names().into_iter().map(str::to_owned).collect(),
+        HudList::Looks => looks().iter().map(ToString::to_string).collect(),
         HudList::Ways => plan::ways().iter().map(ToString::to_string).collect(),
     };
     all.join("\n")

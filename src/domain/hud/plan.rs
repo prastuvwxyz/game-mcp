@@ -51,6 +51,16 @@ pub enum Screen {
 }
 
 impl Screen {
+    /// Width and height of a usual one, in the pixels of a page.
+    pub fn size(self) -> (u32, u32) {
+        match self {
+            Self::Wide => (1280, 720),
+            Self::Phone => (390, 844),
+            Self::Sideways => (844, 390),
+            Self::Tv => (1920, 1080),
+        }
+    }
+
     fn is_touched(self) -> bool {
         matches!(self, Self::Phone | Self::Sideways)
     }
@@ -380,14 +390,9 @@ fn genre(name: &str) -> Result<Genre> {
         })
 }
 
-/// What suits a genre: a soft ground, or a frame of its world, of which the seed decides.
-pub fn thing_for(name: &str, is_framed: bool, seed: u64) -> Result<Thing> {
-    let mut things = genre(name)?.things;
-    if is_framed {
-        things.remove(0);
-    } else {
-        things.truncate(1);
-    }
+/// Frames that suit the world of a genre; which of them, the seed decides.
+pub fn thing_for(name: &str, seed: u64) -> Result<Thing> {
+    let things = genre(name)?.things;
     let at = usize::try_from(seed.saturating_sub(1))? % things.len().max(1);
     let thing = things.get(at).context("a genre without things")?;
     Thing::from_str(thing, true).map_err(anyhow::Error::msg)
@@ -449,7 +454,7 @@ impl Plan {
                     Screen::Sideways if *upright == "-" => upright,
                     Screen::Sideways if marks.contains("button") || *id == "stick" => upright,
                     // On a computer much stands at the bottom; here the thumbs are there.
-                    Screen::Sideways if wide.starts_with('b') => upright,
+                    Screen::Sideways if wide.starts_with('b') || *wide == "mr" => upright,
                     Screen::Sideways => wide,
                 };
                 (*place != "-").then_some((id, place, when, marks))
@@ -511,6 +516,12 @@ impl Plan {
         let buttons = self.elements.iter().filter(|it| it.form == "button");
         let all: BTreeSet<&str> = buttons.filter_map(|it| it.icon.as_deref()).collect();
         all.into_iter().collect()
+    }
+
+    /// The icons of its main buttons: they lie on another colour.
+    pub fn mains(&self) -> Vec<&str> {
+        let mains = self.elements.iter().filter(|it| it.first);
+        mains.filter_map(|it| it.icon.as_deref()).collect()
     }
 
     /// Icons that its page needs, with those of the menus around.

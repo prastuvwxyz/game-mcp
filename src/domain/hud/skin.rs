@@ -1,8 +1,7 @@
 //! The look of a HUD: frames, bars and icons, from a thing of the game's world and a way of drawing.
 //!
-//! Two families. Soft: no frames at all, as in the games most people have on their phone (looked at on 2026-12-27);
-//! each icon has the colour of what it shows. Framed: a wooden sign, a ticket, a torn page, drawn in a style of the
-//! figures, for a game whose world asks for it.
+//! A frame is a wooden sign, a ticket, a torn page, drawn in a style of the figures, for a game whose world asks for
+//! it. Without frames: `look.rs`.
 
 use std::{collections::BTreeMap, fmt::Write};
 
@@ -19,25 +18,15 @@ use crate::domain::{
 };
 
 const ICONS: &str = include_str!("icons.txt");
-const SOFT: &str = include_str!("soft.css");
-const GLASS: &str = include_str!("glass.css");
 /// Side of the picture of a frame, and how much of it is a corner.
 const SIDE: f32 = 96.0;
 const CORNER: f32 = 32.0;
 /// Room for the shadow and the line.
 const EDGE: f32 = 5.0;
 
-/// What things lie on. The first four are soft: no frame, only a round ground in a mood.
+/// What the frames are made of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, ValueEnum)]
 pub enum Thing {
-    /// Soft: dark and see-through, for fights and wide worlds.
-    Glass,
-    /// Soft: warm and light, for farms, shops, puzzles.
-    Cream,
-    /// Soft: white and blue, for sport and races.
-    Clear,
-    /// Soft: deep violet with yellow, for parties and quick games.
-    Candy,
     /// Metal with cut corners and rivets.
     Plate,
     /// A board with nails.
@@ -70,12 +59,6 @@ pub enum Thing {
     Sign,
     /// A blackboard in a frame.
     Blackboard,
-}
-
-impl Thing {
-    pub fn is_soft(self) -> bool {
-        matches!(self, Self::Glass | Self::Cream | Self::Clear | Self::Candy)
-    }
 }
 
 pub type Colour = [u8; 3];
@@ -283,23 +266,6 @@ impl Skin {
             ("frame".to_owned(), self.frame(paper, 1)),
             ("button".to_owned(), self.frame(accent, 2)),
         ]);
-        if self.thing.is_soft() {
-            all.clear();
-            for name in icons {
-                all.insert(
-                    format!("icon-{name}"),
-                    if self.thing == Thing::Glass {
-                        flat_icon(name, tint(name))?
-                    } else {
-                        soft_icon(name, tint(name))?
-                    },
-                );
-            }
-            for name in keys {
-                all.insert(format!("key-{name}"), glyph(name)?);
-            }
-            return Ok(all);
-        }
         // A loop, not a map: a name may be unknown.
         let own = if self.style == Style::Silhouette {
             self.palette.ink
@@ -310,7 +276,9 @@ impl Skin {
             all.insert(format!("icon-{name}"), self.icon(name, own)?);
         }
         for name in keys {
-            all.insert(format!("key-{name}"), self.icon(name, self.on_accent())?);
+            let icon = self.icon(name, self.on_accent())?;
+            all.insert(format!("main-{name}"), icon.clone());
+            all.insert(format!("key-{name}"), icon);
         }
         Ok(all)
     }
@@ -538,10 +506,6 @@ impl Skin {
             short(wide),
             font(self.style, self.thing)
         );
-        if self.thing.is_soft() {
-            let solid = if self.thing == Thing::Glass { 62 } else { 94 };
-            let _ = writeln!(css, "  --solid: {solid}%;");
-        }
         for (name, svg) in pictures {
             let _ = writeln!(
                 css,
@@ -550,16 +514,6 @@ impl Skin {
             );
         }
         css += "}\n";
-        if self.thing.is_soft() {
-            for name in icon_names() {
-                let _ = writeln!(css, "[data-icon={name}] {{ --tint: {}; }}", hex(tint(name)));
-            }
-            css += SOFT;
-            if self.thing == Thing::Glass {
-                css += GLASS;
-            }
-            return css;
-        }
         if hand.pixel > 0.0 {
             css += ".hud, .menu { image-rendering: pixelated; -webkit-font-smoothing: none; }\n";
         }
@@ -567,109 +521,12 @@ impl Skin {
     }
 }
 
-/// The colour a thing has in most games, so that it is known before it is read.
-fn tint(icon: &str) -> Colour {
-    match icon {
-        "pin" | "heart" | "target" | "horns" | "flag" => [255, 84, 104],
-        "coin" | "star" | "crown" | "trophy" | "key" | "chest" | "bolt" => [255, 190, 38],
-        "boot" | "hourglass" | "flame" | "bomb" | "horn" | "hammer" | "bullet" | "burst"
-        | "food" => [255, 132, 46],
-        "clock" | "eye" | "drop" | "snow" | "shield" | "signal" | "person" | "people" => {
-            [58, 160, 255]
-        }
-        "gem" | "potion" | "spark" | "note" | "magnet" | "skull" => [176, 104, 255],
-        "leaf" | "wind" | "battery" | "check" | "play" | "plus" => [66, 201, 112],
-        _ => [150, 170, 205],
-    }
-}
-
-/// Which part of an icon is taken away, as a mask.
-fn mask(shapes: &[Shape], grow: f32) -> String {
-    shapes.iter().fold(String::new(), |all, it| {
-        let cut = it.paint == Paint::Cut;
-        all + &it.svg(
-            if cut { "#000" } else { "#fff" },
-            if cut { 0.0 } else { grow },
-        )
-    })
-}
-
-/// Round, with light from above and an edge of its own colour, so it stands on any ground.
-fn soft_icon(name: &str, main: Colour) -> Result<String> {
-    let shapes = icon(name)?;
-    let solid: Vec<&Shape> = shapes.iter().filter(|it| it.paint != Paint::Cut).collect();
-    let edge = hex(mixed(main, [24, 16, 48], 0.62));
-    let around: String = solid.iter().map(|it| it.svg(&edge, 2.0)).collect();
-    let inside: String = solid
-        .iter()
-        .map(|it| {
-            let ground = if it.paint == Paint::Second {
-                "url(#s)"
-            } else {
-                "url(#g)"
-            };
-            it.svg(ground, if it.paint == Paint::Second { 0.0 } else { 0.7 })
-        })
-        .collect();
-    let ramp = |id: &str, from: Colour, to: Colour| {
-        format!(
-            "<linearGradient id='{id}' gradientUnits='userSpaceOnUse' x1='0' y1='2' x2='0' y2='22'><stop stop-color='{}'/><stop offset='1' stop-color='{}'/></linearGradient>",
-            hex(from),
-            hex(to)
-        )
-    };
-    Ok(format!(
-        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='-2.5 -2.5 29 29'>{}{}<mask id='m'>{}</mask>{around}<g mask='url(#m)'>{inside}<ellipse cx='10' cy='4' rx='13' ry='6.5' fill='#fff' opacity='.26'/></g></svg>",
-        ramp(
-            "g",
-            mixed(main, [255; 3], 0.22),
-            mixed(main, [120, 20, 60], 0.14)
-        ),
-        ramp(
-            "s",
-            mixed(main, [255; 3], 0.72),
-            mixed(main, [255; 3], 0.45)
-        ),
-        mask(&shapes, 0.7)
-    ))
-}
-
-/// White, for a round button.
-fn glyph(name: &str) -> Result<String> {
-    drawn_flat(name, "#fff", "#b9c3d8")
-}
-
-/// One colour with a lighter one, no line.
-fn flat_icon(name: &str, main: Colour) -> Result<String> {
-    let light = mixed(main, [255; 3], 0.25);
-    drawn_flat(name, &hex(light), &hex(mixed(main, [255; 3], 0.75)))
-}
-
-fn drawn_flat(name: &str, main: &str, other: &str) -> Result<String> {
-    let shapes = icon(name)?;
-    let body: String = shapes
-        .iter()
-        .filter(|it| it.paint != Paint::Cut)
-        .map(|it| {
-            let second = it.paint == Paint::Second;
-            it.svg(
-                if second { other } else { main },
-                if second { 0.0 } else { 0.5 },
-            )
-        })
-        .collect();
-    Ok(format!(
-        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -1 26 26'><mask id='m'>{}</mask><g mask='url(#m)'>{body}</g></svg>",
-        mask(&shapes, 0.5)
-    ))
-}
-
-struct Colours {
-    main: String,
-    second: String,
-    light: String,
-    dark: String,
-    line: String,
+pub(super) struct Colours {
+    pub main: String,
+    pub second: String,
+    pub light: String,
+    pub dark: String,
+    pub line: String,
 }
 
 impl Colours {
@@ -725,8 +582,6 @@ fn body(thing: Thing, dice: &mut Dice) -> Vec<Spot> {
         ]
     };
     match thing {
-        // Drawn by soft.css.
-        Thing::Glass | Thing::Cream | Thing::Clear | Thing::Candy => rounded(a, z, 25.0),
         Thing::Plate => corner(11.0),
         Thing::Card => rounded(a, z, 7.0),
         Thing::Sign | Thing::Cloth => rounded(a, z, 14.0),
@@ -860,7 +715,6 @@ fn marks(thing: Thing) -> Vec<Shape> {
         })
     };
     match thing {
-        Thing::Glass | Thing::Cream | Thing::Clear | Thing::Candy => Vec::new(),
         Thing::Plate => nails(15.0).collect(),
         Thing::Wood => {
             let grain = [16.0, 27.0, 71.0, 82.0]
@@ -985,7 +839,7 @@ fn bevel(body: &[Spot], width: f32, facets: bool) -> String {
 }
 
 /// The shapes in large pixels, as runs of one colour.
-fn pixels(
+pub(super) fn pixels(
     shapes: &[Shape],
     side: f32,
     cell: f32,
@@ -1098,10 +952,6 @@ fn colours_of(thing: Thing) -> Palette {
         }
     };
     match thing {
-        Thing::Glass => p(0x0e1222, 0xffffff, 0xdc3350, 0x4db8ff),
-        Thing::Cream => p(0xfff6e4, 0x4a2f27, 0x17814a, 0xff9f1c),
-        Thing::Clear => p(0xffffff, 0x14213d, 0x2563eb, 0x12a594),
-        Thing::Candy => p(0x2a1c5e, 0xffffff, 0xffc52e, 0xff5fa2),
         Thing::Plate => p(0x39434f, 0xf1f4f0, 0xf4a233, 0x7fc4d6),
         Thing::Wood => p(0x64401f, 0xfff0d2, 0xf5b933, 0xa7c957),
         Thing::Page => p(0xf4e8cd, 0x2b2017, 0xb5382a, 0x3f6f7a),
@@ -1124,9 +974,6 @@ fn colours_of(thing: Thing) -> Palette {
 /// Fonts most machines have, so the HUD has character before the game has a font of its own.
 fn font(style: Style, thing: Thing) -> &'static str {
     match (style, thing) {
-        (_, soft) if soft.is_soft() => {
-            "'HudFont', ui-rounded, 'SF Pro Rounded', 'Nunito', 'Quicksand', 'Arial Rounded MT Bold', system-ui, sans-serif"
-        }
         (Style::EightBit | Style::SixteenBit | Style::Pixel | Style::OneBit, _) => {
             "'HudFont', 'Press Start 2P', 'Silkscreen', 'Courier New', monospace"
         }
@@ -1185,11 +1032,11 @@ fn apart(palette: Palette) -> Palette {
     Palette { accent, ..palette }
 }
 
-fn mixed(a: Colour, b: Colour, share: f32) -> Colour {
+pub(super) fn mixed(a: Colour, b: Colour, share: f32) -> Colour {
     [0, 1, 2].map(|i| (f32::from(a[i]) + (f32::from(b[i]) - f32::from(a[i])) * share).round() as u8)
 }
 
-fn colour(text: &str) -> Option<Colour> {
+pub(super) fn colour(text: &str) -> Option<Colour> {
     let text = text.strip_prefix('#')?;
     let number = u32::from_str_radix(text, 16)
         .ok()
@@ -1203,7 +1050,7 @@ pub fn hex([r, g, b]: Colour) -> String {
 }
 
 /// Only what a url in CSS cannot hold.
-fn escaped(svg: &str) -> String {
+pub(super) fn escaped(svg: &str) -> String {
     svg.replace('%', "%25")
         .replace('#', "%23")
         .replace('"', "'")
@@ -1257,12 +1104,7 @@ mod tests {
             for style in Style::value_variants() {
                 let skin = Skin::new(*style, *thing, &[], 1).unwrap();
                 assert_eq!(skin.findings(), [""; 0], "{style:?} {thing:?}");
-                let pictures = skin.pictures(&["heart"], &["heart"]).unwrap();
-                let svg = &pictures[if thing.is_soft() {
-                    "icon-heart"
-                } else {
-                    "frame"
-                }];
+                let svg = &skin.pictures(&["heart"], &["heart"]).unwrap()["frame"];
                 assert!(svg.len() < 60_000 && svg.ends_with("</svg>"));
             }
             // Where the piece in the middle begins, the edge is where it ends.

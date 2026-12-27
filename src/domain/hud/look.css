@@ -1,0 +1,217 @@
+/* What all looks share: round pills, icons larger than their pill, round buttons in an arc around the thumb.
+   After it, by `= part kind`, what each look changes; look.rs takes the parts it needs. */
+@font-face{font-family:HudFont;src:url(font.woff2);font-weight:400 1000}
+:root:not([data-contrast=high]){
+body:has(.menu:not([hidden])) .stick{visibility:hidden}
+/* What is no button makes room for the stick. */
+body:has(.stick.left) .hud>.bottom.l:not(:has(button)){padding-bottom:158px}
+.hud{gap:calc(12px*var(--hud-scale,1));font-weight:800}
+.hud>div{gap:calc(12px*var(--hud-scale,1))}
+.hud .thing:not(button,.bare){border:0;border-radius:99px;background:color-mix(in srgb,var(--paper) var(--solid),transparent);padding:.3em .85em .3em .35em;margin-left:.55em;gap:.35em;box-shadow:0 .12em .5em rgb(0 0 0/.16)}
+.hud .thing.bare{-webkit-text-stroke:.3em var(--line);color:var(--over)}
+.hud .thing.thing.thing:not(button):has(>span:empty){background:none;box-shadow:none;border-color:transparent;&::before,&::after{display:none}}
+.hud .thing:not(button)>i{width:2.1em;height:2.1em;margin:-.5em 0 -.5em -.85em;filter:drop-shadow(0 .08em .1em rgb(0 0 0/.3))}
+.hud .thing.bare>i{margin:0}
+.hud .thing>i[hidden]{display:none}
+.hud .thing span>i{width:1.7em;height:1.7em;margin:-.3em -.12em;transition:.25s cubic-bezier(.3,1.8,.5,1)}
+.hud .thing span>i.gone{filter:grayscale(1);opacity:.38;transform:scale(.8)}
+.hud .thing.large{font-size:1.45em}
+.hud .thing:not(button):has(.bar){background:none;box-shadow:none;padding:.15em 0;gap:.45em;flex-wrap:nowrap;color:var(--over);-webkit-text-stroke:.3em var(--line);paint-order:stroke fill}
+.hud .thing:has(.bar)>i{margin:-.5em -1.15em -.5em -.55em;z-index:1}
+.hud .thing:has(.bar)>span{font-size:.92em}
+.hud .thing.small{font-size:.92em}
+.hud .r .thing:has(.bar)>i{margin:-.5em -.55em -.5em -1.15em}
+.bar{height:.82em;border-radius:99px;outline:0;background:rgb(10 14 28/.55);box-shadow:0 0 0 .16em rgb(10 14 28/.55),0 .2em .6em rgb(0 0 0/.2)}
+.thing:not(.large) .bar{height:.62em}
+.bar b,.bar.second b:last-child{border-radius:99px;background:linear-gradient(color-mix(in srgb,var(--tint,var(--accent)) 62%,#fff),var(--tint,var(--accent)) 60%)}
+.bar b:first-child{background:#fff}
+.hud .low .bar b:last-child{background:linear-gradient(#ff9a8f,#ff4150 60%)}
+.low{animation:beat .9s ease-in-out infinite}
+.thing:has(.bar).pop{animation:hit .4s}
+.pop{animation:pop .34s cubic-bezier(.3,1.6,.5,1)}
+.hud button,.hud button.first{border:0;border-radius:99px;min-width:0;min-height:0;box-sizing:border-box;padding:0;color:var(--on-key);background:color-mix(in srgb,var(--key) 50%,transparent);box-shadow:inset 0 0 0 .14em rgb(255 255 255/.34),0 .2em .8em rgb(0 0 0/.18);transition:transform .22s cubic-bezier(.3,1.9,.5,1);
+ --size:calc(60px*var(--hud-scale,1));width:var(--size);height:var(--size);font-size:16px}
+.hud button.first{--size:calc(90px*var(--hud-scale,1));background:linear-gradient(color-mix(in srgb,var(--accent) 78%,#fff),var(--accent) 65%);color:var(--on-accent);box-shadow:inset 0 0 0 .2em rgb(255 255 255/.4),0 .3em 1.1em color-mix(in srgb,var(--accent) 45%,transparent)}
+.hud button.small{--size:calc(46px*var(--hud-scale,1))}
+.hud button i{width:52%;height:52%}
+.hud button span{display:none}
+.hud button[data-down]{transform:scale(.88)}
+.hud button u{inset:0;border-radius:50%;opacity:1;transform:none;background:conic-gradient(rgb(8 10 20/.62) calc(var(--wait,0)*1turn),transparent 0)}
+.hud button[aria-disabled=true] i{opacity:.55}
+/* What ends a turn or starts a round is said in words. */
+.hud button:is([data-icon=check],[data-icon=play],[data-icon=fast],[data-icon=hourglass],[data-icon=bag],[data-icon=cart]):not(.small){flex-direction:row;gap:.4em;width:auto;height:calc(56px*var(--hud-scale,1));padding:0 1.3em 0 1em;font-size:max(17px,1em);border-radius:var(--round-key);clip-path:none;
+ i{width:1.5em;height:1.5em}span{display:inline}u{border-radius:var(--round-key)}}
+/* Two buttons or more at the right thumb: an arc around the main one. */
+.hud>.bottom.r:has(button.first):has(button:nth-of-type(2)):not(:has([data-icon=check],[data-icon=play],[data-icon=fast],[data-icon=hourglass],[data-icon=cart])){position:relative;padding-bottom:calc(196px*var(--hud-scale,1));
+ button{position:absolute;right:calc(var(--x,0)*1px*var(--hud-scale,1));bottom:calc(var(--y,0)*1px*var(--hud-scale,1))}
+ button:nth-child(1 of :not(.first,div)){--x:120;--y:12}button:nth-child(2 of :not(.first,div)){--x:92;--y:90}button:nth-child(3 of :not(.first,div)){--x:14;--y:122}
+ button:nth-child(4 of :not(.first,div)){--x:186;--y:66}button:nth-child(5 of :not(.first,div)){--x:84;--y:170}button:nth-child(6 of :not(.first,div)){--x:192;--y:0}}
+.slot{border-radius:.5em;background:color-mix(in srgb,var(--ink) 13%,transparent);outline:0;box-shadow:inset 0 0 0 .1em color-mix(in srgb,var(--ink) 24%,transparent)}
+.hud .thing:not(button):has(.slot){border-radius:.95em;padding:.3em .4em}
+.hud .thing:has(.slot)>i,.hud .thing:has(.map)>i{display:none}
+.map{border-radius:50%;box-shadow:0 0 0 .18em rgb(255 255 255/.75),0 .3em 1em rgb(0 0 0/.3)}
+.hud .thing:not(button):has(.map){background:none;box-shadow:none;padding:.2em;margin:0}
+.stick>div{opacity:.75;width:124px;height:124px;border:0;outline:0;background:rgb(14 18 34/.3);box-shadow:inset 0 0 0 2px rgb(255 255 255/.3);transition:opacity .2s}
+.stick:not([data-down])>div{transform:none!important;left:max(34px,env(safe-area-inset-left));top:auto;bottom:max(34px,env(safe-area-inset-bottom))}
+.stick.right:not([data-down])>div{left:auto;right:max(34px,env(safe-area-inset-right))}
+.stick>div>div{inset:32px;outline:0;background:linear-gradient(#fff,#dfe5f2);box-shadow:0 4px 12px rgb(0 0 0/.3)}
+.menu{background:rgb(10 13 26/.5);font-weight:700;gap:.8em;justify-content:center}
+.menu .page{border:0;border-radius:var(--round-page);background:var(--paper);padding:.6em .9em;box-shadow:0 1em 3em rgb(0 0 0/.35)}
+.menu .row{border-bottom-color:color-mix(in srgb,var(--ink) 9%,transparent);border-radius:.9em;min-height:56px;padding:.2em .7em}
+.menu .row small{opacity:.8;padding-bottom:.4em}
+.menu button{border:0;border-radius:var(--round-key);padding:0 1.2em;background:linear-gradient(color-mix(in srgb,var(--accent) 82%,#fff),var(--accent) 55%)}
+.menu input{border-radius:.8em}.menu :focus-visible,.hud :focus-visible{outline:3px solid var(--accent);outline-offset:3px;box-shadow:0 0 0 3px var(--paper)}
+.menu .tabs{gap:.4em;padding:7px;box-sizing:content-box}
+.menu .tabs button:not([aria-selected=true]),.menu .quiet{color:#fff;background:rgb(10 13 26/.6)}
+.menu .row button:not([role=switch]){background:color-mix(in srgb,var(--ink) 11%,var(--paper));color:var(--ink)}
+.menu [role=switch]{width:62px;height:44px;padding:0;background:none;position:relative;output{position:absolute;opacity:0}}
+.menu [role=switch]::before{content:"";position:absolute;inset:5px 0;border-radius:99px;background:color-mix(in srgb,var(--ink) 45%,var(--paper));transition:background .2s}
+.menu [role=switch]::after{content:"";position:absolute;left:4px;top:9px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgb(0 0 0/.3);transition:transform .25s cubic-bezier(.3,1.5,.5,1)}
+.menu [role=switch][aria-checked=true]::before{background:var(--accent)}
+.menu [role=switch][aria-checked=true]::after{transform:translateX(28px)}
+}
+@media (max-width:600px) and (orientation:portrait){:root:not([data-contrast=high]){.hud .thing.large{font-size:1.2em}
+.hud>.bottom.r:has(button.first):has(button:nth-of-type(2)):not(:has([data-icon=check],[data-icon=play],[data-icon=fast],[data-icon=hourglass],[data-icon=cart])) button{&:nth-child(4 of :not(.first,div)){--x:84;--y:166}&:nth-child(5 of :not(.first,div)){--x:8;--y:194}&:nth-child(6 of :not(.first,div)){--x:78;--y:236}}}}
+@keyframes beat{40%{transform:scale(1.05)}}
+@keyframes hit{15%{transform:translateX(-7px) rotate(-1.2deg)}40%{transform:translateX(5px) rotate(.8deg)}70%{transform:translateX(-2px)}}
+@media (max-height:480px){:root:not([data-contrast=high]) .hud>.bottom.r:has(button.first):has(button:nth-of-type(2)):not(:has([data-icon=check],[data-icon=play],[data-icon=fast],[data-icon=hourglass],[data-icon=cart])){padding-bottom:96px}}
+@media (max-height:480px){:root:not([data-contrast=high]) body:has(.stick.left) .hud>.bottom.l:not(:has(button)){padding:0 0 0 150px}}
+@media (max-width:600px) and (orientation:portrait){body:has(.stick) .hud>.bottom.c{padding-bottom:76px}}
+/* A row of helpers at the bottom, as in a puzzle: large, of one size, lit. */
+:root:not([data-contrast=high]) .hud>.bottom.c:has(button){flex-flow:row wrap;justify-content:center;button{--size:calc(68px*var(--hud-scale,1));}}
+/*= ground pill */
+/*= ground bare */
+.hud .thing:not(button,.bare,:has(.bar)){background:none;box-shadow:none;padding:.1em .1em .1em 0;color:var(--over);-webkit-text-stroke:.3em var(--line);paint-order:stroke fill}
+.hud .thing:not(button):has(.slot){-webkit-text-stroke:0}
+/*= ground soft */
+.hud .thing:not(button,.bare,:has(.bar)){border-radius:.45em}
+/*= ground card */
+.hud .thing:not(button,.bare,:has(.bar)){border-radius:.6em;padding:.38em .75em .38em .5em;margin-left:.2em;box-shadow:0 .1em .3em rgb(0 0 0/.22),inset 0 0 0 1px color-mix(in srgb,var(--ink) 14%,transparent)}
+.hud .thing:not(button,.bare,:has(.bar))>i{margin-left:-.2em}
+/*= ground tab */
+.hud .thing:not(button,.bare,:has(.bar),:has(.map)){border-radius:.18em;padding:.22em .6em;margin-left:0;box-shadow:inset .2em 0 0 var(--accent)}
+.hud .thing:not(button,.bare,:has(.bar),:has(.map))>i{width:1.3em;height:1.3em;margin:0 0 0 .1em}
+.hud .r .thing:not(button,.bare,:has(.bar),:has(.map)){box-shadow:inset -.2em 0 0 var(--accent)}
+/*= ground fade */
+.hud .thing:not(button,.bare,:has(.bar),:has(.map)){border-radius:0;margin-left:0;padding:.24em 2.2em .24em .6em;box-shadow:none;background:linear-gradient(90deg,color-mix(in srgb,var(--paper) 82%,transparent) calc(100% - 2.4em),transparent)}
+.hud .r .thing:not(button,.bare,:has(.bar),:has(.map)){padding:.24em .6em .24em 2.2em;background:linear-gradient(270deg,color-mix(in srgb,var(--paper) 82%,transparent) calc(100% - 2.4em),transparent)}
+.hud .c .thing:not(button,.bare,:has(.bar),:has(.map)){padding:.24em 2.2em;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--paper) 82%,transparent) 2.4em calc(100% - 2.4em),transparent)}
+.hud .thing:not(button,.bare,:has(.bar),:has(.map))>i{width:1.35em;height:1.35em;margin:0}
+/*= ground slant */
+.hud .thing:not(button,.bare,:has(.bar)){position:relative;isolation:isolate;background:none;box-shadow:none;padding:.2em .9em .2em .8em;margin-left:.2em}
+.hud .thing:not(button,.bare,:has(.bar),:has(.map))::before{content:"";position:absolute;z-index:-1;inset:0;transform:skewX(-16deg);background:color-mix(in srgb,var(--paper) 88%,transparent);border-left:.28em solid var(--accent);border-radius:.16em}
+.hud .thing:not(button,.bare,:has(.bar))>i{width:1.4em;height:1.4em;margin:0}
+/*= ground cut */
+.hud .thing:not(button,.bare,:has(.bar)){position:relative;isolation:isolate;background:none;box-shadow:none;padding:.26em .85em .26em .6em;margin-left:0}
+.hud .thing:not(button,.bare,:has(.bar),:has(.map))::before{content:"";position:absolute;z-index:-1;inset:0;clip-path:polygon(.5em 0,100% 0,100% calc(100% - .5em),calc(100% - .5em) 100%,0 100%,0 .5em);background:linear-gradient(90deg,var(--accent) .16em,color-mix(in srgb,var(--paper) 84%,transparent) 0)}
+.hud .thing:not(button,.bare,:has(.bar))>i{width:1.35em;height:1.35em;margin:0 0 0 .1em}
+/*= ground lip */
+.hud .thing:not(button,.bare,:has(.bar),:has(.map)){background:linear-gradient(color-mix(in srgb,var(--paper) 86%,#fff),var(--paper) 55%);border-radius:.62em;padding:.32em .8em .4em .35em;box-shadow:inset 0 -.16em 0 rgb(0 0 0/.16),0 0 0 .13em color-mix(in srgb,var(--second) 80%,#7a3b00),0 .2em .5em rgb(0 0 0/.25)}
+/*= ground block */
+.hud .thing:not(button,.bare,:has(.bar),:has(.map)){border:.16em solid var(--line);border-radius:.6em;box-shadow:0 .2em 0 var(--line);padding:.2em .7em .2em .3em}
+.hud .thing:not(button,.bare,:has(.bar),:has(.map))>i{margin-top:-.6em;margin-bottom:-.6em}
+/*= ground frost */
+.hud .thing:not(button,.bare,:has(.bar),:has(.map)){border-radius:.4em;background:linear-gradient(90deg,var(--paper),color-mix(in srgb,var(--paper) 82%,var(--second)));box-shadow:inset 0 .09em 0 rgb(255 255 255/.55),0 .12em .4em rgb(0 20 60/.3)}
+/*= ground plaque */
+.hud .thing:not(button,.bare,:has(.bar),:has(.map)){position:relative;border-radius:.2em;margin-left:0;padding:.34em 1em .34em .8em;background:linear-gradient(color-mix(in srgb,var(--paper) 88%,#fff),var(--paper));box-shadow:0 0 0 1.5px var(--accent),inset 0 0 0 2px var(--paper),inset 0 0 0 3px color-mix(in srgb,var(--accent) 55%,transparent),0 .2em .6em rgb(0 0 0/.35)}
+.hud .thing:not(button,.bare,:has(.bar),:has(.map))>i{width:1.4em;height:1.4em;margin:0}
+.hud .thing:not(button,.bare,:has(.bar),:has(.map),:has(.slot))::before,.hud .thing:not(button,.bare,:has(.bar),:has(.map),:has(.slot))::after{content:"";position:absolute;top:50%;width:.42em;height:.42em;background:var(--accent);transform:translate(-50%,-50%) rotate(45deg);left:0}
+.hud .thing:not(button,.bare,:has(.bar),:has(.map),:has(.slot))::after{left:100%}
+/*= ground rim */
+.hud .thing:not(button,.bare,:has(.bar),:has(.map)){border:.14em solid transparent;background:linear-gradient(var(--paper),var(--paper)) padding-box,linear-gradient(90deg,#35e0d0,var(--second)) border-box;margin-left:0;padding:.24em .85em .24em .55em}
+.hud .thing:not(button,.bare,:has(.bar),:has(.map))>i{width:1.5em;height:1.5em;margin:0}
+/*= ground glow */
+.hud .thing:not(button,.bare,:has(.bar),:has(.map)){margin-left:0;padding:.24em .85em .24em .6em;border-radius:.5em;background:color-mix(in srgb,var(--paper) 78%,transparent);box-shadow:0 0 0 1.5px var(--second),0 0 .7em color-mix(in srgb,var(--second) 45%,transparent)}
+.hud .thing:not(button,.bare,:has(.bar),:has(.map))>i{width:1.4em;height:1.4em;margin:0}
+/*= ground sketch */
+.hud .thing:not(button,.bare,:has(.bar),:has(.map)){border:.13em solid var(--ink);border-radius:255px 18px 225px 18px/18px 225px 18px 255px;box-shadow:none;padding:.16em .8em .16em .4em}
+.hud .thing:not(button,.bare,:has(.bar),:has(.map))>i{width:1.4em;height:1.4em;margin:0}
+.hud{font-size:calc(max(18px,2.3vh)*var(--text-scale,1))}
+/*= ground pixel */
+.hud,.menu{image-rendering:pixelated;font-weight:400;font-size:calc(max(16px,2vh)*var(--text-scale,1))}
+.hud .thing:not(button,.bare,:has(.bar)){border-radius:0;margin:4px;padding:.2em .6em;box-shadow:0 -4px 0 var(--ink),0 4px 0 var(--ink),-4px 0 0 var(--ink),4px 0 0 var(--ink)}
+.hud .thing:not(button,.bare,:has(.bar))>i{width:1.5em;height:1.5em;margin:0}
+.hud .thing:not(button):has(.slot){border-radius:0}.slot{border-radius:0}.map{border-radius:0}
+/*= bar round */
+/*= bar thin */
+.hud .thing:not(button):has(.bar){gap:.5em}
+.hud .thing:has(.bar)>i,.hud .r .thing:has(.bar)>i{width:1.25em;height:1.25em;margin:0}
+.bar{height:.5em;background:rgb(10 14 28/.5);box-shadow:0 0 0 1.5px rgb(255 255 255/.3),0 .2em .6em rgb(0 0 0/.25)}
+.thing:not(.large) .bar{height:.36em}
+.bar b,.bar.second b:last-child{background:linear-gradient(90deg,var(--tint,var(--accent)),color-mix(in srgb,var(--tint,var(--accent)) 60%,#fff))}
+.bar b:first-child{background:rgb(255 255 255/.85)}
+/*= bar hair */
+.hud .thing:not(button):has(.bar){gap:.5em}
+.hud .thing:has(.bar)>i,.hud .r .thing:has(.bar)>i{width:1.15em;height:1.15em;margin:0}
+.bar,.thing:not(.large) .bar{height:.22em;background:rgb(10 14 28/.55);box-shadow:0 0 0 1px rgb(255 255 255/.3)}
+.thing.large .bar{height:.3em}
+.bar b,.bar.second b:last-child{background:var(--over)}.bar.second b:last-child{background:var(--second)}.bar b:first-child{background:var(--accent)}
+/*= bar line */
+.hud .thing:not(button):has(.bar){gap:.5em}
+.hud .thing:has(.bar)>i,.hud .r .thing:has(.bar)>i{width:1.3em;height:1.3em;margin:0}
+.bar,.thing:not(.large) .bar{height:.62em;border-radius:.12em;background:color-mix(in srgb,var(--paper) 70%,transparent);box-shadow:0 0 0 1.5px var(--ink)}
+.thing:not(.large) .bar{height:.44em}
+.bar b,.bar.second b:last-child{border-radius:0;background:var(--accent)}.bar.second b:last-child{background:var(--second)}.bar b:first-child{background:color-mix(in srgb,var(--ink) 60%,var(--accent))}
+/*= bar slant */
+.hud .thing:not(button):has(.bar){gap:.55em}
+.hud .thing:has(.bar)>i,.hud .r .thing:has(.bar)>i{width:1.35em;height:1.35em;margin:0}
+.bar,.thing:not(.large) .bar{border-radius:0;transform:skewX(-24deg);background:rgb(0 0 0/.62);box-shadow:0 0 0 .13em rgb(0 0 0/.85)}
+.bar b,.bar.second b:last-child{border-radius:0;background:linear-gradient(90deg,color-mix(in srgb,var(--tint,var(--accent)) 90%,#000),var(--tint,var(--accent)))}
+.thing.large .bar b:last-child{background:linear-gradient(90deg,var(--second),var(--accent))}
+.bar b:first-child,.thing.large .bar b:first-child{background:#fff}
+/*= bar blocks */
+.hud .thing:not(button):has(.bar){gap:.5em}
+.hud .thing:has(.bar)>i,.hud .r .thing:has(.bar)>i{width:1.3em;height:1.3em;margin:0}
+.bar,.thing:not(.large) .bar{border-radius:0;background:rgb(0 0 0/.55);box-shadow:0 0 0 2px rgb(0 0 0/.55)}
+.bar b,.bar.second b:last-child{border-radius:0;background:var(--tint,var(--accent))}.thing.large .bar b:last-child{background:var(--accent)}.bar b:first-child{background:#fff}
+.bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),rgb(0 0 0/.85) 0 10%)}
+/*= bar thick */
+.bar,.thing:not(.large) .bar{height:1.05em;border-radius:.4em;background:color-mix(in srgb,var(--line) 78%,var(--key));box-shadow:0 0 0 .15em var(--line)}
+.thing:not(.large) .bar{height:.86em}
+.bar b,.bar.second b:last-child{border-radius:.3em;background:linear-gradient(color-mix(in srgb,var(--tint,var(--accent)) 45%,#fff) 0 32%,var(--tint,var(--accent)) 34%)}.bar b:first-child{background:#fff}
+/*= bar ring */
+.hud .thing:not(button):has(.bar){position:relative;gap:.25em}
+.bar,.thing:not(.large) .bar{width:2.9em;height:2.9em;border-radius:50%;background:conic-gradient(from 225deg,var(--tint) calc(var(--share,0)*270deg),#fff 0 calc(var(--late,0)*270deg),rgb(10 14 28/.5) 0 270deg,transparent 0);box-shadow:none;mask:radial-gradient(closest-side,transparent 70%,#000 73%)}
+.bar b{display:none}
+.hud .thing:has(.bar)>i,.hud .r .thing:has(.bar)>i{position:absolute;left:1.45em;top:1.42em;width:1.4em;height:1.4em;margin:0;transform:translate(-50%,-50%)}
+.hud .r .thing:has(.bar)>i{left:auto;right:.05em;transform:translate(0,-50%);right:.75em}
+/*= button glass */
+.hud button.first{background:linear-gradient(color-mix(in srgb,var(--accent) 88%,#fff),var(--accent) 65%)}
+/*= button round */
+.hud button:not(.small){background:linear-gradient(color-mix(in srgb,var(--key) 84%,#fff),var(--key) 65%);box-shadow:inset 0 0 0 .18em rgb(255 255 255/.45),0 .25em .8em rgb(0 0 0/.22)}
+.hud button.first:not(.small){background:linear-gradient(color-mix(in srgb,var(--accent) 86%,#fff),var(--accent) 65%)}
+/*= button ring */
+.hud button{background:color-mix(in srgb,var(--key) 50%,transparent);box-shadow:inset 0 0 0 .13em color-mix(in srgb,var(--on-key) 85%,transparent)}
+.hud button.first{color:var(--on-accent);background:var(--accent);box-shadow:0 0 0 .22em color-mix(in srgb,var(--key) 60%,transparent),0 0 0 .36em var(--accent)}
+/*= button lip */
+.hud button,.hud button.first{border-radius:30%;box-shadow:inset 0 -.36em 0 rgb(0 0 0/.24),inset 0 .14em 0 rgb(255 255 255/.45),0 0 0 .15em color-mix(in srgb,var(--second) 80%,#7a3b00),0 .3em .6em rgb(0 0 0/.3)}
+.hud button{background:linear-gradient(color-mix(in srgb,var(--key) 72%,#fff),var(--key) 55%)}
+.hud button.first{background:linear-gradient(color-mix(in srgb,var(--accent) 76%,#fff),var(--accent) 55%)}
+.hud button i{margin-bottom:.25em}
+.hud button[data-down]{transform:translateY(.25em) scale(.96)}
+/*= button jelly */
+.hud button,.hud button.first{border-radius:34%}
+.hud button{background:radial-gradient(120% 60% at 50% 0,rgb(255 255 255/.55),transparent 70%),var(--key);box-shadow:inset 0 -.3em .5em rgb(0 0 0/.25),inset 0 0 0 .12em rgb(255 255 255/.5),0 .3em .8em rgb(0 0 0/.25)}
+.hud button.first{background:radial-gradient(120% 60% at 50% 0,rgb(255 255 255/.6),transparent 70%),var(--accent);box-shadow:inset 0 -.35em .6em rgb(0 0 0/.22),inset 0 0 0 .14em rgb(255 255 255/.55),0 .3em .8em rgb(0 0 0/.25)}
+/*= button tile */
+.hud button,.hud button.first{border-radius:24%}
+.hud button{background:var(--key);box-shadow:inset 0 0 0 .1em color-mix(in srgb,var(--on-key) 16%,transparent),0 .2em .5em rgb(0 0 0/.25)}
+.hud button.first{background:var(--accent);box-shadow:inset 0 -.2em 0 rgb(0 0 0/.14),0 .25em .6em rgb(0 0 0/.3)}
+/*= button block */
+.hud button{background:var(--key);box-shadow:inset 0 -.24em 0 rgb(0 0 0/.2),0 0 0 .2em var(--line),0 .42em 0 var(--line)}
+.hud button.first{background:var(--accent);box-shadow:inset 0 -.3em 0 rgb(0 0 0/.16),0 0 0 .2em var(--line),0 .5em 0 var(--line)}
+.hud button[data-down]{transform:translateY(.35em)}
+/*= button hex */
+.hud button:not(.small){border-radius:0;box-shadow:none;clip-path:polygon(50% 0,95% 25%,95% 75%,50% 100%,5% 75%,5% 25%);background:linear-gradient(color-mix(in srgb,var(--key) 70%,#fff),var(--key) 60%)}
+.hud button.first:not(.small){background:linear-gradient(color-mix(in srgb,var(--accent) 80%,#fff),var(--accent) 60%)}
+/*= button plaque */
+.hud button{background:radial-gradient(color-mix(in srgb,var(--key) 82%,#fff),var(--key));box-shadow:0 0 0 .13em var(--accent),inset 0 0 0 .18em var(--key),inset 0 0 0 .25em color-mix(in srgb,var(--accent) 60%,transparent),0 .3em .9em rgb(0 0 0/.4)}
+.hud button.first{background:radial-gradient(color-mix(in srgb,var(--accent) 65%,#fff),var(--accent));box-shadow:0 0 0 .14em color-mix(in srgb,var(--accent) 55%,#fff),inset 0 0 0 .16em color-mix(in srgb,var(--accent) 55%,#000),0 .3em 1em rgb(0 0 0/.4)}
+/*= button sketch */
+.hud button,.hud button.first{box-shadow:none;border:.14em solid var(--ink);border-radius:48% 52% 46% 54%/52% 47% 53% 48%}
+.hud button{background:var(--key)}
+.hud button.first{background:var(--accent);border-radius:52% 48% 55% 45%/47% 53% 48% 52%}
+/*= button square */
+.hud button,.hud button.first{border-radius:0;box-shadow:0 -4px 0 var(--ink),0 4px 0 var(--ink),-4px 0 0 var(--ink),4px 0 0 var(--ink),inset 0 -6px 0 rgb(0 0 0/.3)}
+.hud button{background:var(--key)}
+.hud button.first{background:var(--accent)}

@@ -1,21 +1,32 @@
 # A HUD that belongs to this game
 
-Two ways. **Soft** is what you get without `--style`: no frames, as in the games most people play. **Framed** (`--style comic --thing sign`) is for a world that asks for its own things.
+**Look first, then choose.** `game-mcp hud racing --folder hud --look all`, then `game-mcp serve hud`: the HUD of your genre in 30 looks beside each other, the ones that suit it first. Take one: `--look zero`. Without `--look` you get one that suits; another `--seed`, another one. `--list looks` says for each what it is and in which games such a form was seen.
 
-## Soft: what the most downloaded games do
+## Looks: what the most downloaded games do
 
-Seen in the store pictures of 36 games from the charts of the USA and Indonesia, on 2026-12-27:
+From the store pictures of 336 games in the charts of the USA, Indonesia, Japan and Korea, on 2026-12-27. There is no one modern look, there are families:
 
-- **A value is a pill, only as large as its number**, and its icon is larger than the pill and hangs over its edge (Royal Match, Township, Pixel Flow!). Each icon has the colour of its thing: a gold coin, a red heart. One colour for all is what makes a HUD stiff.
-- **Action is round**: the main button half as large again as the others, coloured, the others clear glass in an arc around the thumb, signs without words (EA Sports FC, Badminton 27, Genshin Impact, Stumble Guys).
-- **Bars are thin with round ends** (Zenless Zone Zero, Ragnarok). No box around bar, icon and number together.
-- **Few**: two to four small things while playing. Block Blast! has three.
-- **Fat round letters**, white with a dark edge on the picture, dark on a light pill.
+| The world is | Looks |
+|---|---|
+| a fight, a wide world | glass, starlight, zero, hexa, relic, ash |
+| weapons, races, sport | tactical, asphalt, speedline, gauge, broadcast, clear |
+| a puzzle, a quick game | royal, jelly, candy, blast, smash, players |
+| a farm, a shop, a home | village, cream, stall, mint |
+| kingdoms, survival | frost, throne, brawl |
+| music, paper, pixels, tables | idol, neon, notebook, arcade, manager |
+
+What nearly all of them share:
+
+- **A value is only as large as its number**, and its sign has the colour of its thing: a gold coin, a red heart. One colour for all signs is what makes a HUD stiff.
+- **The main button is half as large again** as the others and has the loud colour; the others stand in an arc around the thumb, with signs instead of words.
+- **Two to four small things** while playing. Block Blast! has three.
 - **It gives way**: pressed, a button shrinks and springs back; a bar that is hit shakes; a number that grows jumps.
 
-`--thing glass` (fights, wide worlds: flat signs, thin bars), `cream` (farm, shop, cards), `clear` (sport, races), `candy` (puzzle, runner, party); the genre chooses. Your own colours: `--colours`. The font, Nunito, may be shipped with its licence beside it.
+Your own: `--colours '#142036,#fbf0d2,#d9a441'` (paper, ink, accent, second) on any look. `skin.css` is written anew each time, so put your own rules in a file after it. The fonts are under the Open Font License and lie beside it with their text.
 
-## Framed
+## Frames of a thing
+
+For a world that asks for wood, tickets or ink: `--style comic --thing sign`.
 
 A large dark see-through card with a glow comes from no world, so every first draft has it. Forbidding it does not help: the next habit is cream paper with a serif. **Begin with a thing.** In this world, what shows information? A school report, the board of a food stall, the dashboard of a minibus, a scroll, a visor.
 

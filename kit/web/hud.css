@@ -1,4 +1,4 @@
-/* A HUD and its menus; skin.css (`game-mcp hud`) comes after it. --hud-scale, --text-scale: settings.js. */
+/* Before skin.css (`game-mcp hud`). */
 .hud{position:fixed;z-index:1;inset:0;pointer-events:none;display:grid;grid-template:"tl tc tr" auto "ml . mr" minmax(0,1fr) "bl bc br" auto/minmax(auto,1fr) auto minmax(auto,1fr);gap:calc(8px*var(--hud-scale,1));
  padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
  font:700 calc(max(16px,2vh)*var(--text-scale,1))/1.15 var(--font);color:var(--ink);font-variant-numeric:tabular-nums;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:opacity .15s}
@@ -14,7 +14,7 @@
 .thing i.gone{opacity:.32;transform:scale(.7)}.thing span i{display:inline-block;vertical-align:middle}.thing i[hidden]{display:none}
 .thing.large{font-size:1.7em}.thing.small{font-size:.85em}
 .thing{max-width:100%}.thing:has(.bar){flex-wrap:wrap}.bar{position:relative;width:calc(min(var(--long,9em),16vw)*var(--hud-scale,1));height:1em;overflow:hidden;background:color-mix(in srgb,var(--ink) 24%,var(--paper));outline:2px solid var(--line)}
-.bar b{position:absolute;inset:0;transform-origin:left;background:var(--accent)}.bar b:first-child{background:var(--ink)}
+.bar b{position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--share,0));background:var(--accent)}.bar b:first-child{transform:scaleX(var(--late,0));background:var(--ink)}
 .bar.second b:last-child{background:repeating-linear-gradient(115deg,var(--second) 0 6px,color-mix(in srgb,var(--second) 72%,#000) 6px 9px)}
 .low{animation:low .8s steps(2,jump-none) infinite}@keyframes low{to{transform:scale(1.07)}}
 [data-motion=less] .low{animation:none;outline:3px solid var(--accent)}
@@ -28,7 +28,7 @@
 .lead{position:absolute;left:0;top:0}
 .menu{position:fixed;z-index:2;inset:0;display:flex;flex-direction:column;gap:.5em;box-sizing:border-box;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));font:600 calc(max(17px,2.1vh)*var(--text-scale,1))/1.3 var(--font);color:var(--ink);background:color-mix(in srgb,var(--line) 72%,transparent)}
 @media (max-height:480px){.hud .top.l,.hud .top.r{flex-flow:row wrap;align-items:flex-start;max-width:36vw}.hud .top.r{flex-direction:row-reverse}.thing.large{font-size:1.25em}.bar{--long:7em}.hud button{min-width:calc(56px*var(--hud-scale,1));min-height:calc(56px*var(--hud-scale,1))}.hud button.first{min-width:calc(72px*var(--hud-scale,1));min-height:calc(72px*var(--hud-scale,1))}}
-/* A phone held upright: the middle gets rows of its own. */
+/* Upright: the middle has its own rows. */
 @media (max-width:600px) and (orientation:portrait){.thing.large{font-size:1.25em}.bar{--long:12vw}.hud .bottom button{min-width:calc(56px*var(--hud-scale,1));font-size:.75em}
 .hud{grid-template:"tl tr" auto "tc tc" auto "ml mr" minmax(0,1fr) "bc bc" auto "bl br" auto/minmax(0,1fr) minmax(0,1fr)}
 }

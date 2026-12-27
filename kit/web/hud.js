@@ -36,7 +36,7 @@ export class Hud {
   #add(it, press, release) {
     const isButton = it.form === 'button', el = document.createElement(isButton ? 'button' : 'div');
     el.className = `thing ${it.size ?? ''} ${it.first ? 'first' : ''} ${it.bare ? 'bare' : ''}`; el.id = `hud-${it.id}`; if (it.icon) el.dataset.icon = it.icon;
-    if (it.icon) { const icon = el.appendChild(document.createElement('i')); icon.style.backgroundImage = `var(--${isButton ? 'key' : 'icon'}-${it.icon})`; }
+    if (it.icon) { const icon = el.appendChild(document.createElement('i')); icon.style.backgroundImage = `var(--${isButton ? it.first ? 'main' : 'key' : 'icon'}-${it.icon})`; }
     const own = { it, el, shown: null, changed: 0, late: 1, text: null, bar: null };
     if (it.form === 'bar') { own.bar = el.appendChild(document.createElement('div')); own.bar.className = `bar ${it.second ? 'second' : ''}`; own.bar.append(document.createElement('b'), document.createElement('b')); }
     if (isButton) {
@@ -57,7 +57,7 @@ export class Hud {
     for (const [id, own] of this.things) {
       const value = values[id], { it, el } = own;
       if (value !== undefined) this.#show(own, value);
-      if (own.bar && own.late > own.share) { own.late = this.time - own.changed > 0.35 ? Math.max(own.share, own.late - dt * 1.2) : own.late; own.bar.firstChild.style.transform = `scaleX(${own.late})`; }
+      if (own.bar && own.late > own.share) { own.late = this.time - own.changed > 0.35 ? Math.max(own.share, own.late - dt * 1.2) : own.late; own.bar.style.setProperty('--late', own.late); }
       if (it.when === 'changed') { const rests = this.time - own.changed > this.rest && !own.low; if (rests !== own.rests) el.toggleAttribute('data-rest', own.rests = rests); }
     }
     if (this.#told && this.time > this.#told) { this.words.dataset.gone = ''; this.#told = 0; }
@@ -74,7 +74,7 @@ export class Hud {
     if (it.form === 'button') { own.wait.style.setProperty('--wait', value.wait ?? 0); el.setAttribute('aria-disabled', !!value.wait); return; }
     if (own.bar) {
       const before = own.share; own.share = Math.max(0, Math.min(1, now / most)); own.fell = before - own.share > 0.04; if (first || own.share > own.late) own.late = own.share;
-      own.bar.lastChild.style.transform = `scaleX(${own.share})`; own.bar.firstChild.style.transform = `scaleX(${own.late})`;
+      own.bar.style.setProperty('--share', own.share); own.bar.style.setProperty('--late', own.late);
       own.low = !!it.low && own.share <= it.low; el.classList.toggle('low', own.low);
     }
     if (own.pips) { own.icon.hidden = true; own.pips.replaceChildren(...Array.from({ length: most ?? now }, (_, i) => { const pip = own.icon.cloneNode(); pip.hidden = false; pip.classList.toggle('gone', i >= now); return pip; })); return; }

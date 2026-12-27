@@ -176,12 +176,13 @@ A hero or an enemy from a short recipe of shapes and materials, on a ready body 
 
 ```sh
 game-mcp hud racing                                             # what belongs there, where, what goes wrong; settings, screens
-game-mcp hud racing --folder my-game/hud --screen sideways       # soft; with --style comic --thing sign, framed
+game-mcp hud racing --folder looks --look all && game-mcp serve looks   # 30 looks to choose from
+game-mcp hud racing --folder my-game/hud --look asphalt
 ```
 
-![A duel, a race, a farm and its settings, a puzzle, all made by the tool](docs/hud.jpg)
+![The same HUD in twelve of its thirty looks](docs/hud.jpg)
 
-38 genres, for a computer, a television and a phone held both ways. With `--folder` it writes a HUD and a settings menu that work, soft and round as in the most downloaded games: pills, icons in the colour of their thing, an arc of buttons around the thumb, in four moods. For a world of its own, `--style comic --thing sign` draws frames of wood, tickets or ink instead. A plan in JSON says what is where. `--has speech,online` decides which of 179 settings the game needs, with the rules of the stores. `hud` in a script then looks at your running game: can the words be read on this very picture, does a phone's camera hide any? `game-mcp guide hud`, `hudlook`, `settings` and `screens` explain it.
+38 genres, for a computer, a television and a phone held both ways. With `--folder` it writes a HUD and a settings menu that work, in one of 30 looks after the most downloaded games: glass, a sports channel, stickers, neon, a notebook, pixels. `--look all` shows them beside each other. For a world of its own, `--style comic --thing sign` draws frames of wood, tickets or ink. A plan in JSON says what is where. `--has speech,online` decides which of 179 settings the game needs, with the rules of the stores. `hud` in a script then looks at your running game: can the words be read on this very picture, does a phone's camera hide any? `game-mcp guide hud`, `hudlook`, `settings` and `screens` explain it.
 
 ### Draw an effect
 

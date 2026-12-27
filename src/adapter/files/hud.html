@@ -43,21 +43,56 @@ const sample = (it, i, t) => {
   return it.label;
 };
 
-const canvas = document.querySelector('canvas');
+/** What lies behind: sky from top to bottom, sun, three rows of hills (light, dark), and what stands on them. */
+const SCENES = {
+  day: [['#5aa9e6', '#a9d6f5', '#fdf0d5'], '#fff6d8', [['#a8cfc0', '#8fc0ae'], ['#6fb08a', '#4f9474'], ['#3f8463', '#1d4a3c']], 'trees'],
+  sunset: [['#3b2a63', '#d8606b', '#ffc27a'], '#ffe9b0', [['#b7657a', '#9a4f70'], ['#7c3d63', '#5b2c53'], ['#46234a', '#1f1230']], 'trees'],
+  dusk: [['#1d2b57', '#5b6fae', '#d9b8c4'], '#fdeccb', [['#6d7fb0', '#56689b'], ['#3d4f83', '#2c3b69'], ['#22305a', '#0f1732']], 'towers'],
+  night: [['#080c1f', '#17224a', '#3a4b86'], '#e9efff', [['#2c3a6e', '#232f5c'], ['#1a2449', '#131b3a'], ['#0f1630', '#070a18']], 'trees'],
+  city: [['#0e0b24', '#2f1b57', '#8a3f86'], '#ffb3e6', [['#3b2566', '#2e1c54'], ['#241644', '#1a1035'], ['#171029', '#09060f']], 'houses'],
+  desert: [['#4d9fc9', '#bfdcd6', '#f6dfae'], '#fff3c4', [['#e0bd83', '#cfa566'], ['#c08f51', '#a87540'], ['#8f6035', '#50321d']], 'rocks'],
+  pitch: [['#0f1b2c', '#24405c', '#3f6b7a'], '#f4fbff', [['#2b4a63', '#213a50'], ['#3fa05a', '#2f8a4b'], ['#37934f', '#1f6236']], 'lamps'],
+  sweet: [['#7a5cf0', '#c58bff', '#ffd0ea'], '#fff4fb', [['#e6a6f2', '#cf8be6'], ['#a86be0', '#8450cc'], ['#6a3fbb', '#3b2280']], 'balls'],
+  snow: [['#6d9fd8', '#b7d4f0', '#eef6fd'], '#ffffff', [['#d9e8f6', '#c0d6ec'], ['#a9c5e2', '#8caed2'], ['#e8f2fb', '#9fbcdc']], 'trees'],
+  fog: [['#5b5850', '#8a857a', '#b9b1a1'], '#d9d2c2', [['#8d877a', '#7a7468'], ['#5f5a50', '#4a463e'], ['#34312b', '#171512']], 'trees'],
+  flat: [['#7fd4ff', '#7fd4ff', '#7fd4ff'], '#ffe14d', [['#8fe07a', '#8fe07a'], ['#5cc75a', '#5cc75a'], ['#35a84a', '#35a84a']], 'balls'],
+  plain: [['#4b62c9', '#4b62c9', '#4b62c9'], '', [], ''],
+  paper: [['#f7f3e6', '#f7f3e6', '#f7f3e6'], '', [], 'lines'],
+  blocks: [['#5c94fc', '#5c94fc', '#9cc4ff'], '#fff2a8', [['#8fd36a', '#6fb84e'], ['#4f9e3c', '#3a7d2e'], ['#8a5a30', '#5c3a1c']], 'houses'],
+};
+const canvas = document.querySelector('canvas'), wanted = getComputedStyle(document.documentElement).getPropertyValue('--scene').trim(), scene = SCENES[wanted] ?? SCENES.day;
 function draw() {
-  const { width: w, height: h } = Object.assign(canvas, { width: innerWidth, height: innerHeight }), pen = canvas.getContext('2d');
-  const ground = h * 0.6, slide = state.time * 24, unit = h / 100;
-  const ramp = (y0, y1, ...colours) => { const it = pen.createLinearGradient(0, y0, 0, y1); colours.forEach((c, i) => it.addColorStop(i / (colours.length - 1), c)); return it; };
-  const disc = (x, y, r, colour) => { pen.fillStyle = colour; pen.beginPath(); pen.arc(x, y, r, 0, 7); pen.fill(); };
-  pen.fillStyle = ramp(0, ground, '#5aa9e6', '#a9d6f5', '#fdf0d5'); pen.fillRect(0, 0, w, h);
-  disc(w * 0.72, h * 0.24, unit * 17, 'rgb(255 255 255 / .2)'); disc(w * 0.72, h * 0.24, unit * 9, '#fff6d8');
-  for (let i = 0; i < 5; i++) { const x = (i * 71 * unit - slide * 0.12 % (355 * unit) + 355 * unit) % (355 * unit) - 40 * unit, y = (16 + i * 37 % 26) * unit; for (const [dx, dy, r] of [[0, 0, 5], [6, -3, 7], [13, 0, 5]]) disc(x + dx * unit, y + dy * unit, r * unit, 'rgb(255 255 255 / .8)'); }
-  [['#a8cfc0', '#8fc0ae', 0.25, 14, 5], ['#6fb08a', '#4f9474', 0.5, 6, 7], ['#3f8463', '#1d4a3c', 1, -4, 9]].forEach(([light, dark, speed, up, trees], layer) => {
-    const top = x => ground - up * unit + 4 * unit * Math.sin((x + slide * speed) / (26 * unit)) + 1.6 * unit * Math.sin((x + slide * speed) / (11 * unit));
-    pen.fillStyle = ramp(ground - up * unit - 5 * unit, h, light, dark); pen.beginPath(); pen.moveTo(0, h);
-    for (let x = 0; x <= w + 12; x += 12) pen.lineTo(x, top(x));
+  const small = wanted === 'blocks' ? 5 : 1, { width: w, height: h } = Object.assign(canvas, { width: Math.ceil(innerWidth / small), height: Math.ceil(innerHeight / small) }), pen = canvas.getContext('2d');
+  canvas.style.imageRendering = small > 1 ? 'pixelated' : '';
+  const [sky, sun, hills, thing] = scene, ground = h * 0.6, slide = state.time * 24 / small, unit = h / 100;
+  const ramp = (y0, y1, colours) => { const it = pen.createLinearGradient(0, y0, 0, y1); colours.forEach((c, i) => it.addColorStop(i / (colours.length - 1), c)); return it; };
+  const disc = (x, y, r, colour) => { pen.fillStyle = colour; pen.beginPath(); pen.arc(x, y, r, 0, 7); pen.fill(); }, box = (x, y, a, b, colour) => { pen.fillStyle = colour; pen.fillRect(x, y, a, b); };
+  pen.fillStyle = ramp(0, ground, sky); pen.fillRect(0, 0, w, h);
+  if (sun) { pen.globalAlpha = 0.18; disc(w * 0.72, h * 0.24, unit * 17, sun); pen.globalAlpha = 1; disc(w * 0.72, h * 0.24, unit * 9, sun); }
+  if (thing === 'lines') for (let y = 9 * unit; y < h; y += 9 * unit) box(0, y, w, unit * 0.3, '#c9d8e6');
+  if (['day', 'snow', 'sweet', 'flat', 'blocks', 'desert'].includes(wanted) || scene === SCENES.day) for (let i = 0; i < 5; i++) { const x = (i * 71 * unit - slide * 0.12 % (355 * unit) + 355 * unit) % (355 * unit) - 40 * unit, y = (16 + i * 37 % 26) * unit; for (const [dx, dy, r] of [[0, 0, 5], [6, -3, 7], [13, 0, 5]]) disc(x + dx * unit, y + dy * unit, r * unit, 'rgb(255 255 255 / .75)'); }
+  hills.forEach(([light, dark], layer) => {
+    const speed = [0.25, 0.5, 1][layer], up = [14, 6, -4][layer], size = [5, 7, 9][layer];
+    const top = x => ground - up * unit + (wanted === 'pitch' ? 0 : 4 * unit * Math.sin((x + slide * speed) / (26 * unit)) + 1.6 * unit * Math.sin((x + slide * speed) / (11 * unit)));
+    const step = thing === 'houses' ? 15 : 24, stand = layer < 2 || thing === 'trees' || thing === 'balls';
+    const each = draw => { for (let i = -1; i < w / (step * unit) + 1; i++) { const id = i + Math.floor(slide * speed / (step * unit)), x = i * step * unit - slide * speed % (step * unit) + (id * 53 % 17 + 17) % 17 * unit * (thing === 'houses' ? 0.2 : 1); draw(x, top(x), Math.abs(id * 31 % 5), Math.abs(id * 17 % 7)); } };
+    if (stand && ['houses', 'towers', 'lamps'].includes(thing)) each((x, y, a, b) => {
+      if (thing === 'lamps') { if (layer) return; box(x, y - 26 * unit, unit, 28 * unit, dark); box(x - 4 * unit, y - 28 * unit, 9 * unit, 3 * unit, '#fffbe0'); return; }
+      const tall = (thing === 'towers' ? 9 : 14) + a * 4 + b * 2, wide = thing === 'towers' ? 5 : 13;
+      box(x, y - tall * unit, wide * unit, (tall + 9) * unit, light);
+      if (thing === 'towers') { pen.beginPath(); pen.moveTo(x - unit, y - tall * unit); pen.lineTo(x + 2.5 * unit, y - (tall + 8) * unit); pen.lineTo(x + 6 * unit, y - tall * unit); pen.fill(); } else for (let r = 0; r < tall / 5; r++) for (let c = 0; c < 3; c++) if ((r * 7 + c * 5 + a + b) % 3) box(x + (2 + c * 3.6) * unit, y - (tall - 3 - r * 4.6) * unit, 1.6 * unit, 2 * unit, (r + c + a) % 2 ? '#ffd98a' : '#8ad7ff');
+    });
+    pen.fillStyle = ramp(ground - up * unit - 5 * unit, h, [light, dark]); pen.beginPath(); pen.moveTo(0, h);
+    for (let x = 0; x <= w + 12; x += 12 / small) pen.lineTo(x, top(x));
     pen.lineTo(w, h); pen.fill();
-    for (let i = -1; i < w / (24 * unit) + 1; i++) { const id = i + Math.floor(slide * speed / (24 * unit)), x = i * 24 * unit - slide * speed % (24 * unit) + (id * 53 % 17) * unit, r = (trees * 0.42 + (id * 31 % 5) * 0.3) * unit; if (layer) { disc(x, top(x) - r * 1.3, r, dark); disc(x - r * 0.3, top(x) - r * 1.6, r * 0.6, light); } }
+    if (layer && ['trees', 'balls', 'rocks'].includes(thing)) each((x, y, a) => {
+      const r = (size * 0.42 + a * 0.3) * unit;
+      if (thing === 'balls') { disc(x, y - r * 1.3, r, dark); disc(x - r * 0.3, y - r * 1.6, r * 0.6, light); return; }
+      pen.fillStyle = dark; pen.beginPath();
+      if (thing === 'rocks') { pen.moveTo(x - r * 2, y + r); pen.lineTo(x - r * 0.9, y - r * 1.4); pen.lineTo(x + r * 0.5, y - r * 1.8); pen.lineTo(x + r * 2, y + r); } else for (let k = 0; k < 3; k++) { pen.moveTo(x - r * (1.1 - k * 0.25), y - r * k * 1.1 + r * 0.4); pen.lineTo(x, y - r * (2 + k * 1.05)); pen.lineTo(x + r * (1.1 - k * 0.25), y - r * k * 1.1 + r * 0.4); }
+      pen.fill();
+    });
+    if (wanted === 'pitch' && layer === 2) { pen.fillStyle = 'rgb(255 255 255 / .55)'; pen.fillRect(0, ground + 12 * unit, w, unit * 0.7); }
   });
 }
 

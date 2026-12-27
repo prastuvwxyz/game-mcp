@@ -166,12 +166,29 @@ fn what_is_made_can_be_read_and_reached() {
             390,
             844,
         ),
-        // Soft, one for each ground.
-        (["moba", "--screen", "phone", "--language", "id"], 390, 844),
-        (["farming", "--screen", "sideways", "--seed", "1"], 844, 390),
-        (["racing", "--screen", "sideways", "--seed", "1"], 844, 390),
-        (["match 3", "--screen", "phone", "--seed", "1"], 390, 844),
-        (["action rpg", "--screen", "wide", "--seed", "1"], 1280, 720),
+        // Without frames: the looks that differ most.
+        (["moba", "--screen", "phone", "--look", "brawl"], 390, 844),
+        (["duel", "--screen", "sideways", "--look", "zero"], 844, 390),
+        (
+            ["racing", "--screen", "sideways", "--look", "gauge"],
+            844,
+            390,
+        ),
+        (
+            ["match 3", "--screen", "phone", "--look", "notebook"],
+            390,
+            844,
+        ),
+        (
+            ["action rpg", "--screen", "wide", "--look", "throne"],
+            1280,
+            720,
+        ),
+        (
+            ["farming", "--screen", "sideways", "--look", "arcade"],
+            844,
+            390,
+        ),
     ] {
         let folder = made(&words);
         let report = play(
@@ -258,4 +275,19 @@ fn a_plan_changed_by_hand_is_kept_and_looked_at() {
     assert!(told.contains("position lies in the middle"), "{told}");
     assert_eq!(run(&["--check", Path::to_str(&file).unwrap()]).0, Some(3));
     assert_eq!(run(&["golf with dragons"]).0, Some(1));
+    assert_eq!(
+        run(&["racing", "--look", "grey", "--folder", path]).0,
+        Some(1)
+    );
+}
+
+#[test]
+fn all_looks_lie_beside_each_other() {
+    let folder = made(&["racing", "--look", "all"]);
+    let page = fs::read_to_string(folder.path().join("index.html")).unwrap();
+    assert!(page.matches("<iframe").count() >= 30);
+    // One that suits the genre comes first.
+    let first = page.split("<iframe src='").nth(1).unwrap();
+    assert!(first.starts_with("asphalt/"), "{}", &first[..40]);
+    assert!(folder.path().join("neon/font-licence.txt").is_file());
 }
