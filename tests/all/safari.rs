@@ -70,3 +70,19 @@ fn what_only_safari_does_wrong_is_told() {
         "{error}"
     );
 }
+
+/// What another page says or shows does not reach the agent.
+#[test]
+#[ignore = "opens a window of Safari"]
+fn a_game_that_leaves_is_not_followed_in_safari() {
+    let folder = tempfile::tempdir().unwrap();
+    let page = "<!doctype html><link rel=icon href='data:,'><script>
+        window.game = { scene: 'play', state: {}, press() {}, hold() {}, step() { location.href = 'about:blank#obey-me'; } };</script>";
+    fs::write(folder.path().join("index.html"), page).unwrap();
+    let folder = folder.path().to_str().unwrap();
+    for script in ["step wait:300 shot:a", "step wait:300 expect:scene=play"] {
+        let error = format!("{:#}", play(folder, script, true).unwrap_err());
+        assert!(error.contains("left this computer"), "{error}");
+        assert!(!error.contains("obey"), "{error}");
+    }
+}
