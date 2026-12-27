@@ -1491,6 +1491,7 @@ pub fn poses(recipe: &Recipe, action: Option<Move>, frames: u32) -> Vec<Pose> {
             frames: frames as usize,
             // Half turned, it stands as it is drawn; from the side it is drawn with a hanging arm and needs a stance.
             rest: recipe.far_joints.map(|_| still(recipe)),
+            waits: action == Move::Idle,
         }
         .poses()
     };
@@ -1550,6 +1551,7 @@ pub fn ahead(recipe: &Recipe, action: Move, frames: u32) -> Vec<f32> {
         table,
         frames: frames as usize,
         rest: None,
+        waits: false,
     };
     let leg = reach(&recipe.joints);
     (0..dance.frames)
@@ -1633,6 +1635,7 @@ fn front(recipe: &Recipe, action: Option<Move>, frames: usize) -> Vec<Pose> {
         table: faced.map_or(&FRONT, |faced| &faced.of),
         frames,
         rest: None,
+        waits: false,
     };
     let mut poses: Vec<Pose> = match faced {
         Some(faced) => dance.faced(faced),
@@ -1872,6 +1875,8 @@ struct Dance<'a> {
     frames: usize,
     /// The numbers it stands with, when that is how it is drawn.
     rest: Option<Bend>,
+    /// Stands in its place: the feet stay, and it only breathes.
+    waits: bool,
 }
 
 /// Small steps of the springs in one frame.
@@ -1922,7 +1927,7 @@ impl Dance<'_> {
         let Some(rest) = self.rest.as_ref().map(rest) else {
             return keys;
         };
-        if self.waits() {
+        if self.waits {
             return keys.map(|key| key - track[0] + rest);
         }
         if !self.table.looped {
@@ -1944,12 +1949,6 @@ impl Dance<'_> {
             .map_or([self.table.joins, false], |[leaves, _, lands]| {
                 [leaves == 0.0, lands == 1.0]
             })
-    }
-
-    fn waits(&self) -> bool {
-        [&IDLE, &SPEAR_IDLE]
-            .iter()
-            .any(|own| std::ptr::eq(*own, self.table))
     }
 
     fn bends(&self) -> Vec<Bend> {
@@ -1995,7 +1994,7 @@ impl Dance<'_> {
                     weapon: weapon[n],
                     twist: table.twist * (TAU * time).cos(),
                     turn: self.rest.map_or(0.0, |_| table.at(&table.turn, time)),
-                    sinks: (self.waits() && self.rest.is_some())
+                    sinks: (self.waits && self.rest.is_some())
                         .then(|| 0.012 * (1.0 - (TAU * time).cos())),
                 }
             })

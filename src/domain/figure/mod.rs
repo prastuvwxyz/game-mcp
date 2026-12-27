@@ -689,6 +689,7 @@ mod tests {
             ("joints", serde_json::json!({}), "missing field"),
             ("stance", serde_json::json!({"down": 5}), "front view"),
             ("view", "front".into(), "from the side"),
+            ("hold", "sideways".into(), "unknown variant"),
         ] {
             let mut wrong = guard.clone();
             wrong[key] = value;
@@ -796,6 +797,13 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn from_the_front_a_hold_is_refused() {
+        let front = blocks(66).replacen('{', r#"{"view": "front", "hold": "spear", "#, 1);
+        let error = Recipe::read(&front).unwrap_err().to_string();
+        assert!(error.contains("side view"), "{error}");
     }
 
     #[test]

@@ -70,6 +70,10 @@ impl Written {
             !side || self.stance.is_none(),
             "stance is for a front view; from the side a figure stands as `body` or `far_joints` say"
         );
+        ensure!(
+            side || self.hold.is_none(),
+            "hold is for a side view; from the front the hand stays where it is drawn"
+        );
         let manner = self.manner.or(self.body.as_ref().map(Body::manner));
         let hold = self.hold.or(piece::hold(&self.pieces)).unwrap_or_default();
         let (joints, far_joints, parts) = match (self.body, self.joints) {
