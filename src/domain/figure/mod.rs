@@ -68,15 +68,15 @@ pub fn draw(
         (32..=1024).contains(&height),
         "height must be from 32 to 1024 pixels"
     );
-    let frames = action.map_or(1, |action| frames.unwrap_or(action.frames()));
+    let frames = action.map_or(1, |action| frames.unwrap_or(action.frames(recipe.view)));
     ensure!((1..=64).contains(&frames), "frames must be from 1 to 64");
     ensure!(
         frames >= 4 || action.is_none(),
         "a move needs at least 4 frames"
     );
     ensure!(
-        action.is_none() || recipe.view == View::Side,
-        "a figure in a front view stands still; draw it from the side for a move"
+        recipe.view == View::Side || matches!(action, None | Some(Move::Idle)),
+        "from the front a figure only has `idle`; draw it from the side to run or attack"
     );
     let gaps = recipe.gaps();
     let look = style.look();
@@ -153,7 +153,7 @@ pub fn draw(
         frames,
         width,
         height: tall,
-        seconds: action.map_or(0.0, Move::seconds),
+        seconds: action.map_or(0.0, |action| action.seconds(recipe.view)),
         looped: action.is_some_and(Move::looped),
         foot: foot.map(|n| n.round() as u32),
         lands,
@@ -337,7 +337,7 @@ mod tests {
         let first = (0..drawn.width).find(wide).unwrap();
         let last = (0..drawn.width).rev().find(wide).unwrap();
         assert!((31..=36).contains(&(last - first)), "{}", last - first);
-        assert!(draw(&front, Some(Move::Run), Style::Flat, 100, None).is_err());
+        assert!(draw(&front, Some(Move::Attack), Style::Flat, 100, None).is_err());
     }
 
     #[test]
@@ -349,6 +349,21 @@ mod tests {
         assert!(error.contains("leave out far_joints"), "{error}");
         let front = Recipe::read(&turned.replacen('{', r#"{"view": "front", "#, 1)).unwrap();
         assert_eq!(front.limbs(Side::Far).knee, [80.0, 70.0]);
+    }
+
+    #[test]
+    fn in_front_the_body_moves_and_the_feet_stay() {
+        let front = blocks(66).replacen(
+            '{',
+            r#"{"view": "front", "stance": {"down": 3, "side": 2, "lean": 4}, "#,
+            1,
+        );
+        let front = Recipe::read(&front).unwrap();
+        let poses = pose::poses(&front, Some(Move::Idle), 8);
+        let foot = |n: usize| Scene::new(&front, &poses[n]).span()[1];
+        let head = |n: usize| Scene::new(&front, &poses[n]).span()[0];
+        assert!((1..8).all(|n| (foot(n) - foot(0)).abs() < 0.05));
+        assert!((1..8).any(|n| (head(n) - head(0)).abs() > 0.5));
     }
 
     #[test]

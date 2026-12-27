@@ -33,6 +33,9 @@ pub struct Recipe {
     pub joints: Joints,
     /// In a front view: the joints on the right of the picture. Without them it is a mirror of the left.
     pub far_joints: Option<Limbs>,
+    /// In a front view: how it carries its weight.
+    #[serde(default)]
+    pub stance: Stance,
     pub parts: Vec<Part>,
 }
 
@@ -86,6 +89,20 @@ pub struct Joints {
     pub ankle: Spot,
     /// Where the weapon is held, and its tip.
     pub weapon: Option<[Spot; 2]>,
+}
+
+/// Moves the body over feet that stay where they are. Without it a figure stands like a soldier.
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Stance {
+    /// How far the hip sinks: the knees bend.
+    pub down: f32,
+    /// How far the hip goes to the right, onto one leg.
+    pub side: f32,
+    /// Degrees the chest leans to the left.
+    pub lean: f32,
+    /// Degrees the head leans to the left.
+    pub head: f32,
 }
 
 /// An arm and a leg.
@@ -174,9 +191,9 @@ pub struct Shape {
     pub of: String,
     /// An edge across the middle: one side to the light, one away.
     pub ridge: Option<[Spot; 2]>,
-    /// Folds of cloth, each from where it is pulled to where it ends.
+    /// Folds of cloth, each a soft line from where it is pulled to where it ends.
     #[serde(default)]
-    pub folds: Vec<[Spot; 2]>,
+    pub folds: Vec<Vec<Spot>>,
     /// Lines cut into the surface.
     #[serde(default)]
     pub lines: Vec<Vec<Spot>>,
@@ -259,6 +276,12 @@ impl Recipe {
         ensure!(
             self.far_joints.is_none() || self.view == View::Front,
             "from the side both arms and legs have the same joints: leave out far_joints"
+        );
+        let stance = &self.stance;
+        ensure!(
+            [stance.down, stance.side].iter().all(|n| n.abs() <= REACH)
+                && [stance.lean, stance.head].iter().all(|n| n.abs() <= 45.0),
+            "stance: lean and head are at most 45 degrees"
         );
         let far = self.limbs(Side::Far);
         ensure!(
@@ -485,6 +508,7 @@ impl Shape {
                     .lines
                     .iter()
                     .chain(&self.veins)
+                    .chain(&self.folds)
                     .all(|line| line.len() <= MOST_POINTS),
             "at most {MOST_POINTS} folds, lines, studs, and points in a line"
         );
@@ -502,6 +526,7 @@ impl Shape {
             self.lines
                 .iter()
                 .chain(&self.veins)
+                .chain(&self.folds)
                 .all(|line| line.len() >= 2),
             "a line needs two points"
         );

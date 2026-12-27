@@ -156,6 +156,8 @@ pub struct Look {
     /// The tone of the darkest place, then where the next ones begin. Tones are 0 (deepest) to 4.
     pub first: usize,
     pub steps: &'static [(f32, usize)],
+    /// Drawn by hand: every plate one tone, one clean shadow along its edge, folds and trims that end in a point.
+    pub cel: bool,
     /// 0: hard steps, 1: a smooth change.
     pub even: f32,
     /// Added to the light everywhere.
@@ -187,6 +189,7 @@ const BASE: Look = Look {
     colours: Colours::Own,
     first: 0,
     steps: ALL_TONES,
+    cel: false,
     even: 0.5,
     light: 0.0,
     detail: 1.0,
@@ -246,8 +249,8 @@ impl Style {
                     leg: [0.96, 1.08],
                     ..AS_DRAWN
                 },
-                line: 0.75,
-                inner: 0.7,
+                line: 0.8,
+                inner: 0.62,
                 first: 1,
                 steps: &[(0.0, 2), (0.66, 3)],
                 even: 0.0,
@@ -256,6 +259,7 @@ impl Style {
                 shine: 0.5,
                 shadow: 0.7,
                 engraved: 0.0,
+                cel: true,
                 ..BASE
             },
             Self::Comic => Look {
@@ -271,6 +275,7 @@ impl Style {
                 shadow: 1.2,
                 texture: Texture::Hatch,
                 engraved: 0.0,
+                cel: true,
                 ..BASE
             },
             Self::Cartoon => Look {
@@ -295,6 +300,7 @@ impl Style {
                 glow: 0.3,
                 saturation: 1.15,
                 engraved: 0.0,
+                cel: true,
                 ..BASE
             },
             Self::Painted => Look {
@@ -380,6 +386,7 @@ impl Style {
                 glow: 0.0,
                 saturation: 1.35,
                 engraved: 0.0,
+                cel: true,
                 ..BASE
             },
             Self::LowPoly => Look {
@@ -578,6 +585,8 @@ impl Look {
                 .weapon
                 .map(|ends| ends.map(|at| place(Bone::Weapon, Side::Near, at))),
         };
+        new.stance.down *= body.leg[1];
+        new.stance.side *= body.leg[1];
         new.far_joints = recipe.far_joints.map(|_| limbs(1));
         for part in &mut new.parts {
             self.fit_part(part, &place);

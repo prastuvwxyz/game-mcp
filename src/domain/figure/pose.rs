@@ -10,7 +10,7 @@ use serde::Serialize;
 use super::{
     Spot,
     outline::{Outline, distance, mix},
-    recipe::{Bone, Joints, Part, Recipe, Side, View},
+    recipe::{Bone, Joints, Part, Recipe, Side, Stance, View},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ValueEnum)]
@@ -143,6 +143,15 @@ const ATTACK: Table = Table {
     weight: 1000.0,
 };
 
+/// What a figure that looks at us does while it waits: the wind comes from the left.
+const FRONT: Table = Table {
+    seconds: 3.0,
+    frames: 24,
+    wind: [-260.0, 230.0],
+    weight: 900.0,
+    ..IDLE
+};
+
 impl Move {
     fn table(self) -> &'static Table {
         match self {
@@ -152,12 +161,19 @@ impl Move {
         }
     }
 
-    pub fn seconds(self) -> f32 {
-        self.table().seconds
+    fn seen(self, view: View) -> &'static Table {
+        match view {
+            View::Side => self.table(),
+            View::Front => &FRONT,
+        }
     }
 
-    pub fn frames(self) -> u32 {
-        self.table().frames
+    pub fn seconds(self, view: View) -> f32 {
+        self.seen(view).seconds
+    }
+
+    pub fn frames(self, view: View) -> u32 {
+        self.seen(view).frames
     }
 
     pub fn looped(self) -> bool {
@@ -343,6 +359,9 @@ struct Bend {
 
 /// All frames of a move, or the figure as it stands when there is none.
 pub fn poses(recipe: &Recipe, action: Option<Move>, frames: u32) -> Vec<Pose> {
+    if recipe.view == View::Front {
+        return front(recipe, action, frames as usize);
+    }
     let Some(action) = action else {
         let still = Bend {
             weapon: recipe.joints.weapon.map_or(0.0, |[a, b]| angle(a, b)),
@@ -354,11 +373,7 @@ pub fn poses(recipe: &Recipe, action: Option<Move>, frames: u32) -> Vec<Pose> {
                 - angle(recipe.joints.shoulder, recipe.joints.elbow); 2],
             ..Bend::default()
         };
-        let depth = match recipe.view {
-            View::Side => reach(&recipe.joints),
-            View::Front => 0.0,
-        };
-        let mut pose = stand(&recipe.joints, &still, depth);
+        let mut pose = stand(&recipe.joints, &still, reach(&recipe.joints));
         pose.hangs = recipe.parts.iter().map(|_| None).collect();
         pose.cloths = recipe
             .parts
@@ -373,6 +388,119 @@ pub fn poses(recipe: &Recipe, action: Option<Move>, frames: u32) -> Vec<Pose> {
         frames: frames as usize,
     }
     .poses()
+}
+
+/// A figure that looks at us: the feet stay, and so does the hand on a weapon; the body moves over them.
+fn front(recipe: &Recipe, action: Option<Move>, frames: usize) -> Vec<Pose> {
+    let size = reach(&recipe.joints) / 400.0;
+    let mut poses: Vec<Pose> = (0..frames)
+        .map(|n| {
+            let turn = TAU * n as f32 / frames as f32;
+            let wave = |late: f32| {
+                if action.is_some() {
+                    (turn - late).sin()
+                } else {
+                    0.0
+                }
+            };
+            // Hip, then chest, then head, then hand: each follows the one before.
+            let still = recipe.stance;
+            let stance = Stance {
+                down: still.down + 3.5 * size * wave(0.0),
+                side: still.side + 3.0 * size * wave(0.6),
+                lean: still.lean + 1.3 * wave(0.9),
+                head: still.head + 1.8 * wave(1.6),
+            };
+            carry(recipe, &stance, [2.6 * wave(1.5), 4.0 * wave(2.3)])
+        })
+        .collect();
+    let rest = |part: &Part| part.cloth.map(|[from, to]| straight(from, to));
+    let dance = Dance {
+        recipe,
+        table: &FRONT,
+        frames,
+    };
+    for part in &recipe.parts {
+        let cloth = match (part.cloth, action) {
+            (Some(ends), Some(_)) => Some(dance.cloth(part, ends, &poses, reach(&recipe.joints))),
+            _ => None,
+        };
+        for (n, pose) in poses.iter_mut().enumerate() {
+            // A plate that hangs stays upright while the hip moves.
+            pose.hangs.push(part.hang.map(|_| 0.0));
+            let chain = match &cloth {
+                Some(all) => Some(all[n].clone()),
+                None => rest(part),
+            };
+            pose.cloths.push(chain);
+        }
+    }
+    poses
+}
+
+fn carry(recipe: &Recipe, stance: &Stance, swing: Spot) -> Pose {
+    let joints = &recipe.joints;
+    let root = [joints.neck[0], joints.hip[1]];
+    let to = [root[0] + stance.side, root[1] + stance.down];
+    let pelvis = Place::new(root, to, -stance.lean * 0.35);
+    let chest = Place::new(joints.waist, pelvis.apply(joints.waist), stance.lean);
+    let head = Place::new(joints.neck, chest.apply(joints.neck), stance.head);
+    let limbs = [Side::Near, Side::Far].map(|side| {
+        let own = recipe.limbs(side);
+        let shoulder = chest.apply(own.shoulder);
+        let arm = [own.shoulder, own.elbow, own.wrist];
+        let [upper, fore, hand] = if side == Side::Near && joints.weapon.is_some() {
+            bend(arm, shoulder, own.wrist, 1.0)
+        } else {
+            let upper = Place::new(own.shoulder, shoulder, swing[0]);
+            let fore = Place::new(own.elbow, upper.apply(own.elbow), swing[1]);
+            let hand = Place::new(own.wrist, fore.apply(own.wrist), swing[1]);
+            [upper, fore, hand]
+        };
+        // Knees go outwards.
+        let out = if side == Side::Near { 1.0 } else { -1.0 };
+        let leg = [own.hip, own.knee, own.ankle];
+        let [thigh, shin, foot] = bend(leg, pelvis.apply(own.hip), own.ankle, out);
+        [upper, fore, hand, thigh, shin, foot]
+    });
+    Pose {
+        pelvis,
+        chest,
+        head,
+        limbs,
+        weapon: joints.weapon.map(|[grip, _]| Place::new(grip, grip, 0.0)),
+        hangs: Vec::new(),
+        cloths: Vec::new(),
+    }
+}
+
+/// Two bones from `start` to `end`: where the joint between them has to be. `out` says to which side it goes when the
+/// drawing is straight.
+fn bend(old: [Spot; 3], start: Spot, end: Spot, out: f32) -> [Place; 3] {
+    let [upper, lower] = [distance(old[0], old[1]), distance(old[1], old[2])];
+    let far = distance(start, end).clamp((upper - lower).abs() + 1e-3, (upper + lower) * 0.9999);
+    let whole = distance(old[0], old[2]).max(1e-6);
+    let off = ((old[2][0] - old[0][0]) * (old[1][1] - old[0][1])
+        - (old[2][1] - old[0][1]) * (old[1][0] - old[0][0]))
+        / whole;
+    let side = if off.abs() > whole * 0.03 { off } else { out };
+    let open = ((upper * upper + far * far - lower * lower) / (2.0 * upper * far))
+        .clamp(-1.0, 1.0)
+        .acos();
+    let way = (end[1] - start[1]).atan2(end[0] - start[0]) + open.copysign(side);
+    let joint = [start[0] + way.cos() * upper, start[1] + way.sin() * upper];
+    let turned = |from: usize, new: Spot, next: Spot| {
+        Place::new(
+            old[from],
+            new,
+            angle(new, next) - angle(old[from], old[from + 1]),
+        )
+    };
+    [
+        turned(0, start, joint),
+        turned(1, joint, end),
+        Place::new(old[2], end, 0.0),
+    ]
 }
 
 fn straight(from: Spot, to: Spot) -> Chain {
