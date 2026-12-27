@@ -1,6 +1,6 @@
 # Combat
 
-Tested code: `kit/fight.js` (attacks, combo, block, parry, dodge, stun), `kit/melee.js` (who is touched, help with aiming, whose turn it is, health bar, damage numbers), `kit/combo.js` (finds unfair moves). For Unity the same rules in `kit/Fight.cs` and `kit/Melee.cs`. A whole game with them: `examples/duel` in the repository.
+Tested code: `kit/fight.js` (attacks, combo, block, parry, dodge, stun), `kit/melee.js` (who is touched, help with aiming, whose turn it is, health bar, damage numbers), `kit/combo.js` (finds unfair moves), `kit/impact.js` (what a blow shows). For Unity the same rules in `kit/Fight.cs` and `kit/Melee.cs`. A whole game with them: `examples/duel` in the repository.
 
 Numbers are starting points, in steps of 1/60 s.
 
@@ -44,6 +44,23 @@ The rules decide, the picture follows `fighter.phase`. So the fight is the same 
 3. A push, a flash, a short shake, the trail of the blade, a sound.
 4. Health in two layers, so one sees how much it took.
 5. A step forward in the blow, and `aim` to turn a little towards the target. The direction of the player always wins.
+
+## What a blow shows
+
+`kit/impact.js`, for a 2D canvas; the numbers fit every engine. `WEIGHTS[move.level]` says what goes with it, and all starts in the same step.
+
+| | light | heavy | last of a combo |
+|---|---|---|---|
+| both freeze | 3 to 6 steps | 9 | 13, and one frame in negative |
+| victim | white 0.05 s, 10 % wider, springs back | white 0.1 s, 22 % | 30 %, colours part by 12 px |
+| over it | the line of the blade, 8 to 12 sparks | ring, 14 focus lines | field dark for 0.2 s, number twice as large |
+
+- **Two to four at once.** With all of them on every blow nothing is heavy any more.
+- Quick in, slow out: there in 0.04 to 0.16 s, gone in 0.2 to 0.7 s.
+- A dash: a copy every 0.025 s that fades in 0.28 s, lines, five stones, sparks when it stops. A landing: wider by a fifth, lines from the feet, dust.
+- A big enemy says it first: `warn` fills the place on the ground, blinks faster, and stands still just before. Dodged in the last moment: a word, a ring, a third of the speed for 0.3 s.
+- It enters with a fall in the dark, a roar, and only then its name and its bar. At 40 % health it roars again and gets faster. When it dies: freeze, six small bursts, one large.
+- `Flashes`: at most three bright ones in a second, and a switch for none.
 
 Walking: a tenth of a second to full speed. At once feels stiff, longer feels like ice.
 

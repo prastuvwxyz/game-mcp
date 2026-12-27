@@ -13,6 +13,7 @@ import { solve } from './solve.js';
 import { stat, damage, needed, gain, Effects, advance, saves } from './rpg.js';
 import { Fighter, exchange, LEVELS } from './fight.js';
 import { sideOf, reaches, sweeps, aim as aimAt, Turns, Bar, Numbers } from './melee.js';
+import { WEIGHTS, Flashes, Marks, pop, fade, warn } from './impact.js';
 import { advantage, endless, mistakes } from './combo.js';
 import { story, moves as fightMoves, starts as fightStarts } from './story.js';
 import { economy } from './economy.js';
@@ -156,6 +157,23 @@ same('what is wrong with it', mistakes(jab, { light: 'jab' }, LEVELS, { sign: 24
 same('buttons that lead nowhere', (() => { try { duel({ moves: { x: { before: 1, active: 1, after: 1, level: 0, damage: 1, cancel: { from: 0, to: 1, on: 'any', into: { light: 'y' } } } } }); return 'made'; } catch (e) { return e.message; } })(), 'move x: no move y');
 const fought = story(7, 4000).told.join('\n');
 same('a long fight has everything in it', ['hit', 'block', 'parry', 'break', 'armour', 'last'].filter(it => !fought.includes(` ${it}`)), []);
+
+// impact
+{
+same('a look for each level of a fight', WEIGHTS.length, LEVELS.length);
+same('a heavier blow never shows less', Object.keys(WEIGHTS[0]).filter(key => WEIGHTS.some((w, i) => i && w[key] < WEIGHTS[i - 1][key])), []);
+const flashes = new Flashes(); same('three flashes in a second', [0, 0.1, 0.2, 0.3, 1.05].map(t => flashes.ask(t)), [true, true, true, false, true]);
+flashes.on = false; same('and a switch for none', flashes.ask(9), false);
+same('a number jumps over its size', [pop(0), Math.round(pop(0.08) * 100), pop(0.3)], [0.4, 135, 1]);
+near('all of it at first', fade(0, 1), 1); near('nothing at the end', fade(1, 1), 0);
+const paper2 = Object.assign(document.createElement('canvas'), { width: 400, height: 300 }), g = paper2.getContext('2d', { willReadFrequently: true }), drawn = () => g.getImageData(0, 0, 400, 300).data.some(n => n > 0);
+for (const kind of ['ring', 'cut', 'focus', 'streaks', 'feet', 'ripple', 'roar', 'stone', 'glint']) {
+  const marks = new Marks(); g.clearRect(0, 0, 400, 300); marks.add(kind, 200, 150); marks.step(0.1); marks.draw(g);
+  same(`${kind} is seen, and then gone`, [drawn(), (marks.step(2), marks.all.length)], [true, 0]);
+}
+same('no such mark', (() => { try { new Marks().add('bang', 0, 0); return 'made'; } catch (e) { return e.message; } })(), 'no mark bang');
+g.clearRect(0, 0, 400, 300); warn(g, 200, 150, 80, 0.5); same('a sign on the ground', drawn(), true);
+}
 
 // melee
 {
