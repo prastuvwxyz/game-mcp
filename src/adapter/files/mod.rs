@@ -11,7 +11,7 @@ use anyhow::{Context, Result, bail, ensure};
 use tempfile::NamedTempFile;
 
 pub(crate) mod credits;
-mod gltf;
+pub(crate) mod gltf;
 pub mod model;
 pub(crate) mod models;
 pub mod picture;

@@ -14,6 +14,7 @@ use crate::{
         },
         guide,
         web::{
+            keep::{self, Keep},
             phone::{self, Phone},
             server::StaticServer,
             tape::Recorder,
@@ -210,6 +211,27 @@ enum ModelCommand {
         /// Most triangles, in place of what the recipe says: a simpler one for far away.
         #[arg(long)]
         triangles: Option<usize>,
+    },
+    /// Keep a thing that a three.js game makes with code as a .glb, with fewer triangles, so that it is loaded and
+    /// not made again at every start. See `guide heavy`.
+    Keep {
+        #[command(flatten)]
+        game: GameArgs,
+        /// A name in window.game.things, or an #id or a name in the scene.
+        #[arg(long)]
+        thing: String,
+        /// The .glb to write. One that is there is replaced.
+        #[arg(long)]
+        file: PathBuf,
+        /// It never moves: one mesh for each material, so few draw calls.
+        #[arg(long)]
+        still: bool,
+        /// So much of the triangles is enough.
+        #[arg(long, default_value_t = 0.25)]
+        share: f64,
+        /// But the surface moves by no more than this, in the units of the game.
+        #[arg(long, default_value_t = 0.001)]
+        error: f64,
     },
     /// Say what is in a model and what to repair: holes, bones, weights, textures, budget.
     ///
@@ -495,6 +517,24 @@ pub fn run() -> Result<ExitCode> {
             let made = model::make(&recipe, &file, triangles)?;
             println!("{}", serde_json::to_string_pretty(&made)?);
             return Ok(clean(made.findings.is_empty()));
+        }
+        Command::Model(ModelCommand::Keep {
+            game,
+            thing,
+            file,
+            still,
+            share,
+            error,
+        }) => {
+            let (actions, options) = (game.actions()?, game.options());
+            let how = Keep {
+                thing,
+                still,
+                share,
+                error,
+            };
+            let kept = keep::keep(&game.target, &actions, &options, &how, &file)?;
+            println!("{}", serde_json::to_string_pretty(&kept)?);
         }
         Command::Model(ModelCommand::Check {
             files,

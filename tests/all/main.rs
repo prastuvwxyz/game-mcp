@@ -5,6 +5,7 @@ mod boundaries;
 mod combat;
 mod heavy;
 mod island;
+mod keep;
 mod kit;
 mod lantern;
 mod looking;
