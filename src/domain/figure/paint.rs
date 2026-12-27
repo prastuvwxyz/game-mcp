@@ -711,8 +711,18 @@ impl Canvas {
             }
         }
         self.drops(marks, &mut strong);
+        // Where the figure is drawn in flat shapes, so is the air: an outline, one colour, a white heart.
+        let flat = self.look.cel || self.look.colours == Colours::Black;
         for (place, [share, hot]) in strong.into_iter().enumerate() {
-            if share > 0.0 {
+            if flat {
+                let cover = smooth(0.16, 0.24, share);
+                if cover > 0.0 {
+                    let inner = smooth(0.40, 0.47, share);
+                    let tone = blend(base, [1.0; 3], smooth(0.50, 0.55, hot));
+                    let tone = blend([0.03, 0.04, 0.05], tone, inner);
+                    self.colour[place] = [tone[0], tone[1], tone[2], 1.0].map(|n| n * cover);
+                }
+            } else if share > 0.0 {
                 let tone = blend(times(base, 0.92), [1.0, 0.97, 0.90], hot * hot * 0.9);
                 self.colour[place] = [tone[0], tone[1], tone[2], 1.0].map(|n| n * share);
                 self.fire[place] = times(base, share * hot * 0.4);
@@ -746,8 +756,8 @@ impl Canvas {
                 let (fresh, out) = (sum(|own| own.fresh), sum(|own| own.out));
                 let along = sum(|own| own.along);
                 // Strands run along the way of the blade; the old end falls apart into them.
-                let strand = 0.6 * noise(71, [along / 26.0, out * 15.0])
-                    + 0.4 * noise(72, [along / 11.0, out * 38.0]);
+                let strand = 0.7 * noise(71, [along / 30.0, out * 11.0])
+                    + 0.3 * noise(72, [along / 11.0, out * 30.0]);
                 let torn = smooth(
                     0.0,
                     0.22,
@@ -772,7 +782,7 @@ impl Canvas {
         for two in marks.windows(2) {
             for one in 0..3_i64 {
                 let own = |k: i64| dice(83 + k as u64, two[0].number as i64, one);
-                if own(0) > 0.62 || two[0].fresh <= 0.02 {
+                if own(0) > 0.62 || !(0.02..0.8).contains(&two[0].fresh) {
                     continue;
                 }
                 let [old, new] = [two[0].blade[1], two[1].blade[1]]
@@ -792,7 +802,7 @@ impl Canvas {
                         + out[n] * side
                         + if n == 1 { age * age * 12.0 * unit } else { 0.0 }
                 });
-                let wide = (1.2 + 4.2 * own(3) * own(3)) * (1.0 - age * 0.75) * unit;
+                let wide = (1.6 + 4.4 * own(3) * own(3)) * (1.0 - age * 0.75) * unit;
                 let long = wide * (1.0 + 2.2 * (1.0 - age));
                 let size = long.ceil() as i64 + 1;
                 for y in at[1] as i64 - size..=at[1] as i64 + size {

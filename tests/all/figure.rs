@@ -92,6 +92,26 @@ fn a_light_figure_strikes_three_times_and_comes_back() {
         assert!(sheet.ahead.iter().any(|far| *far > 4), "{action:?}");
         assert_eq!(sheet.ahead.last(), Some(&0));
     }
+    let air = |action| {
+        make(
+            &recipe,
+            &file,
+            Some(action),
+            Style::Silhouette,
+            64,
+            None,
+            false,
+        )
+        .unwrap()
+    };
+    let [jump, flip] = [Move::Jump, Move::Flip].map(air);
+    let [leaves, top, lands] = jump.air.unwrap();
+    assert!(0 < leaves && leaves < top && top < lands && lands < jump.frames);
+    assert_eq!(
+        flip.air.map(|air| [air[0], air[2]]),
+        Some([0, flip.frames - 1])
+    );
+    assert!(flip.findings.is_empty(), "{:?}", flip.findings);
     let front = recipe.with_file_name("knight-silhouette-front.json");
     let style = Style::Silhouette;
     assert!(make(&front, &file, Some(Move::Spin), style, 64, None, false).is_err());

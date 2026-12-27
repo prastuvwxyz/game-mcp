@@ -25,6 +25,8 @@ pub enum Move {
     Run,
     /// The legs of a jump, on the spot: the game lifts it.
     Jump,
+    /// The second jump, in the air: once over, from the top of a jump into its fall.
+    Flip,
     /// One blow from above with what is in the hand.
     Attack,
     /// The next blow, from below.
@@ -72,6 +74,8 @@ struct Table {
     roll: Track,
     /// The share of the move before the blow lands in which the blade leaves a trail.
     cuts: f32,
+    /// When it leaves the ground, is at its highest, and touches the ground again, as shares of the move.
+    air: Option<[f32; 3]>,
     /// Does not get up again: any part of the body can lie on the ground.
     stays: bool,
     /// Both feet off the ground, 0 to 1.
@@ -103,6 +107,7 @@ const IDLE: Table = Table {
     ahead: [0.0; 8],
     roll: [0.0; 8],
     cuts: 0.15,
+    air: None,
     stays: false,
     tip: [2.0, 2.2, 2.4, 2.4, 2.2, 2.0, 1.8, 1.8],
     thigh: [[-7.0; 8], [15.0, 15.4, 15.8, 16.0, 15.8, 15.4, 15.0, 14.8]],
@@ -176,6 +181,7 @@ const WALK: Table = Table {
 
 /// The legs of a jump, on the spot: how high it goes belongs to the game.
 const JUMP: Table = Table {
+    air: Some([0.28, 0.50, 0.80]),
     seconds: 0.8,
     frames: 16,
     looped: false,
@@ -337,30 +343,76 @@ const LIGHT_RUN: Table = Table {
 };
 
 const LIGHT_JUMP: Table = Table {
-    seconds: 0.75,
-    frames: 18,
-    lean: [0.0, 30.0, 8.0, 14.0, 18.0, 10.0, 30.0, 0.0],
+    seconds: 0.8,
+    frames: 22,
+    air: Some([0.22, 0.52, 0.80]),
+    times: [0.0, 0.12, 0.22, 0.36, 0.52, 0.76, 0.84, 1.0],
+    lean: [0.0, 40.0, -6.0, 2.0, 20.0, 12.0, 46.0, 0.0],
+    tip: [0.0, 22.0, -6.0, -2.0, 10.0, 4.0, 26.0, 0.0],
+    nod: 0.55,
     turn: [0.0, 0.5, 0.7, 0.7, 0.7, 0.6, 0.5, 0.0],
     thigh: [
-        [-10.0, 6.0, -48.0, -38.0, -26.0, -6.0, 8.0, -10.0],
-        [15.0, 52.0, 16.0, 80.0, 72.0, 38.0, 54.0, 15.0],
+        [-10.0, 18.0, -26.0, -54.0, -34.0, -22.0, 20.0, -10.0],
+        [15.0, 74.0, 6.0, 72.0, 96.0, 30.0, 84.0, 15.0],
     ],
     knee: [
-        [9.0, 70.0, 14.0, 44.0, 64.0, 34.0, 74.0, 9.0],
-        [17.0, 88.0, 12.0, 104.0, 88.0, 26.0, 90.0, 17.0],
+        [9.0, 96.0, 4.0, 34.0, 88.0, 20.0, 108.0, 9.0],
+        [17.0, 116.0, 4.0, 92.0, 118.0, 16.0, 122.0, 17.0],
+    ],
+    foot: [
+        [0.0, -18.0, -58.0, -74.0, -60.0, -24.0, -20.0, 0.0],
+        [0.0, 0.0, -48.0, -30.0, -18.0, -4.0, 0.0, 0.0],
     ],
     arm: [
-        [-6.0, -40.0, -46.0, -58.0, -64.0, -50.0, -40.0, -6.0],
-        [6.0, -46.0, 96.0, 74.0, 56.0, 64.0, 16.0, 6.0],
+        [-6.0, -66.0, -20.0, -50.0, -72.0, -96.0, -30.0, -6.0],
+        [6.0, -70.0, 128.0, 104.0, 62.0, 118.0, 26.0, 6.0],
     ],
     elbow: [
-        [32.0, 20.0, 14.0, 16.0, 18.0, 20.0, 22.0, 32.0],
-        [36.0, 30.0, 26.0, 40.0, 46.0, 40.0, 40.0, 36.0],
+        [32.0, 8.0, 12.0, 14.0, 20.0, 16.0, 24.0, 32.0],
+        [36.0, 20.0, 18.0, 40.0, 56.0, 34.0, 20.0, 36.0],
     ],
-    weapon: [62.0, -20.0, -52.0, -66.0, -70.0, -56.0, -10.0, 62.0],
-    wind: [700.0, 320.0],
-    weight: 800.0,
+    weapon: [62.0, -48.0, -30.0, -58.0, -74.0, -104.0, -30.0, 62.0],
+    wind: [900.0, 320.0],
+    weight: 700.0,
     ..JUMP
+};
+
+/// Small, and once over; opened again before the fall.
+const FLIP: Table = Table {
+    seconds: 0.34,
+    frames: 12,
+    looped: false,
+    air: Some([0.0, 0.5, 1.0]),
+    times: [0.0, 0.14, 0.28, 0.42, 0.56, 0.70, 0.85, 1.0],
+    lean: [20.0, 34.0, 50.0, 56.0, 54.0, 44.0, 24.0, 12.0],
+    tip: [10.0, 4.0, -8.0, -14.0, -14.0, -8.0, 0.0, 4.0],
+    nod: 0.9,
+    turn: [0.7; 8],
+    roll: [0.0, -28.0, -84.0, -152.0, -220.0, -286.0, -338.0, -360.0],
+    thigh: [
+        [-34.0, 20.0, 86.0, 104.0, 104.0, 84.0, 14.0, -22.0],
+        [96.0, 104.0, 118.0, 122.0, 120.0, 106.0, 64.0, 30.0],
+    ],
+    knee: [
+        [88.0, 100.0, 122.0, 128.0, 128.0, 112.0, 60.0, 20.0],
+        [118.0, 122.0, 130.0, 132.0, 130.0, 118.0, 62.0, 16.0],
+    ],
+    foot: [
+        [-60.0, -50.0, -30.0, -24.0, -24.0, -30.0, -30.0, -24.0],
+        [-18.0, -18.0, -16.0, -14.0, -14.0, -12.0, -8.0, -4.0],
+    ],
+    arm: [
+        [-72.0, -50.0, -20.0, -4.0, 0.0, -24.0, -70.0, -96.0],
+        [62.0, 76.0, 84.0, 88.0, 86.0, 84.0, 104.0, 118.0],
+    ],
+    elbow: [
+        [20.0, 24.0, 30.0, 34.0, 34.0, 28.0, 20.0, 16.0],
+        [56.0, 74.0, 92.0, 98.0, 96.0, 80.0, 50.0, 34.0],
+    ],
+    weapon: [-74.0, -76.0, -80.0, -84.0, -88.0, -92.0, -98.0, -104.0],
+    wind: [700.0, 200.0],
+    weight: 700.0,
+    ..IDLE
 };
 
 /// A lunge: the blow is over before it is seen.
@@ -652,7 +704,7 @@ impl Move {
     fn faced(self) -> Option<&'static Faced> {
         match self {
             // Its feet and its hand stay: see `carry`.
-            Self::Idle | Self::Jump | Self::Rise | Self::Spin | Self::Dash => None,
+            Self::Idle | Self::Jump | Self::Flip | Self::Rise | Self::Spin | Self::Dash => None,
             Self::Walk => Some(&FACED_WALK),
             Self::Run => Some(&FACED_RUN),
             Self::Attack => Some(&FACED_ATTACK),
@@ -673,6 +725,7 @@ impl Move {
             Self::Walk => &WALK,
             Self::Run => &RUN,
             Self::Jump => &JUMP,
+            Self::Flip => &FLIP,
             Self::Attack => &ATTACK,
             Self::Rise => &RISE,
             Self::Spin => &SPIN,
@@ -704,6 +757,11 @@ impl Move {
 
     pub fn looped(self) -> bool {
         self.table(Manner::Heavy).looped
+    }
+
+    /// When it leaves the ground, is highest, and lands.
+    pub fn air(self, recipe: &Recipe) -> Option<[f32; 3]> {
+        self.seen(recipe).air
     }
 
     /// The share of the move that is over when the blow lands.
@@ -1288,13 +1346,18 @@ impl Dance<'_> {
         if self.waits() {
             return keys.map(|key| key - track[0] + rest);
         }
-        if !self.table.looped {
+        if !self.table.looped && !self.flies_on() {
             keys[0] = rest;
             if !self.table.stays {
                 keys[keys.len() - 1] = rest;
             }
         }
         keys
+    }
+
+    /// Begins and ends in the air, between two parts of a jump.
+    fn flies_on(&self) -> bool {
+        self.table.air.is_some_and(|[leaves, ..]| leaves == 0.0)
     }
 
     fn waits(&self) -> bool {
@@ -1499,7 +1562,16 @@ impl Dance<'_> {
                     let place = pose.bone(*bone, *side);
                     line.iter().map(move |at| place.apply(*at))
                 }));
-                let flight = self.table.at(&self.table.flight, self.time(n)).max(0.0);
+                // In the air the hip goes its way, and legs that are drawn up do not pull it down.
+                let time = self.time(n);
+                if self
+                    .table
+                    .air
+                    .is_some_and(|[leaves, _, lands]| time >= leaves && time < lands)
+                {
+                    return 0.0;
+                }
+                let flight = self.table.at(&self.table.flight, time).max(0.0);
                 ground - low - flight * leg * 0.1
             })
             .collect();
@@ -1672,7 +1744,7 @@ impl Dance<'_> {
                 at[0] = hand;
             }
         }
-        if self.rest.is_some() && !table.looped && !table.stays {
+        if self.rest.is_some() && !table.looped && !table.stays && !self.flies_on() {
             // It ends as it began, seen from where it is held.
             let first: Chain = seen[0].clone();
             for (n, chain) in seen.iter_mut().enumerate() {

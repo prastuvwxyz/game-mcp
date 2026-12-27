@@ -15,6 +15,8 @@
 
 Colours go from the hot middle to the edge: `--colours '#ffffff,#ffe45c,#ff7a1a'`. Take them from the character, so an effect says who did it. The middle is nearly white, or it does not look hot.
 
+`--ink` draws it flat, as by hand: a torn hard edge, 13 pictures a second, and the last colour is the outline: `--ink --colours '#ffffff,#8fdcff,#0c1216'`. Take it for flat, comic, silhouette and anime figures: soft light beside a hard shape looks pasted on. It is not additive.
+
 ## Show it
 
 three.js, with `kit/effects.js` (`game-mcp guide kit/effects.js --copy-to .`). All that use one sheet cost one draw call:

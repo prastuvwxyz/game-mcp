@@ -167,6 +167,9 @@ enum Command {
         /// Another number gives another shape.
         #[arg(long)]
         seed: Option<u64>,
+        /// Flat, with a hard torn edge and few frames, as by hand. The last colour is the outline.
+        #[arg(long)]
+        ink: bool,
     },
     /// Draw a 2D figure from a recipe of shapes, and move it: one .png with all frames. See `guide figure`.
     ///
@@ -449,16 +452,23 @@ pub fn run() -> Result<ExitCode> {
             size,
             seconds,
             seed,
+            ink,
         } => {
             let default = Recipe::new(kind);
+            let default = Recipe {
+                seconds: seconds.unwrap_or(default.seconds),
+                ..default
+            };
+            let default = if ink { default.in_ink() } else { default };
             let recipe = Recipe {
                 colours: Some(colours)
                     .filter(|all| !all.is_empty())
                     .unwrap_or(default.colours),
                 frames: frames.unwrap_or(default.frames),
                 size: size.unwrap_or(default.size),
-                seconds: seconds.unwrap_or(default.seconds),
+                seconds: default.seconds,
                 seed: seed.unwrap_or(default.seed),
+                ink: default.ink,
                 kind,
             };
             let drawn = recipe.draw()?;

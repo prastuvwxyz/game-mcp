@@ -46,6 +46,9 @@ pub struct Sheet {
     pub foot: [u32; 2],
     /// The frame in which the blow lands: the time for the sound, the spark and the damage.
     pub lands: Option<u32>,
+    /// Of a jump: the frames in which it leaves the ground, is highest, and lands. Between them the game chooses the frame by the speed, not by the time.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub air: Option<[u32; 3]>,
     /// For each frame, how many pixels a lunge has carried it ahead of its place. Empty when it stays.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub ahead: Vec<i32>,
@@ -133,7 +136,7 @@ pub fn draw(
         scale,
         cell: cell as usize,
         // The feet of a jump are in the air.
-        ground: if matches!(action, Some(Move::Jump | Move::Spin)) {
+        ground: if matches!(action, Some(Move::Jump | Move::Flip | Move::Spin)) {
             f32::MAX
         } else {
             ground
@@ -171,6 +174,9 @@ pub fn draw(
         looped: action.is_some_and(Move::looped),
         foot: foot.map(|n| n.round() as u32),
         lands,
+        air: action
+            .and_then(|action| action.air(recipe))
+            .map(|all| all.map(|share| (share * (frames - 1) as f32).round() as u32)),
         ahead: action.map_or_else(Vec::new, |action| {
             let all = pose::ahead(recipe, action, frames);
             all.iter().map(|far| (far * scale).round() as i32).collect()

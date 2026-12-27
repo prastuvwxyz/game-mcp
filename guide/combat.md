@@ -1,6 +1,6 @@
 # Combat
 
-Tested code: `kit/fight.js` (attacks, combo, block, parry, dodge, stun), `kit/melee.js` (who is touched, help with aiming, whose turn it is, health bar, damage numbers), `kit/combo.js` (finds unfair moves), `kit/impact.js` (what a blow shows). For Unity the same rules in `kit/Fight.cs` and `kit/Melee.cs`. A whole game with them: `examples/duel` in the repository.
+Tested code: `kit/fight.js` (attacks, combo, block, parry, dodge, stun), `kit/melee.js` (who is touched, help with aiming, whose turn it is, health bar, damage numbers), `kit/combo.js` (finds unfair moves), `kit/impact.js` and `kit/marks.js` (what a blow shows). For Unity the same rules in `kit/Fight.cs` and `kit/Melee.cs`. A whole game with them: `examples/duel` in the repository.
 
 Numbers are starting points, in steps of 1/60 s.
 
@@ -51,16 +51,27 @@ The rules decide, the picture follows `fighter.phase`. So the fight is the same 
 
 | | light | heavy | last of a combo |
 |---|---|---|---|
-| both freeze | 3 to 6 steps | 9 | 13, and one frame in negative |
+| both freeze | 3 to 6 steps | 9 | 13, and an impact frame |
 | victim | white 0.05 s, 10 % wider, springs back | white 0.1 s, 22 % | 30 %, colours part by 12 px |
 | over it | the line of the blade, 8 to 12 sparks | ring, 14 focus lines | field dark for 0.2 s, number twice as large |
 
+- **Of one hand.** Where the figures are flat, so are the effects: `game-mcp effect --ink`, outlines, 13 pictures a second. Nothing fades: it gets thin or small, and is gone.
+- `impactFrame` of `kit/marks.js`, only for the last of a combo: three pictures of black on white, turned around, black, with thorns that point at the blow.
 - **Two to four at once.** With all of them on every blow nothing is heavy any more.
 - Quick in, slow out: there in 0.04 to 0.16 s, gone in 0.2 to 0.7 s.
 - A dash: a copy every 0.025 s that fades in 0.28 s, lines, five stones, sparks when it stops. A landing: wider by a fifth, lines from the feet, dust.
 - A big enemy says it first: `warn` fills the place on the ground, blinks faster, and stands still just before. Dodged in the last moment: a word, a ring, a third of the speed for 0.3 s.
 - It enters with a fall in the dark, a roar, and only then its name and its bar. At 40 % health it roars again and gets faster. When it dies: freeze, six small bursts, one large.
 - `Flashes`: at most three bright ones in a second, and a switch for none.
+
+## A jump that is not stiff
+
+Figure 1.7 m high = 190 units; the numbers scale with it.
+
+- Down for 0.09 s, then up at 940 a second. Gravity 2700 up, 1500 at the top (it hangs), 4000 in the fall. Key let go early: 5200, a small jump.
+- Second jump in the air: 860 up, whatever the speed was, with `flip`, three clouds and a flat ring under the feet, a copy every 0.05 s.
+- Narrower by a fifth at the start, wider by a fifth to a third on landing, both on a `Spring`. The legs of a landing give way for 0.24 s, but walking cuts that after 0.07 s.
+- A key pressed 0.12 s too early still counts.
 
 Walking: a tenth of a second to full speed. At once feels stiff, longer feels like ice.
 

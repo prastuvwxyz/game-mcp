@@ -4,7 +4,7 @@
 
 You write **edges and materials**. The tool does the rest the same way each time: line, light from one side, hammered metal, folds, cracks with fire in them, wear, shadows of one part on the next, steps, springs, waving cloth. So spend your words on the silhouette and on many small plates, not on colours for light and shadow.
 
-Moves: `idle`, `walk`, `run`, `jump` (on the spot: the game lifts it), `attack`, `rise` and `spin` (the second and third blow of a combo), `dash`, `hurt`, `die` (its last frame stays). `"manner": "light"` in the recipe is for one who is slim and fast: long steps, a lunge instead of a chop; without it all is heavy, for a knight or a boss. `--trail` draws the way of the blade behind a blow. Without `--move`: one picture as it stands. `--height` is the figure in pixels: 256 for a phone, 460 for a large hero. Look at `--height 900` while you work.
+Moves: `idle`, `walk`, `run`, `jump` (on the spot: the game lifts it), `flip` (the second jump, once over in the air), `attack`, `rise` and `spin` (the second and third blow of a combo), `dash`, `hurt`, `die` (its last frame stays). `"manner": "light"` in the recipe is for one who is slim and fast: long steps, a lunge instead of a chop; without it all is heavy, for a knight or a boss. `--trail` draws the way of the blade behind a blow. Without `--move`: one picture as it stands. `--height` is the figure in pixels: 256 for a phone, 460 for a large hero. Look at `--height 900` while you work.
 
 ## Styles
 
@@ -69,6 +69,7 @@ It prints `columns`, `rows`, `frames`, `width`, `height`, `seconds`, `looped`, `
 
 - Frame `n` is at column `n % columns`, row `floor(n / columns)`.
 - `foot` is the place in every frame that stands on the ground: put it on the position of the actor, or moves jump when they change. Its place differs between moves.
+- `air` of a jump: the frames in which it leaves the ground, is highest, and lands. In the air choose the frame by the speed upwards, not by the time, or a short jump and a long one look wrong: guide combat.
 - `ahead`, when it is there, is how far a lunge carries it in each frame. Draw it that much further back and move the actor by what it grows: then the feet stay where they landed, and a combo has no jump.
 - `lands` is the frame of the blow: sound, spark (guide effect) and damage belong there.
 - To look to the left, turn the sprite around (`scale.x = -1`).

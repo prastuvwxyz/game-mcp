@@ -59,6 +59,8 @@ pub struct Recipe {
     pub seconds: f32,
     /// Another number gives another shape.
     pub seed: u64,
+    /// Flat shapes with a hard, torn edge, in the colours as they are named, and few frames: drawn, not lit.
+    pub ink: bool,
 }
 
 impl Recipe {
@@ -78,6 +80,7 @@ impl Recipe {
             size: 256,
             seconds,
             seed: 1,
+            ink: false,
         }
     }
 }
@@ -106,6 +109,15 @@ pub struct Drawn {
 }
 
 impl Recipe {
+    /// Ink: about 12 pictures a second, as by hand. More would look like a machine.
+    pub fn in_ink(self) -> Self {
+        Self {
+            frames: ((self.seconds * 13.0).round() as u32).max(4),
+            ink: true,
+            ..self
+        }
+    }
+
     pub fn draw(&self) -> Result<Drawn> {
         ensure!(
             (1..=256).contains(&self.frames),
@@ -138,11 +150,18 @@ impl Recipe {
         let mut pixels = vec![0; width * rows as usize * side * 4];
         for (number, frame) in frames.iter().enumerate() {
             let (column, row) = (number % columns as usize, number / columns as usize);
-            for (y, line) in frame.heat.chunks_exact(side).enumerate() {
-                let start = ((row * side + y) * width + column * side) * 4;
-                let target = pixels[start..start + side * 4].as_chunks_mut::<4>().0;
-                for (pixel, &heat) in target.iter_mut().zip(line) {
-                    *pixel = paint(&colours, heat);
+            let fine = frame.side / side;
+            for (y, line) in pixels[row * side * width * 4..][..side * width * 4]
+                .chunks_exact_mut(width * 4)
+                .enumerate()
+            {
+                let target = &mut line[column * side * 4..][..side * 4];
+                for (x, pixel) in target.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                    *pixel = if self.ink {
+                        frame.inked(&colours, [x, y], fine)
+                    } else {
+                        paint(&colours, frame.heat[y * side + x])
+                    };
                 }
             }
         }
@@ -164,7 +183,7 @@ impl Recipe {
             size: self.size,
             seconds: self.seconds,
             looped: self.kind == Kind::Flame,
-            glows: self.kind.glows(),
+            glows: self.kind.glows() && !self.ink,
         }
     }
 
@@ -185,12 +204,17 @@ impl Recipe {
     }
 
     fn frame(&self, number: u32) -> Frame {
-        let mut frame = Frame::new(self.size as usize);
+        // Hard edges are drawn larger and made smaller.
+        let fine = if self.ink { 2 } else { 1 };
+        let mut frame = Frame::new(self.size as usize * fine);
+        frame.bold = if self.ink { 1.9 } else { 1.0 };
         match self.kind {
             // A loop has no last moment: frame 0 follows the last one.
             Kind::Flame => flame(&mut frame, number as f32 / self.frames as f32, self.seed),
             kind => {
                 let time = (number as f32 + 0.5) / self.frames as f32;
+                // The last picture of ink is still a shape, not a hair.
+                let time = if self.ink { time * 0.86 } else { time };
                 match kind {
                     Kind::Lightning => lightning(&mut frame, time, number, self.seed),
                     Kind::Slash => slash(&mut frame, time, self.seed),
@@ -202,6 +226,9 @@ impl Recipe {
                 }
             }
         }
+        if self.ink {
+            frame.tear(self.seed ^ mix(u64::from(number)));
+        }
         frame.fade_border();
         frame
     }
@@ -210,6 +237,8 @@ impl Recipe {
 /// How hot each pixel is: 0 is nothing, 1 the middle. Places run from 0 to 1, y down.
 struct Frame {
     side: usize,
+    /// How much thicker its lines are: thin ones break in ink.
+    bold: f32,
     heat: Vec<f32>,
 }
 
@@ -217,6 +246,7 @@ impl Frame {
     fn new(side: usize) -> Self {
         Self {
             side,
+            bold: 1.0,
             heat: vec![0.0; side * side],
         }
     }
@@ -231,6 +261,7 @@ impl Frame {
 
     /// A glowing line, thinner towards `b` when `tip` is smaller. Only pixels near it are visited.
     fn line(&mut self, a: Spot, b: Spot, [root, tip]: [f32; 2], strength: f32) {
+        let [root, tip] = [root, tip].map(|n| n * self.bold);
         let reach = root.max(tip) * 7.0;
         let span = |axis: usize| {
             let low = (a[axis].min(b[axis]) - reach).max(0.0) * self.side as f32;
@@ -252,6 +283,49 @@ impl Frame {
                 *pixel = pixel.max(heat * strength);
             }
         }
+    }
+
+    /// Every picture has another edge, as when a hand draws each one anew.
+    fn tear(&mut self, seed: u64) {
+        let (side, noise) = (self.side, Noise(seed));
+        for (i, pixel) in self.heat.iter_mut().enumerate() {
+            if *pixel > 0.02 {
+                let [x, y] = [i % side, i / side].map(|n| n as f32 / side as f32);
+                let rough =
+                    noise.at(x * 13.0, y * 13.0, 0) * 0.6 + noise.at(x * 34.0, y * 34.0, 0) * 0.4;
+                *pixel += (rough - 0.5) * 0.42;
+            }
+        }
+    }
+
+    /// The last colour is the outline, the first the heart; each pixel of the drawing has one of them.
+    fn inked(&self, colours: &[Colour], [x, y]: [usize; 2], fine: usize) -> [u8; 4] {
+        let mut sum = [0.0_f32; 4];
+        for part in 0..fine * fine {
+            let place = (y * fine + part / fine) * self.side + x * fine + part % fine;
+            let heat = self.heat[place];
+            if heat < 0.17 {
+                continue;
+            }
+            let last = colours.len() - 1;
+            let step = ((heat - 0.17) / 0.62 * colours.len() as f32) as usize;
+            let tone = colours[last - step.min(last)];
+            for n in 0..3 {
+                sum[n] += f32::from(tone[n]);
+            }
+            sum[3] += 1.0;
+        }
+        if sum[3] == 0.0 {
+            let [r, g, b] = colours[colours.len() - 1];
+            return [r, g, b, 0];
+        }
+        let [r, g, b] = [0, 1, 2].map(|n| (sum[n] / sum[3]).round() as u8);
+        [
+            r,
+            g,
+            b,
+            (sum[3] / (fine * fine) as f32 * 255.0).round() as u8,
+        ]
     }
 
     fn fade_border(&mut self) {
@@ -512,7 +586,9 @@ fn splash(frame: &mut Frame, time: f32, seed: u64) {
         // Thin water: only its edge and a few strands are white.
         edge * (0.10 + 0.8 * smooth(0.55, 0.95, inside) + 0.45 * smooth(0.55, 0.8, strands)) * left
     });
-    for _ in 0..110 {
+    // Thick drops of ink would cover the one who stands there.
+    let drops = if frame.bold > 1.0 { 44 } else { 110 };
+    for _ in 0..drops {
         let side = dice.between(-1.0, 1.0);
         let speed = dice.between(0.35, 1.0);
         let start = dice.between(0.0, 0.16);
@@ -690,6 +766,29 @@ mod tests {
                 ..small(kind)
             };
             assert!(first != other.draw().unwrap().pixels, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn ink_is_made_of_its_colours_only() {
+        for kind in ALL {
+            let recipe = small(kind).in_ink();
+            let drawn = recipe.draw().unwrap();
+            assert!(recipe.frames < Recipe::new(kind).frames);
+            let mut colours: Vec<_> = drawn
+                .pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|pixel| pixel[3] == 255)
+                .copied()
+                .collect();
+            let all = colours.len();
+            colours.sort_unstable();
+            let mut runs: Vec<usize> = colours.chunk_by(|a, b| a == b).map(<[_]>::len).collect();
+            runs.sort_unstable_by(|a, b| b.cmp(a));
+            let flat: usize = runs.iter().take(4).sum();
+            assert!(all > 0 && flat * 2 > all, "{kind:?}: {flat} of {all}");
         }
     }
 
