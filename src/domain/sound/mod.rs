@@ -37,8 +37,8 @@ pub struct Recording {
 impl Recording {
     pub fn new(samples: Vec<f32>) -> Result<Self> {
         ensure!(
-            samples.len() >= RATE as usize / 20,
-            "a recording needs at least 0.05 seconds"
+            samples.len() >= RATE as usize / 200,
+            "a recording needs at least 0.005 seconds"
         );
         ensure!(
             samples.len() <= RATE as usize * 60,
@@ -126,6 +126,22 @@ fn loudest_moment(samples: &[f32]) -> f32 {
         .fold(0.0, f32::max)
 }
 
+/// The root of the mean square of what is not a pause: parts 10 dB below the rest do not count.
+fn loud_to_the_ear(samples: &[f32]) -> f32 {
+    let parts = samples
+        .chunks(RATE as usize / 20)
+        .map(|part| part.iter().map(|it| it * it).sum::<f32>() / part.len() as f32)
+        .collect::<Vec<_>>();
+    let mean = |least: f32| {
+        let (sum, count) = parts
+            .iter()
+            .filter(|&&it| it >= least)
+            .fold((0.0, 0.0), |(sum, count), it| (sum + it, count + 1.0_f32));
+        sum / count.max(1.0)
+    };
+    mean(mean(0.0) * 0.1).sqrt()
+}
+
 #[cfg(test)]
 mod tests {
     use std::{collections::BTreeMap, f32::consts::TAU};
@@ -209,6 +225,45 @@ mod tests {
         let guide = include_str!("../../../guide/rules/sound.md");
         let recipe = guide.split("```json").nth(1).unwrap();
         Recipe::read(recipe.split("```").next().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_click_of_a_menu_is_long_enough() {
+        let click = (0..300)
+            .map(|i| (TAU * i as f32 / 20.0).sin() * (-(i as f32) / 60.0).exp())
+            .collect();
+        let things = BTreeMap::from([("click".to_owned(), vec![Recording::new(click).unwrap()])]);
+        for way in ["play", "strike", "rub"] {
+            let recipe = Recipe::read(&format!(
+                r#"{{"things":{{"click":"a.wav"}},"sounds":{{"a":{{"layers":[{{"way":"{way}","from":"click"}}]}}}}}}"#
+            ))
+            .unwrap();
+            let made = recipe.sounds["a"].render(&things, 1, 1).unwrap();
+            assert!(
+                made.iter().all(|it| it.is_finite()) && peak(&made) > 0.5,
+                "{way}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_level_makes_a_soft_and_a_loud_recording_alike() {
+        let wind = |bird: f32| {
+            let mut samples = hum(3).remove("hum").unwrap().remove(0).samples;
+            samples.iter_mut().for_each(|it| *it *= 0.1);
+            samples[50_000..50_200].iter_mut().for_each(|it| *it = bird);
+            Recording::new(samples).unwrap()
+        };
+        let things = BTreeMap::from([("wind".to_owned(), vec![wind(0.1), wind(0.6)])]);
+        let recipe = Recipe::read(
+            r#"{"things":{"wind":["a.wav","b.wav"]},"sounds":{"a":{"versions":2,"level":-26,"layers":[{"way":"play","from":"wind"}]}}}"#,
+        )
+        .unwrap();
+        for version in [1, 2] {
+            let made = recipe.sounds["a"].render(&things, 1, version).unwrap();
+            let level = 20.0 * loud_to_the_ear(&made).log10();
+            assert!((level + 26.0).abs() < 1.0, "{version}: {level}");
+        }
     }
 
     #[test]

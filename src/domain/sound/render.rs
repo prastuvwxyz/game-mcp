@@ -8,7 +8,7 @@ use std::{
 use anyhow::{Context, Result, ensure};
 
 use super::{
-    PEAK, RATE_F, Recording, loudest_at, loudest_moment, made, peak,
+    PEAK, RATE_F, Recording, loud_to_the_ear, loudest_at, loudest_moment, made, peak,
     recipe::{Inside, Layer, MOST_SECONDS, Room, Sound, Way},
     spectrum::convolve,
 };
@@ -56,6 +56,12 @@ impl Sound {
             mixed = room.around(&mixed, &mut dice);
         }
         finish(&mut mixed, self.push);
+        if let Some(level) = self.level {
+            // Never above full: what has one high peak stays softer than asked.
+            let even = 10.0_f32.powf(level / 20.0) / loud_to_the_ear(&mixed).max(1e-6);
+            let most = PEAK / peak(&mixed).max(1e-6);
+            mixed.iter_mut().for_each(|it| *it *= even.min(most));
+        }
         mixed.iter_mut().for_each(|it| *it *= self.loud);
         ensure!(peak(&mixed) > 0.0, "nothing is heard");
         Ok(mixed)

@@ -39,6 +39,7 @@ You may not be able to hear. Then numbers and other people's recordings are your
 
 - `play` a recording; `strike` or `rub` it, which takes only its tones. `air` is wind, a swing, the roar of fire; `crackle` embers, ice, sparks; `bubble` water; `glow` magic, and lightning with `wobble`.
 - `lands` puts the loudest moment of each layer on the same second. `size` 2 is deeper and longer, `damp` 1 dies at once, `hard` is a hammer instead of a mallet, `bend` slides in semitones, `swell` says when it is loudest.
+- `level` is how loud it is to the ear, instead of its highest moment: steps -22, voices -18, wind and rain -26. Without it a bed of wind drowns the fight, and one bird makes a forest silent. Leave `lands` out for voices, coins and other sounds of two notes, or the first one is cut off.
 - `push` presses it together, `room` is the place, `inside` lets it happen within a thing. Spells have three sounds: cast, flight, hit; the hit is the loudest.
 
 ## In the game
@@ -51,9 +52,12 @@ await sounds.ready();
 strike(sounds, 'sword', 'flesh', { lands: 0.2, force: 0.9 });   // the blow of the animation lands in 0.2 s
 ```
 
-`kit/web/blows.js` has 14 weapons and 11 materials as data, and names the piles they need. A pile that is missing is left out, so start with `swish`, `clash`, `slice`, `thud` and the material of your first enemy.
+`kit/web/blows.js` has 14 weapons and 11 materials as data, `kit/web/cues.js` guns, spells, steps, creatures and the menu. Both name the piles they need. A pile that is missing is left out, so start with `swish`, `clash`, `slice`, `thud` and the material of your first enemy.
 
 - No sound? Read `sounds.trouble`: a missing file, or no click yet. The game goes on.
+- The place: `new Sounds(files, { mixer: new Mixer() })`, then `mixer.enter('cave')`, and `heard(ears, enemy)` as options of every sound. `kit/web/ambience.js` does wind, birds, fires and rivers.
+- A footstep when the foot comes down, not on a timer. `swings` tells from the path of the blade when it is fastest and how hard it is.
+- Measure the mix, do not guess: play each kind into an `OfflineAudioContext` and compare the loudest 50 ms. A good order: explosion, gun and blow, 3 dB less for a cry, 6 for a swing, 12 to 15 for steps and wind. If a step is near a gun, something presses too hard.
 - Loudness follows `force`; a touch is softer and has no wet tail. Steps are 0.3 of a blow.
 - At most 24 at once; the oldest goes first. Music goes down while someone speaks.
 - Viral sounds have owners too. Take the pattern (a rising tone for each hit in a row, silence just before the blow), not the recording.

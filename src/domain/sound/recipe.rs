@@ -47,6 +47,9 @@ pub struct Sound {
     pub push: f32,
     pub inside: Option<Inside>,
     pub room: Option<Room>,
+    /// How loud it is to the ear, in dB below full, instead of by its highest moment: makes all versions alike.
+    /// Steps -22, voices -18, wind and rain -26.
+    pub level: Option<f32>,
     /// How loud it is next to the others: a step is 0.3 of a blow.
     #[serde(default = "one")]
     pub loud: f32,
@@ -235,6 +238,7 @@ impl Sound {
         );
         within("push", self.push, 0.0, 1.0)?;
         within("loud", self.loud, 0.0, 1.0)?;
+        within("level", self.level.unwrap_or(-20.0), -60.0, -6.0)?;
         if let Some(room) = &self.room {
             within("long", room.long, 0.05, 6.0)?;
             within("loud", room.loud, 0.0, 2.0)?;
