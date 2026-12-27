@@ -9,7 +9,10 @@ Code: `kit/shop.js` (shelves, queue, money, book of the day) and `kit/days.js` (
 3. **The evening**: what came in, the rent, order for tomorrow. A day of 2 to 4 minutes, so "one more day" is easy to say.
 4. **Upgrades that take a chore away** or bring more people. First on the first evening, then one every 3 to 6 days. A bigger number alone is no upgrade.
 5. **Trouble with a choice**: a neighbour who pays later, a power cut, a wrong delivery. Funny, rare, never a loss that nobody could avoid.
-6. A reason to care: a person, a street that changes, a story in small pieces.
+6. **A reason to come back**: a life, not only a counter. One person with a need (rent, a mother who is ill, a dream), people who remember, choices between work, food, rest and practice that show in the body, the room, the street. When all is bought and nobody is waited for, players leave.
+
+**Taps**: count them for one customer. More than five is work; join steps, or let the first upgrade take one away.
+**Learning**: one example teaches one case. Teach each new thing when it first comes: the first heavy parcel, the first angry customer, the first upgrade. Rows of a table show their range (`1 to 3 kg`), not one number.
 
 ## Rules without picture
 
