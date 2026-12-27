@@ -164,7 +164,7 @@ impl Monkey {
         (self.same.1, self.still.1) = (0, 0);
         self.pushed += 1;
         // The button that goes on is most often the last thing written.
-        let last = seen.spots.last().filter(|_| self.pushed % 2 == 0);
+        let last = seen.spots.last().filter(|_| self.pushed.is_multiple_of(2));
         let go_on = last.map_or_else(
             || Act::Press("Enter".to_owned()),
             |it| Act::Tap((it.x, it.y)),
