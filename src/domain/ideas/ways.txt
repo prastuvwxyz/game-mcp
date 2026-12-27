@@ -1,0 +1,171 @@
+# Ways to play. One line each: name | what it asks of the player | what the hands do | how large | what the player does | what there is to decide | seen in
+# asks: timing rhythm aim steer balance memory search logic space plan risk people words express care trade stealth craft
+# hands: tap hold swipe drag draw two move pick place type speak watch
+# large: part (seconds to a minute, inside another game), loop (minutes, again and again), game (can carry a whole game)
+
+# --- the body
+stop at the mark | timing | tap | part | stops something that moves at the right moment | how close to the edge to dare | Stack, golf games
+answer the sign | timing | swipe | part | reads what the other is about to do and gives the one answer to it | which of several answers, and when it is a feint | Punch-Out, Sekiro
+catch and send back | timing | swipe | loop | turns a thing that flies in around, with a direction | where it should go, not only when | Pong, tennis games
+hold your breath | timing | hold | part | holds for as long as it dares, lets go before it is too late | a little more for more | fishing games, charged shots
+beat | rhythm | tap | loop | plays along with the music | which notes to skip when it gets thick | Rhythm Heaven
+two rhythms | rhythm | two | part | keeps a different beat in each hand | which hand to save | drumming games
+call and answer | rhythm | tap | part | hears a pattern and gives it back, changed | how much to add of its own | PaRappa, Space Channel 5
+pump up | rhythm | swipe | part | gives a push in the swing of the thing itself, so it grows | when to stop pushing | swings, rope bridges
+throw in an arc | aim | drag | loop | pulls back, sees the arc, lets go | angle against strength, and what falls afterwards | Angry Birds, Worms
+lead the target | aim | tap | loop | shoots where the thing will be | which target first | shooters, Duck Hunt
+bank shot | aim | drag | loop | hits something so that it hits something else | which chain of touches | billiards, Peggle
+frame a picture | aim | move | loop | finds the place, the moment and the cut of a photograph | what belongs in the picture | Pokemon Snap
+curve it | aim | draw | part | draws the way a ball or blade should fly | around whom | football free kicks, Flick Kick
+spray and sweep | aim | hold | loop | cleans, paints or waters a surface with a jet | what order leaves nothing behind | PowerWash Simulator, Splatoon
+swerve | steer | move | loop | slides left and right against constant speed | the safe line or the one with the coins | endless runners
+drift | steer | move | loop | goes into a bend too fast and catches it | where to brake, what line to take | racing games
+ride the wind | steer | hold | loop | uses slopes, currents or wind to gain speed | dive now or stay high | Tiny Wings, Alto
+swing on a rope | steer | hold | loop | grabs on, swings, lets go at the best point | which hold next | Spider-Man, Bionic Commando
+chase it down | steer | move | part | corners something that is faster and turns quickly | cut off the way instead of running behind | chicken chases, tag
+herd | steer | move | loop | moves many by standing where they do not want to go | which side to leave open | sheepdog games, Untitled Goose Game
+long body | steer | move | loop | leads a head, the body follows and is in the way | how to coil and still get out | Snake, Snake Pass
+lead a line | steer | draw | loop | draws a route that something follows by itself | who goes first, whose ways cross | Flight Control
+heavy load | balance | move | part | carries something that swings, spills or tips | fast and shaky, or slow | Death Stranding
+keep it level | balance | two | part | lifts or steers both sides at once, each with its own will | which side to give way | waiter and barbell games
+tower | balance | place | loop | piles odd shapes on each other until it falls | the easy place now, or the one that carries more | Jenga, Tricky Towers
+walk with two legs | balance | two | game | moves each limb by itself | which foot can be trusted | QWOP, Octodad
+climb by holds | balance | two | loop | moves hand by hand while strength runs out | rest here or go for the next one | Jusant, Grow Home
+climb with a tool | balance | drag | game | pushes itself up with one clumsy thing | risk a great swing, or a small safe one | Getting Over It
+wrestle | balance | drag | part | pulls at somebody who pulls back, uses his push against him | give way or hold | arm wrestling, sumo
+surf the crowd | steer | move | part | finds a way through people who all move | wait for a gap or make one | festival and airport games
+sneak past | stealth | move | loop | moves only where nobody looks | wait for the patrol, or run behind it | Metal Gear, Hitman
+do not wake it | stealth | hold | part | moves slowly past something that hears | which noise will cover mine | horror games
+steal unseen | stealth | drag | part | takes a thing while the owner looks away | how much to take before he turns | pickpocket games
+hide in plain sight | stealth | move | loop | behaves like everybody else | when to break the pattern | SpyParty, Among Us
+lure away | stealth | tap | part | makes a noise there to pass here | what will this one come for | Untitled Goose Game
+
+# --- the head
+who was where | memory | pick | part | remembers faces, places, orders | write it down or look again | waiter games, Memory
+the way back | memory | move | part | walks through the dark what it saw in the light | how long to look before going | maze games
+which one is wrong | search | tap | part | finds what changed or does not belong | look closely at one or quickly at all | spot the difference
+hidden thing | search | tap | loop | looks for a thing in a full picture that answers when touched | where would somebody have put it | Hidden Folks
+dig for it | search | drag | loop | uncovers ground with few digs, each says how near | where the next dig tells most | Minesweeper, archaeology games
+listen for it | search | move | part | finds the source of a sound | near and loud, or far and strange | sonar games
+search a room | search | pick | loop | opens, turns and combines things until the room makes sense | which clue belongs to which lock | escape rooms, The Room
+check the papers | search | tap | loop | compares what people say with what is written | let him through although it does not fit? | Papers, Please
+who did it | logic | pick | game | puts names, places and causes together from what was seen | what is certain, what only likely | Return of the Obra Dinn
+rule finder | logic | tap | part | tries things until the hidden rule is clear | which trial would prove it wrong | The Witness, Mastermind
+rules as things | logic | move | game | changes the rules of the level by moving words | which rule to break | Baba Is You
+give orders, then watch | logic | place | loop | lays down commands, then lets it run | fewer commands or a surer way | Lightbot, Human Resource Machine
+make a machine | logic | place | game | joins parts so that things are made without it | where is the narrow place | Factorio, Zachtronics
+light and mirrors | logic | drag | part | leads a beam through gates and colours | which gate first | laser puzzles
+weigh and compare | logic | drag | part | finds the odd one with few weighings | what to put against what | balance puzzles
+push and be stuck | space | move | loop | pushes boxes that cannot be pulled | what order leaves a way out | Sokoban
+fit it in | space | drag | loop | turns and packs shapes into too little room | what to leave behind | Tetris, Resident Evil bag
+put it where it belongs | space | drag | game | unpacks a life and finds a place for each thing | what does this one mean to her | Unpacking, A Little to the Left
+match and fall | space | swipe | game | swaps so that three are in line and the rest falls | a small one now or prepare a large one | Bejeweled
+merge | space | drag | game | makes two of a kind into one better | keep room or make the big one now | 2048, Merge Mansion
+join the pipes | space | tap | part | turns pieces until water or power flows | which end to start from | Pipe Mania
+cut it right | space | draw | part | cuts a shape into equal or falling parts | one bold cut or three safe ones | Cut the Rope
+draw what helps | space | draw | loop | draws a bridge, a wall, a slide, and it is there | the least line that works | Crayon Physics, Bridge drawing games
+turn the world | space | swipe | loop | turns the level, and what was a wall is a floor | which way is down now | Fez, Monument Valley
+fold | space | drag | part | folds the map so that far places touch | which fold does not close the other way | Paper Mario, Gorogoa
+grow over it | space | place | loop | takes land piece by piece while others do too | reach out thin or stay safe | Go, Splix
+border and loop | space | draw | loop | closes a loop around what it wants to keep | how large before somebody cuts it | Qix, Paper.io
+
+# --- the plan
+one more step each | plan | pick | game | moves a few people, then the others move | who pays for this good place | Into the Breach, XCOM
+all at once | plan | pick | loop | everybody chooses in secret, then all happens | what will they think I do | Diplomacy, Frozen Synapse
+towers on the way | plan | place | game | builds what stops those who come by themselves | here for all, or there for the strong ones | Plants vs. Zombies
+draft and fight | plan | pick | game | picks from what is offered, places it, watches the fight | this strong one or what fits the others | Teamfight Tactics
+deck that grows | plan | pick | game | adds cards during play and throws bad ones out | is this card better than the ones I have | Slay the Spire
+few hands, many jobs | plan | drag | loop | sends too few people to too much work | what may burn | Overcooked, The Sims
+who does what | plan | tap | game | gives skills to a crowd that walks on without asking | whom to give up | Lemmings
+best way round | plan | draw | loop | plans a tour with many stops and one tank | whom to visit first | Mini Metro, delivery games
+the clock moves with you | plan | move | game | time goes on only while it moves | what can wait one step | Superhot
+again, but better | plan | move | game | lives the same day again and knows more | what to change this time | Outer Wilds, Majora's Mask
+with your own ghosts | plan | move | loop | plays several parts one after the other, all run together | what will I need from my first self | The Misadventures of P.B. Winterbottom
+build it up | plan | place | game | builds rooms, roads or walls that need each other | grow now or mend first | SimCity
+season | plan | place | game | sows now for a day that comes later | what will be worth something then | Stardew Valley
+survive the night | plan | pick | game | gathers by day what it needs at night | food, fire or wall | Don't Starve
+prepare the trip | plan | pick | loop | packs, then lives with what it packed | what will go wrong | Oregon Trail, FTL
+one thing left | plan | pick | loop | has few of something that never comes back | use it now or never | survival horror
+
+# --- dare
+one more card | risk | tap | part | takes one more, or keeps what is there; too many and all is gone | stop now? | Blackjack without money, Pass the Pigs
+deeper | risk | move | game | goes further down for more and must also come back | turn around now? | Spelunky, SteamWorld Dig
+bet on yourself | risk | pick | part | says beforehand how well it will do | promise much or little | bowling, bridge bids
+which door | risk | pick | loop | chooses a way by a hint of what is behind it | the known bad or the unknown | Hades, Slay the Spire
+load it on | risk | place | part | adds weight, speed or height for a larger prize | how much will it bear | weight lifting, crane games
+burning fuse | risk | drag | part | passes on something that will go off | hold it to win more, or give it away | hot potato
+raise the heat | risk | hold | part | drives an engine or a pan to the limit | how long in the red | racing boost, cooking games
+last one over | risk | hold | part | both drive on, the first to turn away loses | is he bluffing | chicken
+
+# --- people
+bluff | people | pick | loop | claims something, true or not; others may call it | when is a lie worth it | Coup, poker without money
+one of us | people | speak | game | finds who secretly works against the others | say what I know, or watch who hides it | Among Us, Werewolf
+haggle | people | swipe | part | offers, is refused, offers again, reads the face | go on or walk away | market games, Moonlighter
+only I can see it | people | speak | game | one sees, the other knows; they must talk | what is worth saying first | Keep Talking and Nobody Explodes
+read the room | people | pick | loop | says the right thing to somebody in a mood | cheer up, tell the truth, or be quiet | Ace Attorney, dating games
+play for the crowd | people | swipe | loop | wins the audience, not the point | a safe move or a grand one | wrestling, skate games
+share it out | people | drag | part | divides something among people who all want more | who will be angry, and does it matter | Reigns
+make friends | people | pick | game | gives time and things to people who remember | whom to spend today on | Stardew Valley, Persona
+teach somebody | people | pick | loop | shows another how, and he does it his way | praise or correct | Princess Maker, monster taming
+trade places | people | tap | loop | becomes another person and uses what he can and knows | who would be let in here | Driver San Francisco, Geist
+judge | people | pick | loop | hears two sides and decides; the town lives with it | rule or heart | Reigns, Papers, Please
+follow the leader | people | move | part | copies somebody who tries to lose it | follow close or guess where he goes | dance and drill games
+
+# --- words and voice
+type to act | words | type | loop | writes words to make things happen, fast | the short word or the strong one | Typing of the Dead
+make words | words | drag | game | joins letters | a long word or a good place | Scrabble, Wordle
+say it without the word | words | speak | part | explains something, some words are forbidden | the clever hint or the sure one | Taboo
+name it and it is there | words | type | game | writes a noun and gets the thing | what odd thing would also work | Scribblenauts
+finish the story | words | pick | loop | puts words or pictures in order to tell something | funny, sad or true | Elegy for a Dead World, Storyteller
+spell by hand | words | draw | part | draws a sign, and it is a spell | the quick weak one or the long strong one | Okami, Arx Fatalis
+shout and whisper | words | speak | part | steers with the loudness of the voice | dare to be loud here? | One Hand Clapping
+
+# --- making
+toy without a goal | express | place | game | builds what it likes, the game makes it pretty | what do I want | Townscaper
+dress up | express | drag | loop | puts together a look for an occasion | what does this one want to be | fashion games
+own tune | craft | place | loop | makes music that then does something in the game | nice to hear or useful | Incredibox, Sound Shapes
+dance it out | express | swipe | part | strings moves together freely, repeats count less | show what is new or what is safe | Tony Hawk
+decorate a room | express | drag | loop | arranges things until it feels right; visitors say what they feel | for me or for the guest | Animal Crossing
+draw it badly | express | draw | part | draws, others guess | clear or funny | Pictionary
+cook | craft | drag | loop | cuts, heats and seasons by eye, ear and smell | another minute? more salt? | Cooking Mama, Venba
+shape it | craft | hold | loop | takes material away or presses it while it turns | how thin before it breaks | pottery and lathe games
+mix | craft | drag | loop | puts things together to see what comes out | repeat what works or try the odd pair | Little Alchemy, Potion Craft
+repair | craft | drag | loop | takes a thing apart, finds the fault, puts it together | mend the old part or buy a new one | Assemble with Care
+fold, wrap, tie | craft | swipe | part | makes a parcel or a knot by the right strokes | quick or neat | gift and origami games
+breed | craft | pick | game | pairs two and hopes for the best of both | the known good or new blood | Pokemon, plant breeding games
+
+# --- care and trade
+look after it | care | hold | game | feeds, cleans, comforts something that has moods | what does it need now | Tamagotchi, Nintendogs
+heal | care | drag | loop | finds what is wrong and treats it, gently | what first, when all is urgent | Trauma Center
+calm it down | care | swipe | part | finds the touch that this one likes | go on or leave it alone | petting games
+walk together | care | hold | game | leads somebody weaker by the hand | let go to be free, or stay | Ico
+water and light | care | place | loop | gives each plant what it needs, not more | who may stand in the sun | garden games
+serve who waits | trade | drag | game | fills orders while patience runs out | the quick one or the one who pays | Diner Dash, shop simulators
+buy low | trade | pick | loop | buys here, sells there | what will they want tomorrow | merchant games
+set the price | trade | drag | loop | asks for as much as people will still pay | many cheap or few dear | Lemonade Stand, Recettear
+bid | trade | swipe | loop | offers against others for something nobody knows the worth of | what is it worth to me | auction games
+invest in a chain | trade | pick | game | buys what makes more of what buys more | speed now or strength later | idle games, engine builders
+fix up and sell | trade | drag | game | finds a bargain, makes it good, sells it | how far does mending pay | house and car flippers
+run the round | trade | draw | loop | plans which streets to serve with one cart | the busy corner or the free one | food truck games
+
+# --- fights
+measure the distance | aim | move | game | steps in and out of reach until the other makes a mistake | wait or force him | Nidhogg, Street Fighter
+break his balance | plan | swipe | loop | wears down a guard from changing sides | the safe small blow or the opening | Sekiro, Punch-Out
+own combination | express | swipe | loop | makes its own string of blows; what is repeated gets blocked | surprise or strength | Devil May Cry, Tekken
+use the room | search | drag | loop | fights with what stands around | run to the chair or stand here | Jackie Chan games, Sifu
+grow by eating | plan | move | game | takes what is smaller, flees what is larger | go for the big one yet? | Agar.io, Katamari Damacy
+bounce around | aim | drag | loop | throws itself, and touches as many as it can | the direct way or over the wall | Holedown, Ballz
+swarm around you | steer | move | game | only moves; everything else fires by itself | where to walk, what to pick at each level | Vampire Survivors
+possess | search | tap | loop | jumps into things and beings, each can do something else | whose body opens this door | Super Mario Odyssey
+
+# --- unusual hands
+watch and choose the moment | search | watch | loop | sees people live and steps in once | whom to help, when | Rear Window games, Do Not Feed the Monkeys
+scratch and rub | search | hold | part | rubs away a layer and guesses early | guess now for more | scratch pictures
+two people, one body | people | two | loop | each steers a part | who leads now | Octodad together, Heave Ho
+rewind | logic | hold | loop | takes back time for some things and not for others | what should stay | Braid
+shadow | space | drag | part | turns a thing until its shadow is right | from which side | Shadowmatic
+size changes | space | pick | loop | becomes tiny or huge, and the room is another | small to get in, large to be strong | It Takes Two, Superliminal
+magnet | steer | hold | part | pulls and pushes metal, itself too | pull it here or fly there | Teslagrad
+sound to see | stealth | tap | loop | a clap shows the room, and tells others where it is | is it worth the noise | Dark Echo
+portal | space | pick | game | joins two places, speed stays | where from, where to | Portal
+domino | logic | place | loop | sets things so that one touch starts them all | the long pretty way or the sure one | The Incredible Machine

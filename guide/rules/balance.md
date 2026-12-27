@@ -4,15 +4,16 @@ Numbers cannot say whether a game is fun. They do say when it is broken: nobody 
 
 ## Is there a game in it?
 
-Write one good bot (guide: bot). `sweep` with `win`, or `--seeds 20 --win won` in a shell, plays every seed three times:
+Write one good bot (guide: bot). `sweep` with `win`, or `--seeds 20 --win won` in a shell, plays every seed four times:
 
 | Player | Plays |
 |---|---|
 | skilled | your bot as it is |
-| careless | your bot, 0.3 s late, and at one change in five on the wrong keys for half a second. Web only |
+| careless | your bot, 0.3 s late, and at one change in five on the wrong keys for half a second |
+| hasty | any of the bot's keys, without looking |
 | idle | no key at all |
 
-It fails when doing nothing wins, or when the skilled one never does. It notes when careless wins as often as skilled. That is right for a game for small children, and a fault in a game of skill. `between` is where the true share lies: 10 of 10 may still be 72 %. For a difference of ten points, take 200 seeds.
+It fails when doing nothing wins, when pressing anything wins at least half as often as skill, or when the skilled one never does. It notes when careless wins as often as skilled. That is right for a game for small children, and a fault in a game of skill. `between` is where the true share lies: 10 of 10 may still be 72 %. For a difference of ten points, take 200 seeds.
 
 Never weaken a limit to make the check pass. Change the game, or say why the limit was wrong.
 

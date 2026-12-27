@@ -380,15 +380,16 @@ impl UnityGame {
     }
 
     fn bot(&self, code: &str, skill: Skill, steps: u32) -> Result<u32> {
-        let (code, careless) = match skill {
+        let (code, player) = match skill {
             Skill::Skilled => (code, ""),
-            Skill::Careless => (code, ", true"),
+            Skill::Careless => (code, ", GameMcp.Bot.Late"),
+            Skill::Hasty => (code, ", GameMcp.Bot.Any"),
             Skill::Idle => ("return null;", ""),
         };
         bot_turns(steps, |left, first| {
             let turn = self
                 .eval(&format!(
-                    "return GameMcp.Bot.Play((state, scene, memory) => {{ {code}\n }}, {left}, {BOT_EVERY}, {first}{careless});"
+                    "return GameMcp.Bot.Play((state, scene, memory) => {{ {code}\n }}, {left}, {BOT_EVERY}, {first}{player});"
                 ))
                 .context("the bot failed")?;
             Ok(serde_json::from_value(turn)?)

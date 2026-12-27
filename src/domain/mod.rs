@@ -3,6 +3,7 @@
 pub mod compare;
 pub mod effect;
 pub mod expect;
+pub mod ideas;
 pub mod make;
 pub mod phone;
 mod random;

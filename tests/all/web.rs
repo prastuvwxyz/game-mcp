@@ -321,10 +321,21 @@ fn a_game_that_wins_itself_is_told() {
     let good = balance(JUMPER);
     assert_eq!((good.skilled.won, good.idle.won), (8, 0));
     assert!(good.careless.won < 4, "careless won {}", good.careless.won);
+    assert!(good.hasty.won < 4, "hasty won {}", good.hasty.won);
     assert!(good.is_clean() && good.notes.is_empty(), "{:?}", good.notes);
     let easy = balance(&format!("window.harmless = true; {JUMPER}"));
     assert_eq!(easy.problems, ["doing nothing wins 8 of 8"]);
     assert_eq!(easy.notes.len(), 1);
+    // Any press in time is right here: only who does nothing loses.
+    let mash = balance("game.state = { left: 90, all: 0, at: 0, next: 0 }; game.press = () => { game.state.left = 90; };
+        game.step = function (n) { for (; n--;) { if (this.scene !== 'play') return; this.state.next = this.state.all % 30 < 6 ? 0 : 99;
+            if (!--this.state.left) this.scene = 'lost'; else if (++this.state.all === 600) this.scene = 'won'; } };");
+    assert_eq!((mash.idle.won, mash.hasty.won), (0, 8));
+    assert!(
+        mash.problems[0].starts_with("pressing any key without looking wins 8 of 8"),
+        "{:?}",
+        mash.problems
+    );
 }
 
 #[cfg(unix)]
