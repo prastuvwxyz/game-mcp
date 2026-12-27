@@ -15,11 +15,12 @@ pub fn make(
     style: Style,
     height: u32,
     frames: Option<u32>,
+    trail: bool,
 ) -> Result<Sheet> {
     let about = || format!("could not read {}", recipe.display());
     let text = fs::read_to_string(recipe).with_context(about)?;
     let recipe = Recipe::read(&text).with_context(about)?;
-    let (drawn, sheet) = figure::draw(&recipe, action, style, height, frames)?;
+    let (drawn, sheet) = figure::draw(&recipe, action, style, height, frames, trail)?;
     picture::save(&drawn, file)?;
     Ok(Sheet {
         file: file.display().to_string(),

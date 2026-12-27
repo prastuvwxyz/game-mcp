@@ -31,7 +31,8 @@ pub struct Recipe {
     pub line: f32,
     pub materials: BTreeMap<String, Material>,
     pub joints: Joints,
-    /// In a front view: the joints on the right of the picture. Without them it is a mirror of the left.
+    /// Half turned: the joints of the arm and the leg on the far side, and it stands as it is drawn.
+    /// Without them the far side is like the near one from the side, and its mirror from the front.
     pub far_joints: Option<Limbs>,
     /// In a front view: how it carries its weight.
     #[serde(default)]
@@ -279,10 +280,6 @@ impl Recipe {
                 .with_context(|| format!("material {name}"))?;
         }
         self.joints.check(self.view)?;
-        ensure!(
-            self.far_joints.is_none() || self.view == View::Front,
-            "from the side both arms and legs have the same joints: leave out far_joints"
-        );
         let stance = &self.stance;
         ensure!(
             [stance.down, stance.side].iter().all(|n| n.abs() <= REACH)
@@ -329,10 +326,16 @@ impl Recipe {
             knee: near.knee,
             ankle: near.ankle,
         };
-        if side != Side::Far || self.view == View::Side {
+        if side != Side::Far {
             return near;
         }
-        self.far_joints.unwrap_or_else(|| {
+        if let Some(far) = self.far_joints {
+            return far;
+        }
+        if self.view == View::Side {
+            return near;
+        }
+        {
             let turn = |at: Spot| [self.joints.neck[0] * 2.0 - at[0], at[1]];
             Limbs {
                 shoulder: turn(near.shoulder),
@@ -342,7 +345,7 @@ impl Recipe {
                 knee: turn(near.knee),
                 ankle: turn(near.ankle),
             }
-        })
+        }
     }
 
     /// Joints where a gap opens as soon as they bend: a shape of each bone has to reach over the joint.

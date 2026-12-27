@@ -4,7 +4,7 @@ use super::{
     Spot,
     outline::{Around, Edge, Outline, STEPS, bounds, distance, mix, nearest},
     pose::{Chain, Place, Pose},
-    recipe::{Bone, Recipe, Shape, Side, Stuff, View},
+    recipe::{Bone, Material, Recipe, Shape, Side, Stuff, View},
     style::{Colours, Finish, Ink, Look, Texture, mirrored},
 };
 use crate::domain::{
@@ -117,9 +117,31 @@ struct Piece<'a> {
     grain: Spot,
 }
 
+/// A blade that was here a moment ago.
+#[derive(Debug, Clone, Copy)]
+pub struct Mark {
+    /// The middle of the blade, and its tip.
+    pub blade: [Spot; 2],
+    /// 1 where it is now, 0 where the air has closed again.
+    pub fresh: f32,
+}
+
 /// All shapes of one frame, from the back to the front.
 pub struct Scene<'a> {
     pieces: Vec<Piece<'a>>,
+    /// Behind the figure: the way its blade went.
+    pub trail: Vec<Mark>,
+}
+
+/// Where a frame lies.
+pub struct Stage {
+    /// Its low corner, in pixels.
+    pub from: Spot,
+    pub scale: f32,
+    /// The side of a large pixel.
+    pub cell: usize,
+    /// Cloth does not go below this, in the unit of the recipe.
+    pub ground: f32,
 }
 
 /// The far arm and leg are behind the body, the near ones in front of it.
@@ -187,7 +209,9 @@ impl<'a> Scene<'a> {
                         far,
                         held: part.on == Bone::Weapon,
                         behind: part.behind,
-                        other: side == Side::Far && part.on.is_limb(),
+                        other: side == Side::Far
+                            && part.on.is_limb()
+                            && (!front || recipe.far_joints.is_some()),
                         burns: fire
                             && (part.on == Bone::Weapon
                                 || side == Side::Near
@@ -204,12 +228,19 @@ impl<'a> Scene<'a> {
         }
         // Stable: what comes later in the recipe is in front.
         pieces.sort_by_key(|piece| piece.order);
-        Self { pieces }
+        Self {
+            pieces,
+            trail: Vec::new(),
+        }
     }
 
     /// Low and high corner of every shape.
     pub fn corners(&self) -> impl Iterator<Item = Spot> {
-        self.pieces.iter().flat_map(|piece| piece.outline.bounds())
+        let trail = self.trail.iter().flat_map(|mark| mark.blade);
+        self.pieces
+            .iter()
+            .flat_map(|piece| piece.outline.bounds())
+            .chain(trail)
     }
 
     /// Its highest and its lowest place, without what waves or is held.
@@ -223,14 +254,20 @@ impl<'a> Scene<'a> {
         [low[1], high[1]]
     }
 
-    /// 4 bytes for each pixel. `from` is the low corner of the frame, in pixels.
+    /// 4 bytes for each pixel.
     pub fn paint(
         &self,
         recipe: &Recipe,
         look: &Look,
-        (from, scale, cell): (Spot, f32, usize),
+        stage: &Stage,
         [width, height]: [usize; 2],
     ) -> Vec<u8> {
+        let &Stage {
+            from,
+            scale,
+            cell,
+            ground,
+        } = stage;
         let far = recipe.light[0].hypot(recipe.light[1]);
         let pixel = |at: Spot| [0, 1].map(|n| at[n] * scale - from[n]);
         let hearth = self
@@ -248,6 +285,7 @@ impl<'a> Scene<'a> {
         let mut canvas = Canvas {
             lined: recipe.line > 0.0,
             hearth,
+            ground: ground * scale - from[1],
             width: width * FINE,
             height: height * FINE,
             look: *look,
@@ -259,6 +297,7 @@ impl<'a> Scene<'a> {
             colour: vec![[0.0; 4]; width * height * FINE * FINE],
             fire: vec![[0.0; 3]; width * height * FINE * FINE],
         };
+        canvas.trail(recipe, &self.trail);
         for piece in &self.pieces {
             canvas.piece(recipe, piece);
         }
@@ -278,6 +317,8 @@ struct Canvas {
     lined: bool,
     /// Places where something burns, for the light on edges near them.
     hearth: Vec<Spot>,
+    /// Cloth lies on it, in pixels from the top.
+    ground: f32,
     look: Look,
     /// The side of a large pixel.
     cell: usize,
@@ -617,6 +658,86 @@ impl Canvas {
         }
     }
 
+    /// Air that a blade has cut: strongest at the blade and at its tip.
+    fn trail(&mut self, recipe: &Recipe, marks: &[Mark]) {
+        if marks.is_empty() {
+            return;
+        }
+        let shining = |made: &&Material| made.kind == Stuff::Glow;
+        let base = recipe
+            .materials
+            .values()
+            .find(shining)
+            .map(|made| &made.colour)
+            .or_else(|| {
+                recipe
+                    .materials
+                    .values()
+                    .find_map(|made| made.cracks.as_ref())
+            })
+            .map_or([0.82, 0.88, 0.94], |own| tint(own));
+        let mut strong = vec![[0.0_f32; 2]; self.colour.len()];
+        // Three numbers at each corner: x and y, how fresh, how near to the tip.
+        type Corner = (Spot, f32, f32);
+        for two in marks.windows(2) {
+            let [a, b, c, d]: [Corner; 4] = [
+                (two[0].blade[0], two[0].fresh, 0.0),
+                (two[0].blade[1], two[0].fresh, 1.0),
+                (two[1].blade[0], two[1].fresh, 0.0),
+                (two[1].blade[1], two[1].fresh, 1.0),
+            ]
+            .map(|(at, fresh, out)| {
+                let at = [0, 1].map(|n| (at[n] * self.scale - self.from[n]) * FINE as f32);
+                (at, fresh, out)
+            });
+            for corners in [[a, b, c], [b, c, d]] {
+                self.sweep(corners, &mut strong);
+            }
+        }
+        for (place, [share, hot]) in strong.into_iter().enumerate() {
+            if share > 0.0 {
+                let tone = blend(times(base, 0.92), [1.0, 0.90, 0.72], hot * hot * 0.8);
+                self.colour[place] = [tone[0], tone[1], tone[2], 1.0].map(|n| n * share);
+                self.fire[place] = times(base, share * hot * 0.35);
+            }
+        }
+    }
+
+    fn sweep(&self, corners: [(Spot, f32, f32); 3], strong: &mut [[f32; 2]]) {
+        let [a, b, c] = corners.map(|corner| corner.0);
+        let cross = |a: Spot, b: Spot, c: Spot| {
+            (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        };
+        let whole = cross(a, b, c);
+        if whole.abs() < 1e-3 {
+            return;
+        }
+        let [low, high] = bounds([a, b, c].into_iter());
+        let span = |n: usize, most: usize| {
+            (low[n].max(0.0) as usize).min(most)..((high[n].max(0.0) as usize) + 1).min(most)
+        };
+        for y in span(1, self.height) {
+            for x in span(0, self.width) {
+                let at = [x as f32 + 0.5, y as f32 + 0.5];
+                let shares = [cross(at, b, c), cross(a, at, c), cross(a, b, at)].map(|n| n / whole);
+                if shares.iter().any(|share| *share < -1e-4) {
+                    continue;
+                }
+                let sum = |own: fn(&(Spot, f32, f32)) -> f32| {
+                    (0..3).map(|n| shares[n] * own(&corners[n])).sum::<f32>()
+                };
+                let (fresh, out) = (sum(|own| own.1), sum(|own| own.2));
+                // It grows thin towards its end, and stays longest where the tip went.
+                let inner = 1.0 - fresh.powf(0.7) * 0.95;
+                let share = smooth(inner, inner + 0.35, out)
+                    * smooth(1.0, 0.985, out)
+                    * smooth(0.0, 0.45, fresh);
+                let old = &mut strong[y * self.width + x];
+                *old = [old[0].max(share * 0.92), old[1].max(share * fresh)];
+            }
+        }
+    }
+
     fn piece(&mut self, recipe: &Recipe, piece: &Piece) {
         let tools = self.tools(recipe, piece);
         let u = self.unit;
@@ -664,6 +785,9 @@ impl Canvas {
         let glows = tools.kind == Stuff::Glow;
         let away = self.light.map(|n| n * 4.2 * u);
         let at = [x, y].map(|n| (n as f32 + 0.5) / FINE as f32);
+        if at[1] > self.ground && matches!(tools.piece.way, Way::Soft { .. }) {
+            return;
+        }
         let edge = near.edge(at);
         let place = y * self.width + x;
         let under = self.colour[place][3];
@@ -812,7 +936,8 @@ impl Canvas {
             self.colour[place] = old.map(|n| n * (1.0 - cover));
             return;
         }
-        let mut tone = if piece.behind {
+        let waves = matches!(piece.way, Way::Soft { .. });
+        let mut tone = if tools.kind == Stuff::Cloth && (piece.behind || waves) {
             // The mist lies between us and its lower end.
             let [low, high] = tools.bounds;
             let down = (at[1] - low[1]) / (high[1] - low[1]).max(1.0);

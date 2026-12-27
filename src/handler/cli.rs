@@ -186,6 +186,9 @@ enum Command {
         height: u32,
         #[arg(long)]
         frames: Option<u32>,
+        /// Draw the way of the blade behind a blow, in the colour of its fire.
+        #[arg(long)]
+        trail: bool,
     },
     /// Make a web or Unity game an app that starts with a double click, and open it. On a Mac only.
     App {
@@ -470,8 +473,9 @@ pub fn run() -> Result<ExitCode> {
             style,
             height,
             frames,
+            trail,
         } => {
-            let sheet = figure::make(&recipe, &file, action, style, height, frames)?;
+            let sheet = figure::make(&recipe, &file, action, style, height, frames, trail)?;
             println!("{}", serde_json::to_string_pretty(&sheet)?);
             return Ok(clean(sheet.findings.is_empty()));
         }

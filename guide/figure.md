@@ -4,7 +4,7 @@
 
 You write **edges and materials**. The tool does the rest the same way each time: line, light from one side, hammered metal, folds, cracks with fire in them, wear, shadows of one part on the next, steps, springs, waving cloth. So spend your words on the silhouette and on many small plates, not on colours for light and shadow.
 
-Moves: `idle`, `run`, `attack`. Without `--move`: one picture as it stands. `--height` is the figure in pixels: 256 for a phone, 460 for a large hero. Look at `--height 900` while you work.
+Moves: `idle`, `walk`, `run`, `jump` (on the spot: the game lifts it), `attack`, `hurt`, `die` (its last frame stays). `--trail` draws the way of the blade behind a blow. Without `--move`: one picture as it stands. `--height` is the figure in pixels: 256 for a phone, 460 for a large hero. Look at `--height 900` while you work.
 
 ## Styles
 
@@ -41,13 +41,14 @@ The figure **stands upright, seen from the side, looks to the right, and its arm
 | `ridge` | an edge across a plate: one half to the light, one away |
 | `trim` | a raised band: `{"of": "gold", "width": 8, "along": [2, 5]}`, from point 2 to point 5 |
 | `lines`, `studs`, `folds` | cuts, rivets, folds of cloth from where it is pulled to where it ends. Three or more places make a soft curve |
+| `patch`, `cut` | on a shape: only colour on what is there; a hole |
 | `veins` | cracks with fire that you place yourself, for a stone with `cracks`: lines that meet |
 | `hang` | this part swings from that place: hip plates, belt ends |
 | `cloth` | `[held, free end]`: cape, scarf, long hair. It bends and waves |
 | `behind` | behind the whole body: a cape |
 | `above` | in front of that bone: a hip plate `"above": "thigh"`, a shoulder plate `"above": "upper_arm"` |
 
-`"view": "front"` looks at us, for a portrait or a menu; straight or half turned; it stands and has `--move idle`. Give it a `stance`, or it stands like a soldier: `{"down": 15, "side": 12, "lean": 4, "head": 4}` sinks the hip, puts it over one leg, and leans chest and head; feet and the hand on the weapon stay. List the parts from back to front. The near side is the left of the picture: a part for both sides is drawn there and mirrored. For a half turn draw both sides (`side`), and give the right one its `far_joints` (shoulder, elbow, wrist, hip, knee, ankle).
+`"view": "front"` looks at us, or away from us, straight or half turned; it has all moves but `jump`. For a game with four directions make three recipes: side, front, and back (the front without a face, the cape last); left is the side in a mirror, and the back is shown in a mirror so that the weapon stays in the same hand. Give it a `stance`, or it stands like a soldier: `{"down": 15, "side": 12, "lean": 4, "head": 4}` sinks the hip, puts it over one leg, and leans chest and head; feet and the hand on the weapon stay. List the parts from back to front. The near side is the left of the picture: a part for both sides is drawn there and mirrored. From the side `far_joints` say the same: it then stands as it is drawn, and every move starts and ends there. For a half turn draw both sides (`side`), and give the right one its `far_joints` (shoulder, elbow, wrist, hip, knee, ankle).
 
 Later shapes lie in front of earlier ones. `weapon` is where the hand holds it, and its tip; draw it lying to the right.
 
@@ -71,4 +72,4 @@ It prints `columns`, `rows`, `frames`, `width`, `height`, `seconds`, `looped`, `
 - `lands` is the frame of the blow: sound, spark (guide effect) and damage belong there.
 - To look to the left, turn the sprite around (`scale.x = -1`).
 - In a 3D world: guide 2.5d, `kit/paper.js`.
-- Speed over the ground: in one `run` about 2.7 times the leg from hip to ankle, or the feet slide.
+- Speed over the ground: in one `run` about 2.7 times the leg from hip to ankle, in one `walk` 1.5 times, or the feet slide.

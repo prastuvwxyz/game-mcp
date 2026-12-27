@@ -20,7 +20,7 @@ pub use style::Style;
 
 use super::effect::Drawn;
 use outline::bounds;
-use paint::Scene;
+use paint::{Scene, Stage};
 use recipe::View;
 
 pub(crate) type Spot = [f32; 2];
@@ -63,6 +63,7 @@ pub fn draw(
     style: Style,
     height: u32,
     frames: Option<u32>,
+    trail: bool,
 ) -> Result<(Drawn, Sheet)> {
     ensure!(
         (32..=1024).contains(&height),
@@ -75,14 +76,19 @@ pub fn draw(
         "a move needs at least 4 frames"
     );
     ensure!(
-        recipe.view == View::Side || matches!(action, None | Some(Move::Idle)),
-        "from the front a figure only has `idle`; draw it from the side to run or attack"
+        recipe.view == View::Side || action != Some(Move::Jump),
+        "from the front a figure cannot jump; the game lifts the one that runs"
     );
     let gaps = recipe.gaps();
     let look = style.look();
     let recipe = &look.fit(recipe);
     let poses = pose::poses(recipe, action, frames);
-    let scenes: Vec<Scene> = poses.iter().map(|pose| Scene::new(recipe, pose)).collect();
+    let mut scenes: Vec<Scene> = poses.iter().map(|pose| Scene::new(recipe, pose)).collect();
+    if let (Some(action), true) = (action, trail) {
+        for (scene, marks) in scenes.iter_mut().zip(pose::trails(recipe, action, frames)) {
+            scene.trail = marks;
+        }
+    }
     let standing = pose::poses(recipe, None, 1);
     let still = Scene::new(recipe, &standing[0]);
     let [top, ground] = still.span();
@@ -120,13 +126,19 @@ pub fn draw(
         columns * width <= MAX_SIDE && rows * tall <= MAX_SIDE,
         "{frames} frames of {width}x{tall} pixels do not fit in a sheet of {MAX_SIDE}; use fewer or a smaller height"
     );
+    let stage = Stage {
+        from,
+        scale,
+        cell: cell as usize,
+        // The feet of a jump are in the air.
+        ground: if action == Some(Move::Jump) {
+            f32::MAX
+        } else {
+            ground
+        },
+    };
     let pictures = each(&scenes, |scene| {
-        scene.paint(
-            recipe,
-            &look,
-            (from, scale, cell as usize),
-            [width as usize, tall as usize],
-        )
+        scene.paint(recipe, &look, &stage, [width as usize, tall as usize])
     });
     let whole = (columns * width) as usize;
     let mut pixels = vec![0; whole * (rows * tall) as usize * 4];
@@ -254,15 +266,31 @@ mod tests {
 
     #[test]
     fn the_same_recipe_gives_the_same_picture() {
-        let draw = || draw(&figure(), Some(Move::Run), Style::default(), 48, None).unwrap();
+        let draw = || {
+            draw(
+                &figure(),
+                Some(Move::Run),
+                Style::default(),
+                48,
+                None,
+                false,
+            )
+            .unwrap()
+        };
         assert!(draw() == draw());
     }
 
     #[test]
     fn a_foot_is_on_the_ground_in_every_frame_but_the_flight() {
-        for (action, off) in [(Move::Idle, 2), (Move::Attack, 5), (Move::Run, 14)] {
+        for (action, off) in [
+            (Move::Idle, 2),
+            (Move::Walk, 5),
+            (Move::Attack, 5),
+            (Move::Hurt, 5),
+            (Move::Run, 14),
+        ] {
             let (drawn, sheet) =
-                draw(&figure(), Some(action), Style::default(), 100, None).unwrap();
+                draw(&figure(), Some(action), Style::default(), 100, None, false).unwrap();
             for low in lowest(&drawn, &sheet) {
                 let far = sheet.foot[1].abs_diff(low);
                 assert!(far <= off, "{action:?}: {far} pixels from the ground");
@@ -272,8 +300,15 @@ mod tests {
 
     #[test]
     fn no_frame_touches_the_next() {
-        let (drawn, sheet) =
-            draw(&figure(), Some(Move::Attack), Style::default(), 80, None).unwrap();
+        let (drawn, sheet) = draw(
+            &figure(),
+            Some(Move::Attack),
+            Style::default(),
+            80,
+            None,
+            false,
+        )
+        .unwrap();
         for y in 0..drawn.height {
             for x in 0..drawn.width {
                 let edge = |n: u32, side: u32| [0, side - 1].contains(&(n % side));
@@ -289,7 +324,8 @@ mod tests {
     fn every_style_fits_its_frame_and_is_not_like_another() {
         let mut seen = Vec::new();
         for style in Style::value_variants() {
-            let (drawn, sheet) = draw(&figure(), Some(Move::Run), *style, 96, Some(4)).unwrap();
+            let (drawn, sheet) =
+                draw(&figure(), Some(Move::Run), *style, 96, Some(4), false).unwrap();
             assert!(!seen.contains(&drawn.pixels), "{style:?}");
             for low in lowest(&drawn, &sheet) {
                 let far = sheet.foot[1].abs_diff(low);
@@ -312,7 +348,7 @@ mod tests {
             (Style::SixteenBit, 2, 8),
             (Style::OneBit, 1, 2),
         ] {
-            let (drawn, _) = draw(&figure(), Some(Move::Idle), style, 192, Some(4)).unwrap();
+            let (drawn, _) = draw(&figure(), Some(Move::Idle), style, 192, Some(4), false).unwrap();
             let pixels = drawn.pixels.as_chunks::<4>().0;
             let colours: HashSet<_> = pixels.iter().filter(|pixel| pixel[3] > 0).collect();
             assert!(colours.len() <= most, "{style:?}: {}", colours.len());
@@ -329,7 +365,7 @@ mod tests {
     #[test]
     fn a_front_view_is_a_mirror_and_stands_still() {
         let front = Recipe::read(&blocks(66).replacen('{', r#"{"view": "front", "#, 1)).unwrap();
-        let (drawn, _) = draw(&front, None, Style::Silhouette, 100, None).unwrap();
+        let (drawn, _) = draw(&front, None, Style::Silhouette, 100, None, false).unwrap();
         let cover = |x: u32, y: u32| drawn.pixels[((y * drawn.width + x) * 4 + 3) as usize];
         // The foot goes from 6 left of the middle to 16 right of it; its twin the other way.
         let row = drawn.height - 14;
@@ -337,7 +373,7 @@ mod tests {
         let first = (0..drawn.width).find(wide).unwrap();
         let last = (0..drawn.width).rev().find(wide).unwrap();
         assert!((31..=36).contains(&(last - first)), "{}", last - first);
-        assert!(draw(&front, Some(Move::Attack), Style::Flat, 100, None).is_err());
+        assert!(draw(&front, Some(Move::Jump), Style::Flat, 100, None, false).is_err());
     }
 
     #[test]
@@ -345,8 +381,8 @@ mod tests {
         let far = r#""far_joints": {"shoulder": [80, 24], "elbow": [80, 35], "wrist": [80, 49],
             "hip": [80, 55], "knee": [80, 70], "ankle": [80, 90]}, "parts""#;
         let turned = blocks(66).replacen("\"parts\"", far, 1);
-        let error = format!("{:#}", Recipe::read(&turned).unwrap_err());
-        assert!(error.contains("leave out far_joints"), "{error}");
+        let side = Recipe::read(&turned).unwrap();
+        assert_eq!(side.limbs(Side::Far).knee, [80.0, 70.0]);
         let front = Recipe::read(&turned.replacen('{', r#"{"view": "front", "#, 1)).unwrap();
         assert_eq!(front.limbs(Side::Far).knee, [80.0, 70.0]);
     }
@@ -379,7 +415,7 @@ mod tests {
         );
         let bright = |text: &str| {
             let recipe = Recipe::read(text).unwrap();
-            let (drawn, _) = draw(&recipe, None, Style::default(), 200, None).unwrap();
+            let (drawn, _) = draw(&recipe, None, Style::default(), 200, None, false).unwrap();
             let pixels = drawn.pixels.as_chunks::<4>().0.iter();
             pixels.filter(|pixel| pixel[0] > 200).count()
         };
@@ -390,7 +426,15 @@ mod tests {
 
     #[test]
     fn a_loop_has_no_jump_where_it_starts_again() {
-        let (drawn, sheet) = draw(&figure(), Some(Move::Run), Style::default(), 80, None).unwrap();
+        let (drawn, sheet) = draw(
+            &figure(),
+            Some(Move::Run),
+            Style::default(),
+            80,
+            None,
+            false,
+        )
+        .unwrap();
         let frame = |n: u32| {
             let (left, top) = (
                 n % sheet.columns * sheet.width,
@@ -412,6 +456,36 @@ mod tests {
         };
         let most = (1..sheet.frames).map(|n| change(n - 1, n)).max().unwrap();
         assert!(change(sheet.frames - 1, 0) <= most);
+    }
+
+    #[test]
+    fn half_turned_it_starts_and_ends_as_it_is_drawn() {
+        let far = r#""far_joints": {"shoulder": [80, 24], "elbow": [80, 35], "wrist": [80, 49],
+            "hip": [80, 55], "knee": [80, 70], "ankle": [80, 90]}, "parts""#;
+        let turned = Recipe::read(&blocks(66).replacen("\"parts\"", far, 1)).unwrap();
+        let spots =
+            |pose: &pose::Pose| -> Vec<Spot> { Scene::new(&turned, pose).corners().collect() };
+        let still = spots(&pose::poses(&turned, None, 1)[0]);
+        for action in [Move::Attack, Move::Hurt, Move::Jump] {
+            let poses = pose::poses(&turned, Some(action), 24);
+            for pose in [&poses[0], &poses[23]] {
+                for (a, b) in spots(pose).iter().zip(&still) {
+                    assert!(
+                        (a[0] - b[0]).hypot(a[1] - b[1]) < 3.0,
+                        "{action:?}: {a:?} {b:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn one_that_dies_lies_on_the_ground() {
+        let poses = pose::poses(&figure(), Some(Move::Die), 24);
+        let span = |n: usize| Scene::new(&figure(), &poses[n]).span();
+        let tall = |n: usize| span(n)[1] - span(n)[0];
+        assert!(tall(23) < tall(0) * 0.5, "{} of {}", tall(23), tall(0));
+        assert!((span(23)[1] - 100.0).abs() < 2.0, "{:?}", span(23));
     }
 
     #[test]
@@ -445,6 +519,7 @@ mod tests {
                 Style::default(),
                 1024,
                 Some(frames),
+                false,
             )
             .unwrap_err();
             assert!(error.to_string().contains("too large"), "{error}");
@@ -473,7 +548,17 @@ mod tests {
             let error = format!("{:#}", Recipe::read(&good.replace(old, new)).unwrap_err());
             assert!(error.contains(says), "{error}");
         }
-        assert!(draw(&figure(), None, Style::default(), 5000, None).is_err());
-        assert!(draw(&figure(), Some(Move::Run), Style::default(), 1024, Some(64)).is_err());
+        assert!(draw(&figure(), None, Style::default(), 5000, None, false).is_err());
+        assert!(
+            draw(
+                &figure(),
+                Some(Move::Run),
+                Style::default(),
+                1024,
+                Some(64),
+                false
+            )
+            .is_err()
+        );
     }
 }

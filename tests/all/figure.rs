@@ -13,11 +13,20 @@ fn the_knight_of_the_examples_is_whole_and_moves() {
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/figure");
     let front = examples.join("knight-front.json");
     let portrait = folder.path().join("front.png");
-    let sheet = make(&front, &portrait, None, Style::Anime, 64, None).unwrap();
+    let sheet = make(&front, &portrait, None, Style::Anime, 64, None, false).unwrap();
     assert!(sheet.findings.is_empty(), "{:?}", sheet.findings);
     let recipe = examples.join("knight.json");
     let file = folder.path().join("attack.png");
-    let sheet = make(&recipe, &file, Some(Move::Attack), Style::Pixel, 64, None).unwrap();
+    let sheet = make(
+        &recipe,
+        &file,
+        Some(Move::Attack),
+        Style::Pixel,
+        64,
+        None,
+        true,
+    )
+    .unwrap();
     assert!(sheet.findings.is_empty(), "{:?}", sheet.findings);
     assert!(sheet.lands.is_some_and(|frame| frame < sheet.frames));
     let png = std::fs::read(&file).unwrap();
@@ -37,8 +46,33 @@ fn the_knight_of_the_examples_is_whole_and_moves() {
             None,
             Style::Flat,
             64,
-            None
+            None,
+            false
         )
         .is_err()
     );
+}
+
+#[test]
+fn the_silhouette_moves_in_every_direction() {
+    let folder = tempfile::tempdir().unwrap();
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/figure");
+    let all = [
+        Move::Idle,
+        Move::Walk,
+        Move::Run,
+        Move::Attack,
+        Move::Hurt,
+        Move::Die,
+    ];
+    for name in ["", "-front", "-back"] {
+        let recipe = examples.join(format!("knight-silhouette{name}.json"));
+        for action in all {
+            let file = folder.path().join("move.png");
+            let style = Style::Silhouette;
+            let sheet = make(&recipe, &file, Some(action), style, 48, None, true).unwrap();
+            assert!(sheet.findings.is_empty(), "{name} {action:?}");
+            assert_eq!(sheet.lands.is_some(), action == Move::Attack);
+        }
+    }
 }
