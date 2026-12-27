@@ -152,3 +152,58 @@ fn a_careless_player_and_a_watched_game_are_the_same_in_unity_and_on_the_web() {
         "{report:?}"
     );
 }
+
+/// Makes buttons in the running game: good ones, and one mistake of each kind.
+const BUTTONS: &str = r#"
+    var canvas = new UnityEngine.GameObject("Canvas", typeof(UnityEngine.Canvas), typeof(UnityEngine.UI.GraphicRaycaster));
+    canvas.GetComponent<UnityEngine.Canvas>().renderMode = UnityEngine.RenderMode.ScreenSpaceOverlay;
+    UnityEngine.RectTransform Box(string name, UnityEngine.Transform parent, System.Type type, float x, float y, float w, float h) {
+      var it = new UnityEngine.GameObject(name, type); it.transform.SetParent(parent, false); var box = (UnityEngine.RectTransform)it.transform;
+      box.anchoredPosition = new UnityEngine.Vector2(x, y); box.sizeDelta = new UnityEngine.Vector2(w, h); return box; }
+    void Button(string words, float x, float y, float w, float h) {
+      var box = Box(words, canvas.transform, typeof(UnityEngine.UI.Image), x, y, w, h);
+      box.gameObject.AddComponent<UnityEngine.UI.Button>().onClick.AddListener(() => new UnityEngine.GameObject("Pressed " + words));
+      var text = Box("Text", box, typeof(UnityEngine.UI.Text), 0, 0, w, h).GetComponent<UnityEngine.UI.Text>();
+      text.text = words; text.font = UnityEngine.Resources.GetBuiltinResource<UnityEngine.Font>("LegacyRuntime.ttf"); }
+"#;
+
+#[test]
+#[ignore = "needs an open Unity Editor"]
+fn buttons_and_materials_are_looked_at() {
+    let target = format!("{}/examples/unity-arena", env!("CARGO_MANIFEST_DIR"));
+    let game = engine::open(&target, &OpenOptions::default()).unwrap();
+    let play = |script: &str| game.play(&parse(script).unwrap());
+    game.eval(&format!(
+        "{BUTTONS} Button(\"Sell\", 0, 60, 160, 50); Button(\"Buy more\", 0, -20, 160, 50);"
+    ))
+    .unwrap();
+    let report = play("size:800x600 layout look click:sell click:Buy")
+        .unwrap()
+        .0;
+    assert!(report.is_clean(), "{report:?}");
+    let pressed = game.inspect(&Look {
+        find: "Pressed".into(),
+        ..Look::default()
+    });
+    assert!(pressed.unwrap().starts_with("2 match"));
+
+    game.eval(&format!(
+        "{BUTTONS} Button(\"Tiny\", -200, 0, 60, 16); Button(\"Away\", 5000, 0, 80, 40); Button(\"Half\", 0, -120, 160, 50);
+         Box(\"Ad\", canvas.transform, typeof(UnityEngine.UI.Image), 0, -120, 200, 60); Button(\"Many words that do not fit in here\", 250, 80, 60, 30);
+         UnityEngine.GameObject.CreatePrimitive(UnityEngine.PrimitiveType.Cube).GetComponent<UnityEngine.Renderer>().sharedMaterial = null;"
+    ))
+    .unwrap();
+    let failed = play("layout look").unwrap().0.failed.join("\n");
+    for wrong in [
+        "Tiny\" is 60x16",
+        "Away\" is outside the screen at the right",
+        "Half\" is covered by",
+        "do not fit in it",
+        "pink: ",
+    ] {
+        assert!(failed.contains(wrong), "{wrong} is not in\n{failed}");
+    }
+    let error = format!("{:#}", play("click:Half").unwrap_err());
+    assert!(error.contains("Half\" is covered by"), "{error}");
+    assert!(!error.contains("RUNTIME"), "{error}");
+}

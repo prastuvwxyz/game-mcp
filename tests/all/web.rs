@@ -413,3 +413,17 @@ fn a_video_shows_the_same_play_and_does_not_change_it() {
     );
     assert!(pictures > 15, "only {pictures} different pictures");
 }
+
+/// Building its first picture keeps the browser busy, with only short breaks. That is no game without a hook.
+#[test]
+fn a_game_that_starts_slowly_is_waited_for() {
+    let folder = tempfile::tempdir().unwrap();
+    let html = "<!doctype html><link rel=icon href='data:,'><script type=module>
+        for (let i = 0; i < 6; i++) { const start = performance.now(); while (performance.now() - start < 300); await new Promise(done => setTimeout(done)); }
+        window.game = { scene: 'play', state: { n: 0 }, press() {}, hold() {}, step(n) { this.state.n += n; } };
+        </script>";
+    fs::write(folder.path().join("index.html"), html).unwrap();
+    let game = WebGame::open(path(&folder), &OpenOptions::default()).unwrap();
+    let (report, _) = game.play(&parse("step:3").unwrap()).unwrap();
+    assert_eq!((report.note, &report.state["n"]), (None, &3.into()));
+}

@@ -34,6 +34,8 @@ const finish = post(THREE, renderer, { bloom: 0.6 });                 // instead
 
 ## Unity
 
+`look` finds things drawn pink, missing meshes and scripts, bumps not imported as a normal map, a colour texture without sRGB, Gamma colour space, light without shadows, and metal with nothing to reflect. Leave a kind out with `look:-gamma`. It does not judge the picture: take a shot.
+
 Fog: Lighting window, Environment. Rain: Particle System (box above the camera, stretched billboards) or VFX Graph. Post-processing: a Global Volume with Bloom, Tonemapping, Color Adjustments, Vignette (URP), switched on at the camera. Shading: Lit shader; Shader Graph for your own. Linear colour space.
 
 ## Check with game-mcp

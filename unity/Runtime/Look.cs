@@ -57,6 +57,9 @@ namespace GameMcp
             }
         }
 
+        /// <summary>The Game view, from the top left.</summary>
+        internal static Rect Screen => new Rect(0, 0, ScreenSize.x, ScreenSize.y);
+
         /// <summary>Unity counts pixels from the bottom left; screenshots and taps from the top left.</summary>
         internal static Vector2 FromTopLeft(float x, float y) => new Vector2(x, ScreenSize.y - y);
 
@@ -184,7 +187,7 @@ namespace GameMcp
             return why;
         }
 
-        static Rect? OnScreen(GameObject it)
+        internal static Rect? OnScreen(GameObject it)
         {
 #if GAME_MCP_UI
             if (it.transform is RectTransform ui)
