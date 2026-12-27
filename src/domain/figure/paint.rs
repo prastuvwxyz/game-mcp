@@ -246,6 +246,7 @@ impl<'a> Scene<'a> {
             .map(pixel)
             .collect();
         let mut canvas = Canvas {
+            lined: recipe.line > 0.0,
             hearth,
             width: width * FINE,
             height: height * FINE,
@@ -273,6 +274,8 @@ impl<'a> Scene<'a> {
 }
 
 struct Canvas {
+    /// The recipe leaves lines to us; without a line it draws each one itself, as veins.
+    lined: bool,
     /// Places where something burns, for the light on edges near them.
     hearth: Vec<Spot>,
     look: Look,
@@ -514,6 +517,8 @@ struct Tools<'a> {
     folds: Vec<Vec<Spot>>,
     lines: Vec<Vec<Spot>>,
     veins: Vec<Vec<Spot>>,
+    /// Where at least three of their ends meet, or one ends on another.
+    nodes: Vec<Spot>,
     studs: Vec<Spot>,
     trim: Option<(Ramp, Vec<Spot>, f32)>,
     scratches: Vec<[Spot; 2]>,
@@ -574,7 +579,13 @@ impl Canvas {
         let corners: Vec<Spot> = shape.points.iter().map(|dot| show(dot.at)).collect();
         let middle =
             [0, 1].map(|n| corners.iter().map(|at| at[n]).sum::<f32>() / corners.len() as f32);
+        let cracks: Vec<Vec<Spot>> = shape
+            .veins
+            .iter()
+            .map(|line| curve(line).into_iter().map(show).collect())
+            .collect();
         Tools {
+            nodes: nodes(&cracks, self.unit),
             bounds: outline.bounds(),
             corners,
             middle,
@@ -597,11 +608,7 @@ impl Canvas {
                 .iter()
                 .map(|line| curve(line).into_iter().map(show).collect())
                 .collect(),
-            veins: shape
-                .veins
-                .iter()
-                .map(|line| curve(line).into_iter().map(show).collect())
-                .collect(),
+            veins: cracks,
             studs: shape.studs.iter().copied().map(show).collect(),
             trim,
             scratches,
@@ -764,15 +771,38 @@ impl Canvas {
         const GLOW: Tint = [1.0, 0.40, 0.13];
         let u = self.unit;
         let piece = tools.piece;
-        if piece.shape.patch {
-            return;
-        }
         // Neighbours grow together: no mist shines through the joints of the armour.
         let grown = if piece.behind || piece.shape.cut {
             0.0
         } else {
             0.9 * u
         };
+        if piece.shape.patch {
+            // Of a patch only what is drawn on it, or a dry stroke of grey for cloth.
+            let cover = (edge.depth * FINE as f32 + 0.5).clamp(0.0, 1.0);
+            let (tone, share, fire) = if !tools.veins.is_empty() {
+                self.lit_cracks(tools, at, cover)
+            } else if tools.kind == Stuff::Cloth {
+                let own = [
+                    dot(at, piece.grain) / (16.0 * u),
+                    (at[0] * piece.grain[1] - at[1] * piece.grain[0]) / (0.9 * u),
+                ];
+                let dry = smooth(
+                    0.12,
+                    0.30,
+                    noise(piece.seed ^ 61, own) + edge.depth / (4.0 * u),
+                );
+                (STROKE, cover * dry, [0.0; 3])
+            } else {
+                return;
+            };
+            let share = share * self.colour[place][3];
+            for n in 0..3 {
+                self.colour[place][n] += (tone[n] - self.colour[place][n]) * share;
+                self.fire[place][n] = self.fire[place][n].max(fire[n]);
+            }
+            return;
+        }
         let cover = ((edge.depth + grown) * FINE as f32 + 0.5).clamp(0.0, 1.0);
         if cover <= 0.0 {
             return;
@@ -801,15 +831,10 @@ impl Canvas {
             let hot = smooth(tools.radius * 0.5, tools.radius * 0.9, edge.depth);
             tone = blend(tone, blend(base, HOT, hot * 0.8), heart);
             fire = times(GLOW, heart * 1.5);
-        } else if let (Some(base), false) = (tools.fire, tools.veins.is_empty()) {
-            let base = blend(base, [0.93, 0.56, 0.32], 0.55);
-            let (line, near) = veins(tools, at, u * 0.8);
-            tone = blend(
-                tone,
-                blend(base, HOT, smooth(0.5, 1.0, line) * 0.7),
-                smooth(0.0, 0.2, line),
-            );
-            fire = times(GLOW, near * 0.4);
+        } else if tools.fire.is_some() && !tools.veins.is_empty() {
+            let (light, share, heat) = self.lit_cracks(tools, at, 1.0);
+            tone = blend(tone, light, share);
+            fire = heat;
         } else if tools.kind == Stuff::Cloth && !piece.behind {
             // A few dry strokes for the folds.
             for fold in &tools.folds {
@@ -830,7 +855,7 @@ impl Canvas {
                 tone = PLANE;
             }
         }
-        if piece.burns && tools.kind != Stuff::Glow {
+        if self.lined && piece.burns && tools.kind != Stuff::Glow {
             // Drawn with a brush that runs dry here and there.
             let hand = noise(piece.seed ^ 62, at.map(|n| n / (13.0 * u)));
             let wide = 1.45 * u * smooth(0.30, 0.55, hand);
@@ -851,6 +876,54 @@ impl Canvas {
             new * cover + old[n] * (1.0 - cover)
         });
         self.fire[place] = blend(self.fire[place], fire, cover);
+    }
+
+    /// Cracks of a silhouette: their tone, how much they cover, and the light they give. Dull ones give none.
+    fn lit_cracks(&self, tools: &Tools, at: Spot, cover: f32) -> (Tint, f32, Tint) {
+        const GLOW: Tint = [1.0, 0.40, 0.13];
+        const HOT: Tint = [1.0, 0.72, 0.42];
+        let u = self.unit;
+        let own = tools.fire.unwrap_or(SUN);
+        let burns = smooth(0.75, 0.9, own[0]);
+        // It burns where cracks meet, and goes out towards their ends.
+        let heat = tools
+            .nodes
+            .iter()
+            .map(|node| smooth(15.0 * u, 1.0 * u, distance(*node, at)))
+            .fold(0.0, f32::max);
+        let (line, near) = tools
+            .veins
+            .iter()
+            .fold((0.0_f32, 0.0_f32), |(line, near), vein| {
+                let (side, along) = beside(at, vein);
+                let ends = |end: Spot, away: f32| {
+                    let meets = tools
+                        .nodes
+                        .iter()
+                        .any(|node| distance(*node, end) < 0.8 * u);
+                    if meets {
+                        1.0
+                    } else {
+                        smooth(-0.15, 0.45, away)
+                    }
+                };
+                let width = ends(vein[0], along) * ends(vein[vein.len() - 1], 1.0 - along);
+                // A hand does not draw the same width twice, but it changes slowly.
+                let hand = 0.8 + 0.4 * noise(tools.piece.seed ^ 52, at.map(|n| n / (14.0 * u)));
+                let half = u * hand * width * (0.60 + burns * (0.26 * heat - 0.16));
+                let far = side.abs();
+                (
+                    line.max(((half - far) * FINE as f32 + 0.5).clamp(0.0, 1.0)),
+                    near.max(smooth(half + 5.0 * u, half, far) * width),
+                )
+            });
+        let tone = times(own, 1.0 - 0.28 * burns * (1.0 - heat));
+        let tone = blend(tone, HOT, heat * burns * 0.85);
+        (
+            tone,
+            line * cover,
+            times(GLOW, near * heat * 0.42 * burns * cover),
+        )
     }
 
     /// The colour of a pixel inside a shape, and the light it gives.
@@ -1705,6 +1778,23 @@ fn curve(line: &[Spot]) -> Vec<Spot> {
             })
         })
         .collect()
+}
+
+/// Places where cracks meet.
+fn nodes(cracks: &[Vec<Spot>], u: f32) -> Vec<Spot> {
+    let mut found: Vec<Spot> = Vec::new();
+    for (n, crack) in cracks.iter().enumerate() {
+        for end in [crack[0], crack[crack.len() - 1]] {
+            let meets = cracks
+                .iter()
+                .enumerate()
+                .any(|(other, line)| other != n && beside(end, line).0.abs() < 0.8 * u);
+            if meets && found.iter().all(|node| distance(*node, end) > 0.8 * u) {
+                found.push(end);
+            }
+        }
+    }
+    found
 }
 
 /// How hot a place is from cracks drawn by hand (above 0 in the crack, 1 in its middle), and how much light falls on it.
