@@ -571,6 +571,24 @@ mod tests {
     }
 
     #[test]
+    fn an_arm_that_swings_back_is_seen_beside_the_body() {
+        let heroine = Recipe::read(include_str!(
+            "../../../examples/figure/heroine-silhouette.json"
+        ));
+        let heroine = heroine.unwrap();
+        for action in [Move::Run, Move::Dash] {
+            let poses = pose::poses(&heroine, Some(action), action.frames(&heroine));
+            let pose = &poses[poses.len() / 2];
+            let near = heroine.limbs(Side::Near);
+            let hand = pose.bone(recipe::Bone::Hand, Side::Near).apply(near.wrist);
+            let waist = pose
+                .bone(recipe::Bone::Chest, Side::Near)
+                .apply(heroine.joints.waist);
+            assert!(hand[0] < waist[0] - 60.0, "{action:?}: {hand:?} {waist:?}");
+        }
+    }
+
+    #[test]
     fn one_that_dies_lies_on_the_ground() {
         let poses = pose::poses(&figure(), Some(Move::Die), 24);
         let span = |n: usize| Scene::new(&figure(), &poses[n]).span();

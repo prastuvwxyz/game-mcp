@@ -371,14 +371,14 @@ const LIGHT_JUMP: Table = Table {
         [0.0, 0.0, -20.0, -26.0, -28.0, -8.0, 0.0, 0.0],
     ],
     arm: [
-        [-6.0, -62.0, -44.0, -52.0, -40.0, -128.0, -58.0, -6.0],
+        [-6.0, -70.0, -76.0, -78.0, -74.0, -122.0, -72.0, -6.0],
         [6.0, -56.0, 34.0, 50.0, 40.0, 84.0, 26.0, 6.0],
     ],
     elbow: [
         [32.0, 8.0, 10.0, 14.0, 26.0, 14.0, 20.0, 32.0],
         [36.0, 16.0, 78.0, 92.0, 60.0, 10.0, 14.0, 36.0],
     ],
-    weapon: [62.0, -46.0, -40.0, -66.0, -92.0, -148.0, -80.0, 62.0],
+    weapon: [62.0, -50.0, -52.0, -70.0, -90.0, -140.0, -84.0, 62.0],
     wind: [620.0, 220.0],
     weight: 700.0,
     ..JUMP
@@ -407,14 +407,14 @@ const FLIP: Table = Table {
         [-28.0; 8],
     ],
     arm: [
-        [-40.0, -36.0, -30.0, -28.0, -30.0, -34.0, -38.0, -40.0],
+        [-74.0, -66.0, -56.0, -52.0, -54.0, -62.0, -72.0, -74.0],
         [40.0, 46.0, 54.0, 58.0, 56.0, 50.0, 42.0, 40.0],
     ],
     elbow: [
         [26.0, 24.0, 22.0, 20.0, 20.0, 22.0, 26.0, 26.0],
         [60.0, 72.0, 86.0, 92.0, 90.0, 78.0, 62.0, 60.0],
     ],
-    weapon: [-92.0; 8],
+    weapon: [-90.0; 8],
     wind: [620.0, 160.0],
     weight: 700.0,
     ..IDLE
@@ -912,7 +912,7 @@ pub struct Pose {
 }
 
 impl Pose {
-    fn bone(&self, bone: Bone, side: Side) -> Place {
+    pub fn bone(&self, bone: Bone, side: Side) -> Place {
         let limb = |n: usize| self.limbs[usize::from(side == Side::Far)][n];
         match bone {
             Bone::Pelvis => self.pelvis,
@@ -1280,7 +1280,14 @@ fn stand(recipe: &Recipe, bend: &Bend) -> Pose {
         } else {
             side as f32
         };
-        let shoulder = chest.apply(mix(own.shoulder, joints.shoulder, bend.turn));
+        let mut shoulder = mix(own.shoulder, joints.shoulder, bend.turn);
+        if let (Side::Near, Some(far)) = (which, recipe.far_joints) {
+            // An arm that swings back takes its shoulder along, or it would cross the whole chest.
+            let back = ((10.0 - bend.arm[0]) / 50.0).clamp(0.0, 1.0);
+            let back = back * back * (3.0 - 2.0 * back) * bend.turn;
+            shoulder = mix(shoulder, far.shoulder, back);
+        }
+        let shoulder = chest.apply(shoulder);
         let shoulder = [
             shoulder[0] + leg * (0.10 * far - 0.035 * step),
             shoulder[1] - leg * 0.01 * far,

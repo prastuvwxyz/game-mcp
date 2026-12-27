@@ -111,6 +111,9 @@ struct Piece<'a> {
     other: bool,
     /// The weapon and the arm that holds it, when there is fire on them.
     burns: bool,
+    /// The near arm, when its recipe draws no lines on it: from the joint above to the one below. Black on a black body it would be gone.
+    arm: Option<[Spot; 2]>,
+    shoulder: bool,
     order: i32,
     seed: u64,
     radius: f32,
@@ -173,6 +176,22 @@ fn order(bone: Bone, far: bool) -> i32 {
     if far { near - 200 } else { near }
 }
 
+/// The joints of a part of the arm; none when the recipe draws lines on it already.
+fn arm_ends(recipe: &Recipe, part: &super::recipe::Part) -> Option<[Spot; 2]> {
+    let own = recipe.limbs(Side::Near);
+    let lined = part
+        .shapes
+        .iter()
+        .any(|shape| shape.patch && !shape.veins.is_empty());
+    match part.on {
+        _ if lined || part.cloth.is_some() => None,
+        Bone::UpperArm => Some([own.shoulder, own.elbow]),
+        Bone::Forearm => Some([own.elbow, own.wrist]),
+        Bone::Hand => Some([own.wrist; 2]),
+        _ => None,
+    }
+}
+
 impl<'a> Scene<'a> {
     pub fn new(recipe: &'a Recipe, pose: &'a Pose) -> Self {
         let mut pieces = Vec::new();
@@ -231,6 +250,13 @@ impl<'a> Scene<'a> {
                                         part.on,
                                         Bone::UpperArm | Bone::Forearm | Bone::Hand
                                     )),
+                        arm: arm_ends(recipe, part)
+                            .filter(|_| side == Side::Near && !front)
+                            .map(|ends| {
+                                let place = pose.place(number, part, side);
+                                ends.map(|at| place.apply(at))
+                            }),
+                        shoulder: part.on == Bone::UpperArm,
                         // A part above a bone comes after it.
                         order: place * 2 + i32::from(part.above.is_some()),
                         seed: hash((number * 64 + count) as u64),
@@ -312,6 +338,7 @@ impl<'a> Scene<'a> {
             light: recipe.light.map(|n| n / far),
             colour: vec![[0.0; 4]; width * height * FINE * FINE],
             fire: vec![[0.0; 3]; width * height * FINE * FINE],
+            arm: vec![false; width * height * FINE * FINE],
         };
         canvas.trail(recipe, &self.trail);
         for piece in &self.pieces {
@@ -348,6 +375,8 @@ struct Canvas {
     colour: Vec<[f32; 4]>,
     /// Light that things give by themselves.
     fire: Vec<Tint>,
+    /// Covered by the near arm: no line where its own parts meet.
+    arm: Vec<bool>,
 }
 
 /// The colours of a material from its deepest shadow to its shine.
@@ -975,6 +1004,7 @@ impl Canvas {
         const STROKE: Tint = [0.105, 0.114, 0.132];
         // An edge far from the fire, and one beside it.
         const COPPER: [Tint; 2] = [[0.31, 0.185, 0.13], [0.80, 0.43, 0.23]];
+        const SHEEN: Tint = [0.38, 0.45, 0.51];
         const PLANE: Tint = [0.092, 0.106, 0.124];
         let u = self.unit;
         let piece = tools.piece;
@@ -1083,6 +1113,21 @@ impl Canvas {
                 let edge = blend(COPPER[0], COPPER[1], smooth(26.0 * u, 3.0 * u, far));
                 tone = blend(tone, edge, line);
             }
+        }
+        if let Some([top, end]) = piece.arm {
+            // Light on its edge, only in front of the body, and not at the shoulder, where it grows out of it.
+            if old[3] > 0.5 && !self.arm[place] {
+                let way = [end[0] - top[0], end[1] - top[1]];
+                let along = dot([at[0] - top[0], at[1] - top[1]], way) / dot(way, way).max(1e-6);
+                let out = if piece.shoulder {
+                    smooth(0.10, 0.40, along)
+                } else {
+                    1.0
+                };
+                let line = smooth(2.4 * u, 1.5 * u, edge.depth + grown);
+                tone = blend(tone, SHEEN, line * out);
+            }
+            self.arm[place] |= cover > 0.5;
         }
         self.colour[place] = [0, 1, 2, 3].map(|n| {
             let new = if n < 3 { tone[n] } else { 1.0 };
