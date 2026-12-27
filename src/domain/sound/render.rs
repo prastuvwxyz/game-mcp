@@ -32,11 +32,16 @@ impl Sound {
                 let size = layer.size * dice.between(0.93, 1.07);
                 let loud = layer.loud * layer.less.powi(i as i32) * dice.between(0.6, 1.0);
                 let samples = layer.sound(from, size, &mut dice);
-                let Some(lands) = layer.lands else {
+                let Some(lands) = layer.lands.or(layer.hits) else {
                     add(&mut mixed, &samples, at, loud);
                     continue;
                 };
-                let top = loudest_at(&samples);
+                let top = if layer.hits.is_some() {
+                    // Its loudest sample is 1.
+                    samples.iter().position(|it| it.abs() >= 0.3).unwrap_or(0)
+                } else {
+                    loudest_at(&samples)
+                };
                 let begins = seconds(lands + at - layer.at);
                 // What comes too early for the moment is cut off.
                 let early = top.saturating_sub(begins);

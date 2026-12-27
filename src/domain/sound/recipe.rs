@@ -132,6 +132,9 @@ pub struct Layer {
     pub at: f32,
     /// The second at which it is loudest, instead of `at`: puts the blows of several recordings on one moment.
     pub lands: Option<f32>,
+    /// The second at which it becomes loud, instead of `lands`: for a low thud, which is loudest only later and would
+    /// begin before the crack it belongs to.
+    pub hits: Option<f32>,
     /// Seconds. A strike ends by itself when this is missing.
     pub long: Option<f32>,
     #[serde(default = "one")]
@@ -268,6 +271,11 @@ impl Layer {
     fn check(&self) -> Result<()> {
         within("at", self.at, 0.0, MOST_SECONDS)?;
         within("lands", self.lands.unwrap_or(0.0), 0.0, MOST_SECONDS)?;
+        within("hits", self.hits.unwrap_or(0.0), 0.0, MOST_SECONDS)?;
+        ensure!(
+            self.lands.is_none() || self.hits.is_none(),
+            "`lands` or `hits`, not both"
+        );
         within("tone", self.tone, 20.0, 18_000.0)?;
         within("to", self.to.unwrap_or(self.tone), 20.0, 18_000.0)?;
         within("wide", self.wide, 0.0, 1.0)?;

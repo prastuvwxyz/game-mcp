@@ -9,7 +9,7 @@ const MIDDLE: (f32, f32) = (0.1, 0.9);
 pub fn unlike(told: &Told, others: &[Told]) -> Vec<String> {
     type Read = fn(&Told) -> f32;
     // What is measured, how much more or less is still the same, and what to do when it is too low or too high.
-    const KINDS: [(&str, Read, f32, &str, &str); 4] = [
+    const KINDS: [(&str, Read, f32, &str, &str); 6] = [
         (
             "seconds",
             |it| it.seconds,
@@ -30,6 +30,20 @@ pub fn unlike(told: &Told, others: &[Told]) -> Vec<String> {
             0.1,
             "without weight: a soft, large layer below it",
             "too heavy: a softer low layer",
+        ),
+        (
+            "body",
+            |it| it.body,
+            0.1,
+            "thin: a low thud on the same moment, and `push` 0.4",
+            "muffled: less of the low layer",
+        ),
+        (
+            "rises",
+            |it| it.rises,
+            0.02,
+            "begins with a jolt: a `swell`, or let it land later",
+            "too slow for a blow: put `lands` of every layer on one second, or cut the recording closer",
         ),
         (
             "bright",
@@ -75,7 +89,9 @@ mod tests {
             loudness: -12.0,
             on_a_phone: 1.0,
             bass: 0.0,
+            body: 0.1,
             bright,
+            rises: 0.01,
             fades,
             findings: Vec::new(),
         }

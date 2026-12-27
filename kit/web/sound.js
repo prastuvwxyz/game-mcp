@@ -1,31 +1,6 @@
-// Sounds put together while the game runs: an edge, a body and a tail, each from its own pile of recordings. No dependencies.
+// Sounds put together while the game runs: an edge, a body and a tail, each from its own pile of recordings (piles.js).
 
-/** Every clip once before any comes back, and never the same twice in a row. */
-export class Pile {
-  left = [];
-  constructor(count, random = Math.random) { Object.assign(this, { count, random }); }
-  draw() {
-    if (!this.left.length) {
-      this.left = Array.from({ length: this.count }, (_, i) => i);
-      for (let i = this.count - 1; i > 0; i--) { const j = Math.floor(this.random() * (i + 1)); [this.left[i], this.left[j]] = [this.left[j], this.left[i]]; }
-      if (this.count > 1 && this.left.at(-1) === this.last) this.left.unshift(this.left.pop());
-    }
-    return this.last = this.left.pop();
-  }
-}
-
-/**
- * Which clips one event plays. `parts`: [{ pile, loud = 1, size = 1, late = 0, chance = 1 }]; `piles`: name to Pile.
- * `force` 0 to 1: a touch is softer and duller, and leaves out what needs strength (`from: 0.6`).
- * Returns [{ pile, clip, loud, rate, late }], plain data for a test.
- */
-export function choose(parts, piles, { force = 0.8, random = Math.random } = {}) {
-  const between = (low, high) => low + random() * (high - low);
-  return parts.filter(it => force >= (it.from ?? 0) && random() < (it.chance ?? 1) && piles[it.pile]).map(it => ({
-    pile: it.pile, clip: piles[it.pile].draw(), late: (it.late ?? 0) + (it.late ? between(0, 0.012) : 0),
-    loud: (it.loud ?? 1) * (0.35 + 0.65 * force) * between(0.75, 1), rate: between(0.93, 1.07) / (it.size ?? 1) * (0.94 + 0.08 * force),
-  }));
-}
+import { Pile, choose } from './piles.js';
 
 /**
  * Plays them, and never stops the game: what cannot be heard is left out, and `trouble` says why. `files` is the sounds.json of
@@ -33,7 +8,7 @@ export function choose(parts, piles, { force = 0.8, random = Math.random } = {})
  *   const sounds = new Sounds(await (await fetch('sounds/sounds.json')).json(), { folder: 'sounds/' });
  */
 export class Sounds {
-  buffers = new Map(); voices = []; trouble = '';
+  buffers = new Map(); loaded = new Set(); voices = []; trouble = '';
   constructor(files, { folder = '', lands = 0.03, max = 24, mixer = null, make = () => new AudioContext(), random = Math.random, touched = () => navigator.userActivation?.hasBeenActive ?? true } = {}) {
     Object.assign(this, { files, folder, lands, max, mixer, make, random, touched });
     this.piles = Object.fromEntries(Object.entries(files).map(([name, all]) => [name, new Pile(all.length, random)]));
@@ -67,32 +42,36 @@ export class Sounds {
       // Decoding needs no running context, and a clip that failed is asked for again.
       this.decoder ??= new OfflineAudioContext(1, 1, 44100);
       const one = fetch(this.folder + this.files[pile][clip]).then(it => { if (!it.ok) throw new Error(`${it.status}`); return it.arrayBuffer(); }).then(it => this.decoder.decodeAudioData(it));
-      one.catch(() => this.buffers.delete(key)); this.buffers.set(key, one);
+      one.then(() => this.loaded.add(key), () => this.buffers.delete(key)); this.buffers.set(key, one);
     }
     return this.buffers.get(key);
   }
   #clip(pile, clip) { return this.buffer(pile, clip).catch(it => { this.trouble = `${this.files[pile][clip]}: ${it.message}`; }); }
-  /** Before the first fight, a few at a time. */
+  /** Await it before the game begins: one clip of each pile, so that nothing waits. The others load meanwhile; `rest` is done when all are there. */
   async ready(names = Object.keys(this.piles)) {
+    const load = all => Promise.all(Array.from({ length: 6 }, async () => { while (all.length) await this.#clip(...all.shift()); }));
     const all = names.flatMap(it => Array.from({ length: this.piles[it].count }, (_, i) => [it, i]));
-    await Promise.all(Array.from({ length: 6 }, async () => { while (all.length) await this.#clip(...all.shift()); }));
+    await load(all.filter(it => it[1] === 0));
+    this.rest = load(all.filter(it => it[1] > 0));
   }
-  /** What is playing on a bus goes away softly. */
-  quiet(bus, long = 1) {
+  /** What plays on a bus, or `as` this name, goes away softly. */
+  quiet(name, long = 1) {
     const now = this.audio?.currentTime ?? 0;
-    for (const it of this.voices) if (it.bus === bus && it.ends > now + long) { it.gain.gain.setTargetAtTime(0, now, long / 4); it.source.stop(now + long); it.ends = now + long; }
+    for (const it of this.voices) if ((it.bus === name || it.as === name) && it.ends > now + long) { it.gain.gain.setTargetAtTime(0, now, long / 4); it.source.stop(now + long); it.ends = now + long; }
   }
   /**
    * `wait`: seconds until the blow lands in the animation. `pan` -1 left to 1 right. `fade`: seconds to come and to go, for wind and rain.
    * With a mixer also `bus`, `dull` (hertz: nothing above) and `echo`: see `heard` in mixer.js. `into`: a node of your own.
    */
-  async play(parts, { wait = 0, pan = 0, loud = 1, force, bus = 'effects', dull, echo, fade = 0, into } = {}) {
-    const asked = performance.now(), all = choose(parts, this.piles, { force, random: this.random });
+  async play(parts, { wait = 0, pan = 0, loud = 1, force, bus = 'effects', dull, echo, fade = 0, into, as } = {}) {
+    const asked = performance.now(), all = choose(parts, this.piles, { force, random: this.random }), has = (pile, clip) => this.loaded.has(`${pile} ${clip}`);
+    // A clip that is not there yet comes too late: take one that is.
+    for (const it of all) if (!has(it.pile, it.clip)) { const other = this.files[it.pile].findIndex((_, i) => has(it.pile, i)); if (other >= 0) it.clip = other; }
     const [audio, ...loaded] = await Promise.all([this.wake().catch(it => { this.trouble = it.message; }), ...all.map(it => this.#clip(it.pile, it.clip))]);
     const chosen = all.filter((_, i) => loaded[i]), clips = loaded.filter(it => it);
     if (!audio || !chosen.length) return [];
     const now = audio.currentTime, starts = chosen.map(it => now - (performance.now() - asked) / 1000 + wait + it.late - this.lands / it.rate);
-    // Loaded too late: all of it comes later, together.
+    // Loaded too late: all of it later.
     const later = Math.max(0, now - this.lands - Math.min(...starts));
     if (later > 1) return []; // a blow from long ago is worse than none
     this.voices = this.voices.filter(it => it.ends > now);
@@ -105,7 +84,7 @@ export class Sounds {
       const ends = at + clips[i].duration / it.rate;
       if (fade) { const soft = Math.max(0, Math.min(fade, (ends - now) / 2)); gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(it.loud * loud, now + soft); gain.gain.setValueAtTime(it.loud * loud, ends - soft); gain.gain.linearRampToValueAtTime(0, ends); }
       source.start(Math.max(at, now), Math.max(0, (now - at) * it.rate));
-      it.seconds = ends - now; this.voices.push({ source, gain, bus, ends });
+      it.seconds = ends - now; this.voices.push({ source, gain, bus, as, ends });
     });
     return chosen;
   }

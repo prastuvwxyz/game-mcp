@@ -30,7 +30,8 @@ import { prove, answers } from './prove.js';
 import { Big, price, affordable } from './big.js';
 import { songClock, tempo, Judge, lateness, Ahead } from './beat.js';
 import { Input, BUTTONS } from './input.js';
-import { Pile, choose as chooseSounds, Sounds } from './sound.js';
+import { Pile, choose as chooseSounds } from './piles.js';
+import { Sounds } from './sound.js';
 import { WEAPONS, MATERIALS, blow, strike, swings } from './blows.js';
 import { Mixer, ROOMS, clap, heard } from './mixer.js';
 import { GUNS, RELOAD, SPELLS, GROUNDS, WEAR, CREATURES, MENU, shoot, reload, spellAt, footstep, cry, menu } from './cues.js';
@@ -67,17 +68,24 @@ const length = path => path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x 
   same('a missing pile is left out', chooseSounds(blow('sword', 'flesh'), { slice: new Pile(2) }, { random: dice }).map(it => it.pile), ['slice']);
   // The files are what `game-mcp sound make` wrote.
   const files = await (await fetch('sounds/sounds.json')).json(), sounds = new Sounds(files, { folder: 'sounds/', random: dice });
-  await sounds.ready();
+  await sounds.ready(); const first = sounds.loaded.size; await sounds.rest;
+  same('one of each first', first >= Object.keys(files).length, true);
   const clip = await sounds.buffer('swish', 0), heard = clip.getChannelData(0), top = heard.reduce((best, it, i) => Math.abs(it) > Math.abs(heard[best]) ? i : best, 0);
   near('the blow is at 0.03 s', top / clip.sampleRate, 0.03, 0.01);
   same('all clips are there', sounds.buffers.size, Object.values(files).flat().length);
-  // Audio that is stuck, then one that runs: two sounds at once share the new one, and nothing is thrown.
   const contexts = [], node = () => new Proxy({}, { get: (_, key) => key === 'connect' ? it => it : key === 'start' ? () => started++ : key === 'stop' ? () => {} : { value: 0 }, set: () => true });
   let started = 0;
   const context = state => ({ state, currentTime: 5, destination: {}, resume: () => new Promise(() => {}), async close() { this.state = 'closed'; }, createDynamicsCompressor: node, createGain: node, createStereoPanner: node, createBufferSource: node });
+  // A game that has just begun: what is there is played now, what is not loads for the next time.
+  const slow = new Sounds(files, { folder: 'sounds/', random: dice, make: () => context('running') });
+  await slow.buffer('swish', 1); await null;
+  const nows = []; for (let i = 0; i < 6; i++) nows.push((await slow.play([{ pile: 'swish' }]))[0].clip);
+  same('nothing waits for a clip', nows, Array(6).fill(1));
+  // Audio that is stuck, then one that runs: two sounds at once share the new one, and nothing is thrown.
   const make = () => { const one = context(contexts.length ? 'running' : 'interrupted'); contexts.push(one); return one; };
   const stuck = new Sounds(files, { folder: 'sounds/', make, touched: () => true });
   await stuck.ready();
+  started = 0;
   const both = await Promise.all([stuck.play([{ pile: 'swish' }]), stuck.play([{ pile: 'thud' }])]);
   same('both are heard, on one new context', [both.map(it => it.length), started, contexts.map(it => it.state)], [[1, 1], 2, ['closed', 'running']]);
   const early = new Sounds(files, { folder: 'sounds/', make: () => context('suspended'), touched: () => false });
@@ -107,10 +115,12 @@ const length = path => path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x 
   near('a swing is loudest where it is fastest', quick.at, 0.4, 0.02);
   same('one swing is one, slow is softer and deeper', [rest.length, slow.force < quick.force, slow.size > quick.size, swings(arc(3, 0), 1 / 60).length], [0, true, true, 0]);
   // Every cue asks for piles that a game can have.
-  const asked = [], fake = { play: (parts, how) => { asked.push({ parts, how }); return Promise.resolve([]); } };
+  const hushed = [], asked = [], fake = { quiet: name => hushed.push(name), play: (parts, how) => { asked.push({ parts, how }); return Promise.resolve([]); } };
   for (const it in GUNS) shoot(fake, it, { shots: 2 });
   near('a burst is on time', asked.filter(it => it.parts === GUNS.smg.shot)[1].how.wait - asked.filter(it => it.parts === GUNS.smg.shot)[0].how.wait, GUNS.smg.gap);
   same('a quick hand is quicker', reload(fake, { faster: 2 }) < reload(fake), true);
+  spellAt(fake, 'fire', 'cast', { wait: 0.5 }); near('a cast is loudest when it leaves the hand', asked.at(-1).how.wait + 0.25, 0.5);
+  hushed.length = 0; spellAt(fake, 'fire', 'fly', { as: 'bolt 1' }); spellAt(fake, 'fire', 'hit', { as: 'bolt 1' }); same('the hit silences what flew', [asked.at(-2).how.as, hushed], ['bolt 1', ['bolt 1']]);
   for (const it in SPELLS) for (const moment of ['cast', 'fly', 'hit']) spellAt(fake, it, moment);
   for (const it in GROUNDS) { footstep(fake, it, { pace: 1, wear: 'armour' }); const run = asked.pop(); footstep(fake, it, { pace: 0 }); const sneak = asked.pop(); same(`${it}: a run is more than a sneak`, run.how.force > 2 * sneak.how.force && run.parts.length > sneak.parts.length, true); asked.push(run); }
   for (const it in CREATURES) for (const does of ['idle', 'attack', 'hurt', 'death']) cry(fake, it, does);
@@ -132,6 +142,8 @@ const length = path => path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x 
   same('a cave answers', cave.tail > 8 * plain.tail, true);
   const soft = await out(sounds => sounds.play([{ pile: 'thud' }], { fade: 5 }));
   same('a short clip can fade too', soft.left > 0, true);
+  const cut = await out(async sounds => { await sounds.play([{ pile: 'thud' }], { as: 'one' }); sounds.quiet('other', 0.01); }), hush = await out(async sounds => { await sounds.play([{ pile: 'thud' }], { as: 'one' }); sounds.quiet('one', 0.01); });
+  same('only the named one is silenced', hush.left < 0.6 * cut.left, true);
   const off = await out((sounds, mixer) => { mixer.volumes.effects = 0; return thud()(sounds); }), menuOff = await out((sounds, mixer) => { mixer.volumes.menu = 0; return thud()(sounds); });
   same('each volume is its own', [off.left < 1e-6, menuOff.left > 0.001], [true, true]);
   const duck = async speaks => out(async (sounds, mixer) => { await sounds.wake(); if (speaks) mixer.speak(2); await sounds.play([{ pile: 'thud' }], { wait: 0.6, bus: 'music' }); });

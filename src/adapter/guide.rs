@@ -23,7 +23,7 @@ macro_rules! code {
 }
 
 #[rustfmt::skip]
-const TOPICS: [(&str, &str, &str); 87] = [
+const TOPICS: [(&str, &str, &str); 88] = [
     page!("start", "workflow", "from idea to a tested game, step by step"),
     page!("start", "hook", "the window.game / GameHook contract, with code"),
     page!("check", "tape", "record a person playing, and play it again as a test"),
@@ -41,6 +41,7 @@ const TOPICS: [(&str, &str, &str); 87] = [
     code!("kit/web/beat.js", "code: song clock, changes of speed, judging of keys, how late a player is, sounds ahead of time"),
     page!("rules", "sound", "sounds from real recordings that fit what hits what; cut, make, compare without ears"),
     code!("kit/web/sound.js", "code: puts sounds together from piles while the game runs, never twice the same; wakes up after an interruption"),
+    code!("kit/web/piles.js", "code: which recording comes next, never the same twice in a row; sound.js needs it"),
     code!("kit/web/mixer.js", "code: volumes for effects, music, voice, place and menu; echo of a cave or hut; near and far; music steps back for a voice"),
     code!("kit/web/ambience.js", "code: wind, rain and birds without a loop that is heard; fires and rivers that stand somewhere"),
     code!("kit/web/cues.js", "code: guns, reload, 14 spells, steps on 9 grounds, creatures and menu as data, in time"),

@@ -23,7 +23,9 @@ You may not be able to hear. Then numbers and other people's recordings are your
 | wet, where it is cut | slime was used for flesh | a dry slice first, wet cloth on a body below it, wet only 0.2 loud at the end |
 | like fireworks | no gun was recorded | a real shot, a low thud below it, the shell 0.4 s later |
 | the same again and again | one file | piles, never the same clip twice in a row, a slightly other height and loudness |
-| late, or without its blow | loaded on the first click | `sounds.ready()` while the level loads |
+| late | loaded on the first click; two compressors in a row; the game asks after the animation | `await sounds.ready()` before the game begins, `mixer.js`, and measure from the key to the first loud sample: under 0.06 s |
+| not on the moment | a cast is loudest 0.28 s after it begins; what flew sounds on after it hit; a pass is heard after the arrow landed | tell `spellAt` when it leaves the hand, give a flight a name with `as`, no pass below 7 m |
+| weak, though it is a real gun | in an open field a shot has 1 to 9 % below 150 Hz | layers: a snap of 0.02 s, the real shot, a punch at 0.5, a falling tone at 0.3, `push` 0.45; look at `body` in `sound check` |
 
 ## The recipe
 
@@ -39,6 +41,7 @@ You may not be able to hear. Then numbers and other people's recordings are your
 
 - `play` a recording; `strike` or `rub` it, which takes only its tones. `air` is wind, a swing, the roar of fire; `crackle` embers, ice, sparks; `bubble` water; `glow` magic, and lightning with `wobble`.
 - `lands` puts the loudest moment of each layer on the same second. `size` 2 is deeper and longer, `damp` 1 dies at once, `hard` is a hammer instead of a mallet, `bend` slides in semitones, `swell` says when it is loudest.
+- `hits` puts the beginning of a layer on the second, not its loudest moment: for a low thud, which would begin before the crack it belongs to.
 - `level` is how loud it is to the ear, instead of its highest moment: steps -22, voices -18, wind and rain -26. Without it a bed of wind drowns the fight, and one bird makes a forest silent. Leave `lands` out for voices, coins and other sounds of two notes, or the first one is cut off.
 - `push` presses it together, `room` is the place, `inside` lets it happen within a thing. Spells have three sounds: cast, flight, hit; the hit is the loudest.
 

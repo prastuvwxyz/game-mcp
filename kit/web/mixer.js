@@ -52,8 +52,10 @@ export class Mixer {
     const gain = (to, value = 1) => { const it = audio.createGain(); it.gain.value = value; it.connect(to); return it; };
     const press = (to, all) => { const it = audio.createDynamicsCompressor(); for (const k in all) it[k].value = all[k]; it.connect(to); return it; };
     this.audio = audio; this.spots.clear(); this.echo = null;
-    const limit = press(gain(audio.destination, 0.85), { threshold: -3, knee: 0, ratio: 20, attack: 0.001, release: 0.06 });
-    this.all = gain(limit, 2.2 * this.volumes.all);
+    // Rounds off what is too loud. A second compressor would do it too, but each of them makes every sound 6 to 9 ms later.
+    const limit = audio.createWaveShaper(); limit.connect(audio.destination);
+    limit.curve = Float32Array.from({ length: 2049 }, (_, i) => { const x = i / 1024 - 1, loud = Math.abs(x) * 4; return Math.sign(x) * (loud < 0.6 ? loud : 0.6 + 0.35 * Math.tanh((loud - 0.6) / 0.35)); });
+    this.all = gain(gain(limit, 0.25), 1.9 * this.volumes.all); // the curve goes up to 4
     // Loud effects are held a little. More than this, and a step is as loud as a gun.
     const even = press(this.all, { threshold: -16, knee: 10, ratio: 2.5, attack: 0.004, release: 0.12 });
     this.walls = gain(even);
@@ -63,7 +65,7 @@ export class Mixer {
   setVolume(bus, to) {
     this.volumes[bus] = to;
     const it = bus === 'all' ? this.all : this.buses[bus]?.gain;
-    it?.gain.setTargetAtTime(bus === 'all' ? 2.2 * to : to, this.audio.currentTime, 0.02);
+    it?.gain.setTargetAtTime(bus === 'all' ? 1.9 * to : to, this.audio.currentTime, 0.02);
   }
   /** The echo of another place, over `long` seconds. A name of ROOMS, or your own room. */
   enter(room, long = 0.8) {

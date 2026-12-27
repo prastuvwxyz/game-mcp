@@ -4,19 +4,19 @@
 const p = (pile, more = {}) => ({ pile, ...more });
 const low = (loud, size = 1) => p('thud', { loud, size }), shell = p('shell', { late: 0.42, loud: 0.16, chance: 0.9 });
 
-/** `gap`: seconds between two shots while the trigger is held. `last`: what rolls on after the last one. */
+/** `gap`: seconds between two shots while the trigger is held. `tail`: the echo of the place, once: the next shot cuts it. `after`: the hand, `late` seconds later. */
 export const GUNS = {
-  pistol: { shot: [p('pistol'), low(0.45), shell], gap: 0.2 }, revolver: { shot: [p('revolver'), low(0.6, 1.15)], gap: 0.35 },
-  smg: { shot: [p('smg'), low(0.35, 0.9), shell], gap: 0.082, last: [p('pistol', { loud: 0.35 })] }, rifle: { shot: [p('rifle'), low(0.55), shell], gap: 0.105 },
-  sniper: { shot: [p('sniper'), low(0.85, 1.3)], gap: 1.4 }, lever: { shot: [p('lever-gun'), low(0.7, 1.15)], gap: 0.9 }, shotgun: { shot: [p('shotgun'), low(0.9, 1.25)], gap: 0.9 },
+  pistol: { shot: [p('pistol', { loud: 1.6 }), shell], tail: [p('pistol-tail', { loud: 0.4 })], gap: 0.2 }, revolver: { shot: [p('revolver', { loud: 1.4 }), low(0.6, 1.15)], gap: 0.35 },
+  smg: { shot: [p('smg', { loud: 1.5 }), low(0.35, 0.9), shell], gap: 0.082 }, rifle: { shot: [p('rifle', { loud: 1.6 }), shell], tail: [p('rifle-tail', { loud: 0.5 })], gap: 0.105 },
+  sniper: { shot: [p('sniper', { loud: 1.4 })], tail: [p('rifle-tail', { loud: 0.8, size: 1.3 })], after: [0.55, [p('gun-rack', { loud: 0.45 })]], gap: 1.4 }, lever: { shot: [p('lever-gun'), low(0.7, 1.15)], gap: 0.9 }, shotgun: { shot: [p('shotgun')], tail: [p('rifle-tail', { loud: 0.45, size: 1.15 })], after: [0.38, [p('gun-rack', { loud: 0.55 })]], gap: 0.9 },
   silenced: { shot: [p('silenced'), p('gun-click', { loud: 0.45, late: 0.04 }), shell], gap: 0.2 }, cannon: { shot: [p('cannon'), low(0.9, 1.5)], gap: 2 },
   laser: { shot: [p('laser')], gap: 0.16 }, plasma: { shot: [p('plasma'), low(0.35)], gap: 0.3 },
 };
 /** Out, in, and ready: [second, parts]. */
 export const RELOAD = [[0, [p('gun-click', { loud: 0.8 })]], [0.32, [p('gun-rack', { loud: 0.9 })]], [0.92, [p('gun-click', { loud: 0.9 }), p('point', { loud: 0.2 })]]];
 
-/** Three moments each: it is cast, it flies, it hits. The hit is the loudest and has the most in it. */
-const spell = (name, more = {}) => ({ cast: [p(`${name}-cast`)], fly: [p(`${name}-fly`, { loud: 0.7 })], hit: [p(`${name}-hit`), p(`${name}-more`, { loud: 0.5, late: 0.02, chance: 0.75 })], ...more });
+/** Three moments each: it is cast, it flies, it hits. The hit is the loudest. A cast swells for 0.28 s and is loudest when it leaves the hand. */
+const spell = (name, more = {}) => ({ cast: [p(`${name}-cast`, { loud: 0.4 })], fly: [p(`${name}-fly`, { loud: 0.3 })], hit: [p(`${name}-hit`, { loud: 1.3 }), p(`${name}-more`, { loud: 0.5, late: 0.02, chance: 0.75 })], ...more });
 const still = name => spell(name, { fly: [] }); // it appears where it works
 export const SPELLS = {
   fire: spell('fire'), ice: spell('ice'), lightning: spell('lightning'), water: spell('water'), wind: spell('wind'), earth: spell('earth'), light: spell('light'), dark: spell('dark'),
@@ -37,20 +37,29 @@ export const CREATURES = { beast: voice('beast'), giant: voice('beast', 1.6), un
 
 export const MENU = { move: [p('menu-move', { loud: 0.5 })], choose: [p('menu-choose')], back: [p('menu-choose', { size: 1.25, loud: 0.7 })], refuse: [p('menu-refuse')], coin: [p('coin')], level: [p('level-up')] };
 
-/** Shots in a row. `where` is what `heard` in mixer.js gives. Returns the seconds it takes. */
+/** Shots in a row. `where` is what `heard` in mixer.js gives. Returns { seconds, playing }. */
 export function shoot(sounds, gun, { shots = 1, wait = 0.03, ...where } = {}) {
   const it = GUNS[gun] ?? gun;
-  for (let i = 0; i < shots; i++) sounds.play(it.shot, { ...where, wait: wait + i * it.gap, force: 0.9 + 0.1 * Math.random() });
-  if (it.last) sounds.play(it.last, { ...where, wait: wait + (shots - 1) * it.gap, force: 1 });
-  return shots * it.gap;
+  const last = wait + (shots - 1) * it.gap, as = `tail of ${gun}`;
+  const all = Array.from({ length: shots }, (_, i) => sounds.play(it.shot, { ...where, wait: wait + i * it.gap, force: 0.9 + 0.1 * Math.random() }));
+  if (it.tail) { sounds.quiet(as, 0.04); all.push(sounds.play(it.tail, { ...where, wait: last, force: 1, as })); }
+  if (it.after) all.push(sounds.play(it.after[1], { ...where, wait: last + it.after[0] }));
+  return { seconds: shots * it.gap, playing: Promise.all(all).then(it => it.flat()) };
 }
 /** `faster` 1.3 for a quick hand. Returns the seconds until it can shoot. */
 export function reload(sounds, { faster = 1, ...where } = {}) {
   for (const [at, parts] of RELOAD) sounds.play(parts, { ...where, wait: 0.03 + at / faster });
   return 1.1 / faster;
 }
-/** One moment of a spell: 'cast', 'fly' or 'hit'. The game says when: a wall may come sooner than the enemy. */
-export const spellAt = (sounds, name, moment, where = {}) => sounds.play((SPELLS[name] ?? name)[moment], { wait: 0.03, force: moment === 'hit' ? 1 : 0.8, ...where });
+const CAST = 0.28; // where a cast is loudest in its clip; all others at 0.03
+/**
+ * One moment of a spell: 'cast', 'fly' or 'hit'. `wait` for a cast: seconds until it leaves the hand. `as`: a name for this one;
+ * its hit silences what flew. The game says when: a wall may come sooner than the enemy.
+ */
+export function spellAt(sounds, name, moment, { as, wait = moment === 'cast' ? 0.33 : 0, ...where } = {}) {
+  if (moment === 'hit' && as) sounds.quiet(as, 0.05);
+  return sounds.play((SPELLS[name] ?? name)[moment], { force: moment === 'hit' ? 1 : 0.8, ...where, wait: moment === 'cast' ? Math.max(0, wait - CAST + 0.03) : wait, ...(moment === 'fly' && { as }) });
+}
 
 /** `pace` 0 sneaks, 0.4 walks, 1 runs or lands from a jump. Call it when a foot touches the ground, not on a timer. */
 export function footstep(sounds, ground, { pace = 0.4, wear = 'leather', loud = 1, ...where } = {}) {
