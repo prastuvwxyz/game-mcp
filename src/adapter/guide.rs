@@ -23,7 +23,7 @@ macro_rules! code {
 }
 
 #[rustfmt::skip]
-const TOPICS: [(&str, &str, &str); 80] = [
+const TOPICS: [(&str, &str, &str); 89] = [
     page!("start", "workflow", "from idea to a tested game, step by step"),
     page!("start", "hook", "the window.game / GameHook contract, with code"),
     page!("check", "tape", "record a person playing, and play it again as a test"),
@@ -58,6 +58,15 @@ const TOPICS: [(&str, &str, &str); 80] = [
     code!("kit/web/tree.js", "code for WebGPURenderer: trees with leaves that move"),
     code!("kit/web/day.js", "code for WebGPURenderer: sun, sky, fog and light for every hour"),
     code!("kit/web/look-gpu.js", "code for WebGPURenderer: rain and post-processing"),
+    page!("look", "hud", "what a HUD shows, where, how it behaves; how to check that it can be read"),
+    page!("look", "hudlook", "a HUD with a look of its own: frames from the world of the game, icons, fonts, motion"),
+    page!("rules", "settings", "every setting a game needs, its first value, the menu, saving; what stores and players ask for"),
+    page!("rules", "screens", "title, pause, settings, inventory, shop, dialog, result: what each holds, and how to leave it"),
+    code!("kit/web/hud.js", "code: bars, numbers, buttons, messages and signs at the edge, from the plan of `game-mcp hud`"),
+    code!("kit/web/hud.css", "code: the layout of that HUD and its menus: safe area, size of text, high contrast"),
+    code!("kit/web/stick.js", "code: a stick for a thumb that begins where the thumb lands"),
+    code!("kit/web/settings.js", "code: settings that are kept, with first values from the system; loudness; undo by itself"),
+    code!("kit/web/menu.js", "code: a settings menu for keys, gamepad, mouse and touch"),
     page!("look", "light", "a black, flat or slow picture"),
     page!("look", "terrain", "an island, hills or a canyon from a short recipe; heights, tiles, standing on the ground"),
     page!("check", "optimise", "budgets, what to measure, which fix first"),
@@ -121,6 +130,14 @@ pub fn read(topic: &str) -> Result<String> {
         .find(|(name, ..)| *name == topic)
         .map(|(.., text)| (*text).to_owned())
         .with_context(|| format!("no topic {topic}; there are:\n{}", list()))
+}
+
+/// The code of a HUD, by the names its page asks for.
+pub fn hud_code() -> Result<Vec<(&'static str, String)>> {
+    ["hud.js", "hud.css", "settings.js", "menu.js", "stick.js"]
+        .into_iter()
+        .map(|name| Ok((name, read(&format!("kit/web/{name}"))?)))
+        .collect()
 }
 
 /// Puts a `kit/` file in the folder of a game. Leaves a file that is already there alone.

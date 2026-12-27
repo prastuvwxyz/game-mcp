@@ -26,6 +26,7 @@ import * as THREE from './three.module.js';
 import { EffectSheet, Trail } from './effects.js';
 import { paper, direction } from './paper.js';
 import { resolver, roll, shuffle, draw as drawCards, worth } from './cards.js';
+import { Settings } from './settings.js';
 import { prove, answers } from './prove.js';
 import { Big, price, affordable } from './big.js';
 import { songClock, tempo, Judge, lateness, Ahead } from './beat.js';
@@ -774,6 +775,24 @@ const threw = run => { try { run(); return null; } catch (error) { return error.
   same('a miss ends the combo', [judge.combo, judge.missed(2).length, judge.combo, judge.isOver], [2, 1, 0, true]);
   near('finds how late a player is', lateness([0.11, 0.12, 0.1, 0.13, 0.12, 0.11, 0.4, 0.12]), 0.12, 0.006); same('and says when it cannot tell', [lateness([0.1]), lateness([-0.3, 0.2, 0.1, -0.1, 0.4, 0, 0.25, -0.2])], [null, null]);
   const sent = [], ahead = new Ahead([0, 0.5, 1, 1.5], (time, i) => sent.push(i)); ahead.update(0); ahead.update(0.31); ahead.update(0.4); ahead.update(5); same('every sound once, before its time', sent, [0, 1, 2, 3]);
+}
+
+{
+  const list = [
+    { id: 'volume', group: 'a', form: 'slider', from: 0, to: 100, value: 100 }, { id: 'music', group: 'a', form: 'slider', from: 0, to: 100, value: 50 },
+    { id: 'hold', group: 'b', form: 'choice', options: ['Hold', 'Press'], value: 'Hold' }, { id: 'language', group: 'b', form: 'choice', options: ['English', 'Indonesia'], value: 'English' },
+    { id: 'jump', group: 'b', form: 'keys', value: ['Space'] }];
+  const store = new Map([['old', '{"music": 900, "hold": "Fly", "gone": 1}'], ['broken', '{']]), kept = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, open = key => new Settings(list, { key, store: kept, page: null });
+  same('an old save: too much is cut, what is not known is the first value', ['music', 'hold'].map(id => open('old').get(id)), [100, 'Hold']);
+  same('a broken save is no crash', open('broken').get('music'), 50);
+  const it = open('new'), heard = []; it.on((id, value) => heard.push([id, value])); it.set('jump', ['KeyW']); it.set('language', 'Indonesia');
+  same('it is kept', open('new').get('jump'), ['KeyW']); same('it is told', heard[0], ['jump', ['KeyW']]);
+  it.reset('b'); same('back to first values, but never the language', [it.get('jump'), it.get('language')], [['Space'], 'Indonesia']);
+  near('half is a quarter for the ear', it.loudness('music'), 0.25, 1e-9); it.set('volume', 0); same('no volume is silence', it.loudness('music'), 0);
+  let refused = 0; for (const bad of [() => it.set('hold', 'Fly'), () => it.set('volume', NaN), () => it.get('nope')]) try { bad(); } catch { refused++; }
+  same('nonsense is refused', refused, 3);
+  it.set('volume', 80); it.attempt('volume', 10, 0.02); const keep = it.attempt('music', 20, 0.02); keep(); await new Promise(done => setTimeout(done, 120));
+  same('goes back by itself unless it is confirmed', [it.get('volume'), it.get('music')], [80, 20]);
 }
 
 window.game = { scene: 'done', state: { checks, failures }, press() {}, hold() {}, step() {} };

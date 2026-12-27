@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- The HUD of plan.json at work, over a picture that goes from bright to dark. Escape: the settings. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="skin.css">
+<link rel="stylesheet" href="hud.css">
+<style>body { margin: 0; background: #000; overflow: hidden; touch-action: none } canvas { position: fixed; inset: 0; width: 100%; height: 100% }</style>
+<canvas></canvas>
+<script type="module">
+import { Hud } from './hud.js';
+import { Settings } from './settings.js';
+import { SettingsMenu } from './menu.js';
+import { Stick } from './stick.js';
+
+const plan = await (await fetch('plan.json')).json();
+const state = { time: 0, pressed: [], values: {} };
+const settings = new Settings(plan.settings, { key: 'hud-preview' });
+/** What the game draws itself: a row of slots, a map. */
+const drawn = Object.fromEntries(plan.elements.map(it => [it.id, {
+  row: el => { el.lastChild.innerHTML = '<b style="display:inline-block;width:1.5em;height:1.5em;margin:.1em;background:color-mix(in srgb,var(--ink) 22%,transparent);outline:2px solid var(--ink)"></b>'.repeat(4); },
+  map: el => { el.lastChild.innerHTML = '<b style="display:block;width:5em;height:5em;background:radial-gradient(circle at 40% 55%,var(--accent) 0 .3em,transparent .34em),radial-gradient(circle at 75% 25%,var(--second) 0 .22em,transparent .26em),color-mix(in srgb,var(--ink) 18%,var(--paper))"></b>'; },
+  compass: el => { el.lastChild.textContent = 'W · · N · · E'; },
+  crosshair: el => { el.lastChild.innerHTML = '<b style="display:block;width:1.4em;height:1.4em;background:linear-gradient(var(--ink),var(--ink)) 50%/2px 100% no-repeat,linear-gradient(var(--ink),var(--ink)) 50%/100% 2px no-repeat;outline:1px solid var(--line);border-radius:50%"></b>'; },
+}[it.id === 'crosshair' ? it.id : it.form]]).filter(([, how]) => how));
+const hud = new Hud(document.body, plan, { draw: drawn, press: id => { state.pressed.push(id); if (id === 'pause' || id === 'settings') open(); } });
+if (plan.elements.some(it => it.form === 'stick')) new Stick(document.body);
+const menu = new SettingsMenu(document.body, settings, { title: 'Settings', language: plan.language, close: () => { game.scene = 'play'; hud.hide(false); } });
+const open = () => { game.scene = 'settings'; hud.hide(true); menu.open(); };
+
+/** Something that moves, for every form of thing. */
+const sample = (it, i, t) => {
+  const wave = (Math.sin(t * 0.7 + i * 1.9) + 1) / 2;
+  if (it.form === 'bar') return { now: Math.round(20 + 80 * wave), most: 100 };
+  if (it.form === 'pips') return { now: Math.round(5 * wave), most: 5 };
+  if (it.form === 'number') return Math.round(t * 7) * 10 + i * 35;
+  if (it.form === 'time') return Math.max(0, 95 - t);
+  if (it.form === 'button') return { wait: it.first ? 0 : Math.max(0, 1 - ((t + i) % 4)) };
+  if (it.form === 'stick' || it.form === 'board') return null;
+  return it.label;
+};
+
+const canvas = document.querySelector('canvas');
+function draw() {
+  const { width: w, height: h } = Object.assign(canvas, { width: innerWidth, height: innerHeight }), pen = canvas.getContext('2d');
+  const ground = h * 0.62, slide = state.time * 30;
+  const sky = pen.createLinearGradient(0, 0, w, ground);
+  sky.addColorStop(0, '#f7e3b4'); sky.addColorStop(0.5, '#7fb4c4'); sky.addColorStop(1, '#22344d');
+  pen.fillStyle = sky; pen.fillRect(0, 0, w, h);
+  [['#6f8f8a', 0.25, 90], ['#47665a', 0.5, 60], ['#25382f', 1, 0]].forEach(([colour, speed, up]) => {
+    pen.fillStyle = colour; pen.beginPath(); pen.moveTo(0, h);
+    for (let x = 0; x <= w + 20; x += 20) pen.lineTo(x, ground - up + 26 * Math.sin((x + slide * speed) / 90) + 12 * Math.sin((x + slide * speed) / 31));
+    pen.lineTo(w, h); pen.fill();
+  });
+}
+
+const game = window.game = {
+  scene: 'play', state, hud, settings, menu,
+  press(code) { if (code === 'Escape') { if (this.scene === 'play') open(); else menu.shut(); } },
+  hold() {},
+  step(n) {
+    for (let i = 0; i < n && this.scene === 'play'; i++) {
+      state.time += 1 / 60;
+      state.values = Object.fromEntries(plan.elements.map((it, at) => [it.id, it.when === 'needed' && it.form !== 'button' && Math.floor(state.time / 3) % 2 ? null : sample(it, at, state.time)]));
+      hud.step(1 / 60, state.values);
+    }
+    draw();
+  },
+};
+game.step(1);
+if (!new URLSearchParams(location.search).has('manual')) {
+  addEventListener('keydown', e => { if (e.code === 'Escape' && game.scene === 'play') game.press(e.code); });
+  requestAnimationFrame(function loop() { game.step(1); requestAnimationFrame(loop); });
+}
+</script>

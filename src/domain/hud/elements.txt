@@ -1,0 +1,118 @@
+# id | name / Indonesian | form | icon | tells | most frequent mistake | seen in
+# --- the hero
+health | Health / Nyawa | bar | heart | how much more the hero can take | drops at once, so nobody sees how much a blow took: a second layer that follows 0.35 s later | Tekken 8
+lives | Lives / Nyawa | pips | heart | how many tries are left | a number where five small signs are read faster | Super Mario Bros.
+armour | Armour / Armor | bar | shield | what is lost before health | the same form as health, told by colour alone | Counter-Strike 2
+stamina | Stamina / Stamina | bar | wind | how long to run, climb, strike | far from the hero while it empties in a second: beside the hero | Zelda: Breath of the Wild
+mana | Mana / Mana | bar | drop | what skills cost | no sign on the button that costs too much now | Diablo IV
+super | Super / Jurus | bar | star | the strong move is near | nothing happens when it is full: a flash and a sound, once | Street Fighter 6
+guard | Guard / Tangkisan | bar | shield | how soon the defence breaks | shown for the enemy only | Sekiro
+xp | Experience / Pengalaman | bar | arrow | the next level is near | large, though nobody decides anything by it: thin, at an edge | World of Warcraft
+level | Level / Level | number | crown | how strong the hero is | said twice, here and in the menu | Vampire Survivors
+buffs | Effects / Efek | number | spark | what helps or hurts just now, and how long | good and bad ones look alike: another frame, and the time on it | Final Fantasy XIV
+hunger | Hunger / Lapar | pips | food | when to eat | always there, though it falls in minutes: show it when it moves | Minecraft
+warmth | Warmth / Suhu | bar | flame | when cold or heat begins to hurt | a number in degrees, which says nothing about danger | Zelda: Breath of the Wild
+air | Air / Udara | bar | drop | when to come up | there on land too | Subnautica
+energy | Energy / Energi | bar | bolt | how much can be done today | empty without a word of what now | Stardew Valley
+noise | Noise / Suara | bar | speaker | how far one can be heard | no line where a guard begins to hear it | Splinter Cell
+seen | Seen / Terlihat | number | eye | who is about to notice the hero | in a corner: it belongs over the guard's head, or at the edge in his direction | Metal Gear Solid V
+load | Load / Beban | bar | bag | when it gets too heavy | told only when it is too late | Skyrim
+# --- fighting
+ammo | Ammo / Peluru | number | bullet | shots in the magazine, and in reserve | both numbers of one size: the magazine is large, the reserve small | Halo
+weapon | Weapon / Senjata | text | sword | what is in the hands | its name for ever; the picture is enough after a second | Half-Life 2
+crosshair | Crosshair / Bidikan | sign | - | where the shot goes | one colour that is lost on snow: a dark outline, and the player may choose | Counter-Strike 2
+hit-mark | Hit / Kena | sign | - | the shot has landed | the same for a hit and for a kill | Call of Duty
+hurt-from | Hurt from / Arah serangan | sign | arrow | where the blow came from | red over the whole picture without a direction | Call of Duty
+target | Enemy / Lawan | bar | skull | the health of who is fought now | stays after the enemy is gone | World of Warcraft
+boss | Boss / Bos | bar | horns | the health of the boss, with its phases | no marks where the fight will change | Elden Ring
+rival | Rival / Lawan | bar | skull | the other one's health, mirrored | not mirrored, so both empty towards the same side | Street Fighter 6
+rival-super | Rival's super / Jurus lawan | bar | bolt | what the other one may do | left out, though it decides what is safe | Street Fighter 6
+rounds | Rounds / Ronde | pips | trophy | who has won how many | text where two dots do | Tekken 8
+combo | Combo / Kombo | number | - | how many in a row | covers the enemy it is about | Devil May Cry 5
+attack | Attack / Serang | button | sword | the most frequent thing to do | as small as all the others | Mobile Legends
+skill-1 | Skill 1 / Jurus 1 | button | flame | ready, or how long still | grey and nothing else: the time as a shade that empties, a flash when ready | League of Legends
+skill-2 | Skill 2 / Jurus 2 | button | snow | ready, or how long still | another order than on the keyboard | League of Legends
+skill-3 | Skill 3 / Jurus 3 | button | burst | ready, or how long still | no difference between no mana and not yet | League of Legends
+guard-button | Block / Tangkis | button | shield | block and parry | no answer when a parry was right | Sekiro
+dodge | Dodge / Hindar | button | boot | away, and unhurt for a moment | no sign that it is not ready | Hades
+jump | Jump / Lompat | button | arrow | up | under the same thumb as moving | Dead Cells mobile
+fire | Fire / Tembak | button | target | shoot | where the thumb already turns the camera | Call of Duty: Mobile
+reload | Reload / Isi ulang | button | box | fill the magazine | no hint when the magazine is nearly empty | Call of Duty: Mobile
+use-item | Item / Pakai | button | potion | what is quickly at hand, and how many | the count is hidden behind the thumb | Elden Ring
+stick | Move / Gerak | stick | - | where to go | stays in one place: it begins where the thumb lands | Brawl Stars
+skills | Skills / Jurus | row | - | what is ready, what costs how much | more than eight in one row without groups | World of Warcraft
+items | Items / Barang | row | - | what is at hand, how many, how worn | which one is chosen is told by a thin line only | Minecraft
+damage | Damage / Kerusakan | number | - | how much a blow did | numbers cover each other; large ones only for large blows | Diablo IV
+# --- way and world
+map | Map / Peta | map | - | where I am, where the others are | turns with the player without a sign for north, or shows everything at once | League of Legends
+compass | Compass / Kompas | compass | - | in which direction things lie | full of signs: only the goal, and what is near | Skyrim
+goal | Goal / Tujuan | text | flag | what to do now | more than one, or a whole sentence that stays: short, and again on a key | God of War
+goal-sign | Goal sign / Tanda tujuan | sign | pin | where the goal is | lost when it is outside the picture: at the edge with an arrow | The Division 2
+prompt | Prompt / Petunjuk tombol | text | - | what the key does here | says "A" to somebody with a keyboard: the device that was used last | The Last of Us Part II
+distance | Distance / Jarak | number | flag | how far already, or still | with digits after the point | Subway Surfers
+progress | Progress / Kemajuan | bar | flag | how much of the level is done | no sign for the best try before | Geometry Dash
+speed | Speed / Kecepatan | number | wheel | how fast | far from the road, where the eyes are | Forza Horizon 5
+gear | Gear / Gigi | number | gear | which gear, and when to change | the moment to change has no light | Gran Turismo 7
+boost | Boost / Nitro | button | bolt | extra speed | no sign how much is left | Asphalt Legends
+brake | Brake / Rem | button | close | slower | the same size as the one beside it | Asphalt Legends
+lap | Lap / Putaran | number | flag | which lap of how many | the last one is not said aloud | Mario Kart 8 Deluxe
+position | Position / Posisi | number | trophy | which place | small, though it is why one plays | Mario Kart 8 Deluxe
+gap | Gap / Selisih | number | gap | seconds to the one before and behind | changes too fast to be read: at each checkpoint | Gran Turismo 7
+fuel | Fuel / Bensin | bar | drop | when to stop for more | no warning before it is too late | Euro Truck Simulator 2
+turn-order | Turn order / Urutan giliran | row | order | who acts next | does not show what a slow move will change | Final Fantasy X
+points | Action points / Poin aksi | pips | bolt | how much can still be done this turn | the cost of a move is said only after it | XCOM 2
+chance | Chance / Peluang | number | target | how likely it hits | shows 95% and feels like a lie when it misses: say what makes it so | XCOM 2
+intent | Intent / Niat musuh | sign | eye | what the enemy will do next | only an icon, without how much | Slay the Spire
+end-turn | End turn / Akhiri giliran | button | check | done for this turn | pressed by mistake while there is still something to do | Civilization VI
+# --- money, work, building
+score | Score / Skor | number | star | how well it goes | stays small when a record falls | Tetris Effect
+best | Best / Rekor | number | crown | what to beat | told only at the end | Flappy Bird
+money | Money / Uang | number | coin | what can be bought | jumps to the new number: let it count, and say from what | Stardew Valley
+gems | Gems / Permata | number | gem | the money that costs real money | looks like the other money | Genshin Impact
+income | Income / Pendapatan | number | plus | how much comes in every second | no word when it is negative | Cookie Clicker
+time | Time / Waktu | time | clock | how long still | nothing changes in the last ten seconds | Street Fighter 6
+date | Day / Hari | text | hourglass | which day and hour | without the hour when shops close | Stardew Valley
+game-speed | Speed / Laju waktu | button | fast | pause, normal, faster | no sign that time stands still | Cities: Skylines
+people-count | People / Penduduk | number | people | how many live here, how many are free | without how many could | Age of Empires IV
+wood | Wood / Kayu | number | leaf | building material | four numbers of one colour in a row | Age of Empires IV
+stone | Stone / Batu | number | box | building material | no sign which one is missing for what was pressed | Age of Empires IV
+selected | Selected / Terpilih | panel | person | what is chosen, and what it can do | jumps about when the choice changes | StarCraft II
+build | Build / Bangun | row | home | what can be built, for how much | what is too dear is hidden and not grey with its price | Cities: Skylines
+alerts | News / Kabar | text | speech | what went wrong, and where | cannot be pressed to go there | Cities: Skylines
+queue | Queue / Antrean | row | people | who waits, and how patient they are | patience by colour alone | Overcooked
+order | Order / Pesanan | text | scroll | what the customer wants | gone before it can be compared | Papers, Please
+rating | Rating / Penilaian | pips | star | what people think of the place | never says why | Two Point Hospital
+wave | Wave / Gelombang | number | horn | which one of how many, and what comes | what comes next is not said | Bloons TD 6
+start-wave | Start / Mulai | button | play | let them come | far from the money that decides it | Bloons TD 6
+moves | Moves / Langkah | number | boot | how many are left | small, though it decides all | Candy Crush Saga
+targets | Targets / Target | row | check | what to collect, how much still | counts up where counting down says when it is over | Royal Match
+booster | Booster / Bantuan | button | bomb | help, and how many | asks for money in the middle of a move | Royal Match
+undo | Undo / Batal | button | back | take the last move back | costs something, so nobody dares to try | Baba Is You
+hint | Hint / Petunjuk | button | eye | a little help | gives the whole answer at once | Monument Valley 2
+board | Board / Papan | board | - | the game itself | something lies over it | Candy Crush Saga
+hand | Hand / Kartu di tangan | row | scroll | the cards to play | what cannot be paid looks the same | Slay the Spire
+draw-pile | Draw pile / Tumpukan ambil | number | box | how many cards still come | cannot be opened to look | Slay the Spire
+discard | Discard / Tumpukan buang | number | back | what is gone | on the same side as the draw pile | Slay the Spire
+relics | Relics / Relik | row | gem | what works all the time | no light when one of them acts | Slay the Spire
+upgrades | Upgrades / Peningkatan | row | arrow | what makes it grow | no word of what the next one brings | Cookie Clicker
+crop | Crop / Tanaman | sign | leaf | thirsty, growing, ripe | seen only when standing on it | Stardew Valley
+tool-wear | Tool / Alat | bar | hammer | when it breaks | breaks without a word before | Minecraft
+clean | Clean / Bersih | bar | drop | how much is done, what is still dirty | the last hundredth cannot be found: let it be shown | PowerWash Simulator
+# --- music, words, others
+lane | Lane / Jalur | board | - | what to hit, and when | effects cover the next notes | Beat Saber
+judge | Judgement / Penilaian | text | check | perfect, good, missed; early or late | in the way of the notes | osu!
+subtitles | Subtitles / Takarir | text | speech | who says what, and which sound comes from where | white without a ground, tiny, whole paragraphs | The Last of Us Part II
+dialog | Dialog / Percakapan | panel | speech | what is said, by whom | cannot be hurried or read again | Ace Attorney
+choices | Choices / Pilihan | panel | check | what can be answered | a short word that means something else than what is then said | Mass Effect
+auto | Auto / Otomatis | button | repeat | goes on by itself | no sign that it is on | Honkai: Star Rail
+team | Team / Tim | row | people | how the others are | says that somebody is hurt, and not where they are | Overwatch 2
+kills | News of the fight / Kabar tempur | text | skull | who beat whom, with what | long names push it into the picture | Counter-Strike 2
+alive | Left / Tersisa | number | person | how many are still in the game | not said when it gets few | Fortnite
+zone | Zone / Zona | time | clock | when the safe place shrinks, and where it is | the time without the way | PUBG
+ping | Ping / Tanda tim | button | mark | show something to the others without a voice | no word who has set it | Apex Legends
+chat | Chat / Obrolan | panel | speech | what others write | cannot be switched off | World of Warcraft
+connection | Connection / Koneksi | sign | signal | the line is bad, it is not your fault | a number nobody knows good from bad | Overwatch 2
+respawn | Back in / Kembali dalam | time | hourglass | when one plays again, and who did it | nothing to do meanwhile | League of Legends
+players | Players / Pemain | row | people | the score of each one | who am I? | Mario Kart 8 Deluxe
+saved | Saved / Tersimpan | sign | check | it is saved now | shown so shortly that nobody trusts it | Hollow Knight
+pause | Pause / Jeda | button | pause | stop, and all menus | only a key on a phone that has none | Subway Surfers

@@ -91,6 +91,17 @@ function behindDialog(el, box) {
   return false;
 }
 
+/** Rolled out of a list: it is there, and nobody sees it now. */
+function rolledAway(el, box) {
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  for (let it = el.parentElement; it && it !== document.body; it = it.parentElement) {
+    if (getComputedStyle(it).overflow === 'visible') continue;
+    const view = it.getBoundingClientRect();
+    if (x < view.left || x > view.right || y < view.top || y > view.bottom) return true;
+  }
+  return false;
+}
+
 /** What is wrong with the buttons, fields and words at this screen size. */
 function layout() {
   const finger = navigator.maxTouchPoints > 0, smallest = finger ? SMALLEST.finger : SMALLEST.mouse;
@@ -98,7 +109,7 @@ function layout() {
   const texts = [...document.querySelectorAll('body *')].filter(el => seen(el) && ownText(el) && !el.matches('script,style,option') && !controls.some(it => it.contains(el)));
   if (!controls.length && !texts.length) throw new Error('the page has no buttons, fields or words: what a game draws inside its canvas cannot be checked, look at a shot');
   const all = [...controls.map(el => ({ el, box: el.getBoundingClientRect(), control: true })), ...texts.map(el => ({ el, box: textBox(el), control: false }))]
-    .filter(({ el, box }) => box.width > 0 && box.height > 0 && !behindDialog(el, box));
+    .filter(({ el, box }) => box.width > 0 && box.height > 0 && !rolledAway(el, box) && !behindDialog(el, box));
   const scrolls = el => { for (let it = el.parentElement; it; it = it.parentElement) if (/auto|scroll/.test(getComputedStyle(it).overflow)) return true; return false; };
   const out = [];
   for (const { el, box, control } of all) {

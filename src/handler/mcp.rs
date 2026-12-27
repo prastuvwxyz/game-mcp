@@ -57,8 +57,8 @@ struct PlayParams {
     /// Actions separated by spaces. Time moves only on step, 60 a second.
     /// Keys: press:Enter hold:KeyD release:KeyD (KeyboardEvent.code). Pointer: tap:x,y; web only: move:x,y
     /// drag:x1,y1,x2,y2 wheel:dy touch:finger,x,y (down, or moved) lift:finger pad:a stick:left,x,y (gamepad; guide: feel). Page, web only:
-    /// click:Start+game (its words or #id; + is a space) type:Ann layout (buttons
-    /// cut off, covered, small?) watch (does anything jump, blink
+    /// click:Start+game (its words or #id; + is a space) type:Ann layout hud (cut
+    /// off? unreadable? guide: hud) watch (does anything jump, blink
     /// or overlap from here on? also watch:picture, watch:-arrow) look:hero (is the picture right? guide: look)
     /// sheet (each thing alone, all sides; sheet:chair: one). Time: step:60, or for online games wait:500 (real ms) and
     /// until:players>=2 (real time, 10 s at most). Look: shot:name size:390x844.

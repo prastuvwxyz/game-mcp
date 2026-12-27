@@ -13,6 +13,7 @@ use tempfile::NamedTempFile;
 pub(crate) mod credits;
 pub mod figure;
 pub(crate) mod gltf;
+pub mod hud;
 pub mod model;
 pub(crate) mod models;
 pub mod picture;

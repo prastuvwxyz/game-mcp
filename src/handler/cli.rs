@@ -9,7 +9,7 @@ use crate::{
     adapter::{
         app, engine,
         files::{
-            figure,
+            figure, hud,
             model::{self, Budget, Check},
             picture, report, snapshots, suite, terrain,
         },
@@ -24,6 +24,10 @@ use crate::{
     domain::{
         effect::{Kind, Recipe},
         figure::{Move, Style, Trail},
+        hud::{
+            plan::{self, Language, Screen},
+            skin::{Skin, Thing, icon_names},
+        },
         ideas::{self, Plan, Wish},
         report::Outcome,
         script::{self, Action},
@@ -238,6 +242,43 @@ enum Command {
         #[arg(long, conflicts_with_all = ["about", "parts", "avoid", "check"])]
         all: bool,
     },
+    /// What lies over a game and the menus around it: elements and their places, settings, screens, and a look.
+    /// See `guide hud`.
+    ///
+    /// Without a genre: the genres. With --folder it writes a HUD and a settings menu that work, in the style of
+    /// the game; a plan.json that is there already is used and kept. Exits 3 when the plan or its colours need repair.
+    Hud {
+        /// Such as racing, or "tower defense".
+        genre: Option<String>,
+        #[arg(long, value_enum, default_value_t = Screen::Wide)]
+        screen: Screen,
+        /// What else is in the game, such as speech, online, shake; `-shake` for not. Decides about the settings.
+        #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
+        has: Vec<String>,
+        /// Of the names in the plan.
+        #[arg(long, value_enum, default_value_t)]
+        language: Language,
+        /// Where to put it.
+        #[arg(long)]
+        folder: Option<PathBuf>,
+        /// How it is drawn, as for `figure`.
+        #[arg(long, value_enum, default_value_t = Style::Flat)]
+        style: Style,
+        /// What the frames are made of. Without it, one that suits the genre; another seed, another one.
+        #[arg(long, value_enum)]
+        thing: Option<Thing>,
+        /// Paper, ink, accent, second: '#f4e8cd,#2b2017,#b5382a'. Without them, those of the thing.
+        #[arg(long, value_delimiter = ',')]
+        colours: Vec<String>,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        /// Instead: look at this plan.json.
+        #[arg(long, conflicts_with_all = ["genre", "folder"])]
+        check: Option<PathBuf>,
+        /// Instead: all that is known about these.
+        #[arg(long, value_enum, conflicts_with_all = ["genre", "folder", "check"])]
+        list: Option<HudList>,
+    },
     /// Print a short how-to; without a topic, the list of topics.
     Guide {
         #[arg(default_value = "")]
@@ -306,6 +347,17 @@ enum ModelCommand {
         #[arg(long)]
         texture: Option<u32>,
     },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum HudList {
+    Genres,
+    Elements,
+    Settings,
+    Screens,
+    Icons,
+    /// Ways to show a value without a bar or a number.
+    Ways,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -665,6 +717,42 @@ pub fn run() -> Result<ExitCode> {
             };
             println!("{}", ideas::told(&ideas::deal(&wish)?));
         }
+        Command::Hud {
+            check: Some(file), ..
+        } => {
+            let findings = hud::read(&file)?.findings();
+            println!("{}", serde_json::to_string_pretty(&findings)?);
+            return Ok(clean(findings.is_empty()));
+        }
+        Command::Hud {
+            list: Some(what), ..
+        } => println!("{}", hud_list(what)),
+        Command::Hud { genre: None, .. } => println!("{}", hud_list(HudList::Genres)),
+        Command::Hud {
+            genre: Some(genre),
+            screen,
+            has,
+            language,
+            folder,
+            style,
+            thing,
+            colours,
+            seed,
+            ..
+        } => {
+            let plan = plan::Plan::of(&genre, screen, &has, language)?;
+            let Some(folder) = folder else {
+                println!("{}\n{}", plan.told(), plan::ways_told(&plan, seed));
+                return Ok(ExitCode::SUCCESS);
+            };
+            let plan = hud::plan_in(&folder)?.unwrap_or(plan);
+            let thing = thing.map_or_else(|| plan::thing_for(&genre, seed), Ok)?;
+            let skin = Skin::new(style, thing, &colours, seed)?;
+            let code = guide::hud_code()?;
+            let made = hud::write(&plan, &skin, &code, &folder)?;
+            println!("{}", serde_json::to_string_pretty(&made)?);
+            return Ok(clean(made.findings.is_empty()));
+        }
         Command::Guide {
             topic,
             copy_to: None,
@@ -676,6 +764,18 @@ pub fn run() -> Result<ExitCode> {
         Command::Mcp => mcp::serve()?,
     }
     Ok(ExitCode::SUCCESS)
+}
+
+fn hud_list(what: HudList) -> String {
+    let all: Vec<String> = match what {
+        HudList::Genres => plan::genre_names(),
+        HudList::Elements => plan::elements().iter().map(ToString::to_string).collect(),
+        HudList::Settings => plan::settings().iter().map(ToString::to_string).collect(),
+        HudList::Screens => plan::screens().iter().map(ToString::to_string).collect(),
+        HudList::Icons => icon_names().into_iter().map(str::to_owned).collect(),
+        HudList::Ways => plan::ways().iter().map(ToString::to_string).collect(),
+    };
+    all.join("\n")
 }
 
 /// Plays a new tape once and says if the game came out the same.

@@ -1,0 +1,241 @@
+//! What lies over a game: planted mistakes that `hud` must find, a good one where it stays silent, and the HUD that
+//! `game-mcp hud` makes.
+
+use std::{fs, path::Path, process::Command};
+
+use game_mcp::{
+    adapter::web::WebGame,
+    domain::{report::Report, script::parse},
+    port::{Game, OpenOptions},
+};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+/// A bright sky over dark ground, drawn in the canvas, and `body` over it.
+fn page(body: &str) -> TempDir {
+    let folder = tempfile::tempdir().unwrap();
+    let html = format!(
+        "<!doctype html><meta name=viewport content='width=device-width,viewport-fit=cover'><link rel=icon href='data:,'>
+         <style>body{{margin:0;font:700 24px 'Courier New',monospace;color:#fff}}canvas{{position:fixed;inset:0;width:100%;height:100%}}body>:not(canvas){{position:absolute;margin:0}}</style>
+         <canvas width=64 height=64></canvas>{body}
+         <script>const c = document.querySelector('canvas').getContext('2d'); c.fillStyle = '#fdf6d8'; c.fillRect(0, 0, 64, 32); c.fillStyle = '#152018'; c.fillRect(0, 32, 64, 32);
+         window.game = {{ scene: 'play', state: {{}}, press() {{}}, hold() {{}}, step() {{}} }}</script>"
+    );
+    fs::write(folder.path().join("index.html"), html).unwrap();
+    folder
+}
+
+fn phone() -> OpenOptions {
+    OpenOptions {
+        width: 390,
+        height: 844,
+        touch: true,
+        ..OpenOptions::default()
+    }
+}
+
+fn play(game: &WebGame, script: &str) -> Report {
+    game.play(&parse(script).unwrap()).unwrap().0
+}
+
+fn on_phone(body: &str) -> Report {
+    let folder = page(body);
+    let game = WebGame::open(Path::to_str(folder.path()).unwrap(), &phone()).unwrap();
+    play(&game, "hud")
+}
+
+#[test]
+fn a_hud_that_can_be_read_passes() {
+    let report = on_phone(
+        "<b style='left:20px;top:calc(env(safe-area-inset-top) + 8px);background:#102;padding:4px 10px'>HP 12</b>
+         <button style='right:20px;bottom:calc(env(safe-area-inset-bottom) + 20px);width:72px;height:72px;font:inherit;background:#fc4;color:#210'>HIT</button>",
+    );
+    assert_eq!((report.passed, &report.failed), (1, &vec![]), "{report:?}");
+    assert_eq!(report.watched.len(), 1, "{:?}", report.watched);
+    assert!(report.watched[0].contains("2 words, 1 buttons"));
+}
+
+#[test]
+fn every_planted_mistake_of_a_hud_is_found() {
+    // All in one page: each has a place of its own, so each is told by its own words.
+    let report = on_phone(
+        "<b style='left:20px;top:100px;color:#ffe'>SKY</b>
+         <b style='left:200px;top:100px;color:#fdf6d8'>GONE</b>
+         <b style='left:20px;top:10px;background:#000'>CAMERA</b>
+         <b style='left:20px;top:200px;background:#000;font-size:9px'>TINY</b>
+         <b style='left:20px;bottom:100px'>BARE</b>
+         <b style='left:20px;top:240px;background:#000'>&#x1F5E1; SWORD</b>
+         <b style='left:20px;top:280px;background:#000;font-family:Arial'>Score 1</b>
+         <i style='left:60px;top:320px;width:270px;height:260px;background:#000'></i>
+         <b style='left:20px;bottom:200px;background:#000;animation:blink .2s infinite'>BLINK</b><style>@keyframes blink{50%{opacity:0}}</style>",
+    );
+    let told = |list: &[String], kind: &str, name: &str| {
+        list.iter()
+            .any(|it| it.contains(&format!("{kind}: ")) && it.contains(name))
+    };
+    for (kind, name) in [
+        ("contrast", "SKY"),
+        ("contrast", "GONE"),
+        ("notch", "CAMERA"),
+        ("size", "TINY"),
+        ("flash", "BLINK"),
+    ] {
+        assert!(
+            told(&report.failed, kind, name),
+            "{kind} {name} missing: {:#?}",
+            report.failed
+        );
+    }
+    for (kind, name) in [
+        ("contrast", "BARE"),
+        ("emoji", "SWORD"),
+        ("font", "Arial"),
+        ("room", "middle"),
+        ("taps", "i takes"),
+    ] {
+        assert!(
+            told(&report.watched, kind, name),
+            "{kind} {name} missing: {:#?}",
+            report.watched
+        );
+    }
+}
+
+#[test]
+fn after_a_look_the_page_is_as_before() {
+    let folder =
+        page("<b id=hp style='left:20px;top:env(safe-area-inset-top);background:#000'>HP</b>");
+    let game = WebGame::open(Path::to_str(folder.path()).unwrap(), &phone()).unwrap();
+    let shots = game
+        .play(&parse("shot:a hud shot:b sight:grey shot:c sight:usual shot:d").unwrap())
+        .unwrap()
+        .1;
+    assert!(shots[0].bytes == shots[1].bytes && shots[0].bytes == shots[3].bytes);
+    assert!(
+        shots[0].bytes != shots[2].bytes,
+        "a world without colour looks different"
+    );
+    assert_eq!(play(&game, "hud:-font,-digits").failed, [""; 0]);
+}
+
+/// `game-mcp hud` with these words, into a new folder.
+fn made(words: &[&str]) -> TempDir {
+    let folder = tempfile::tempdir().unwrap();
+    let told = Command::new(env!("CARGO_BIN_EXE_game-mcp"))
+        .arg("hud")
+        .args(words)
+        .arg("--folder")
+        .arg(folder.path())
+        .output()
+        .unwrap();
+    assert!(
+        told.status.success(),
+        "{}",
+        String::from_utf8_lossy(&told.stderr)
+    );
+    folder
+}
+
+fn opened(folder: &TempDir, width: u32, height: u32) -> WebGame {
+    let options = OpenOptions {
+        width,
+        height,
+        touch: width.min(height) < 500,
+        ..OpenOptions::default()
+    };
+    WebGame::open(Path::to_str(folder.path()).unwrap(), &options).unwrap()
+}
+
+/// The fullest genres, each in another style, on the screens that are hardest.
+#[test]
+fn what_is_made_can_be_read_and_reached() {
+    for (words, width, height) in [
+        (["moba", "--screen", "sideways", "--style", "ink"], 844, 390),
+        (
+            ["fighting", "--screen", "phone", "--style", "comic"],
+            390,
+            844,
+        ),
+        (
+            ["survival", "--screen", "wide", "--style", "8-bit"],
+            1280,
+            720,
+        ),
+        (
+            ["match 3", "--screen", "phone", "--style", "1-bit"],
+            390,
+            844,
+        ),
+    ] {
+        let folder = made(&words);
+        let report = play(
+            &opened(&folder, width, height),
+            "step:200 hud layout press:Escape step:1 hud layout",
+        );
+        assert!(report.is_clean(), "{words:?}: {report:?}");
+        assert_eq!(report.scene, "settings");
+    }
+}
+
+#[test]
+fn a_thumb_presses_and_a_setting_is_kept() {
+    let folder = made(&["duel", "--screen", "sideways", "--language", "id"]);
+    let game = opened(&folder, 844, 390);
+    let report = play(&game, "click:#hud-attack step:1 click:#hud-pause step:1");
+    assert_eq!(report.state["pressed"], json!(["attack", "pause"]));
+    assert_eq!(report.scene, "settings");
+    // A page of the menu, a switch, back; then the page is loaded again.
+    play(
+        &game,
+        "click:Kenyamanan click:Kurangi+gerakan click:Kembali reload",
+    );
+    let kept = |id: &str| game.eval(&format!("game.settings.get('{id}')")).unwrap();
+    assert_eq!(kept("motion"), "true");
+    assert_eq!(
+        game.eval("document.documentElement.dataset.motion")
+            .unwrap(),
+        "\"less\""
+    );
+    let report = play(&game, "expect:scene=play step:5 hud");
+    assert!(report.is_clean(), "{report:?}");
+}
+
+#[test]
+fn the_largest_text_still_fits() {
+    let folder = made(&["farming", "--screen", "phone"]);
+    let game = opened(&folder, 390, 844);
+    for largest in [
+        "game.settings.set('text-size', 200)",
+        "game.settings.set('contrast', true)",
+    ] {
+        game.eval(largest).unwrap();
+        let report = play(
+            &game,
+            "step:60 hud layout press:Escape step:1 hud layout press:Escape",
+        );
+        assert!(report.is_clean(), "{largest}: {report:?}");
+    }
+}
+
+#[test]
+fn a_plan_changed_by_hand_is_kept_and_looked_at() {
+    let folder = made(&["racing"]);
+    let file = folder.path().join("plan.json");
+    let mut plan: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+    plan["elements"][0]["place"] = json!("mc");
+    fs::write(&file, plan.to_string()).unwrap();
+    let run = |words: &[&str]| {
+        let told = Command::new(env!("CARGO_BIN_EXE_game-mcp"))
+            .arg("hud")
+            .args(words)
+            .output()
+            .unwrap();
+        (told.status.code(), String::from_utf8(told.stdout).unwrap())
+    };
+    let path = Path::to_str(folder.path()).unwrap();
+    let (code, told) = run(&["racing", "--style", "comic", "--folder", path]);
+    assert_eq!(code, Some(3));
+    assert!(told.contains("position lies in the middle"), "{told}");
+    assert_eq!(run(&["--check", Path::to_str(&file).unwrap()]).0, Some(3));
+    assert_eq!(run(&["golf with dragons"]).0, Some(1));
+}

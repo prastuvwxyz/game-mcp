@@ -5,6 +5,7 @@ mod boundaries;
 mod combat;
 mod figure;
 mod heavy;
+mod hud;
 mod island;
 mod keep;
 mod kit;

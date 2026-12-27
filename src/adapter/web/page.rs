@@ -6,6 +6,7 @@ pub(crate) const PAGE: &str = concat!(
     "(() => {\nif (window.__gameMcp) return;\n",
     include_str!("page/walk.js"),
     include_str!("page/screen.js"),
+    include_str!("page/hud.js"),
     include_str!("page/motion.js"),
     include_str!("page/picture.js"),
     include_str!("page/sheet.js"),
