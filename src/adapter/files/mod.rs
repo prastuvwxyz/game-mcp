@@ -10,6 +10,7 @@ use std::{
 use anyhow::{Context, Result, bail, ensure};
 use tempfile::NamedTempFile;
 
+pub mod audio;
 pub(crate) mod credits;
 pub mod figure;
 pub(crate) mod gltf;
@@ -18,6 +19,7 @@ pub(crate) mod models;
 pub mod picture;
 pub mod report;
 pub mod snapshots;
+pub mod sound;
 pub mod suite;
 pub mod terrain;
 

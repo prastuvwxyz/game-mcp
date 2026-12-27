@@ -11,7 +11,7 @@ use crate::{
         files::{
             figure,
             model::{self, Budget, Check},
-            picture, report, snapshots, suite, terrain,
+            picture, report, snapshots, sound, suite, terrain,
         },
         guide,
         web::{
@@ -27,6 +27,7 @@ use crate::{
         ideas::{self, Plan, Wish},
         report::Outcome,
         script::{self, Action},
+        sound::Cut,
         walk::{Walk, Walker},
     },
     port::{Game, Look, OpenOptions},
@@ -42,6 +43,45 @@ use serde_json::json;
 struct Cli {
     #[command(subcommand)]
     command: Command,
+}
+
+#[derive(Subcommand)]
+enum SoundCommand {
+    /// Make every sound of a recipe as .wav. Prints how long, how loud and how bright each one is.
+    Make {
+        /// The recipe, a .json file.
+        recipe: PathBuf,
+        /// The folder for the .wav files, and for sounds.json, the list of them.
+        folder: PathBuf,
+    },
+    /// Measure recordings and sounds: .wav, .ogg, .mp3, .flac, or folders of them.
+    Check {
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// Recordings that are known to work: says where the others differ from them.
+        #[arg(long, num_args = 1..)]
+        like: Vec<PathBuf>,
+    },
+    /// Cut long recordings with many blows, shots or steps into single ones.
+    Cut {
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// The folder for the single ones.
+        #[arg(long)]
+        to: PathBuf,
+        /// Seconds kept before each blow: 0.2 for a swing.
+        #[arg(long, default_value_t = Cut::default().before)]
+        before: f32,
+        /// Seconds kept after it.
+        #[arg(long, default_value_t = Cut::default().after)]
+        after: f32,
+        /// Two that are closer than this many seconds are one; 0.09 for a burst of shots.
+        #[arg(long, default_value_t = Cut::default().apart)]
+        apart: f32,
+        /// How loud one must be, as a share of the loudest.
+        #[arg(long, default_value_t = Cut::default().least)]
+        least: f32,
+    },
 }
 
 #[derive(Subcommand)]
@@ -215,6 +255,9 @@ enum Command {
         #[arg(long)]
         ground: Option<String>,
     },
+    /// Make the sounds of a game from recordings: cut them, measure them, put them together.
+    #[command(subcommand)]
+    Sound(SoundCommand),
     /// Make a web or Unity game an app that starts with a double click, and open it. On a Mac only.
     App {
         folder: PathBuf,
@@ -565,6 +608,29 @@ pub fn run() -> Result<ExitCode> {
             picture::save(&drawn, &file)?;
             let sheet = recipe.sheet(&drawn, file.display().to_string());
             println!("{}", serde_json::to_string_pretty(&sheet)?);
+        }
+        Command::Sound(command) => {
+            let made = match command {
+                SoundCommand::Make { recipe, folder } => sound::make(&recipe, &folder)?,
+                SoundCommand::Check { files, like } => sound::check(&files, &like)?,
+                SoundCommand::Cut {
+                    files,
+                    to,
+                    before,
+                    after,
+                    apart,
+                    least,
+                } => {
+                    let how = Cut {
+                        before,
+                        after,
+                        apart,
+                        least,
+                    };
+                    sound::cut(&files, &to, &how)?
+                }
+            };
+            println!("{}", serde_json::to_string_pretty(&made)?);
         }
         Command::Figure {
             recipe,
