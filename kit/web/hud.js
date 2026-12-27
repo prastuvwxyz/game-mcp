@@ -66,7 +66,7 @@ export class Hud {
 
   #show(own, value) {
     const { it, el } = own, now = value?.now ?? value, most = value?.most, key = `${now}|${most}|${value?.wait}`;
-    if (key === own.shown) return;
+    if (key === own.shown && !(value === Object(value) && this.draw[it.id])) return;
     const first = own.shown === null; own.shown = key; own.changed = this.time;
     el.toggleAttribute('data-gone', value === null);
     if (value === null) return;
@@ -85,7 +85,7 @@ export class Hud {
 
   /** One message at a time, each for as long as it takes to read. */
   say(text) { if (this.#waiting.length < 4) this.#waiting.push(text); }
-  /** Something the player should look at, even when it rested. */
+  /** Look here, even when it rested. */
   warn(id) { const own = this.things.get(id); own.changed = this.time; own.el.classList.add('pop'); }
   /** A sign for a place in the world; at the edge, with an arrow, when that is outside. x and y in pixels. */
   lead(id, x, y) {
@@ -95,6 +95,6 @@ export class Hud {
     el.el.firstChild.style.cssText = `background-image:var(--icon-${out ? 'arrow' : 'pin'});transform:rotate(${out ? Math.atan2(dy, dx) + Math.PI / 2 : 0}rad)`;
     el.el.style.transform = `translate(${innerWidth / 2 + dx / far}px,${innerHeight / 2 + dy / far}px) translate(-50%,-50%)`;
   }
-  /** For a film, a photo, or a menu. */
+  /** For a film or a menu. */
   hide(away) { this.root.toggleAttribute('data-away', away); }
 }

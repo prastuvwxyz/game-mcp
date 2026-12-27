@@ -70,7 +70,7 @@ body:has(.stick.left) .hud>.bottom.l:not(:has(button)){padding-bottom:158px}
 .menu [role=switch][aria-checked=true]::before{background:var(--accent)}
 .menu [role=switch][aria-checked=true]::after{transform:translateX(28px)}
 }
-@media (max-width:600px) and (orientation:portrait){:root:not([data-contrast=high]){.hud .thing.large{font-size:1.2em}
+@media (max-width:600px) and (orientation:portrait){:root:not([data-contrast=high]){.hud .thing:not(button,.widget){white-space:normal;border-radius:min(99px,1.3em)}.hud .top.r .thing{text-align:right}.hud .thing.large{font-size:1.2em}
 .hud>.bottom.r:has(button.first):has(button:nth-of-type(2)):not(:has([data-icon=check],[data-icon=play],[data-icon=fast],[data-icon=hourglass],[data-icon=cart])) button{&:nth-child(4 of :not(.first,div)){--x:84;--y:166}&:nth-child(5 of :not(.first,div)){--x:8;--y:194}&:nth-child(6 of :not(.first,div)){--x:78;--y:236}}}}
 @keyframes beat{40%{transform:scale(1.05)}}
 @keyframes hit{15%{transform:translateX(-7px) rotate(-1.2deg)}40%{transform:translateX(5px) rotate(.8deg)}70%{transform:translateX(-2px)}}

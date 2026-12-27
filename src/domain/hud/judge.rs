@@ -328,9 +328,14 @@ fn contrast(words: &Words, with: &Drawn, without: &Drawn) -> Option<Seen> {
     let right = (left + at(2)).min(with.width as usize);
     let bottom = (top + at(3)).min(with.height as usize);
     let cell = (words.px * 1.2) as usize + 4;
-    (left..right)
-        .step_by(cell)
-        .filter_map(|from| letter(with, without, [from, top, (from + cell).min(right), bottom]))
+    // A narrow rest at the end holds only the soft edge of the last letter: it goes with the one before it.
+    let cells = ((right.saturating_sub(left) + cell / 2) / cell).max(1);
+    (0..cells)
+        .filter_map(|i| {
+            let from = left + i * cell;
+            let to = if i + 1 == cells { right } else { from + cell };
+            letter(with, without, [from, top, to, bottom])
+        })
         .min_by(|a, b| a.ratio.total_cmp(&b.ratio))
 }
 
@@ -670,6 +675,20 @@ mod tests {
         assert!(pale.faults[0].contains("hard to read"), "{pale:?}");
         let gone = judged(&grass, [90, 160, 60], false);
         assert!(gone.faults[0].contains("cannot be seen"), "{gone:?}");
+    }
+
+    #[test]
+    fn the_soft_edge_of_the_last_letter_is_no_letter() {
+        let ground = plain([20, 30, 40]);
+        let mut drawn = with_letters(&ground, [255; 3]);
+        for (x, y) in [38, 39].iter().flat_map(|x| (6..24).map(move |y| (x, y))) {
+            let at = ((y * SIZE.0 + x) * 4) as usize;
+            drawn.pixels[at..at + 3].copy_from_slice(&[60, 70, 80]);
+        }
+        let mut line = words(false);
+        line.place = [10.0, 2.0, 31.0, 26.0];
+        let seen = contrast(&line, &drawn, &ground).unwrap();
+        assert!(seen.ratio > 10.0, "{}", seen.ratio);
     }
 
     #[test]

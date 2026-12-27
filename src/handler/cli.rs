@@ -876,7 +876,7 @@ pub fn run() -> Result<ExitCode> {
             };
             let known = plan.genre.clone();
             let plan = hud::plan_in(&folder)?.unwrap_or(plan);
-            let code = guide::hud_code()?;
+            let code = guide::hud_code(plan.is_deep())?;
             if wanted.as_deref() == Some("all") {
                 let made = hud::write_all(&plan, &known, &code, &folder)?;
                 println!("{} looks: game-mcp serve {}", made.len(), folder.display());

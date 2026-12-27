@@ -116,3 +116,4 @@ respawn | Back in / Kembali dalam | time | hourglass | when one plays again, and
 players | Players / Pemain | row | people | the score of each one | who am I? | Mario Kart 8 Deluxe
 saved | Saved / Tersimpan | sign | check | it is saved now | shown so shortly that nobody trusts it | Hollow Knight
 pause | Pause / Jeda | button | pause | stop, and all menus | only a key on a phone that has none | Subway Surfers
+bag-button | Bag / Tas | button | bag | the way to what I carry | no sign that something new is in it | Diablo Immortal

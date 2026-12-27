@@ -114,17 +114,23 @@ undo - bl always button
 [action rpg, soulslike, souls, 3d slash | speech text camera shake flash combat hold difficulty timing | stone banner page plate]
 health tl tl always large,low
 mana tl tl always second
-stamina tl tl changed
-use-item bl br always button
-weapon bl - changed
-money br tr changed
-boss bc tc needed large
-target world world needed
-goal-sign tc tc needed
-buffs tl tl changed small
+buffs tl tl needed small
+team ml ml needed small
+boss tc tc needed large
+map tr tr always
+bag-button tr tr always button,small
+money tr - changed
+goal tr tr changed
+skills bc - always
 prompt bc bc needed bare
 attack - br always button,first
+skill-1 - br always button
+skill-2 - br always button
+skill-3 - br always button
 dodge - br always button
+use-item - br always button
+target world world needed
+goal-sign world world needed
 stick - bl always
 [jrpg, rpg, turn based rpg | speech text combat difficulty story long-text | page scroll card cloth]
 team br bc always
@@ -140,6 +146,7 @@ mana tl tl always second
 target tc tc needed
 skills bc - always
 map tr tr always
+bag-button tr tr always button,small
 goal mr tc changed
 team ml ml always small
 buffs tr tr changed small
@@ -156,6 +163,7 @@ mana br tl always second
 skills bc - always
 xp bc tc always small
 map tr tr always
+bag-button tr tr always button,small
 goal mr - changed
 target tc tc needed
 damage world world needed

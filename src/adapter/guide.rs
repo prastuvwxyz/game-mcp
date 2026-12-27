@@ -23,7 +23,7 @@ macro_rules! code {
 }
 
 #[rustfmt::skip]
-const TOPICS: [(&str, &str, &str); 94] = [
+const TOPICS: [(&str, &str, &str); 104] = [
     page!("start", "workflow", "from idea to a tested game, step by step"),
     page!("start", "hook", "the window.game / GameHook contract, with code"),
     page!("check", "tape", "record a person playing, and play it again as a test"),
@@ -65,10 +65,20 @@ const TOPICS: [(&str, &str, &str); 94] = [
     page!("look", "hud", "what a HUD shows, where, how it behaves; how to check that it can be read"),
     page!("look", "hudlook", "a HUD with a look of its own: frames from the world of the game, icons, fonts, motion"),
     page!("rules", "settings", "every setting a game needs, its first value, the menu, saving; what stores and players ask for"),
+    page!("rules", "deep", "bag, equipment, skill tree, quests, shop, and a HUD that changes between fight and town"),
     page!("rules", "screens", "title, pause, settings, inventory, shop, dialog, result: what each holds, and how to leave it"),
     code!("kit/web/hud.js", "code: bars, numbers, buttons, messages and signs at the edge, from the plan of `game-mcp hud`"),
     code!("kit/web/hud.css", "code: the layout of that HUD and its menus: safe area, size of text, high contrast"),
     code!("kit/web/alive.js", "code: a HUD that sways, counts, and lets coins fly to their number"),
+    code!("kit/web/gear.js", "code: wear, compare, learn, buy, sell: rules without a picture"),
+    code!("kit/web/screens.js", "code: the window with tabs: bag, skills, quests, shop"),
+    code!("kit/web/screens.css", "code: how that window looks"),
+    code!("kit/web/bag.js", "code: what the hero wears and carries, with what each thing changes"),
+    code!("kit/web/bag.css", "code: how things in boxes look"),
+    code!("kit/web/skills.js", "code: a tree of skills"),
+    code!("kit/web/pages.js", "code: quests and a shop"),
+    code!("kit/web/widgets.js", "code: effects, the team, a map, skills with keys, and which of it when"),
+    code!("kit/web/widgets.css", "code: how these look"),
     code!("kit/web/stick.js", "code: a stick for a thumb that begins where the thumb lands"),
     code!("kit/web/settings.js", "code: settings that are kept, with first values from the system; loudness; undo by itself"),
     code!("kit/web/menu.js", "code: a settings menu for keys, gamepad, mouse and touch"),
@@ -138,18 +148,30 @@ pub fn read(topic: &str) -> Result<String> {
 }
 
 /// The code of a HUD, by the names its page asks for.
-pub fn hud_code() -> Result<Vec<(&'static str, String)>> {
-    [
+pub fn hud_code(with_screens: bool) -> Result<Vec<(&'static str, String)>> {
+    let hud = [
         "hud.js",
         "hud.css",
         "settings.js",
         "menu.js",
         "stick.js",
         "alive.js",
-    ]
-    .into_iter()
-    .map(|name| Ok((name, read(&format!("kit/web/{name}"))?)))
-    .collect()
+    ];
+    let screens = [
+        "gear.js",
+        "screens.js",
+        "screens.css",
+        "bag.js",
+        "bag.css",
+        "skills.js",
+        "pages.js",
+        "widgets.js",
+        "widgets.css",
+    ];
+    hud.into_iter()
+        .chain(screens.into_iter().filter(|_| with_screens))
+        .map(|name| Ok((name, read(&format!("kit/web/{name}"))?)))
+        .collect()
 }
 
 /// Puts a `kit/` file in the folder of a game. Leaves a file that is already there alone.

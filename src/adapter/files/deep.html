@@ -1,0 +1,202 @@
+<!doctype html>
+<!-- A small game to try the HUD and the screens of a deep game in. WASD, J, 1 2 3, K, H; I bag, L skills, O quests, F talk. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="hud.css">
+<link rel="stylesheet" href="skin.css">
+<link rel="stylesheet" href="screens.css">
+<link rel="stylesheet" href="bag.css">
+<link rel="stylesheet" href="widgets.css">
+<style>body { margin: 0; background: #000; overflow: hidden; touch-action: none } body > canvas { position: fixed; inset: 0; width: 100%; height: 100% }</style>
+<canvas></canvas>
+<script type="module">
+import { Alive } from './alive.js';
+import { bag } from './bag.js';
+import { add, total } from './gear.js';
+import { Hud } from './hud.js';
+import { SettingsMenu } from './menu.js';
+import { quests, shop } from './pages.js';
+import { Screens } from './screens.js';
+import { Settings } from './settings.js';
+import { skills } from './skills.js';
+import { Stick } from './stick.js';
+import { Modes, effects, hotbar, map, team } from './widgets.js';
+
+const plan = await (await fetch('plan.json')).json(), query = new URLSearchParams(location.search), id = plan.language === 'id', say = (en, idn) => (id ? idn : en);
+const settings = new Settings(plan.settings, { key: 'hud-preview' });
+
+// ---- The world, its rules. No picture here.
+let dice = Number(query.get('seed') ?? 7) || 7;
+const roll = () => { dice = dice * 48271 % 2147483647; return dice / 2147483647; }, pick = list => list[Math.floor(roll() * list.length)], far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const WIDE = 2600, HIGH = 1500, TOWN = { x: 420, y: 760, r: 330 }, LAIR = { x: 2250, y: 420 };
+const SLOTS = [['helmet', 'helmet', say('Head', 'Kepala')], ['armour', 'mail', say('Body', 'Badan')], ['gloves', 'glove', say('Hands', 'Tangan')], ['boots', 'boot', say('Feet', 'Kaki')], ['weapon', 'sword', say('Weapon', 'Senjata')], ['shield', 'shield', say('Shield', 'Perisai')], ['ring', 'ring', say('Ring', 'Cincin')], ['amulet', 'amulet', say('Amulet', 'Kalung')]].map(([id, icon, name]) => ({ id, icon, name }));
+const KINDS = { weapon: [['sword', say('Sword', 'Pedang')], ['axe', say('Axe', 'Kapak')], ['dagger', say('Dagger', 'Belati')], ['staff', say('Staff', 'Tongkat')]], helmet: [['helmet', say('Helmet', 'Helm')]], armour: [['mail', say('Mail', 'Zirah')]], gloves: [['glove', say('Gloves', 'Sarung tangan')]], boots: [['boot', say('Boots', 'Sepatu')]], shield: [['shield', say('Shield', 'Perisai')]], ring: [['ring', say('Ring', 'Cincin')]], amulet: [['amulet', say('Amulet', 'Kalung')]] };
+const OF = [['', ''], [' of the Wolf', ' Serigala'], [' of Embers', ' Bara'], [' of the Deep', ' Samudra'], [' of the First King', ' Raja Pertama']], GIVES = { weapon: ['attack', 'speed', 'luck'], helmet: ['armour', 'health'], armour: ['armour', 'health'], gloves: ['attack', 'armour'], boots: ['speed', 'armour'], shield: ['armour', 'health'], ring: ['attack', 'luck', 'health'], amulet: ['health', 'luck', 'attack'] };
+let made = 0;
+function thing(level, best = 0, kind = pick(Object.keys(KINDS))) {
+  const luck = roll() + best, rarity = luck > 0.97 ? 4 : luck > 0.88 ? 3 : luck > 0.7 ? 2 : luck > 0.4 ? 1 : 0, [icon, name] = pick(KINDS[kind]), stats = {};
+  for (const stat of GIVES[kind].slice(0, 1 + Math.ceil(rarity / 2))) stats[stat] = Math.max(1, Math.round((4 + level * 2) * (1 + rarity * 0.45) * (0.7 + roll() * 0.6) * (stat === 'health' ? 3 : 1)));
+  return { id: `t${++made}`, kind, icon, name: name + OF[rarity][id ? 1 : 0], rarity, level: Math.max(1, level - 1), price: 20 + level * 12 * (rarity + 1) ** 2, stats };
+}
+const potion = (count = 1) => ({ id: `t${++made}`, kind: 'use', icon: 'potion', name: say('Healing potion', 'Ramuan penyembuh'), rarity: 0, price: 25, stats: {}, count, about: say('Gives back 40 health at once.', 'Memulihkan 40 nyawa seketika.') });
+const TREE = [
+  { id: 'fire', name: say('Ring of fire', 'Cincin api'), icon: 'flame', x: 1, y: 0, most: 5, about: n => say(`Burns all around for ${20 + n * 12}.`, `Membakar sekeliling sebesar ${20 + n * 12}.`) },
+  { id: 'frost', name: say('Frost', 'Embun beku'), icon: 'snow', x: 0, y: 1, most: 5, needs: ['fire'], about: n => say(`Slows all around for ${2 + n} seconds.`, `Memperlambat sekeliling ${2 + n} detik.`) },
+  { id: 'haste', name: say('Haste', 'Gesit'), icon: 'wind', x: 2, y: 1, most: 3, needs: ['fire'], about: n => say(`${20 + n * 10}% faster for 6 seconds.`, `${20 + n * 10}% lebih cepat selama 6 detik.`) },
+  { id: 'edge', name: say('Sharp edge', 'Mata tajam'), icon: 'sword', x: 0, y: 2, most: 5, needs: ['frost'], about: n => say(`Every blow does ${n * 8}% more.`, `Tiap tebasan ${n * 8}% lebih kuat.`) },
+  { id: 'heart', name: say('Large heart', 'Jantung besar'), icon: 'heart', x: 1, y: 2, most: 5, needs: ['frost', 'haste'], about: n => say(`${n * 20} more health.`, `Nyawa bertambah ${n * 20}.`) },
+  { id: 'drain', name: say('Leech', 'Pengisap'), icon: 'drop', x: 2, y: 2, most: 3, needs: ['haste'], level: 4, about: n => say(`A blow gives back ${n * 2} health.`, `Tebasan memulihkan ${n * 2} nyawa.`) },
+  { id: 'storm', name: say('Firestorm', 'Badai api'), icon: 'burst', x: 1, y: 3, most: 1, needs: ['heart'], level: 6, about: () => say('The ring of fire is twice as large.', 'Cincin api dua kali lebih luas.') },
+];
+const hero = { x: TOWN.x + 60, y: TOWN.y + 40, look: 0, money: 140, room: 24, bag: [], worn: {}, points: 2, learned: { fire: 1 }, level: 3, xp: 0, health: 100, mana: 60, swing: 0, roll: 0, hurt: 0, waits: {}, haste: 0 };
+const say_ = say; // the sample things: made once, by the same dice
+hero.worn.weapon = { ...thing(2, 0, 'weapon'), icon: 'sword', name: say_('Old sword', 'Pedang tua'), rarity: 0, stats: { attack: 9 } }; hero.worn.boots = thing(1, 0, 'boots'); hero.worn.armour = thing(1, 0.2, 'armour');
+for (const best of [0.5, 0.75, 0, 0.2, 0.4, 0.62, 0.9]) add(hero, thing(3, best)); add(hero, potion(3)); hero.bag.slice(3).forEach(it => { it.isNew = false; });
+const friend = { id: 'ayu', name: 'Ayu', icon: 'bow', x: hero.x - 70, y: hero.y + 40, health: 80, most: 80, wait: 0 }, keeper = { x: TOWN.x - 90, y: TOWN.y - 70 };
+const FOES = { slime: { most: 34, hit: 6, speed: 62, size: 20, xp: 22 }, wolf: { most: 52, hit: 9, speed: 118, size: 22, xp: 34 }, giant: { most: 900, hit: 22, speed: 54, size: 58, xp: 400 } };
+let foes = [], drops = [], numbers = [], stock = [], time = 0, down = 0, mode = 'town', kills = { slime: 0, wolf: 0, giant: 0 }, followed = 'slimes', paid = new Set();
+const spawn = (kind, x, y) => foes.push({ kind, ...FOES[kind], health: FOES[kind].most, x, y, home: [x, y], wait: 1, slow: 0, burn: 0, flash: 0 });
+const fill = () => { foes = []; for (let i = 0; i < 9; i++) spawn('slime', 950 + roll() * 620, 300 + roll() * 950); for (let i = 0; i < 6; i++) spawn('wolf', 1580 + roll() * 450, 250 + roll() * 1000); if (!kills.giant) spawn('giant', LAIR.x, LAIR.y); };
+const restock = () => { stock = [potion(), ...['weapon', 'helmet', 'shield', 'ring', 'gloves', 'amulet'].map(kind => thing(hero.level + 1, 0.35, kind))]; stock[0].count = 1; };
+fill(); restock();
+const has = node => hero.learned[node] ?? 0, stat = (name, from) => total(hero, name, from), most = () => stat('health', 80) + has('heart') * 20 + hero.level * 8, power = () => stat('attack', 6) * (1 + has('edge') * 0.08), wants = () => 60 + hero.level * 40;
+const QUESTS = () => [
+  { id: 'slimes', name: say('Slimes on the road', 'Lendir di jalan'), about: say('They eat what the farmers bring to market.', 'Mereka memakan hasil panen yang dibawa ke pasar.'), steps: [{ text: say('Slimes beaten', 'Lendir dikalahkan'), have: Math.min(6, kills.slime), need: 6 }], reward: [['coin', 120], ['potion', 2]], at: { x: 1250, y: 760 } },
+  { id: 'wolves', name: say('The pack in the hills', 'Kawanan di bukit'), about: say('Nobody dares to go to the well any more.', 'Tak ada lagi yang berani ke sumur.'), steps: [{ text: say('Wolves beaten', 'Serigala dikalahkan'), have: Math.min(4, kills.wolf), need: 4 }], reward: [['coin', 200]], at: { x: 1800, y: 760 } },
+  { id: 'giant', name: say('The giant of the old gate', 'Raksasa gerbang tua'), about: say('It sleeps by day. Go now, and take potions with you.', 'Ia tidur di siang hari. Pergilah sekarang, dan bawa ramuan.'), steps: [{ text: say('Giant beaten', 'Raksasa dikalahkan'), have: Math.min(1, kills.giant), need: 1 }], reward: [['coin', 600], ['potion', 5]], at: LAIR },
+].map(it => ({ ...it, isDone: it.steps.every(s => s.have >= s.need) }));
+
+const held = new Set(), pressed = new Set();
+function hurt(foe, much, colour = '#fff') {
+  foe.health -= much; foe.flash = 0.12; numbers.push({ x: foe.x + (made_ = (made_ + 23) % 70) - 35, y: foe.y - foe.size, text: Math.round(much), age: 0, colour });
+  if (foe.health > 0) return;
+  foes = foes.filter(it => it !== foe); kills[foe.kind]++; hero.xp += foe.xp;
+  const coins = 6 + Math.floor(roll() * 10) * (foe.kind === 'giant' ? 20 : 1); hero.money += coins; seen.push(['coins', foe.x, foe.y]);
+  if (roll() < (foe.kind === 'slime' ? 0.45 : 0.75) || foe.kind === 'giant') drops.push({ x: foe.x, y: foe.y, item: roll() < 0.25 ? potion() : thing(hero.level + 1, foe.kind === 'giant' ? 0.9 : 0.12) });
+  while (hero.xp >= wants()) { hero.xp -= wants(); hero.level++; hero.points++; hero.health = most(); seen.push(['say', say(`Level ${hero.level}! A point to spend.`, `Level ${hero.level}! Ada poin baru.`)]); }
+  for (const it of QUESTS()) if (it.isDone && !paid.has(it.id)) { paid.add(it.id); hero.money += it.reward[0][1]; for (const [what, many] of it.reward) if (what === 'potion' && add(hero, potion(many))) drops.push({ x: hero.x, y: hero.y, item: potion(many) }); seen.push(['say', `${it.name} ✓`]); followed = QUESTS().find(q => !q.isDone)?.id ?? it.id; }
+}
+let seen = [], made_ = 0;
+const inTown = () => far(hero, TOWN) < TOWN.r, nearKeeper = () => far(hero, keeper) < 90, drink = () => { const it = hero.bag.find(a => a.kind === 'use'); if (it && hero.health < most()) { if (it.count > 1) it.count--; else hero.bag.splice(hero.bag.indexOf(it), 1); heal(40); return true; } return false; };
+const heal = much => { const was = hero.health; hero.health = Math.min(most(), hero.health + much); numbers.push({ x: hero.x, y: hero.y - 40, text: `+${Math.round(hero.health - was)}`, age: 0, colour: '#7dffa8' }); };
+const COST = { fire: 14, frost: 18, haste: 10 }, REST = { fire: 4, frost: 8, haste: 12, dodge: 1.1, item: 3 };
+function cast(skill) {
+  if (!has(skill)) { seen.push(['say', say('Not learned yet', 'Belum dipelajari')]); return; }
+  if (hero.waits[skill] > 0) return;
+  if (hero.mana < COST[skill]) { seen.push(['say', say('Not enough mana', 'Mana kurang')]); return; }
+  hero.mana -= COST[skill]; hero.waits[skill] = REST[skill]; const reach = has('storm') && skill === 'fire' ? 300 : 170; seen.push(['ring', skill, reach]);
+  if (skill === 'haste') { hero.haste = 6; return; }
+  for (const foe of [...foes]) if (far(foe, hero) < reach + foe.size) { if (skill === 'fire') { hurt(foe, 20 + has('fire') * 12, '#ffb25c'); foe.burn = 3; } else { hurt(foe, 8, '#a6e3ff'); foe.slow = 2 + has('frost'); } }
+}
+function update(dt) {
+  time += dt;
+  const key = code => held.has(code) || pressed.has(code), now = code => pressed.has(code);
+  let dx = (key('KeyD') || key('ArrowRight') ? 1 : 0) - (key('KeyA') || key('ArrowLeft') ? 1 : 0) + stick.x, dy = (key('KeyS') || key('ArrowDown') ? 1 : 0) - (key('KeyW') || key('ArrowUp') ? 1 : 0) + stick.y;
+  const long = Math.hypot(dx, dy); if (long > 1) { dx /= long; dy /= long; }
+  for (const it in hero.waits) hero.waits[it] = Math.max(0, hero.waits[it] - dt);
+  for (const it of ['swing', 'roll', 'hurt', 'haste']) hero[it] = Math.max(0, hero[it] - dt);
+  if (down > 0) { down -= dt; if (down <= 0) { Object.assign(hero, { x: TOWN.x, y: TOWN.y, health: most(), mana: 60 }); friend.x = hero.x - 60; friend.y = hero.y; fill(); } pressed.clear(); return; }
+  if (long > 0.05) hero.look = Math.atan2(dy, dx);
+  const speed = (190 + stat('speed', 0) * 1.5) * (hero.haste ? 1.2 + has('haste') * 0.1 : 1) * (hero.roll > 0 ? 2.6 : 1), [mx, my] = hero.roll > 0 && !long ? [Math.cos(hero.look), Math.sin(hero.look)] : [dx, dy];
+  hero.vx = mx * speed; hero.vy = my * speed; hero.x = Math.max(40, Math.min(WIDE - 40, hero.x + hero.vx * dt)); hero.y = Math.max(60, Math.min(HIGH - 40, hero.y + hero.vy * dt));
+  hero.mana = Math.min(60, hero.mana + dt * 3); if (inTown()) hero.health = Math.min(most(), hero.health + dt * 14);
+  if (now('KeyK') && !hero.waits.dodge) { hero.waits.dodge = REST.dodge; hero.roll = 0.22; }
+  if (now('KeyH') && !hero.waits.item && drink()) hero.waits.item = REST.item;
+  if (now('Digit1')) cast('fire'); if (now('Digit2')) cast('frost'); if (now('Digit3')) cast('haste');
+  if (key('KeyJ') && !hero.swing) {
+    hero.swing = 0.34; const near = foes.filter(f => far(f, hero) < 105 + f.size).sort((a, b) => far(a, hero) - far(b, hero)); if (near[0]) hero.look = Math.atan2(near[0].y - hero.y, near[0].x - hero.x);
+    for (const foe of near) if (Math.cos(Math.atan2(foe.y - hero.y, foe.x - hero.x) - hero.look) > 0.2) { const lucky = roll() < 0.08 + stat('luck', 0) / 250; hurt(foe, power() * (0.85 + roll() * 0.3) * (lucky ? 2 : 1), lucky ? '#ffd84d' : '#fff'); foe.x += Math.cos(hero.look) * 12; foe.y += Math.sin(hero.look) * 12; if (has('drain')) hero.health = Math.min(most(), hero.health + has('drain') * 2); }
+  }
+  for (const foe of [...foes]) {
+    foe.wait -= dt; foe.flash -= dt; foe.slow = Math.max(0, foe.slow - dt); if (foe.burn > 0) { const was = Math.ceil(foe.burn); foe.burn -= dt; if (Math.ceil(foe.burn) < was) { hurt(foe, 5, '#ff9a4d'); if (foe.health <= 0) continue; } }
+    const goal = far(foe, hero) < (foe.kind === 'giant' ? 420 : 300) && !inTown() ? hero : { x: foe.home[0], y: foe.home[1] }, off = far(foe, goal), pace = foe.speed * (foe.slow ? 0.4 : 1), close = foe.size + 24;
+    foe.angry = goal === hero; if (off > (goal === hero ? close : 8)) { foe.x += (goal.x - foe.x) / off * pace * dt; foe.y += (goal.y - foe.y) / off * pace * dt; }
+    if (goal === hero && off < close + 8 && foe.wait <= 0) { foe.wait = foe.kind === 'giant' ? 1.8 : 1.2; if (hero.roll <= 0) { const much = foe.hit * 60 / (60 + stat('armour', 0)); hero.health -= much; hero.hurt = 0.3; numbers.push({ x: hero.x, y: hero.y - 40, text: `-${Math.round(much)}`, age: 0, colour: '#ff6b7d' }); } }
+  }
+  const back = far(friend, hero), foe = foes.filter(f => far(f, friend) < 260).sort((a, b) => far(a, friend) - far(b, friend))[0];
+  if (back > 85) { friend.x += (hero.x - friend.x) / back * 200 * dt; friend.y += (hero.y - friend.y) / back * 200 * dt; } friend.wait -= dt; friend.health = Math.min(80, friend.health + dt * 2);
+  if (foe && friend.wait <= 0 && !inTown()) { friend.wait = 1.3; hurt(foe, 7 + hero.level, '#d7c4ff'); if (roll() < 0.3) friend.health = Math.max(12, friend.health - 9); }
+  for (const it of [...drops]) if (far(it, hero) < 50) { if (add(hero, it.item) === 'full') { if (!it.told) seen.push(['say', say('The bag is full', 'Tas penuh')]); it.told = true; } else { drops.splice(drops.indexOf(it), 1); seen.push(['say', `+ ${it.item.name}`]); } }
+  numbers = numbers.filter(it => (it.age += dt) < 0.8);
+  mode = foes.some(f => f.angry && far(f, hero) < 460) ? 'fight' : inTown() ? 'town' : 'way';
+  if (hero.health <= 0) { hero.health = 0; down = 2.2; seen.push(['say', say('You wake up in town', 'Kamu terbangun di kota')]); }
+  pressed.clear();
+}
+
+// ---- HUD and screens
+const ground = pen => { pen.fillStyle = '#5c8f63'; pen.fillRect(0, 0, WIDE, HIGH); pen.strokeStyle = '#d9c391'; pen.lineWidth = 70; pen.beginPath(); pen.moveTo(TOWN.x, TOWN.y); pen.bezierCurveTo(1000, 700, 1500, 900, LAIR.x, LAIR.y); pen.stroke(); pen.fillStyle = '#c9b28a'; pen.beginPath(); pen.arc(TOWN.x, TOWN.y, 200, 0, 7); pen.fill(); };
+const KEYS = { attack: 'KeyJ', dodge: 'KeyK', 'use-item': 'KeyH', 'skill-1': 'Digit1', 'skill-2': 'Digit2', 'skill-3': 'Digit3' };
+const hud = new Hud(document.body, plan, { draw: { buffs: effects(5), team: team(), map: map({ paint: ground, reach: 900 }), skills: hotbar() }, press: it => { if (it === 'bag-button') open(nearKeeper() ? 'shop' : 'bag'); else if (KEYS[it]) game.hold(KEYS[it], true); }, release: it => KEYS[it] && game.hold(KEYS[it], false) });
+const alive = new Alive(hud); alive.enter();
+const stick = plan.elements.some(it => it.form === 'stick') ? new Stick(document.body) : { x: 0, y: 0 }, modes = new Modes(hud, { fight: ['boss', 'skills', 'attack', 'skill-1', 'skill-2', 'skill-3', 'dodge', 'use-item', 'buffs', 'team', 'mana'], way: ['skills', 'attack', 'skill-1', 'skill-2', 'skill-3', 'dodge', 'use-item', 'goal', 'team', 'buffs', 'mana', 'money', 'bag-button'], town: ['money', 'goal', 'bag-button'] });
+const picture = el => { const canvas = el.appendChild(document.createElement('canvas')), pen = canvas.getContext('2d'); canvas.width = 220; canvas.height = 300; pen.translate(110, 235); pen.scale(3.2, 3.2); person(pen, '#3f6fd8', hero.worn, 0.3, 0); };
+const language = plan.language, level = () => hero.level, base = { attack: 6, armour: 0, health: 80 };
+const screens = new Screens(document.body, { words: { close: say('Close', 'Tutup') }, purse: () => [['coin', hero.money]], close: () => { game.scene = 'play'; hud.hide(false); }, tabs: [
+  { id: 'bag', name: say('Bag', 'Tas'), icon: 'bag', news: () => hero.bag.filter(it => it.isNew).length, draw: bag({ hero, slots: SLOTS, words: (await import('./bag.js')).WORDS[language], level, base, figure: picture, use: () => heal(40) }) },
+  { id: 'skills', name: say('Skills', 'Jurus'), icon: 'spark', news: () => hero.points, draw: skills({ tree: TREE, hero, level, language }) },
+  { id: 'quests', name: say('Quests', 'Misi'), icon: 'scroll', draw: quests({ all: QUESTS, followed: () => followed, follow: it => { followed = it; }, language }) },
+  { id: 'shop', name: say('Shop', 'Toko'), icon: 'cart', draw: shop({ hero, stock: () => stock, slots: SLOTS, language }) },
+] });
+const menu = new SettingsMenu(document.body, settings, { title: say('Settings', 'Pengaturan'), language, close: () => { game.scene = 'play'; hud.hide(false); } });
+const open = at => { game.scene = at; hud.hide(true); if (at === 'settings') menu.open(); else screens.open(at); };
+const OPENS = { KeyI: 'bag', KeyL: 'skills', KeyO: 'quests', Escape: 'settings' };
+
+// ---- The picture
+const canvas = document.querySelector('canvas'), pen = canvas.getContext('2d'), camera = { x: hero.x, y: hero.y }; let rings = [];
+function person(pen, colour, worn = {}, look = 0, swing = 0) {
+  const round = (x, y, w, h, r, c) => { pen.fillStyle = c; pen.beginPath(); pen.roundRect(x, y, w, h, r); pen.fill(); }, side = Math.cos(look) < 0 ? -1 : 1;
+  pen.save(); pen.scale(side, 1); pen.fillStyle = 'rgb(0 0 0 / .25)'; pen.beginPath(); pen.ellipse(0, 1, 15, 5, 0, 0, 7); pen.fill();
+  round(-9, -12, 7, 13, 3, worn.boots ? '#7a4a2a' : '#4b3a30'); round(2, -12, 7, 13, 3, worn.boots ? '#7a4a2a' : '#4b3a30'); round(-12, -36, 24, 27, 9, worn.armour ? '#93a3b8' : colour); round(-12, -20, 24, 5, 2, '#5a3b22');
+  round(-11, -58, 22, 23, 11, '#f0c49a'); if (worn.helmet) round(-12, -61, 24, 14, 7, '#aab6c8'); else round(-12, -60, 24, 10, 7, '#3a2a22'); pen.fillStyle = '#1c1c26'; pen.fillRect(3, -48, 3, 5);
+  pen.save(); pen.translate(11, -26); pen.rotate(-0.5 + (swing > 0 ? (1 - swing / 0.34) * 2.4 - 1 : 0)); round(-4, -4, 8, 9, 4, worn.gloves ? '#7a4a2a' : '#f0c49a'); if (worn.weapon) { round(-1.8, -34, 4.4, 32, 2, '#e8eef6'); round(-6, -5, 13, 3.4, 1.6, '#c9962f'); } pen.restore(); if (worn.shield) round(-19, -33, 12, 18, 6, '#4d7bd0'); pen.restore();
+}
+const spread = i => { const it = Math.sin(i * 127.1 + 11.7) * 43758.5; return it - Math.floor(it); };
+function draw() {
+  const w = canvas.width = innerWidth, h = canvas.height = innerHeight, zoom = Math.max(0.8, Math.min(1.5, h / 560)); camera.x += (hero.x - camera.x) * 0.12; camera.y += (hero.y - 20 - camera.y) * 0.12;
+  const cx = Math.max(w / 2 / zoom, Math.min(WIDE - w / 2 / zoom, camera.x)), cy = Math.max(h / 2 / zoom, Math.min(HIGH - h / 2 / zoom, camera.y)); pen.setTransform(zoom, 0, 0, zoom, w / 2 - cx * zoom, h / 2 - cy * zoom); ground(pen);
+  for (let i = 0; i < 170; i++) { const x = WIDE * spread(i + 1000), y = HIGH * spread(i + 1500); pen.fillStyle = i % 2 ? '#6da271' : '#4f8057'; pen.beginPath(); pen.ellipse(x, y, 26 + i % 5 * 7, 9 + i % 3 * 3, 0, 0, 7); pen.fill(); }
+  const stand = [];
+  for (let i = 0; i < 90; i++) { const x = WIDE * spread(i), y = 50 + (HIGH - 70) * spread(i + 500); if (Math.hypot(x - TOWN.x, y - TOWN.y) < 360 || Math.hypot(x - LAIR.x, y - LAIR.y) < 260) continue; stand.push([y, () => { pen.fillStyle = 'rgb(0 0 0 / .2)'; pen.beginPath(); pen.ellipse(x, y, 26, 8, 0, 0, 7); pen.fill(); pen.fillStyle = '#5a4030'; pen.fillRect(x - 5, y - 22, 10, 22); for (const [dy, r, c] of [[-38, 27, '#2f6549'], [-52, 22, '#3a7a56'], [-64, 14, '#4d9468']]) { pen.fillStyle = c; pen.beginPath(); pen.arc(x, y + dy, r, 0, 7); pen.fill(); } }]); }
+  for (const [x, y, c] of [[TOWN.x - 210, TOWN.y - 120, '#c65b45'], [TOWN.x + 170, TOWN.y - 170, '#4b78c2'], [TOWN.x - 170, TOWN.y + 190, '#c28a3a'], [TOWN.x + 210, TOWN.y + 170, '#7b5ab5']]) stand.push([y, () => { pen.fillStyle = '#efe0c2'; pen.fillRect(x - 55, y - 70, 110, 70); pen.fillStyle = '#6b4a30'; pen.fillRect(x - 13, y - 38, 26, 38); pen.fillStyle = '#ffe9a8'; pen.fillRect(x + 23, y - 50, 18, 18); pen.fillStyle = c; pen.beginPath(); pen.moveTo(x - 70, y - 66); pen.lineTo(x, y - 122); pen.lineTo(x + 70, y - 66); pen.fill(); }]);
+  stand.push([keeper.y, () => { pen.save(); pen.translate(keeper.x, keeper.y); person(pen, '#b04a7a', {}, 0); pen.fillStyle = '#ffd23f'; pen.font = '800 26px system-ui'; pen.textAlign = 'center'; pen.fillText('!', 0, -70 + Math.sin(time * 4) * 3); pen.restore(); }], [hero.y, () => { pen.save(); pen.translate(hero.x, hero.y); if (hero.hurt > 0.2) pen.globalAlpha = 0.5; if (down > 0) pen.rotate(1.5); person(pen, '#3f6fd8', hero.worn, hero.look, hero.swing); pen.restore(); }], [friend.y, () => { pen.save(); pen.translate(friend.x, friend.y); person(pen, '#3f9e6b', {}, hero.look); pen.restore(); }]);
+  for (const it of drops) stand.push([it.y - 5, () => { const c = ['#8d97a8', '#3fae5a', '#3b8df0', '#a65cf0', '#f0a21e'][it.item.rarity]; pen.fillStyle = c; pen.globalAlpha = 0.35; pen.fillRect(it.x - 5, it.y - 90, 10, 90); pen.globalAlpha = 1; pen.beginPath(); pen.roundRect(it.x - 11, it.y - 18, 22, 18, 5); pen.fill(); }]);
+  for (const f of foes) stand.push([f.y, () => {
+    const s = f.size, hop = Math.abs(Math.sin(time * (f.kind === 'slime' ? 5 : 8) + f.home[0])) * (f.kind === 'giant' ? 3 : 7); pen.fillStyle = 'rgb(0 0 0 / .25)'; pen.beginPath(); pen.ellipse(f.x, f.y, s * 1.1, s * 0.35, 0, 0, 7); pen.fill();
+    pen.fillStyle = f.flash > 0 ? '#fff' : f.slow ? '#8fc8ee' : { slime: '#7ed957', wolf: '#6d7690', giant: '#8a6a55' }[f.kind]; pen.beginPath(); if (f.kind === 'slime') pen.ellipse(f.x, f.y - s * 0.7 - hop, s * (1.1 - hop * 0.02), s * (0.8 + hop * 0.02), 0, 0, 7); else pen.roundRect(f.x - s, f.y - s * 1.7 - hop, s * 2, s * 1.7, s * 0.6); pen.fill();
+    if (f.kind !== 'slime') { pen.beginPath(); pen.moveTo(f.x - s, f.y - s * 1.4 - hop); pen.lineTo(f.x - s * 0.8, f.y - s * 2.2 - hop); pen.lineTo(f.x - s * 0.3, f.y - s * 1.6 - hop); pen.moveTo(f.x + s, f.y - s * 1.4 - hop); pen.lineTo(f.x + s * 0.8, f.y - s * 2.2 - hop); pen.lineTo(f.x + s * 0.3, f.y - s * 1.6 - hop); pen.fill(); }
+    pen.fillStyle = f.angry ? '#c4162c' : '#1c1c26'; for (const d of [-0.35, 0.35]) { pen.beginPath(); pen.arc(f.x + d * s, f.y - s * 0.85 - hop, s * 0.13, 0, 7); pen.fill(); }
+    if (f.health < f.most && f.kind !== 'giant') { pen.fillStyle = 'rgb(10 14 28 / .75)'; pen.fillRect(f.x - 22, f.y - s * 2.5 - 8, 44, 7); pen.fillStyle = '#ff5468'; pen.fillRect(f.x - 21, f.y - s * 2.5 - 7, 42 * Math.max(0, f.health / f.most), 5); }
+  }]);
+  stand.sort((a, b) => a[0] - b[0]).forEach(([, it]) => it());
+  for (const r of rings) { const t = r.age / 0.45; pen.globalAlpha = 1 - t; pen.strokeStyle = { fire: '#ff9a3d', frost: '#9fe0ff', haste: '#a8ffc6' }[r.skill]; pen.lineWidth = 16 * (1 - t) + 3; pen.beginPath(); pen.ellipse(hero.x, hero.y - 10, r.reach * t, r.reach * t * 0.75, 0, 0, 7); pen.stroke(); pen.globalAlpha = 1; }
+  if (hero.swing > 0.1) { pen.strokeStyle = 'rgb(255 255 255 / .75)'; pen.lineWidth = 9; pen.lineCap = 'round'; pen.beginPath(); pen.arc(hero.x, hero.y - 26, 74, hero.look - 1, hero.look - 1 + (1 - hero.swing / 0.34) * 2.2); pen.stroke(); }
+  pen.textAlign = 'center'; for (const it of numbers) { const s = it.age < 0.1 ? 1.5 - it.age * 5 : 1; pen.font = `800 ${21 * s}px system-ui`; pen.globalAlpha = Math.min(1, (0.8 - it.age) * 4); pen.lineWidth = 5; pen.strokeStyle = '#0a0e1c'; pen.fillStyle = it.colour; pen.strokeText(it.text, it.x, it.y - it.age * 46); pen.fillText(it.text, it.x, it.y - it.age * 46); } pen.globalAlpha = 1;
+  return { zoom, cx, cy, w, h };
+}
+function show(view) {
+  const near = foes.filter(it => it.angry && far(it, hero) < 300).sort((a, b) => far(a, hero) - far(b, hero))[0], boss = foes.find(it => it.kind === 'giant'), quest = QUESTS().find(it => it.id === followed), wait = skill => (hero.waits[skill] ?? 0) / REST[skill], step = quest.steps[0], at = quest.isDone ? keeper : quest.at;
+  for (const [what, a, b] of seen) { if (what === 'say') hud.say(a); if (what === 'coins') alive.fly('money', (a - view.cx) * view.zoom + view.w / 2, (b - view.cy) * view.zoom + view.h / 2, 4); if (what === 'ring') rings.push({ skill: a, reach: b, age: 0 }); } seen = [];
+  rings = rings.filter(r => (r.age += 1 / 60) < 0.45); modes.step(1 / 60, mode);
+  const skill = s => (has(s) ? { wait: wait(s) } : { wait: 1 }), marks = [...foes.map(({ x, y }) => ({ x, y, kind: 'enemy' })), { ...friend, kind: 'friend' }, { ...keeper, kind: 'shop' }, { ...at, kind: 'goal' }].map(({ x, y, kind }) => ({ x, y, kind }));
+  hud.step(1 / 60, alive.step(1 / 60, {
+    health: { now: Math.ceil(hero.health), most: most() }, mana: { now: Math.floor(hero.mana), most: 60 }, money: hero.money, goal: `${step.text} ${step.have}/${step.need}`, boss: boss && far(boss, hero) < 600 ? { now: Math.ceil(boss.health), most: boss.most } : null, prompt: nearKeeper() ? say('F: buy and sell', 'F: jual beli') : null,
+    xp: { now: hero.xp, most: wants() }, level: hero.level, target: near && { now: Math.ceil(near.health), most: near.most }, chat: null,
+    buffs: [hero.haste > 0 && { id: 'haste', icon: 'wind', left: hero.haste, of: 6 }, hero.health < most() * 0.3 && { id: 'weak', icon: 'heart', bad: true }].filter(Boolean), team: [{ id: friend.id, name: friend.name, icon: friend.icon, health: friend.health / friend.most }], map: { x: hero.x, y: hero.y, turn: hero.look, marks },
+    skills: [['fire', '1', 'flame'], ['frost', '2', 'snow'], ['haste', '3', 'wind']].map(([s, key, icon]) => ({ id: s, key, icon, ...skill(s), isDry: hero.mana < COST[s] })).concat({ id: 'dodge', key: 'K', icon: 'boot', wait: wait('dodge') }, { id: 'item', key: 'H', icon: 'potion', wait: wait('item') }),
+    attack: { wait: 0 }, 'skill-1': skill('fire'), 'skill-2': skill('frost'), 'skill-3': skill('haste'), dodge: { wait: wait('dodge') }, 'use-item': { wait: wait('item') }, 'bag-button': { wait: 0 },
+  }, { x: (hero.vx ?? 0) / 420, y: (hero.vy ?? 0) / 600 }));
+}
+const game = window.game = {
+  scene: 'play', hud, settings, menu, screens, hero,
+  get state() { return { time, mode, hero: { x: hero.x, y: hero.y, health: hero.health, level: hero.level, money: hero.money, points: hero.points, worn: Object.fromEntries(Object.entries(hero.worn).map(([k, it]) => [k, it.name])), bag: hero.bag.length }, foes: foes.length, kills, followed, screen: screens.isOpen ? screens.at : null }; },
+  press(code) { if (screens.isOpen) { const how = { Escape: 'back', KeyQ: 'before', KeyE: 'next', Enter: 'ok', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[code]; if (how) screens.go(how); return; } if (this.scene !== 'play') { if (code === 'Escape') menu.shut(); return; } if (OPENS[code]) open(OPENS[code]); else if (code === 'KeyF' && nearKeeper()) open('shop'); else pressed.add(code); },
+  hold(code, on) { if (!on) held.delete(code); else if (!held.has(code)) { held.add(code); this.press(code); } },
+  step(n = 1) { let view; for (let i = 0; i < n; i++) { if (this.scene === 'play') update(1 / 60); view = draw(); if (this.scene === 'play') show(view); } },
+};
+game.step(1);
+if (!query.has('manual')) {
+  addEventListener('keydown', e => { if (!e.repeat && game.scene === 'play') { game.hold(e.code, true); if (OPENS[e.code] || e.code === 'KeyF') { held.clear(); e.preventDefault(); } } }); addEventListener('keyup', e => game.hold(e.code, false)); addEventListener('blur', () => held.clear());
+  requestAnimationFrame(function loop() { game.step(1); requestAnimationFrame(loop); });
+}
+</script>

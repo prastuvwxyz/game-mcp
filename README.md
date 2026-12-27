@@ -184,6 +184,10 @@ game-mcp hud racing --folder my-game/hud --look asphalt
 
 38 genres, for a computer, a television and a phone held both ways. With `--folder` it writes a HUD and a settings menu that work, in one of 30 looks after the most downloaded games: glass, a sports channel, stickers, neon, a notebook, pixels. `--look all` shows them beside each other. For a world of its own, `--style comic --thing sign` draws frames of wood, tickets or ink. A plan in JSON says what is where. `--has speech,online` decides which of 179 settings the game needs, with the rules of the stores. `hud` in a script then looks at your running game: can the words be read on this very picture, does a phone's camera hide any? `game-mcp guide hud`, `hudlook`, `settings` and `screens` explain it.
 
+A game with loot, skills and quests (`action rpg`, `looter`, `mmorpg`) gets all its screens too, as a small game to play and to take apart: a bag that says what each thing would change, a skill tree, quests, a shop, a map, a team, and a HUD that is another one in a fight than in town. `game-mcp guide deep` explains it.
+
+![A fight, the bag and the skill tree in four of the looks](docs/deep.jpg)
+
 ### Draw an effect
 
 ```sh

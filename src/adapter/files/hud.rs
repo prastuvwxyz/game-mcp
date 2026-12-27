@@ -21,6 +21,8 @@ const FONTS: [(&str, &[u8], &str); 9] = fonts!(
     "nunito", "lilita", "chakra", "barlow", "cinzel", "grotesk", "hand", "pixel", "fredoka"
 );
 const PREVIEW: &str = include_str!("hud.html");
+/// A small game to try bag, skills, quests and shop in.
+const DEEP: &str = include_str!("deep.html");
 
 /// How a HUD is dressed.
 pub enum Dress {
@@ -96,7 +98,10 @@ pub fn write(plan: &Plan, dress: &Dress, code: &[(&str, String)], folder: &Path)
     }
     let texts = [
         ("plan.json", serde_json::to_string_pretty(plan)?),
-        ("index.html", PREVIEW.to_owned()),
+        (
+            "index.html",
+            if plan.is_deep() { DEEP } else { PREVIEW }.to_owned(),
+        ),
     ];
     let mut kept = Vec::new();
     for (name, text) in texts.iter().chain(code) {

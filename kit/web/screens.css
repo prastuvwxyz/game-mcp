@@ -1,0 +1,23 @@
+/* The window with its tabs, after hud.css and skin.css: the colours and forms are the look's. */
+:root{--r0:#8d97a8;--r1:#3fae5a;--r2:#3b8df0;--r3:#a65cf0;--r4:#f0a21e;--up:#1f9d50;--down:#d33a4c}
+.screens.screens>*{width:min(100%,64em)}.screens .head{display:flex;gap:.6em;align-items:center;flex:none}
+.screens .tabs{flex:1 1 auto;min-width:0;margin:0}:root .screens.screens .tabs button{display:flex;align-items:center;gap:.4em;position:relative}:root .screens.screens .tabs button:not([aria-selected=true]) span{display:none}
+.screens i{display:inline-block;width:1.5em;height:1.5em;flex:none;background:center/contain no-repeat;vertical-align:middle}
+:root .screens.screens button.shut{padding:0;width:44px;flex:none;color:#fff;background:rgb(10 13 26/.6);border-image:none}
+.dot{position:absolute;right:-.1em;top:-.35em;min-width:1.5em;height:1.5em;border-radius:99px;box-sizing:border-box;padding:0 .3em;font-size:max(11px,.68em);line-height:1.5em;color:#fff;background:#d92a3c;box-shadow:0 0 0 2px #fff}
+.purse{display:flex;flex-wrap:wrap;gap:.4em .8em;align-items:center;font-variant-numeric:tabular-nums}.head .purse{flex:none;color:#fff;background:rgb(10 13 26/.72);border-radius:99px;padding:.3em .8em}.purse span{display:inline-flex;align-items:center;gap:.3em}
+.sheet{flex:1 1 auto;min-height:0;max-height:38em;display:grid;gap:.8em;grid-template-columns:auto minmax(0,1fr) minmax(14em,.62fr);grid-template-rows:minmax(0,1fr);box-sizing:border-box;padding:.8em;color:var(--ink);background:var(--paper);border-radius:var(--round-page,.6em);box-shadow:0 1em 3em rgb(0 0 0/.35)}
+.sheet.skills,.sheet.shop{grid-template-columns:minmax(0,1fr) minmax(14em,.55fr)}.sheet.quests{grid-template-columns:minmax(11em,.6fr) minmax(0,1fr)}
+.sheet.new{animation:sheet .28s cubic-bezier(.2,1.3,.4,1)}@keyframes sheet{from{translate:0 14px}}
+.store,.detail,.list{min-height:0;min-width:0;display:flex;flex-direction:column;gap:.5em}.grid,.list{overflow:auto;overscroll-behavior:contain}
+.bar-line{display:flex;justify-content:space-between;align-items:center;gap:.6em;flex:none}
+.detail{overflow:auto;padding:.1em .2em}.detail header{display:grid;grid-template-columns:auto 1fr;column-gap:.6em;align-items:center}.detail header i{grid-row:1/3;width:2.6em;height:2.6em}.detail h3,.detail p{margin:0}.detail p{font-weight:500;font-size:.92em}.detail header p{border-bottom:.2em solid var(--r,transparent);width:max-content}
+.detail ul{list-style:none;margin:0;padding:0}.detail li{padding:.16em 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 12%,transparent);font-variant-numeric:tabular-nums}.detail li b{min-width:3em;text-align:right}.detail li>*{white-space:nowrap}
+.detail .better b{color:color-mix(in srgb,var(--up) 34%,var(--ink))}.detail .worse b,.why{color:color-mix(in srgb,var(--down) 28%,var(--ink));font-weight:800!important}
+.acts{display:flex;flex-wrap:wrap;gap:.5em;margin-top:auto;position:sticky;bottom:0;padding:.3em 0;background:var(--paper)}:root .screens.screens .acts button{flex:1 1 auto}.none{justify-content:center;text-align:center}
+:root .screens.screens button:disabled{color:var(--ink);background:color-mix(in srgb,var(--ink) 14%,var(--paper));cursor:default}:root .screens.screens .sheet .quiet{color:var(--ink);background:color-mix(in srgb,var(--ink) 10%,var(--paper))}:root .screens.screens .sheet .quiet[aria-pressed=true]{color:var(--on-accent);background:var(--accent)}
+:root .screens.screens .list button{display:flex;align-items:center;gap:.5em;text-align:left;flex:none;color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,var(--paper))}:root .screens.screens .list button[aria-pressed=true]{color:var(--on-accent);background:var(--accent)}.list .done span{text-decoration:line-through}
+.said{position:absolute;left:50%;bottom:12%;translate:-50%;width:max-content!important;z-index:4;padding:.6em 1.2em;border-radius:99px;color:#fff;background:#a51f31}.said[hidden]{display:none}
+@media (max-height:480px){.screens.screens{font-size:calc(15px*var(--text-scale,1));gap:.4em}.sheet{padding:.6em;gap:.6em;grid-template-columns:auto minmax(0,1fr) minmax(12.5em,.7fr)}}
+@media (max-width:600px) and (orientation:portrait){.sheet,.sheet.skills,.sheet.shop,.sheet.quests{max-height:none;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}.sheet.skills,.sheet.shop,.sheet.quests{grid-template-rows:minmax(0,1fr) auto}.detail{max-height:42vh}.screens .head{flex-wrap:wrap}.screens .tabs{order:3;flex-basis:100%}.head .purse{margin-right:auto}}
+[data-contrast=high] .sheet{outline:2px solid #fff}

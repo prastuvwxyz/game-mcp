@@ -313,3 +313,75 @@ fn a_hud_comes_in_and_coins_reach_their_number() {
     play(&game, "step:200");
     assert_eq!(at("document.querySelectorAll('.coin').length"), 0.0);
 }
+
+/// The small game with a bag, skills, quests and a shop: played with keys only, as with a gamepad.
+#[test]
+fn a_deep_game_is_played_through_its_screens() {
+    let folder = made(&["action rpg", "--screen", "wide", "--look", "throne"]);
+    let game = opened(&folder, 1280, 720);
+    let at = |what: &str| game.eval(what).unwrap();
+    // Wears the first thing of the bag, which is better, and learns the second skill.
+    let report = play(
+        &game,
+        "step:60 press:KeyI step:1 hud layout press:Enter step:1",
+    );
+    assert_eq!(report.scene, "bag");
+    let before: f64 = at("document.querySelectorAll('.sums b')[1].textContent")
+        .parse::<String>()
+        .unwrap()
+        .trim_matches('"')
+        .parse()
+        .unwrap();
+    at("document.querySelector('[data-key=do]').click()");
+    let after: f64 = at("document.querySelectorAll('.sums b')[1].textContent")
+        .trim_matches('"')
+        .parse()
+        .unwrap();
+    assert!(after > before, "{before} and {after}");
+    let report = play(
+        &game,
+        "press:KeyE step:1 hud layout press:ArrowLeft press:Enter step:1",
+    );
+    assert_eq!(report.state["screen"], "skills");
+    at("document.querySelector('[data-key=do]').click()");
+    assert_eq!(play(&game, "step:1").state["hero"]["points"], 1);
+    // The world stood still meanwhile, and goes on afterwards, in a fight with another HUD than in town.
+    let still = play(&game, "step:60").state["time"].clone();
+    let report = play(&game, "press:Escape step:1");
+    assert_eq!(report.scene, "play");
+    assert!(report.state["time"].as_f64().unwrap() - still.as_f64().unwrap() < 0.1);
+    let off = "document.querySelector('#hud-skills').hasAttribute('data-off')";
+    assert_eq!(
+        (report.state["mode"].as_str(), at(off).as_str()),
+        (Some("town"), "true")
+    );
+    let report = play(&game, "hold:KeyD step:240 hold:KeyJ step:40 hud layout");
+    assert_eq!(
+        (report.state["mode"].as_str(), at(off).as_str()),
+        (Some("fight"), "false")
+    );
+    assert!(report.is_clean(), "{report:?}");
+}
+
+#[test]
+fn its_screens_can_be_read_in_every_kind_of_look() {
+    for (look, screen, width, height) in [
+        ("arcade", "sideways", 844, 390),
+        ("cream", "phone", 390, 844),
+        ("notebook", "sideways", 844, 390),
+        ("brawl", "phone", 390, 844),
+    ] {
+        let folder = made(&[
+            "action rpg",
+            "--screen",
+            screen,
+            "--look",
+            look,
+            "--language",
+            "id",
+        ]);
+        let script = "step:60 hud layout press:KeyI step:1 press:Enter step:1 hud layout press:KeyE step:1 hud layout press:KeyE step:1 hud layout press:KeyE step:1 hud layout";
+        let report = play(&opened(&folder, width, height), script);
+        assert!(report.is_clean(), "{look}: {:?}", report.failed);
+    }
+}

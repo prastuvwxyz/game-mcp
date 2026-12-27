@@ -26,6 +26,14 @@ const MOST_ALWAYS_PHONE: usize = 6;
 /// Fortnite's guideline for phones is 5 to 6.
 const MOST_BUTTONS: usize = 6;
 const MOST_IN_ONE_PLACE: usize = 4;
+/// Genres whose page to try is a small game with a bag, skills, quests and a shop.
+const DEEP: [&str; 3] = ["action rpg", "looter", "mmorpg"];
+/// The icons of those screens.
+const THINGS: [&str; 31] = [
+    "sword", "bow", "staff", "dagger", "axe", "shield", "helmet", "mail", "glove", "boot", "ring",
+    "amulet", "potion", "ore", "gem", "book", "bag", "scroll", "cart", "spark", "lock", "check",
+    "flag", "coin", "person", "flame", "snow", "burst", "heart", "wind", "drop",
+];
 /// What may lie in the middle, where the player looks.
 const MIDDLE: [&str; 6] = [
     "crosshair",
@@ -518,6 +526,11 @@ impl Plan {
         all.into_iter().collect()
     }
 
+    /// A game with things to wear, to learn and to buy: its screens are as much work as its HUD.
+    pub fn is_deep(&self) -> bool {
+        DEEP.contains(&self.genre.as_str())
+    }
+
     /// The icons of its main buttons: they lie on another colour.
     pub fn mains(&self) -> Vec<&str> {
         let mains = self.elements.iter().filter(|it| it.first);
@@ -530,6 +543,7 @@ impl Plan {
         let own = shown.filter_map(|it| it.icon.as_deref());
         let all: BTreeSet<&str> = own
             .chain(["pin", "arrow", "pause", "gear", "close"])
+            .chain(THINGS.into_iter().filter(|_| self.is_deep()))
             .collect();
         all.into_iter().collect()
     }
@@ -602,7 +616,8 @@ impl Plan {
         let buttons: Vec<&Element> = self
             .elements
             .iter()
-            .filter(|it| it.form == "button")
+            // A small one in a corner opens a menu; no thumb waits on it.
+            .filter(|it| it.form == "button" && it.size.as_deref() != Some("small"))
             .collect();
         if touched && buttons.len() > MOST_BUTTONS {
             found.push(format!("{} buttons on a phone ({}); at most {MOST_BUTTONS}: show the rest only when they can be used", buttons.len(), names(&buttons)));

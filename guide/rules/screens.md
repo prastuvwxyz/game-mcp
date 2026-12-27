@@ -11,6 +11,8 @@
 - Input counts from the first frame; closing is quicker than opening. A sudden window ignores presses for 0.3 s, so nobody buys by mistake.
 - At most two levels deep. Five tabs at most on a phone.
 
+Bag, skills, quests and a shop with coins are written already: guide deep.
+
 ## Those that decide whether somebody stays
 
 - **First start**: playing within ten seconds. No login (App Store 5.1.1 v), no wall of rights at once.

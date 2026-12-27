@@ -50,6 +50,8 @@ Two states never differ by colour alone: another icon, hatching, a word. Good an
 
 Then `reload` after changing a setting, and once with `settings.set('text-size', 200)`: nothing may be cut off.
 
+A game with loot and skills (`action rpg`, `looter`, `mmorpg`) gets a playable small game with all its screens instead: guide deep.
+
 ## In the game
 
 ```js
