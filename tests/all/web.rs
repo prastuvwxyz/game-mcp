@@ -304,29 +304,38 @@ const JUMPER: &str = "game.state = { at: 0, air: 0, next: 60 + Number(new URLSea
         if (s.at === 600) this.scene = 'won'; } };";
 const JUMPS: &str = "return state.next - state.at < 12 ? ['Space'] : []";
 
+fn balance(body: &str) -> game_mcp::usecase::sweep::Balance {
+    let folder = page(body);
+    game_mcp::usecase::sweep::balance(
+        |options| Ok(Box::new(WebGame::open(path(&folder), options)?)),
+        4,
+        &with_bot("bot:900", JUMPS),
+        &OpenOptions::default(),
+        8,
+        "won",
+    )
+    .unwrap()
+}
+
 #[test]
-fn a_game_that_wins_itself_is_told() {
-    let balance = |body: &str| {
-        let folder = page(body);
-        game_mcp::usecase::sweep::balance(
-            |options| Ok(Box::new(WebGame::open(path(&folder), options)?)),
-            4,
-            &with_bot("bot:900", JUMPS),
-            &OpenOptions::default(),
-            8,
-            "won",
-        )
-        .unwrap()
-    };
+fn a_game_that_asks_for_skill_is_clean() {
     let good = balance(JUMPER);
     assert_eq!((good.skilled.won, good.idle.won), (8, 0));
     assert!(good.careless.won < 4, "careless won {}", good.careless.won);
     assert!(good.hasty.won < 4, "hasty won {}", good.hasty.won);
     assert!(good.is_clean() && good.notes.is_empty(), "{:?}", good.notes);
+}
+
+#[test]
+fn a_game_that_wins_itself_is_told() {
     let easy = balance(&format!("window.harmless = true; {JUMPER}"));
     assert_eq!(easy.problems, ["doing nothing wins 8 of 8"]);
     assert_eq!(easy.notes.len(), 1);
-    // Any press in time is right here: only who does nothing loses.
+}
+
+/// Any press in time is right here: only who does nothing loses.
+#[test]
+fn a_game_won_without_looking_is_told() {
     let mash = balance("game.state = { left: 90, all: 0, at: 0, next: 0 }; game.press = () => { game.state.left = 90; };
         game.step = function (n) { for (; n--;) { if (this.scene !== 'play') return; this.state.next = this.state.all % 30 < 6 ? 0 : 99;
             if (!--this.state.left) this.scene = 'lost'; else if (++this.state.all === 600) this.scene = 'won'; } };");
