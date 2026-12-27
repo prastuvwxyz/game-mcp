@@ -284,6 +284,9 @@ enum Command {
         /// horror, puzzle, idle, cozy, ... Its rules come along. Without one, a single part is shown in many.
         #[arg(long)]
         genre: Option<String>,
+        /// Also ways that need other people, a voice or the whole body.
+        #[arg(long)]
+        together: bool,
         /// How many ways for each part, 1 to 16. Default 3, or 8 for a single part.
         #[arg(long)]
         many: Option<usize>,
@@ -759,7 +762,7 @@ pub fn run() -> Result<ExitCode> {
             }
             for activity in ideas::activities() {
                 println!("\n{}", activity.name);
-                for way in activity.ways {
+                for way in &activity.ways {
                     println!("  {way}");
                 }
             }
@@ -772,6 +775,7 @@ pub fn run() -> Result<ExitCode> {
             parts,
             avoid,
             genre,
+            together,
             many,
             seed,
             check: None,
@@ -782,6 +786,7 @@ pub fn run() -> Result<ExitCode> {
                 parts,
                 avoid,
                 genre,
+                is_together: together,
                 many,
                 seed,
             };
