@@ -204,7 +204,10 @@ fn what_is_made_can_be_read_and_reached() {
 fn a_thumb_presses_and_a_setting_is_kept() {
     let folder = made(&["duel", "--screen", "sideways", "--language", "id"]);
     let game = opened(&folder, 844, 390);
-    let report = play(&game, "step:90 click:#hud-attack step:1 click:#hud-pause step:1");
+    let report = play(
+        &game,
+        "step:90 click:#hud-attack step:1 click:#hud-pause step:1",
+    );
     assert_eq!(report.state["pressed"], json!(["attack", "pause"]));
     assert_eq!(report.scene, "settings");
     // A page of the menu, a switch, back; then the page is loaded again.
