@@ -28,7 +28,7 @@ Do not draw a body: `"body"` gives one, with muscles, a face from the side, and 
 }
 ```
 
-`game-mcp figure boss.json boss.png --style silhouette --height 900`, look at it, then add `--move run`.
+`game-mcp figure boss.json look.png --style silhouette --height 900 --ground "#5b7a8c"`, look at it, then add `--move run`. `--ground` is only for looking: without it a black figure is not seen; leave it out for the game.
 
 `build`: `slim`, `athletic`, `heavy` (a boss). `sex`: `man`, `woman`. `of`: the material closest to the skin. Leave out `joints`, `far_joints` and `stance`. The near arm gets a light line where it lies on the body; any other black part on black needs `lines` of its own, or nobody sees it: let it reach over the edge. In a style with colours (`"line": 1.7`, or leave it out) give each piece a material of its own.
 
@@ -43,6 +43,8 @@ Do not draw a body: `"body"` gives one, with muscles, a face from the side, and 
 | arms, legs | `pauldron` (above 1 `long` it gets a spike), `bracer`, `greave`; both sides, or `"side": "near"` |
 | weapon | `sword` (`curve` 0.8 a katana; `long` 0.45 a dagger), `spear`, `axe`, `hammer`, `staff` |
 
+The weapon decides how it moves: a `sword` is behind in a run (in front with a heavy body) and cuts; a `spear` is level in both hands and stabs; an `axe` or `hammer` is dragged and comes down with both hands; a `staff` stands upright. For a weapon of your own say it with `"hold": "blade"`, `"spear"`, `"heavy"` or `"staff"` beside `body`.
+
 ## Make it its own
 
 1. **Say the figure in three shapes** before you begin: hood, torn cloak, long spear. Make these three larger than is real, 1.3 to 1.8, and leave other pieces away: all pieces at once look like nobody.
@@ -50,7 +52,7 @@ Do not draw a body: `"body"` gives one, with muscles, a face from the side, and 
 3. **Add one part of your own** that breaks the outline: a feather, a chain, a banner on the back, a lantern on the belt. Torn and metal ends have corners, `[x, y, 1]`.
 4. **One colour that glows**, in two places: the eye and the weapon.
 5. Nothing thinner than 10. For `silhouette` only the outline, `lines` and what glows are seen; `cloth` is grey, use it behind.
-6. Look at `run`, `attack` and `die` too, on a grey ground; a black figure cannot be judged on black.
+6. Look at `run`, `attack` and `die` too, each on a `--ground`.
 
 ## Moves and styles
 

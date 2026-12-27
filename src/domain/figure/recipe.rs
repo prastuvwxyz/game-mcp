@@ -25,6 +25,7 @@ struct Written {
     #[serde(default)]
     view: View,
     manner: Option<Manner>,
+    hold: Option<Hold>,
     #[serde(default = "light")]
     light: Spot,
     #[serde(default = "line")]
@@ -47,6 +48,7 @@ struct Written {
 pub struct Recipe {
     pub view: View,
     pub manner: Manner,
+    pub hold: Hold,
     /// Where the light comes from.
     pub light: Spot,
     /// Width of the outer line, in pixels of a figure 400 high.
@@ -68,7 +70,12 @@ impl Written {
             !side || self.stance.is_none(),
             "stance is for a front view; from the side a figure stands as `body` or `far_joints` say"
         );
+        ensure!(
+            side || self.hold.is_none(),
+            "hold is for a side view; from the front the hand stays where it is drawn"
+        );
         let manner = self.manner.or(self.body.as_ref().map(Body::manner));
+        let hold = self.hold.or(piece::hold(&self.pieces)).unwrap_or_default();
         let (joints, far_joints, parts) = match (self.body, self.joints) {
             (Some(body), None) => {
                 ensure!(
@@ -81,7 +88,7 @@ impl Written {
                 );
                 let mut worn = piece::parts(&self.pieces, body.sex)?;
                 worn.extend(self.parts);
-                let (joints, far, parts) = body.dress(worn)?;
+                let (joints, far, parts) = body.dress(worn, hold)?;
                 (joints, Some(far), parts)
             }
             (None, Some(joints)) => {
@@ -97,6 +104,7 @@ impl Written {
         let mut recipe = Recipe {
             view: self.view,
             manner: manner.unwrap_or_default(),
+            hold,
             light: self.light,
             line: self.line,
             materials: self.materials,
@@ -133,6 +141,21 @@ pub enum Manner {
     Heavy,
     /// Slim and fast: a lunge instead of a chop.
     Light,
+}
+
+/// How the weapon is held: it decides how one waits, runs and strikes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Hold {
+    /// In one hand, behind in a run, and it cuts.
+    #[default]
+    Blade,
+    /// Level in both hands, and it stabs.
+    Spear,
+    /// Dragged low behind in a run, and both hands bring it down.
+    Heavy,
+    /// Upright.
+    Staff,
 }
 
 #[derive(Debug, Clone, Deserialize)]

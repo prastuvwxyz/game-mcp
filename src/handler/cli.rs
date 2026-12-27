@@ -211,6 +211,9 @@ enum Command {
         /// Tell where the blade is instead, for a game that draws the trail with its own light.
         #[arg(long, conflicts_with = "trail")]
         trail_points: bool,
+        /// A colour behind it, only to look at it: "#5b7a8c". Without it the picture is clear around the figure.
+        #[arg(long)]
+        ground: Option<String>,
     },
     /// Make a web or Unity game an app that starts with a double click, and open it. On a Mac only.
     App {
@@ -572,13 +575,22 @@ pub fn run() -> Result<ExitCode> {
             frames,
             trail,
             trail_points,
+            ground,
         } => {
             let trail = match (trail, trail_points) {
                 (true, _) => Trail::Drawn,
                 (_, true) => Trail::Points,
                 _ => Trail::None,
             };
-            let sheet = figure::make(&recipe, &file, action, style, height, frames, trail)?;
+            let wish = figure::Wish {
+                action,
+                style,
+                height,
+                frames,
+                trail,
+                ground: ground.as_deref(),
+            };
+            let sheet = figure::make(&recipe, &file, &wish)?;
             println!("{}", serde_json::to_string_pretty(&sheet)?);
             return Ok(clean(sheet.findings.is_empty()));
         }
