@@ -1,4 +1,4 @@
-// The satay stand: an idle game. No picture here; kit/economy.js plays days of it in a test.
+// The satay stand: an idle game. No picture here; kit/web/economy.js plays days of it in a test.
 import { Big, affordable, price } from './big.js';
 
 export const THINGS = [
@@ -50,7 +50,7 @@ export function load(text, now) {
   return { stand, seconds, earned: pass(stand, seconds * ASLEEP) };
 }
 
-/** For kit/economy.js. */
+/** For kit/web/economy.js. */
 export const forEconomy = {
   start: newStand,
   copy: stand => ({ ...stand, owned: { ...stand.owned } }), // structuredClone would take the sums away from Big

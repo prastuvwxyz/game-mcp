@@ -148,7 +148,7 @@ enum Command {
     /// Make a terrain from a recipe: hills, cliffs, paths, water. See `guide terrain`.
     ///
     /// Writes into the folder: for each tile a .glb and a simpler .far.glb, terrain.json and terrain.bin for
-    /// kit/terrain.js, and preview.png. Exits 3 when a flat place cannot be reached on foot.
+    /// kit/web/terrain.js, and preview.png. Exits 3 when a flat place cannot be reached on foot.
     Terrain {
         /// The recipe, a .json file.
         recipe: PathBuf,

@@ -185,7 +185,7 @@ export function step(shop, seconds) {
   return told;
 }
 
-/** For kit/days.js: everything one can do now, and how good it is. */
+/** For kit/web/days.js: everything one can do now, and how good it is. */
 export function choices(shop) {
   if (shop.scene === 'evening') {
     const { money } = shop.book, need = rent(shop.book.day + 1);
@@ -217,5 +217,5 @@ export function check(shop) {
   return told;
 }
 export const save = shop => JSON.stringify(shop), load = text => JSON.parse(text);
-/** The whole game for kit/days.js. */
+/** The whole game for kit/web/days.js. */
 export const forDays = { start, step, choices, act, check, save, load, day: shop => shop.book.day, money: shop => shop.book.money, isOver: shop => shop.scene === 'over' };

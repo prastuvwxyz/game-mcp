@@ -5,8 +5,10 @@
 mod bone;
 mod glb;
 mod land;
+mod lighter;
 mod mesh;
 mod recipe;
+mod shape;
 mod solid;
 mod terrain;
 mod vector;
@@ -21,7 +23,8 @@ pub use terrain::{Data, Terrain};
 
 use self::{
     bone::{Bone, Skin, along, mirror},
-    mesh::{Dense, lighter, surface},
+    lighter::{Dense, lighter},
+    mesh::surface,
     recipe::{Clip, Part, Side},
     solid::Solid,
     vector::{Point, dot, minus},

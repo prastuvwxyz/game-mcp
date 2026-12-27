@@ -19,7 +19,11 @@ fn the_large_world_is_the_code_of_the_kit() {
             let root = Path::new(env!("CARGO_MANIFEST_DIR"));
             fs::read_to_string(root.join(folder).join(file)).unwrap()
         };
-        assert_eq!(read("kit"), read("examples/world"), "copy kit/{file} again");
+        assert_eq!(
+            read("kit/web"),
+            read("examples/world"),
+            "copy kit/web/{file} again"
+        );
     }
 }
 
@@ -89,7 +93,7 @@ fn a_flat_picture_stands_upright_in_both_renderers() {
             .replace("ENTRY", entry)
             .replace("RENDERER", renderer);
         fs::write(folder.path().join("index.html"), page).unwrap();
-        fs::copy(root.join("kit/lod.js"), folder.path().join("lod.js")).unwrap();
+        fs::copy(root.join("kit/web/lod.js"), folder.path().join("lod.js")).unwrap();
         let vendor = folder.path().join("vendor");
         fs::create_dir(&vendor).unwrap();
         for file in fs::read_dir(root.join("examples").join(example).join("vendor")).unwrap() {

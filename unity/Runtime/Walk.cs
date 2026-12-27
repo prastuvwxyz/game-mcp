@@ -135,7 +135,7 @@ namespace GameMcp
         }
 #else
         public static string Path(string from, string to, double radius, double height, double step) =>
-            throw new InvalidOperationException("path needs the built-in Physics module (3D colliders); for 2D use kit/path.js as a pattern on your own grid");
+            throw new InvalidOperationException("path needs the built-in Physics module (3D colliders); for 2D use kit/web/path.js as a pattern on your own grid");
 #endif
     }
 }

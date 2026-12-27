@@ -163,7 +163,7 @@ struct ModelParams {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 struct GuideParams {
-    /// workflow, techniques, genres, online, kit/path.js... Empty lists them.
+    /// workflow, techniques, genres, online, kit/web/path.js... Empty lists them.
     topic: Option<String>,
     /// For kit/ files: copies the file into this folder instead of returning it. Never overwrites.
     copy_to: Option<PathBuf>,

@@ -16,15 +16,15 @@ const ROOT: &str = env!("CARGO_MANIFEST_DIR");
 fn care_wins_the_duel_and_no_lazy_way_does() {
     let folder = tempfile::tempdir().unwrap();
     for file in ["fight.js", "melee.js", "make.js", "feel.js"] {
-        let kit = fs::read_to_string(Path::new(ROOT).join("kit").join(file)).unwrap();
+        let kit = fs::read_to_string(Path::new(ROOT).join("kit/web").join(file)).unwrap();
         let copy = fs::read_to_string(Path::new(ROOT).join("examples/duel").join(file)).unwrap();
-        assert!(kit == copy, "copy kit/{file} to examples/duel again");
+        assert!(kit == copy, "copy kit/web/{file} to examples/duel again");
         fs::write(folder.path().join(file), kit).unwrap();
     }
     for file in [
         "examples/duel/rules.js",
-        "kit/combo.js",
-        "tests/kit/duellists.js",
+        "kit/web/combo.js",
+        "tests/kit/web/duellists.js",
     ] {
         let from = Path::new(ROOT).join(file);
         fs::copy(&from, folder.path().join(from.file_name().unwrap())).unwrap();
