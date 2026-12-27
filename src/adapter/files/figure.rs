@@ -5,7 +5,7 @@ use std::{fs, path::Path};
 use anyhow::{Context, Result};
 
 use super::picture;
-use crate::domain::figure::{self, Move, Recipe, Sheet, Style};
+use crate::domain::figure::{self, Move, Recipe, Sheet, Style, Trail};
 
 /// Writes one .png with all frames, and says how to show it.
 pub fn make(
@@ -15,7 +15,7 @@ pub fn make(
     style: Style,
     height: u32,
     frames: Option<u32>,
-    trail: bool,
+    trail: Trail,
 ) -> Result<Sheet> {
     let about = || format!("could not read {}", recipe.display());
     let text = fs::read_to_string(recipe).with_context(about)?;

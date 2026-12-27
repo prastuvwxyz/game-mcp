@@ -1027,22 +1027,30 @@ pub fn ahead(recipe: &Recipe, action: Move, frames: u32) -> Vec<f32> {
         .collect()
 }
 
+/// The middle of the blade and its tip, at `count` moments of the move. Empty without a weapon.
+pub fn blades(recipe: &Recipe, action: Move, count: u32) -> Vec<[Spot; 2]> {
+    let Some([grip, tip]) = recipe.joints.weapon else {
+        return Vec::new();
+    };
+    // Only the feet decide how high it stands.
+    let mut bare = recipe.clone();
+    bare.parts.retain(|part| part.on == Bone::Foot);
+    poses(&bare, Some(action), count)
+        .iter()
+        .filter_map(|pose| pose.weapon)
+        .map(|place| [mix(grip, tip, 0.35), tip].map(|at| place.apply(at)))
+        .collect()
+}
+
 /// For each frame, where the blade was just before, from the oldest place to the newest.
 pub fn trails(recipe: &Recipe, action: Move, frames: u32) -> Vec<Vec<Mark>> {
     const EACH: usize = 12;
     let (Some([grip, tip]), Some(lands)) = (recipe.joints.weapon, action.lands(recipe)) else {
         return vec![Vec::new(); frames as usize];
     };
-    // Only the feet decide how high it stands.
-    let mut bare = recipe.clone();
-    bare.parts.retain(|part| part.on == Bone::Foot);
     let cuts = action.seen(recipe).cuts;
     let count = (frames as usize - 1) * EACH + 1;
-    let blades: Vec<[Spot; 2]> = poses(&bare, Some(action), count as u32)
-        .iter()
-        .filter_map(|pose| pose.weapon)
-        .map(|place| [mix(grip, tip, 0.35), tip].map(|at| place.apply(at)))
-        .collect();
+    let blades = blades(recipe, action, count as u32);
     let long = distance(grip, tip);
     // Lengths of the blade that the tip goes in one move, at this speed: slow ones leave no trail.
     let fast = |n: usize| {

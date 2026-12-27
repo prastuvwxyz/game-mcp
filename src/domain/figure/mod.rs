@@ -52,6 +52,9 @@ pub struct Sheet {
     /// For each frame, how many pixels a lunge has carried it ahead of its place. Empty when it stays.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub ahead: Vec<i32>,
+    /// With `--trail-points`: the middle of the blade and its tip, x and y in pixels from `foot`, 4 times for each frame.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub blade: Vec<[i32; 4]>,
     pub findings: Vec<Finding>,
 }
 
@@ -61,6 +64,19 @@ pub struct Finding {
     pub fix: &'static str,
 }
 
+/// How often `Sheet::blade` is told in one frame: a fast blade goes round a corner between two.
+const BLADES_EACH: u32 = 4;
+
+/// The way of the blade behind a blow.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Trail {
+    None,
+    /// In the pictures.
+    Drawn,
+    /// Only told in the sheet, for a game that draws it with light of its own.
+    Points,
+}
+
 /// Draws a move, or the figure as it stands. `height` is the figure itself, in pixels.
 pub fn draw(
     recipe: &Recipe,
@@ -68,7 +84,7 @@ pub fn draw(
     style: Style,
     height: u32,
     frames: Option<u32>,
-    trail: bool,
+    trail: Trail,
 ) -> Result<(Drawn, Sheet)> {
     ensure!(
         (32..=1024).contains(&height),
@@ -89,7 +105,7 @@ pub fn draw(
     let recipe = &look.fit(recipe);
     let poses = pose::poses(recipe, action, frames);
     let mut scenes: Vec<Scene> = poses.iter().map(|pose| Scene::new(recipe, pose)).collect();
-    if let (Some(action), true) = (action, trail) {
+    if let (Some(action), Trail::Drawn) = (action, trail) {
         for (scene, marks) in scenes.iter_mut().zip(pose::trails(recipe, action, frames)) {
             scene.trail = marks;
         }
@@ -181,6 +197,21 @@ pub fn draw(
             let all = pose::ahead(recipe, action, frames);
             all.iter().map(|far| (far * scale).round() as i32).collect()
         }),
+        blade: match (action, trail) {
+            (Some(action), Trail::Points) => {
+                pose::blades(recipe, action, (frames - 1) * BLADES_EACH + 1)
+                    .iter()
+                    .map(|[middle, tip]| {
+                        [middle[0], middle[1], tip[0], tip[1]].map(|n| n * scale)
+                    })
+                    .map(|[a, b, c, d]| {
+                        let [x, y] = [0, 1].map(|n| foot[n] + from[n]);
+                        [a - x, b - y, c - x, d - y].map(|n| n.round() as i32)
+                    })
+                    .collect()
+            }
+            _ => Vec::new(),
+        },
         findings: gaps
             .into_iter()
             .map(|problem| Finding {
@@ -285,7 +316,7 @@ mod tests {
                 Style::default(),
                 48,
                 None,
-                false,
+                Trail::None,
             )
             .unwrap()
         };
@@ -301,8 +332,15 @@ mod tests {
             (Move::Hurt, 5),
             (Move::Run, 14),
         ] {
-            let (drawn, sheet) =
-                draw(&figure(), Some(action), Style::default(), 100, None, false).unwrap();
+            let (drawn, sheet) = draw(
+                &figure(),
+                Some(action),
+                Style::default(),
+                100,
+                None,
+                Trail::None,
+            )
+            .unwrap();
             for low in lowest(&drawn, &sheet) {
                 let far = sheet.foot[1].abs_diff(low);
                 assert!(far <= off, "{action:?}: {far} pixels from the ground");
@@ -318,7 +356,7 @@ mod tests {
             Style::default(),
             80,
             None,
-            false,
+            Trail::None,
         )
         .unwrap();
         for y in 0..drawn.height {
@@ -337,7 +375,7 @@ mod tests {
         let mut seen = Vec::new();
         for style in Style::value_variants() {
             let (drawn, sheet) =
-                draw(&figure(), Some(Move::Run), *style, 96, Some(4), false).unwrap();
+                draw(&figure(), Some(Move::Run), *style, 96, Some(4), Trail::None).unwrap();
             assert!(!seen.contains(&drawn.pixels), "{style:?}");
             for low in lowest(&drawn, &sheet) {
                 let far = sheet.foot[1].abs_diff(low);
@@ -360,7 +398,15 @@ mod tests {
             (Style::SixteenBit, 2, 8),
             (Style::OneBit, 1, 2),
         ] {
-            let (drawn, _) = draw(&figure(), Some(Move::Idle), style, 192, Some(4), false).unwrap();
+            let (drawn, _) = draw(
+                &figure(),
+                Some(Move::Idle),
+                style,
+                192,
+                Some(4),
+                Trail::None,
+            )
+            .unwrap();
             let pixels = drawn.pixels.as_chunks::<4>().0;
             let colours: HashSet<_> = pixels.iter().filter(|pixel| pixel[3] > 0).collect();
             assert!(colours.len() <= most, "{style:?}: {}", colours.len());
@@ -377,7 +423,7 @@ mod tests {
     #[test]
     fn a_front_view_is_a_mirror_and_stands_still() {
         let front = Recipe::read(&blocks(66).replacen('{', r#"{"view": "front", "#, 1)).unwrap();
-        let (drawn, _) = draw(&front, None, Style::Silhouette, 100, None, false).unwrap();
+        let (drawn, _) = draw(&front, None, Style::Silhouette, 100, None, Trail::None).unwrap();
         let cover = |x: u32, y: u32| drawn.pixels[((y * drawn.width + x) * 4 + 3) as usize];
         // The foot goes from 6 left of the middle to 16 right of it; its twin the other way.
         let row = drawn.height - 14;
@@ -385,7 +431,17 @@ mod tests {
         let first = (0..drawn.width).find(wide).unwrap();
         let last = (0..drawn.width).rev().find(wide).unwrap();
         assert!((31..=36).contains(&(last - first)), "{}", last - first);
-        assert!(draw(&front, Some(Move::Jump), Style::Flat, 100, None, false).is_err());
+        assert!(
+            draw(
+                &front,
+                Some(Move::Jump),
+                Style::Flat,
+                100,
+                None,
+                Trail::None
+            )
+            .is_err()
+        );
     }
 
     #[test]
@@ -427,7 +483,7 @@ mod tests {
         );
         let bright = |text: &str| {
             let recipe = Recipe::read(text).unwrap();
-            let (drawn, _) = draw(&recipe, None, Style::default(), 200, None, false).unwrap();
+            let (drawn, _) = draw(&recipe, None, Style::default(), 200, None, Trail::None).unwrap();
             let pixels = drawn.pixels.as_chunks::<4>().0.iter();
             pixels.filter(|pixel| pixel[0] > 200).count()
         };
@@ -444,7 +500,7 @@ mod tests {
             Style::default(),
             80,
             None,
-            false,
+            Trail::None,
         )
         .unwrap();
         let frame = |n: u32| {
@@ -531,7 +587,7 @@ mod tests {
                 Style::default(),
                 1024,
                 Some(frames),
-                false,
+                Trail::None,
             )
             .unwrap_err();
             assert!(error.to_string().contains("too large"), "{error}");
@@ -560,7 +616,7 @@ mod tests {
             let error = format!("{:#}", Recipe::read(&good.replace(old, new)).unwrap_err());
             assert!(error.contains(says), "{error}");
         }
-        assert!(draw(&figure(), None, Style::default(), 5000, None, false).is_err());
+        assert!(draw(&figure(), None, Style::default(), 5000, None, Trail::None).is_err());
         assert!(
             draw(
                 &figure(),
@@ -568,7 +624,7 @@ mod tests {
                 Style::default(),
                 1024,
                 Some(64),
-                false
+                Trail::None
             )
             .is_err()
         );

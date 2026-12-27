@@ -18,7 +18,7 @@ use crate::{
     },
     domain::{
         effect::{Kind, Recipe},
-        figure::{Move, Style},
+        figure::{Move, Style, Trail},
         report::Outcome,
         script::{self, Action},
         walk::{Walk, Walker},
@@ -192,6 +192,9 @@ enum Command {
         /// Draw the way of the blade behind a blow, in the colour of its fire.
         #[arg(long)]
         trail: bool,
+        /// Tell where the blade is instead, for a game that draws the trail with its own light.
+        #[arg(long, conflicts_with = "trail")]
+        trail_points: bool,
     },
     /// Make a web or Unity game an app that starts with a double click, and open it. On a Mac only.
     App {
@@ -484,7 +487,13 @@ pub fn run() -> Result<ExitCode> {
             height,
             frames,
             trail,
+            trail_points,
         } => {
+            let trail = match (trail, trail_points) {
+                (true, _) => Trail::Drawn,
+                (_, true) => Trail::Points,
+                _ => Trail::None,
+            };
             let sheet = figure::make(&recipe, &file, action, style, height, frames, trail)?;
             println!("{}", serde_json::to_string_pretty(&sheet)?);
             return Ok(clean(sheet.findings.is_empty()));
