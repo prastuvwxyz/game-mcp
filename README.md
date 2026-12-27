@@ -78,10 +78,11 @@ The exit code says whether it passed, so this line works as a test in CI. A fail
 game-mcp inspect examples/arena press:Enter step:60              # the scene as a tree
 game-mcp inspect examples/arena press:Enter step:60 --find hero  # one object in full
 game-mcp measure examples/arena press:Enter --steps 300          # time, draw calls, leaks, findings
-game-mcp speed examples/forest press:Enter step:60               # fps on your graphics card, and what takes the time
+game-mcp speed examples/forest press:Enter step:60               # how long it takes to start, fps on your graphics card, and what takes the time
 game-mcp play examples/arena press:Enter step:900 --seeds 20     # 20 seeds: who fails, how numbers spread
 game-mcp path examples/arena press:Enter step:60 --from hero --to enemies   # can it walk there?
 game-mcp serve examples/village                                  # play it yourself in a browser
+game-mcp serve examples/village --phone                          # play it on your phone: how soon it starts, and does it stay smooth?
 game-mcp serve examples/forest                                   # arrows walk, 1 to 4 time of day, R rain
 sh examples/island/make.sh && game-mcp serve examples/island   # makes its models first; WASD, J, Space, E
 game-mcp serve examples/world                                    # arrows drive, Space faster, L levels of detail
@@ -146,7 +147,7 @@ game-mcp terrain examples/terrains/island.json my-game/island   # tiles as .glb,
 
 ![An island from a recipe: cliffs, a beach, a path up to the snow, with trees and stones made by `model make`](docs/terrain.jpg)
 
-Hills, cliffs, flat places, paths, water and snow from a few lines of JSON. Out come tiles for near and far that fit each other without gaps, and the ground as numbers: `kit/terrain.js` tells how high it is, what it is and where one can stand, on the same triangles that are drawn. It says when a place cannot be reached on foot. `game-mcp guide terrain` explains it.
+Hills, cliffs, flat places, paths, water and snow from a few lines of JSON. Out come tiles for near and far that fit each other without gaps, and the ground as numbers: `kit/web/terrain.js` tells how high it is, what it is and where one can stand, on the same triangles that are drawn. It says when a place cannot be reached on foot. `game-mcp guide terrain` explains it.
 
 ### Check a 3D model
 
@@ -189,7 +190,7 @@ claude mcp add game -- game-mcp mcp
 | `path` | Which objects a walker can reach, and by which way |
 | `set` | Try a value in the running game: position, colour, light, speed |
 | `measure` | Time, draw calls, traffic, leaks, and findings with fixes |
-| `speed` | Web: fps on the real graphics card, what takes the time, and which of two builds is faster |
+| `speed` | Web: how long the game takes to start, fps on the real graphics card, what takes the time, and which of two builds is faster |
 | `eval` | JavaScript or C# inside the game |
 | `sweep` | One script or bot, many seeds: how often it wins, how the numbers spread |
 | `model` | Check .glb and .gltf files: triangles, bones, textures, holes, a bad normal map, and whether parts fit one skeleton |
@@ -199,9 +200,9 @@ The whole tool list is about 8 KB. Unity's own MCP mode lists 205 tools in 167 K
 
 ## Techniques and code to copy
 
-`game-mcp guide kit/path.js --copy-to my-game/kit` puts a file in your game. `game-mcp guide` lists short pages: build workflow, genres, online, 2D, light, terrain, optimisation, and `techniques`, which says what solves which problem and when you do not need it.
+`game-mcp guide kit/web/path.js --copy-to my-game/kit` puts a file in your game. `game-mcp guide` lists short pages: build workflow, genres, online, 2D, light, terrain, optimisation, and `techniques`, which says what solves which problem and when you do not need it.
 
-[`kit/`](kit) has the code for the common ones, in plain JavaScript without dependencies, each file on its own: path finding and flow fields, enemy states and sight, platform movement, combat, camera and hit feel, seeded worlds and loot, RPG stats and saves, online prediction, maps from text or Tiled, rain and post-processing. The rules are tested in a real browser.
+[`kit/`](kit) has the code for the common ones, to copy into your own game, each file on its own: [`kit/web`](kit/web) in plain JavaScript without dependencies, [`kit/unity`](kit/unity) with the rules in C#, [`kit/server`](kit/server) for a server. There is path finding and flow fields, enemy states and sight, platform movement, combat, camera and hit feel, seeded worlds and loot, RPG stats and saves, online prediction, maps from text or Tiled, rain and post-processing. The rules are tested in a real browser.
 
 [`examples/village`](examples/village) is one map drawn flat and in 3D, and the look of a scene built up in eight stages. Keys 1 to 8, V for 2D. The pages `guide scene` and `guide look` explain them.
 
@@ -217,11 +218,11 @@ The whole tool list is about 8 KB. Unity's own MCP mode lists 205 tools in 167 K
 
 [`examples/world`](examples/world) is four square kilometres that never hold more than 20 MB of tiles, with trees that get simpler the further away they are: 0.4 million triangles instead of 27. `guide heavy` explains it.
 
-[`examples/duel`](examples/duel) is a fight against three waves, with combo, parry, dodge and heavy blows. `guide combat` explains it. Its rules, `kit/fight.js` and `kit/melee.js`, are there in C# for Unity too, and a test plays both side by side.
+[`examples/duel`](examples/duel) is a fight against three waves, with combo, parry, dodge and heavy blows. `guide combat` explains it. Its rules, `kit/web/fight.js` and `kit/web/melee.js`, are there in C# for Unity too, and a test plays both side by side.
 
 ![Left a parry at the last moment, right the blows after it](examples/duel/duel.jpg)
 
-[`examples/lantern`](examples/lantern) is a small 2D platform game on plain canvas: slopes, planks to jump through, dash, tiles that join, light in the dark. The level is text. A test lets `kit/solve.js` find a way to every firefly, and plays its keys in the page. Key V shows the same level in 2.5D: the earth gets depth, light and shadow, and the drawn keeper stands in it. The rules do not change. `guide 2.5d` explains it.
+[`examples/lantern`](examples/lantern) is a small 2D platform game on plain canvas: slopes, planks to jump through, dash, tiles that join, light in the dark. The level is text. A test lets `kit/web/solve.js` find a way to every firefly, and plays its keys in the page. Key V shows the same level in 2.5D: the earth gets depth, light and shadow, and the drawn keeper stands in it. The rules do not change. `guide 2.5d` explains it.
 
 ![A keeper with a lantern on a hill at dusk, and dashing over a pit](examples/lantern/lantern.jpg)
 
@@ -231,7 +232,7 @@ The whole tool list is about 8 KB. Unity's own MCP mode lists 205 tools in 167 K
 
 ![Four stalls under bulbs, and two leather puppets on a lit screen above a hand of cards](examples/market/market.jpg)
 
-[`examples/shop`](examples/shop) is a corner shop seen from above: fill the bag, give change, decide who may pay later, and pay the rent in the evening. A test lets four keepers run it for thirty days in a moment (`kit/days.js`): the good one lives, who does nothing loses it, nobody gets stuck. Then it plays two days in the page, key by key. `guide simulator` explains it.
+[`examples/shop`](examples/shop) is a corner shop seen from above: fill the bag, give change, decide who may pay later, and pay the rent in the evening. A test lets four keepers run it for thirty days in a moment (`kit/web/days.js`): the good one lives, who does nothing loses it, nobody gets stuck. Then it plays two days in the page, key by key. `guide simulator` explains it.
 
 ![The shop with two shelves, a queue at the counter and a scooter outside, and the book in the evening](examples/shop/shop.jpg)
 
@@ -239,7 +240,7 @@ The whole tool list is about 8 KB. Unity's own MCP mode lists 205 tools in 167 K
 
 ![The fox with scarf, hat and lantern, the things and packs for sale, and the book of what came in and went out](examples/wallet/wallet.jpg)
 
-A gamepad works too: `pad:a`, `stick:left,1,0`, and it is on a person's tape. `kit/input.js` turns keys, gamepad and screen buttons into actions; `examples/lantern` uses it.
+A gamepad works too: `pad:a`, `stick:left,1,0`, and it is on a person's tape. `kit/web/input.js` turns keys, gamepad and screen buttons into actions; `examples/lantern` uses it.
 
 ## One command for a team, and for CI
 
@@ -314,6 +315,7 @@ Unity already has [its own MCP mode](https://docs.unity.com/en-us/unity-cli/repl
 - In Unity `click` and `layout` know Unity UI (uGUI and TextMesh Pro), not UI Toolkit, and `look` checks materials, textures and light, not the picture itself. The gamepad, touch and videos are for the web. A tape holds keys and taps, of a game with a hook.
 - A Unity screenshot has the size of the Game view, so `--width` and `--height` do nothing there; use `size`. An endless loop in a Unity game hangs the Editor; on the web it is stopped.
 - Only folders and localhost can be opened, and a game that navigates elsewhere is refused. The game's own code still runs in that browser and can reach the network, so open games you trust. `eval` runs any code the agent writes, in the page or in your Editor.
+- `serve --phone` opens the folder to everyone in the same Wi-Fi until you stop it. Nothing else is ever open to other computers.
 - While a folder is open, other programs on the same machine can read its files through a random localhost port. Hidden files such as `.env` are not served.
 
 ## Credits

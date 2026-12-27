@@ -153,14 +153,14 @@ fn same(sharp: &[String], script: &[String]) {
 fn a_fight_in_c_sharp_is_the_same_as_in_javascript() {
     let told = both(
         &[
-            "kit/fight.js",
-            "kit/melee.js",
-            "kit/make.js",
-            "tests/kit/story.js",
+            "kit/web/fight.js",
+            "kit/web/melee.js",
+            "kit/web/make.js",
+            "tests/kit/web/story.js",
         ],
         "import { story as fights, around as places } from './story.js';
          const fight = fights(7, 4000), around = places(3, 4000), story = { fight, around, told: [...fight.told, ...around.told] };",
-        &["kit/Fight.cs", "kit/Melee.cs", "tests/kit/Story.cs"],
+        &["kit/unity/Fight.cs", "kit/unity/Melee.cs", "tests/kit/unity/Story.cs"],
     );
     if let Some((sharp, script)) = told {
         assert_eq!(script.len(), 8000);
@@ -172,24 +172,24 @@ fn a_fight_in_c_sharp_is_the_same_as_in_javascript() {
 fn movement_rpg_economy_and_shop_in_c_sharp_are_the_same_as_in_javascript() {
     let told = both(
         &[
-            "kit/move.js",
-            "kit/rpg.js",
-            "kit/economy.js",
-            "kit/make.js",
-            "kit/shop.js",
-            "kit/days.js",
-            "tests/kit/stand.js",
-            "tests/kit/rules.js",
+            "kit/web/move.js",
+            "kit/web/rpg.js",
+            "kit/web/economy.js",
+            "kit/web/make.js",
+            "kit/web/shop.js",
+            "kit/web/days.js",
+            "tests/kit/web/stand.js",
+            "tests/kit/web/rules.js",
         ],
         "import { walk as rooms, hero as heroes, kept, shops, counter, stands } from './rules.js';
          const walk = rooms(5, 40, 300), hero = heroes(9, 1500), story = { walk, hero, told: [...walk.told, ...hero.told, ...kept(), ...shops().flat(), ...counter(5, 1500), ...stands()] };",
         &[
-            "kit/Move.cs",
-            "kit/Rpg.cs",
-            "kit/Economy.cs",
-            "kit/Shop.cs",
-            "kit/Days.cs",
-            "tests/kit/Rules.cs",
+            "kit/unity/Move.cs",
+            "kit/unity/Rpg.cs",
+            "kit/unity/Economy.cs",
+            "kit/unity/Shop.cs",
+            "kit/unity/Days.cs",
+            "tests/kit/unity/Rules.cs",
         ],
     );
     if let Some((sharp, script)) = told {

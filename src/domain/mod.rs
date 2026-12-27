@@ -5,6 +5,7 @@ pub mod effect;
 pub mod expect;
 pub mod figure;
 pub mod make;
+pub mod phone;
 mod random;
 pub mod report;
 pub mod script;

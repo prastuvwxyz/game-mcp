@@ -23,6 +23,7 @@ use crate::{
         expect::Expect,
         report::{Checks, Report, Shot, clip, cut_text, failed},
         script::{Action, check_size},
+        speed::Start,
         walk::{Paths, Walk},
     },
     port::{Game, Look, OpenOptions},
@@ -44,6 +45,7 @@ mod keys;
 mod leash;
 mod page;
 mod party;
+pub mod phone;
 mod play;
 pub mod safari;
 pub mod server;
@@ -555,6 +557,11 @@ impl Game for WebGame {
     fn speed(&self, causes: bool) -> Result<Value> {
         let text = self.whole_text(&format!("__gameMcp.speed({causes}).then(JSON.stringify)"))?;
         Ok(serde_json::from_str(&text)?)
+    }
+
+    fn start(&self) -> Result<Option<Start>> {
+        let text = self.whole_text("__gameMcp.start().then(JSON.stringify)")?;
+        Ok(Some(serde_json::from_str::<Start>(&text)?.judged()))
     }
 
     fn eval(&self, code: &str) -> Result<String> {

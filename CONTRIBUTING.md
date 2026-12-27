@@ -13,8 +13,21 @@
 `adapter/engine.rs` is the one place that knows every engine. A handler passes it to a use case as a function.
 `tests/all/boundaries.rs` fails when a layer uses one further out.
 
-What runs inside a game is not Rust: `src/adapter/web/page/*.js` in the browser, `unity/` in Unity. `kit/` is for
-people to copy into their own game, so its files stand alone. `examples/` are small games, also used by the tests.
+What runs inside a game is not Rust: `src/adapter/web/page/*.js` in the browser, `unity/` in Unity. `examples/` are
+small games, also used by the tests.
+
+`kit/` is not part of the program. It is code for people to copy into their own game (`game-mcp guide <file> --copy-to`),
+so that nobody writes a fair fight or a path finder from nothing. Its files stand alone:
+
+| Folder | Language | For |
+|---|---|---|
+| `kit/web/` | JavaScript | three.js and other browser games |
+| `kit/unity/` | C# | Unity; the same rules as the file of that name in `web/` |
+| `kit/server/` | Rust, SQL | the server of a game |
+
+`guide/` is what `game-mcp guide <topic>` prints. The folder is only for finding a page; the topic is the file's name:
+`start/` (what to build, and how to lay it out), `look/` (pictures, 2D and 3D), `rules/` (how it plays), `check/` (tests
+and speed), `release/` (online, money, stores).
 
 ## Words
 

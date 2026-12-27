@@ -2,11 +2,11 @@
 //!
 //!     cargo run --example wallet            then open http://127.0.0.1:8088/
 //!
-//! It shows how the parts fit: kit/wallet.rs has the rules, every accepted act is written to a file before it is
+//! It shows how the parts fit: kit/server/wallet.rs has the rules, every accepted act is written to a file before it is
 //! answered, and the bank sends its message twice on purpose. For a real game take a web framework, PostgreSQL
-//! (kit/wallet.sql) and a login; here whoever knows the name of a player is that player.
+//! (kit/server/wallet.sql) and a login; here whoever knows the name of a player is that player.
 
-#[path = "../../kit/wallet.rs"]
+#[path = "../../kit/server/wallet.rs"]
 #[allow(dead_code)]
 mod wallet;
 

@@ -130,6 +130,19 @@ fn costly_pixels_are_named() {
     );
 }
 
+/// A game that makes its things while the page loads, and shows them only then.
+#[test]
+#[ignore = "measures time, so alone"]
+fn a_slow_start_is_told() {
+    const SLOW: &str = "const until = performance.now() + 900; while (performance.now() < until);";
+    let start = &speed(game(SLOW, false).path(), &[])["start"];
+    let longest = start["longest_ms"].as_u64().unwrap();
+    assert!((800..3000).contains(&longest), "{start:#}");
+    assert!(start["ready_ms"].as_u64().unwrap() >= longest, "{start:#}");
+    let says = start["findings"].to_string();
+    assert!(says.contains("stands still"), "{start:#}");
+}
+
 #[test]
 fn a_broken_game_is_not_called_fast() {
     let found = speed_once(game("console.error('no hero');", false).path(), &[]);

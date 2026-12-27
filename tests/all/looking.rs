@@ -555,9 +555,9 @@ fn the_village_is_seen_through_its_post_processing() {
             .unwrap()
         };
         assert_eq!(
-            read("kit"),
+            read("kit/web"),
             read("examples/village"),
-            "copy kit/{file} again"
+            "copy kit/web/{file} again"
         );
     }
     // Tiny: the processor draws it, four passes for every step. And with time: beside the
