@@ -1,9 +1,9 @@
 //! Does it matter what the player chooses? The same bot plays each choice with the same seeds.
 //!
-//! In a trial four small games had choices on the screen that changed nothing: any way to share out the oil saved
-//! the same people. Every other check was green.
+//! In a trial of four small games each had a choice that hardly changed the result: any way to share out the oil
+//! saved about the same people. Every other check was green.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Result, bail, ensure};
 use serde::Serialize;
@@ -47,7 +47,11 @@ pub fn compare(
     choices: &[String],
     score: &str,
 ) -> Result<Choices> {
-    ensure!(choices.len() > 1, "name two choices or more: fair,greedy");
+    let different: BTreeSet<_> = choices.iter().filter(|it| !it.is_empty()).collect();
+    ensure!(
+        different.len() > 1 && different.len() == choices.len(),
+        "name two choices or more, each once: fair,greedy"
+    );
     ensure!(
         seeds >= FEWEST_SEEDS,
         "at least {FEWEST_SEEDS} seeds, or luck decides"
@@ -64,7 +68,10 @@ pub fn compare(
         let mut of_seeds = Vec::new();
         for (seed, report) in play_all(&open, at_once, &actions, options, seeds)? {
             let report = report?;
-            if let Some(error) = report.errors.first() {
+            if let Some(number) = report.nonfinite.first() {
+                bail!("{choice}, seed {seed}: {number} is a broken number (NaN or endless)");
+            }
+            if let Some(error) = report.errors.iter().chain(&report.failed).next() {
                 bail!("{choice}, seed {seed}: {error}");
             }
             let found = find(&report.scene, &report.state, score).and_then(|it| it.as_f64());
@@ -86,7 +93,7 @@ fn choosing(action: &Action, choice: &str) -> Action {
             live,
             skill,
         } => Action::Bot {
-            code: code.replace(WORD, &format!("{choice:?}")),
+            code: code.replace(WORD, &serde_json::Value::from(choice).to_string()),
             steps,
             live,
             skill,

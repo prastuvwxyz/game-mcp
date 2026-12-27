@@ -343,7 +343,7 @@ fn a_game_that_wins_itself_is_told() {
 fn a_choice_that_changes_nothing_is_told() {
     let findings = |left: &str| {
         let folder = page(&format!(
-            "game.state = {{ coins: 0 }}; const evening = Number(new URLSearchParams(location.search).get('seed')) % 3;
+            "game.state = {{ coins: 0, n: 0 }}; const evening = Number(new URLSearchParams(location.search).get('seed')) % 3;
              game.press = code => {{ game.state.coins = code === 'ArrowLeft' ? {left} : 50; game.scene = 'won'; }};"
         ));
         let bot = "return [CHOICE === 'left' ? 'ArrowLeft' : 'ArrowRight']";
