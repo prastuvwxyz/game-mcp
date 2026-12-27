@@ -16,6 +16,14 @@ use anyhow::{Context, Result, ensure};
 
 use super::tape::Recorder;
 
+/// What goes in front of the game's own page.
+enum Front {
+    /// A person plays, and it is recorded.
+    Recorder(Recorder),
+    /// For a browser that can put no script into a page by itself.
+    Script(String),
+}
+
 /// Serves a folder until it is dropped.
 pub struct StaticServer {
     root: PathBuf,
@@ -31,10 +39,15 @@ impl StaticServer {
 
     /// The same, but what a person does in the game is recorded.
     pub fn recording(root: &Path, port: u16, recorder: Recorder) -> Result<Self> {
-        Self::with(root, port, Some(Arc::new(recorder)))
+        Self::with(root, port, Some(Arc::new(Front::Recorder(recorder))))
     }
 
-    fn with(root: &Path, port: u16, recorder: Option<Arc<Recorder>>) -> Result<Self> {
+    /// The same, with this script before any other in every page.
+    pub(super) fn with_script(root: &Path, script: String) -> Result<Self> {
+        Self::with(root, 0, Some(Arc::new(Front::Script(script))))
+    }
+
+    fn with(root: &Path, port: u16, front: Option<Arc<Front>>) -> Result<Self> {
         let root = root
             .canonicalize()
             .with_context(|| format!("no such folder: {}", root.display()))?;
@@ -53,9 +66,9 @@ impl StaticServer {
                 if stopped.load(Ordering::SeqCst) {
                     break;
                 }
-                let (root, recorder) = (served.clone(), recorder.clone());
+                let (root, front) = (served.clone(), front.clone());
                 // A browser that hangs up mid-request is not our problem to report.
-                thread::spawn(move || drop(respond(stream, &root, addr, recorder.as_deref())));
+                thread::spawn(move || drop(respond(stream, &root, addr, front.as_deref())));
             }
         });
         Ok(Self { root, addr, stop })
@@ -86,7 +99,7 @@ fn respond(
     mut stream: TcpStream,
     root: &Path,
     addr: SocketAddr,
-    recorder: Option<&Recorder>,
+    front: Option<&Front>,
 ) -> Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     let mut reader = BufReader::new(stream.try_clone()?);
@@ -116,14 +129,18 @@ fn respond(
         .into_iter()
         .find(|name| host.as_ref() == Some(name));
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
-    let (status, mime, body) = match (method, recorder) {
-        (Some("GET"), Some(recorder)) if ours.is_some() && path == Recorder::SCRIPT => (
+    let (status, mime, body) = match (method, front) {
+        (Some("GET"), Some(front)) if ours.is_some() && path == Recorder::SCRIPT => (
             "200 OK",
             "text/javascript; charset=utf-8",
-            recorder.script().into_bytes(),
+            match front {
+                Front::Recorder(recorder) => recorder.script(),
+                Front::Script(script) => script.clone(),
+            }
+            .into_bytes(),
         ),
         // Only the game's own page may write.
-        (Some("POST"), Some(recorder))
+        (Some("POST"), Some(Front::Recorder(recorder)))
             if path == Recorder::TAPE
                 && ours
                     .as_ref()
@@ -144,7 +161,7 @@ fn respond(
         (Some("GET"), _) if ours.is_some() => match resolve(root, target) {
             Some(file) => {
                 let (mime, body) = (mime(&file), std::fs::read(&file)?);
-                let body = match (recorder, String::from_utf8(body)) {
+                let body = match (front, String::from_utf8(body)) {
                     (Some(_), Ok(html)) if mime.starts_with("text/html") => {
                         Recorder::page(&html).into_bytes()
                     }

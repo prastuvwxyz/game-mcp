@@ -45,6 +45,7 @@ mod leash;
 mod page;
 mod party;
 mod play;
+pub mod safari;
 pub mod server;
 pub mod tape;
 mod video;

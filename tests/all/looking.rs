@@ -278,7 +278,7 @@ fn a_sweep_plays_every_seed() {
     let actions = parse("step:1 expect:objects.coin.x>0").unwrap();
     let sweep = sweep::run(
         |options| engine::open(path(&folder), options),
-        engine::at_once(path(&folder)),
+        engine::at_once(path(&folder), &OpenOptions::default()),
         &actions,
         &OpenOptions::default(),
         6,

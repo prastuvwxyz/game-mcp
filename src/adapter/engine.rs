@@ -10,7 +10,7 @@ use anyhow::{Result, ensure};
 use super::{
     app,
     unity::{self, UnityGame},
-    web::{Party, WebGame},
+    web::{Party, WebGame, safari::SafariGame},
 };
 use crate::port::{Game, OpenOptions};
 
@@ -23,6 +23,18 @@ pub fn open(target: &str, options: &OpenOptions) -> Result<Box<dyn Game>> {
         options.players == 1 || !is_unity(target),
         "several players work on the web only; in Unity use its Multiplayer Play Mode package"
     );
+    if options.safari {
+        ensure!(
+            options.players == 1
+                && !options.touch
+                && !options.gpu
+                && options.server.is_none()
+                && !target.ends_with(".json")
+                && !is_unity(target),
+            "in Safari one player plays a web game's folder, without touch, gpu, server or tape"
+        );
+        return Ok(Box::new(SafariGame::open(target, options)?));
+    }
     if target.ends_with(".json") {
         ensure!(options.players == 1, "a tape is of one player");
         ensure!(
@@ -40,9 +52,9 @@ pub fn open(target: &str, options: &OpenOptions) -> Result<Box<dyn Game>> {
     })
 }
 
-/// How many games of this target can run side by side: a Unity Editor plays one.
-pub fn at_once(target: &str) -> usize {
-    if is_unity(target) {
+/// How many games of this target can run side by side: a Unity Editor plays one, and so does Safari.
+pub fn at_once(target: &str, options: &OpenOptions) -> usize {
+    if is_unity(target) || options.safari {
         1
     } else {
         let cores = thread::available_parallelism().map_or(2, usize::from);

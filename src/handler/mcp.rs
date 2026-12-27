@@ -383,7 +383,7 @@ impl GameServer {
             if let Some(win) = params.win {
                 let balance = sweep::balance(
                     |options| engine::open(&params.target, options),
-                    engine::at_once(&params.target),
+                    engine::at_once(&params.target, &options),
                     &actions,
                     &options,
                     params.seeds.unwrap_or(10),
@@ -393,7 +393,7 @@ impl GameServer {
             }
             let sweep = sweep::run(
                 |options| engine::open(&params.target, options),
-                engine::at_once(&params.target),
+                engine::at_once(&params.target, &options),
                 &actions,
                 &options,
                 params.seeds.unwrap_or(10),

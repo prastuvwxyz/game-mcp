@@ -124,7 +124,7 @@ fn a_careless_player_and_a_watched_game_are_the_same_in_unity_and_on_the_web() {
         let target = format!("{}/examples/{folder}", env!("CARGO_MANIFEST_DIR"));
         let script = parse_with_bot("press:Enter step:1 bot:3600", Some(bot)).unwrap();
         let open = |options: &OpenOptions| engine::open(&target, options);
-        let at_once = engine::at_once(&target);
+        let at_once = engine::at_once(&target, &options);
         let found = sweep::balance(open, at_once, &script, &options, 3, "over").unwrap();
         let watched = parse_with_bot("press:Enter step:30 watch bot:600", Some(bot)).unwrap();
         let report = open(&options).unwrap().play(&watched).unwrap().0;

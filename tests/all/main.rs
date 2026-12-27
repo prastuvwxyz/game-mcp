@@ -15,6 +15,7 @@ mod motion;
 mod nature;
 mod picture;
 mod player;
+mod safari;
 mod sharp;
 mod shop;
 mod speed;

@@ -148,7 +148,7 @@ fn in_parts(mut left: u32, most: u32, play: impl Fn(u32) -> Result<()>) -> Resul
     Ok(())
 }
 
-fn bot_function(code: &str, skill: Skill) -> String {
+pub(super) fn bot_function(code: &str, skill: Skill) -> String {
     let bot = format!("(state, scene, memory) => {{ {code}\n}}");
     match skill {
         Skill::Skilled => bot,
