@@ -48,7 +48,7 @@ const HANDS: [&str; 12] = [
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Way {
-    /// Of an activity, when this is how a real game plays it.
+    /// Its own, or that of the activity it plays.
     pub name: &'static str,
     pub is_activity: bool,
     pub asks: &'static str,
@@ -152,10 +152,9 @@ fn played(name: &'static str, line: &'static str) -> Option<Way> {
 fn activity_of(part: &str) -> Option<Activity> {
     let wanted = words(part);
     let score = |it: &Activity| {
-        let same = |a: &String, b: &String| a.starts_with(b.as_str()) || b.starts_with(a.as_str());
         wanted
             .iter()
-            .filter(|word| it.words.iter().any(|own| same(word, own)))
+            .filter(|word| it.words.iter().any(|own| is_same_word(word, own)))
             .count()
     };
     activities()
@@ -163,6 +162,17 @@ fn activity_of(part: &str) -> Option<Activity> {
         .rev()
         .max_by_key(score)
         .filter(|it| score(it) > 0)
+}
+
+/// `cook` is `cooking`, but `fire` is not `fireworks`, and `car` is not `card`.
+fn is_same_word(a: &str, b: &str) -> bool {
+    const LONGEST_ENDING: usize = 3;
+    let (short, long) = if a.len() < b.len() { (a, b) } else { (b, a) };
+    a == b
+        || (short.len() > 3
+            && long
+                .strip_prefix(short)
+                .is_some_and(|ending| ending.len() <= LONGEST_ENDING))
 }
 
 /// What to deal.
@@ -184,6 +194,8 @@ pub struct Wish {
 #[derive(Debug)]
 pub struct Dealt {
     pub part: String,
+    /// No activity we know: its ways are for anything.
+    pub is_unknown: bool,
     /// The first ones of all parts are the most different from each other.
     pub ways: Vec<Way>,
     /// For each way a genre that asks the same, when the wish names none.
@@ -196,6 +208,12 @@ impl fmt::Display for Dealt {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if !self.part.is_empty() {
             writeln!(f, "{}", self.part)?;
+        }
+        if self.is_unknown {
+            writeln!(
+                f,
+                "  (no activity we know, so these are ways for anything; try a plain English word for what the player does, such as cooking)"
+            )?;
         }
         for (i, way) in self.ways.iter().enumerate() {
             writeln!(f, "  {}. {way}", i + 1)?;
@@ -284,7 +302,9 @@ pub fn deal(wish: &Wish) -> Result<Vec<Dealt>> {
                     played.swap_remove(i)
                 }
                 (_, Some((_, i))) => left.swap_remove(i),
-                _ => bail!("too much is avoided: nothing is left to deal"),
+                _ => bail!(
+                    "there are not so many ways: ask for fewer with `many`, for fewer parts, or avoid less"
+                ),
             };
             dealt.push(way);
             own.push(way);
@@ -298,6 +318,7 @@ pub fn deal(wish: &Wish) -> Result<Vec<Dealt>> {
         .zip(hands)
         .zip(order)
         .map(|((part, (_, ways)), twist)| Dealt {
+            is_unknown: !is_whole && activity_of(&part).is_none(),
             part,
             genres: if genre.is_none() && (is_alone || is_whole) {
                 genres_for(&ways, wish.seed)
@@ -310,7 +331,7 @@ pub fn deal(wish: &Wish) -> Result<Vec<Dealt>> {
         .collect())
 }
 
-/// For each way another genre, of those that ask the same.
+/// For each way another genre, one that asks the same as long as there is one left.
 fn genres_for(ways: &[Way], seed: u64) -> Vec<&'static Genre> {
     let mut left: Vec<_> = genres().iter().collect();
     left.sort_by_key(|it| mix(seed ^ mix(name_number(&it.name))));
@@ -349,7 +370,7 @@ fn group(asks: &str) -> Option<&'static str> {
 
 fn words(text: &str) -> BTreeSet<String> {
     text.split(|c: char| !c.is_alphabetic())
-        .filter(|word| word.len() > 3)
+        .filter(|word| word.len() > 2)
         .map(str::to_lowercase)
         .collect()
 }
@@ -550,10 +571,38 @@ mod tests {
             ("barbell", "weight lifting"),
             ("cook for the guests", "cooking"),
             ("a taxi ride at night", "driving"),
+            ("gym", "weight lifting"),
+            ("feed the dog", "caring for an animal"),
         ] {
             assert_eq!(activity_of(part).map(|it| it.name), Some(found), "{part}");
         }
-        assert!(activity_of("xylophone zoo").is_none());
+        for part in ["xylophone zoo", "a card game", "fireworks", "carpet"] {
+            assert!(activity_of(part).is_none(), "{part}");
+        }
+    }
+
+    #[test]
+    fn an_idea_of_our_own_names_no_game() {
+        let own: Vec<_> = lines(ACTIVITIES)
+            .filter(|line| line.ends_with(" | new"))
+            .collect();
+        assert!(own.len() > 20);
+        for line in own {
+            assert!(line.ends_with(" | - | new"), "{line}");
+        }
+    }
+
+    #[test]
+    fn an_unknown_activity_is_told() {
+        let page = |part: &str| {
+            let parts = vec![part.to_owned()];
+            page(&Wish {
+                parts,
+                ..Wish::default()
+            })
+        };
+        assert!(page("masak").unwrap().contains("no activity we know"));
+        assert!(!page("cooking").unwrap().contains("no activity we know"));
     }
 
     #[test]
