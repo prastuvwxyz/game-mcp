@@ -23,7 +23,7 @@ const sun = new THREE.DirectionalLight('#fff', 3); sun.position.set(3, 8, 6); sc
 const box = (w, h, d, color, x, y, z, owner = scene) => { const it = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color })); it.position.set(x, y, z); owner.add(it); return it; };
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({ color: '#777' })); floor.rotation.x = -Math.PI / 2; floor.name = 'floor'; scene.add(floor);
 const place = new THREE.Group(); place.name = 'place'; scene.add(place);
-const chair = (x, color) => { const it = new THREE.Group(); it.name = 'chair'; it.position.x = x; box(1, 0.1, 1, color, 0, 1, 0, it); box(1, 1, 0.1, color, 0, 1.5, -0.45, it); box(0.1, 1, 0.1, color, 0.4, 0.5, 0, it); box(0.1, 1, 0.1, color, -0.4, 0.5, 0, it); place.add(it); };
+const chair = (x, color) => { const it = new THREE.Group(); it.name = `chair ${x}`; it.scale.y = x < 0 ? 1 : 1.3; it.position.x = x; box(1, 0.1, 1, color, 0, 1, 0, it); box(1, 1, 0.1, color, 0, 1.5, -0.45, it); box(0.1, 1, 0.1, color, 0.4, 0.5, 0, it); box(0.1, 1, 0.1, color, -0.4, 0.5, 0, it); place.add(it); };
 chair(-6, '#c00'); chair(6, '#00c');
 const lamp = box(0.4, 2, 0.4, '#0f0', 0, 1, 0, place); lamp.name = 'lamp'; lamp.visible = false;
 const cups = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.2, 0.4), new THREE.MeshStandardMaterial(), 50), at = new THREE.Matrix4(); cups.name = 'cup';
@@ -63,7 +63,7 @@ fn every_thing_is_shown_once_and_the_game_stays_as_it_was() {
     let (report, shots) = play("", "step:1 shot:before sheet shot:after").unwrap();
     assert_eq!(report.failed, [""; 0]);
     let said = report.watched.join("\n");
-    assert_eq!(said.matches("chair #").count(), 1, "{said}");
+    assert_eq!(said.matches("chair ").count(), 1, "{said}");
     assert!(said.contains("x2"), "two chairs: {said}");
     assert!(
         said.contains("lamp #") && said.contains("cup #") && said.contains("x50"),

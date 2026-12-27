@@ -20,9 +20,9 @@ const AROUND = [{ turn: 0, up: 0.12 }, { turn: 0.9, up: 0.35 }, { turn: Math.PI 
 /** `part`: only the upper part, where a figure has its face. */
 const ONE = [{ turn: 0, up: 0.05 }, { turn: 0.7, up: 0.3 }, { turn: Math.PI / 2, up: 0.05 }, { turn: Math.PI + 0.6, up: 0.3 }, { turn: 0.3, up: 1.35 }, { turn: 0.25, up: 0.1, part: 0.4 }];
 
-/** `tools`: { main, view, redraw, find, trianglesOf, nameOf, round, things }. `wanted`: a name or #id, or nothing for all. Gives { pictures: [{ name, data }], saw: [] }. */
+/** `tools`: { main, view, redraw, find, trianglesOf, nameOf, stem, round, things }. `wanted`: a name or #id, or nothing for all. Gives { pictures: [{ name, data }], saw: [] }. */
 function sheetOf(tools, wanted) {
-  const { main, find, trianglesOf, nameOf, round } = tools, { scene, camera, renderer } = main(), draw = tools.view().render;
+  const { main, find, trianglesOf, nameOf, stem, round } = tools, { scene, camera, renderer } = main(), draw = tools.view().render;
   const Vector = scene.position.constructor, makers = tools.things();
   scene.updateMatrixWorld(true);
 
@@ -69,8 +69,8 @@ function sheetOf(tools, wanted) {
         const size = longest(box), sides = sidesOf(box).toArray(), isPlace = size > whole * SHEET.place, isLeaf = !it.children.some(meshes);
         if (!isLeaf && (isPlace || n > SHEET.parts || !(it.isMesh || holds(it, size)))) { walk(it); continue; }
         if (!size || (isLeaf && Math.min(...sides) < size * SHEET.flat)) continue;
-        // By its shape and not its size: trees of many sizes are one tree.
-        const key = [it.name, n, triangles(it), ...sides.map(side => (side / size).toFixed(1))].join(), same = kinds.get(key);
+        // Not by its size: trees of many sizes, `tree 1` to `tree 14`, are one tree. Without a name its shape must do.
+        const key = [stem(it.name), n, triangles(it), ...(it.name ? [] : sides.map(side => (side / size).toFixed(1)))].join(), same = kinds.get(key);
         if (same) same.times += it.isInstancedMesh ? it.count : 1;
         else kinds.set(key, { o: it, name: nameOf(it), times: it.isInstancedMesh ? it.count : 1, isPlace });
         if (isPlace && triangles(it) > SHEET.joined) joined.push(it);

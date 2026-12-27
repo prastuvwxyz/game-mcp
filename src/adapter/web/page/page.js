@@ -594,7 +594,7 @@
     if (!hasThree() || !views.length) throw new Error('sheet shows the things of a three.js scene that has been drawn; for other games take a shot');
     replaying = true;
     try {
-      return sheetOf({ main, view: () => views.find(v => v.scene === main().scene) ?? views[0], redraw: () => { replaying = false; redraw(); }, find, trianglesOf, nameOf, round, things: () => window.game?.things ?? {} }, wanted);
+      return sheetOf({ main, view: () => views.find(v => v.scene === main().scene) ?? views[0], redraw: () => { replaying = false; redraw(); }, find, trianglesOf, nameOf, stem, round, things: () => window.game?.things ?? {} }, wanted);
     } finally { replaying = false; }
   }
 
