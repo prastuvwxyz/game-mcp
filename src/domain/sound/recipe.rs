@@ -201,7 +201,13 @@ impl Recipe {
         if let Some((name, _)) = recipe.things.iter().find(|(_, it)| it.all().is_empty()) {
             anyhow::bail!("`{name}` in `things` has no file");
         }
+        let mut names = std::collections::BTreeSet::new();
         for (name, sound) in &recipe.sounds {
+            // On a Mac and on Windows `Hit` and `hit` are the same file.
+            ensure!(
+                names.insert(name.to_ascii_lowercase()),
+                "two sounds are called `{name}`"
+            );
             ensure!(
                 !name.is_empty()
                     && name

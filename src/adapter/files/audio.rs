@@ -82,7 +82,9 @@ pub fn read(file: &Path) -> Result<Vec<f32>> {
         decoded.copy_to_slice_interleaved(&mut part);
         samples.extend(
             part.chunks_exact(channels)
-                .map(|it| it.iter().sum::<f32>() / channels as f32),
+                .map(|it| it.iter().sum::<f32>() / channels as f32)
+                // A damaged file may hold what is no number, and it would spread.
+                .map(|it| if it.is_finite() { it } else { 0.0 }),
         );
         ensure!(
             samples.len() <= MOST_SECONDS * rate as usize,
@@ -183,6 +185,23 @@ mod tests {
         }
         assert!(read(folder.path()).is_err());
         assert!(listed(&[folder.path().join("none")]).is_ok_and(|it| read(&it[0]).is_err()));
+    }
+
+    #[test]
+    fn what_is_no_number_is_silence() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("a.wav");
+        // The same head, but for samples of 32 bits with a point.
+        let mut bytes = wav(&[0.0; 8]);
+        bytes[20..22].copy_from_slice(&3_u16.to_le_bytes());
+        bytes[28..32].copy_from_slice(&(RATE * 4).to_le_bytes());
+        bytes[32..34].copy_from_slice(&4_u16.to_le_bytes());
+        bytes[34..36].copy_from_slice(&32_u16.to_le_bytes());
+        for (i, it) in [0.5, f32::NAN, f32::INFINITY, 0.25].iter().enumerate() {
+            bytes[44 + i * 4..48 + i * 4].copy_from_slice(&it.to_le_bytes());
+        }
+        fs::write(&file, bytes).unwrap();
+        assert_eq!(read(&file).unwrap(), [0.5, 0.0, 0.0, 0.25]);
     }
 
     #[test]

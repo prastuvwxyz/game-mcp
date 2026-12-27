@@ -40,6 +40,11 @@ impl Sound {
                 let begins = seconds(lands + at - layer.at);
                 // What comes too early for the moment is cut off.
                 let early = top.saturating_sub(begins);
+                let mut samples = samples;
+                if early > 0 {
+                    // Softly, or the cut itself is heard as a click.
+                    fade_in(&mut samples[early..], begins.min(44));
+                }
                 let at = begins.saturating_sub(top) as f32 / RATE_F;
                 add(&mut mixed, &samples[early..], at, loud);
             }
@@ -189,8 +194,9 @@ impl Layer {
         } else {
             0.0
         };
-        let mut place = place * RATE_F;
-        let left = (source.len() as f32 - place).max(0.0) * size / RATE_F;
+        // f64: half a minute in, an f32 rounds each step, and the sound gets another height.
+        let mut place = f64::from(place * RATE_F);
+        let left = (source.len() as f32 - place as f32).max(0.0) * size / RATE_F;
         let count = seconds(
             self.long
                 .unwrap_or(left)
@@ -201,11 +207,9 @@ impl Layer {
         // A loop, not a map: how fast it goes changes on the way.
         for i in 0..count {
             samples.push(between(source, place));
-            place += self.bent(i, count) / size;
+            place += f64::from(self.bent(i, count) / size);
         }
-        for (i, it) in samples.iter_mut().take(44).enumerate() {
-            *it *= i as f32 / 44.0;
-        }
+        fade_in(&mut samples, 44);
         // A hand on it: it dies away, as gravel comes to rest.
         for (i, it) in samples.iter_mut().enumerate() {
             *it *= (1.0 - i as f32 / count as f32).powf(self.damp * 3.0);
@@ -243,7 +247,7 @@ impl Inside {
     fn around(&self, dry: &[f32], thing: &Recording) -> Vec<f32> {
         let count = seconds(thing.samples.len() as f32 / RATE_F * self.size).min(seconds(3.0));
         let tail = (0..count)
-            .map(|i| between(&thing.samples, i as f32 / self.size))
+            .map(|i| between(&thing.samples, i as f64 / f64::from(self.size)))
             .collect::<Vec<_>>();
         beside(dry, &tail, self.loud)
     }
@@ -259,9 +263,9 @@ fn beside(dry: &[f32], tail: &[f32], loud: f32) -> Vec<f32> {
 }
 
 /// Between two samples, on a curve through four of them.
-fn between(samples: &[f32], place: f32) -> f32 {
+fn between(samples: &[f32], place: f64) -> f32 {
     let i = place.floor();
-    let share = place - i;
+    let share = (place - i) as f32;
     let at = |by: isize| {
         usize::try_from(i as isize + by)
             .ok()
@@ -289,6 +293,12 @@ fn add(all: &mut Vec<f32>, more: &[f32], at: f32, loud: f32) {
 
 fn seconds(it: f32) -> usize {
     (it * RATE_F) as usize
+}
+
+fn fade_in(samples: &mut [f32], count: usize) {
+    for (i, it) in samples.iter_mut().take(count).enumerate() {
+        *it *= i as f32 / count as f32;
+    }
 }
 
 fn fade_out(samples: &mut [f32], long: f32) {

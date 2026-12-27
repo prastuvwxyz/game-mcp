@@ -1,7 +1,7 @@
 //! The recordings and sounds of a game.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs,
     path::{Component, Path, PathBuf},
     thread,
@@ -89,19 +89,38 @@ pub fn check(files: &[PathBuf], like: &[PathBuf]) -> Result<Vec<Made>> {
 
 /// Cuts long recordings into single takes: `<name of the recording>-<number>.wav`.
 pub fn cut(files: &[PathBuf], folder: &Path, how: &Cut) -> Result<Vec<Made>> {
-    let made = shared(&audio::listed(files)?, |file| {
-        let samples = audio::read(file)?;
+    let mut names = BTreeSet::new();
+    let mut named = Vec::new();
+    // A loop, not a map: a name may only come once.
+    for file in audio::listed(files)? {
         let name = file
             .file_stem()
             .and_then(|it| it.to_str())
-            .with_context(|| format!("{} has no name", file.display()))?;
+            .with_context(|| format!("{} has no name", file.display()))?
+            .to_owned();
+        ensure!(
+            names.insert(name.to_lowercase()),
+            "two recordings are called `{name}`, and one would replace the other: cut them into two folders"
+        );
+        let from = file.parent().and_then(|it| it.canonicalize().ok());
+        ensure!(
+            from.is_none() || from != folder.canonicalize().ok(),
+            "{} is the folder of the recordings: give another one, so that none is replaced",
+            folder.display()
+        );
+        named.push((file, name));
+    }
+    let made = shared(&named, |(file, name)| {
+        let samples = audio::read(file)?;
         how.takes(&samples)
             .iter()
             .enumerate()
             .map(|(i, take)| save(folder, &format!("{name}-{}.wav", i + 1), take))
             .collect::<Result<Vec<_>>>()
     })?;
-    Ok(made.into_iter().flatten().collect())
+    let made = made.into_iter().flatten().collect::<Vec<_>>();
+    ensure!(!made.is_empty(), "no blow was found: try a lower --least");
+    Ok(made)
 }
 
 fn save(folder: &Path, name: &str, samples: &[f32]) -> Result<Made> {
@@ -186,6 +205,12 @@ mod tests {
         fs::write(at("clicks.wav"), audio::wav(&clicks)).unwrap();
         let takes = cut(&[at("clicks.wav")], &at("takes"), &Cut::default()).unwrap();
         assert_eq!(takes.len(), 3);
+        // Neither the recordings nor each other are replaced.
+        assert!(cut(&[at("clicks.wav")], folder.path(), &Cut::default()).is_err());
+        fs::create_dir(at("more")).unwrap();
+        fs::copy(at("clicks.wav"), at("more/Clicks.wav")).unwrap();
+        let both = [at("clicks.wav"), at("more/Clicks.wav")];
+        assert!(cut(&both, &at("both"), &Cut::default()).is_err());
         fs::write(
             at("takes/recipe.json"),
             r#"{"things":{"click":["clicks-1.wav","clicks-2.wav"]},

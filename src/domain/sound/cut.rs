@@ -59,7 +59,10 @@ impl Cut {
                     (next * PART).saturating_sub(count(self.before))
                 });
                 let begins = (i * PART).saturating_sub(count(self.before));
-                let ends = (i * PART + count(self.after)).min(next).max(begins);
+                let ends = (i * PART)
+                    .saturating_add(count(self.after))
+                    .min(next)
+                    .max(begins);
                 &samples[begins..ends]
             })
             .filter(|take| take.len() >= SHORTEST)
@@ -112,5 +115,15 @@ mod tests {
     fn silence_has_no_takes() {
         assert!(Cut::default().takes(&[0.0; 50_000]).is_empty());
         assert!(Cut::default().takes(&[]).is_empty());
+    }
+
+    #[test]
+    fn the_rest_can_be_kept_whole() {
+        let whole = Cut {
+            after: f32::INFINITY,
+            ..Cut::default()
+        };
+        let samples = shots(&[0.5], 2.0);
+        assert!(whole.takes(&samples)[0].len() > (1.5 * RATE_F) as usize);
     }
 }

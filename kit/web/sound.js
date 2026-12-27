@@ -29,23 +29,25 @@ export function choose(parts, piles, { force = 0.8, random = Math.random } = {})
 }
 
 /**
- * Plays them. `files` is the sounds.json that `game-mcp sound make` writes, `folder` where it lies; every clip has its
+ * Plays them, and never stops the game: what cannot be heard is left out, and `trouble` says why. `files` is the sounds.json that `game-mcp sound make` writes, `folder` where it lies; every clip has its
  * blow at `lands` seconds. Call play() from a click or key the first time: a browser gives no sound before that.
  *   const sounds = new Sounds(await (await fetch('sounds/sounds.json')).json(), { folder: 'sounds/' });
  */
 export class Sounds {
-  buffers = new Map(); voices = [];
-  constructor(files, { folder = '', lands = 0.03, max = 24, make = () => new AudioContext(), random = Math.random } = {}) {
-    Object.assign(this, { files, folder, lands, max, make, random });
+  buffers = new Map(); voices = []; trouble = '';
+  constructor(files, { folder = '', lands = 0.03, max = 24, make = () => new AudioContext(), random = Math.random, touched = () => navigator.userActivation?.hasBeenActive ?? true } = {}) {
+    Object.assign(this, { files, folder, lands, max, make, random, touched });
     this.piles = Object.fromEntries(Object.entries(files).map(([name, all]) => [name, new Pile(all.length, random)]));
   }
   /** A context that runs. A browser may interrupt one for good (another window, a call, a new headset): then a new one. */
-  async wake() {
+  wake() { return this.waking ??= this.#wake().finally(() => { this.waking = null; }); } // one for all that play at once
+  async #wake() {
     for (let i = 0; i < 2; i++) {
       if (!this.audio || this.audio.state === 'closed') { this.audio = this.make(); this.voices = []; this.#mix(); }
       if (this.audio.state === 'running') return this.audio;
       await Promise.race([this.audio.resume().catch(() => {}), new Promise(done => setTimeout(done, 400))]);
       if (this.audio.state === 'running') return this.audio;
+      if (!this.touched()) throw new Error('no click or key yet');
       this.audio.close().catch(() => {}); this.audio = null;
     }
     throw new Error('the browser gives no sound now');
@@ -65,23 +67,27 @@ export class Sounds {
     if (!this.buffers.has(key)) {
       // Decoding needs no running context, and a clip that failed is asked for again.
       this.decoder ??= new OfflineAudioContext(1, 1, 44100);
-      const one = fetch(this.folder + this.files[pile][clip]).then(it => it.arrayBuffer()).then(it => this.decoder.decodeAudioData(it));
+      const one = fetch(this.folder + this.files[pile][clip]).then(it => { if (!it.ok) throw new Error(`${it.status}`); return it.arrayBuffer(); }).then(it => this.decoder.decodeAudioData(it));
       one.catch(() => this.buffers.delete(key)); this.buffers.set(key, one);
     }
     return this.buffers.get(key);
   }
+  #clip(pile, clip) { return this.buffer(pile, clip).catch(it => { this.trouble = `${this.files[pile][clip]}: ${it.message}`; }); }
   /** Before the first fight, a few at a time. */
   async ready(names = Object.keys(this.piles)) {
     const all = names.flatMap(it => Array.from({ length: this.piles[it].count }, (_, i) => [it, i]));
-    await Promise.all(Array.from({ length: 6 }, async () => { while (all.length) await this.buffer(...all.shift()).catch(() => {}); }));
+    await Promise.all(Array.from({ length: 6 }, async () => { while (all.length) await this.#clip(...all.shift()); }));
   }
   /** `wait`: seconds until the blow lands in the animation. `pan` -1 left to 1 right. */
   async play(parts, { wait = 0, pan = 0, loud = 1, force } = {}) {
-    const asked = performance.now(), chosen = choose(parts, this.piles, { force, random: this.random });
-    const [audio, ...clips] = await Promise.all([this.wake(), ...chosen.map(it => this.buffer(it.pile, it.clip))]);
+    const asked = performance.now(), all = choose(parts, this.piles, { force, random: this.random });
+    const [audio, ...loaded] = await Promise.all([this.wake().catch(it => { this.trouble = it.message; }), ...all.map(it => this.#clip(it.pile, it.clip))]);
+    const chosen = all.filter((_, i) => loaded[i]), clips = loaded.filter(it => it);
+    if (!audio || !chosen.length) return [];
     const now = audio.currentTime, starts = chosen.map(it => now - (performance.now() - asked) / 1000 + wait + it.late - this.lands / it.rate);
     // Loaded too late: all of it comes later, together. Nothing is cut but the quiet before the blow.
     const later = Math.max(0, now - this.lands - Math.min(...starts));
+    if (later > 1) return []; // a blow from long ago is worse than none
     this.voices = this.voices.filter(it => it.ends > now);
     chosen.forEach((it, i) => {
       if (this.voices.length >= this.max) this.voices.shift().source.stop(); // the oldest goes first
