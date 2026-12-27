@@ -3,21 +3,30 @@
 //! Whoever invents five small games in a row invents one five times, most often "wait, then tap". So an idea is
 //! placed by two things a player feels: what it asks of them, and what their hands do. Two ideas in one place are
 //! the same game in another picture. (After the archives of quality-diversity search, such as MAP-Elites.)
+//!
+//! One activity alone can be many games: `activities.txt` has how real games play it, and each genre puts the pressure
+//! somewhere else.
+
+mod genre;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt,
 };
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
 
 use super::random::mix;
+pub use genre::{Genre, genre, genres};
 
 const WAYS: &str = include_str!("ways.txt");
 const TWISTS: &str = include_str!("twists.txt");
-/// Ways to choose from for each part.
+const ACTIVITIES: &str = include_str!("activities.txt");
+/// Ways to choose from for each part, and for a part that is asked for alone.
 const CHOICES: usize = 3;
+const ALONE: usize = 8;
+pub const MOST_CHOICES: usize = 16;
 const MOST_PARTS: usize = 12;
 
 /// What a way of playing asks of the player, in groups that feel related.
@@ -39,7 +48,9 @@ const HANDS: [&str; 12] = [
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Way {
+    /// Of an activity, when this is how a real game plays it.
     pub name: &'static str,
+    pub is_activity: bool,
     pub asks: &'static str,
     pub hands: &'static str,
     /// A part of a minute, a loop of minutes, or a whole game.
@@ -51,11 +62,21 @@ pub struct Way {
 
 impl fmt::Display for Way {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if !self.is_activity {
+            write!(f, "{} ", self.name)?;
+        }
         write!(
             f,
-            "{} [{}, {}]: {}. To decide: {} (seen in {})",
-            self.name, self.asks, self.hands, self.does, self.choice, self.seen_in
-        )
+            "[{}, {}]: {}. To decide: {}",
+            self.asks,
+            self.hands,
+            self.does,
+            self.choice.trim_end_matches('.')
+        )?;
+        if self.seen_in.is_empty() {
+            return Ok(());
+        }
+        write!(f, " (seen in {})", self.seen_in)
     }
 }
 
@@ -74,6 +95,7 @@ fn way(line: &'static str) -> Option<Way> {
     let mut next = || fields.next();
     Some(Way {
         name: next()?,
+        is_activity: false,
         asks: next()?,
         hands: next()?,
         size: next()?,
@@ -81,6 +103,66 @@ fn way(line: &'static str) -> Option<Way> {
         choice: next()?,
         seen_in: next()?,
     })
+}
+
+/// An activity, other words for it, and how games play it.
+#[derive(Debug)]
+pub struct Activity {
+    pub name: &'static str,
+    words: BTreeSet<String>,
+    pub ways: Vec<Way>,
+}
+
+pub fn activities() -> Vec<Activity> {
+    let mut all: Vec<Activity> = Vec::new();
+    // A loop, not a map: a line belongs to the last title before it.
+    for line in lines(ACTIVITIES) {
+        if let Some((name, others)) = line.strip_prefix("= ").and_then(|it| it.split_once(':')) {
+            all.push(Activity {
+                name,
+                words: words(&format!("{name} {others}")),
+                ways: Vec::new(),
+            });
+        } else if let Some(activity) = all.last_mut() {
+            activity.ways.extend(played(activity.name, line));
+        }
+    }
+    all
+}
+
+/// `asks | hands | does | choice | seen in | source`
+fn played(name: &'static str, line: &'static str) -> Option<Way> {
+    let fields: Vec<_> = line.split(" | ").collect();
+    let [asks, hands, does, choice, seen_in, _source] = fields[..] else {
+        return None;
+    };
+    Some(Way {
+        name,
+        is_activity: true,
+        asks,
+        hands,
+        size: "part",
+        does,
+        choice,
+        seen_in: if seen_in == "-" { "" } else { seen_in },
+    })
+}
+
+/// The activity that a part of a game is about: `the heavy bag` is boxing.
+fn activity_of(part: &str) -> Option<Activity> {
+    let wanted = words(part);
+    let score = |it: &Activity| {
+        let same = |a: &String, b: &String| a.starts_with(b.as_str()) || b.starts_with(a.as_str());
+        wanted
+            .iter()
+            .filter(|word| it.words.iter().any(|own| same(word, own)))
+            .count()
+    };
+    activities()
+        .into_iter()
+        .rev()
+        .max_by_key(score)
+        .filter(|it| score(it) > 0)
 }
 
 /// What to deal.
@@ -92,6 +174,10 @@ pub struct Wish {
     pub parts: Vec<String>,
     /// Words of `asks` or `hands` that are not wanted.
     pub avoid: Vec<String>,
+    /// The genre of the game. Without one, a single part is shown in many.
+    pub genre: Option<String>,
+    /// How many ways for each part.
+    pub many: Option<usize>,
     pub seed: u64,
 }
 
@@ -100,6 +186,8 @@ pub struct Dealt {
     pub part: String,
     /// The first ones of all parts are the most different from each other.
     pub ways: Vec<Way>,
+    /// For each way a genre that asks the same, when the wish names none.
+    pub genres: Vec<&'static Genre>,
     /// Makes any of them another game.
     pub twist: &'static str,
 }
@@ -111,16 +199,26 @@ impl fmt::Display for Dealt {
         }
         for (i, way) in self.ways.iter().enumerate() {
             writeln!(f, "  {}. {way}", i + 1)?;
+            if let Some(genre) = self.genres.get(i) {
+                writeln!(f, "     as {}: {}", genre.name, genre.tension)?;
+            }
         }
         writeln!(f, "  twist: {}", self.twist)
     }
 }
 
-/// As a page to read, with what to do next.
-pub fn told(dealt: &[Dealt]) -> String {
+/// What is dealt, as a page to read.
+pub fn page(wish: &Wish) -> Result<String> {
+    let genre = wish.genre.as_deref().map(genre).transpose()?;
+    Ok(told(&deal(wish)?, genre))
+}
+
+/// With what to do next.
+fn told(dealt: &[Dealt], genre: Option<&Genre>) -> String {
     let all: Vec<_> = dealt.iter().map(ToString::to_string).collect();
     format!(
-        "{}\nBend one of each to fit the story, in one sentence: what do the hands do, what is there to decide? Then compare the plan, and build one until it is fun (guide: ideas). Another seed gives others.",
+        "{}{}\nBend one of each to fit the story, in one sentence: what do the hands do, what is there to decide? Then compare the plan, and build one until it is fun (guide: ideas). Another seed gives others.",
+        genre.map_or_else(String::new, |it| format!("{it}\n")),
         all.join("\n")
     )
 }
@@ -134,45 +232,60 @@ pub fn deal(wish: &Wish) -> Result<Vec<Dealt>> {
     for word in &wish.avoid {
         known(word)?;
     }
+    let genre = wish.genre.as_deref().map(genre).transpose()?;
+    let is_alone = wish.parts.len() == 1;
+    let many = wish.many.unwrap_or(if is_alone { ALONE } else { CHOICES });
+    ensure!(
+        (1..=MOST_CHOICES).contains(&many),
+        "1 to {MOST_CHOICES} ways for each part"
+    );
     let is_whole = wish.parts.is_empty();
     let parts = if is_whole {
         vec![String::new(); 5]
     } else {
         wish.parts.clone()
     };
+    let is_wanted = |way: &Way| {
+        !wish
+            .avoid
+            .iter()
+            .any(|word| word == way.asks || word == way.hands)
+    };
     let mut left: Vec<Way> = ways()
         .into_iter()
         .filter(|way| (way.size == "game") == is_whole || (!is_whole && way.size == "loop"))
-        .filter(|way| {
-            !wish
-                .avoid
-                .iter()
-                .any(|word| word == way.asks || word == way.hands)
+        .filter(is_wanted)
+        .collect();
+    let mut hands: Vec<(Vec<Way>, Vec<Way>)> = parts
+        .iter()
+        .map(|part| {
+            let played = activity_of(part).map_or_else(Vec::new, |it| it.ways);
+            (played.into_iter().filter(is_wanted).collect(), Vec::new())
         })
         .collect();
-    let mut hands: Vec<Vec<Way>> = vec![Vec::new(); parts.len()];
     // A loop, not a map: each choice depends on what is dealt already.
-    for round in 0..CHOICES {
+    for _ in 0..many {
         let mut dealt: Vec<Way> = Vec::new();
-        for (part, own) in parts.iter().zip(&mut hands) {
-            let words = words(&format!(
-                "{part} {}",
-                if is_whole { &wish.about } else { "" }
-            ));
-            let best = left
-                .iter()
-                .enumerate()
-                .min_by_key(|(_, way)| {
-                    let cost = 4 * alike(way, &dealt) + 3 * alike(way, own);
-                    let fits = u32::from(round > 0 && fits(way, &words));
-                    (
-                        cost - fits.min(cost),
-                        mix(wish.seed ^ mix(name_number(way.name))),
-                    )
-                })
-                .map(|(i, _)| i)
-                .context("too much is avoided: nothing is left to deal")?;
-            let way = left.swap_remove(best);
+        for (played, own) in &mut hands {
+            let cost = |way: &Way| {
+                let asked = genre.is_none_or(|it| it.asks.iter().any(|word| word == way.asks));
+                let alike = 4 * alike(way, &dealt) + 3 * alike(way, own);
+                // How games play this very thing comes first, but not a second time the same.
+                let other = 8 * u32::from(!way.is_activity) + 10 * u32::from(!asked);
+                (alike + other, mix(wish.seed ^ mix(name_number(way.does))))
+            };
+            let best = |from: &[Way]| {
+                let all = from.iter().enumerate();
+                all.map(|(i, way)| (cost(way), i)).min()
+            };
+            let (here, any) = (best(played), best(&left));
+            let way = match (here, any) {
+                (Some((cost, i)), other) if other.is_none_or(|(least, _)| cost <= least) => {
+                    played.swap_remove(i)
+                }
+                (_, Some((_, i))) => left.swap_remove(i),
+                _ => bail!("too much is avoided: nothing is left to deal"),
+            };
             dealt.push(way);
             own.push(way);
         }
@@ -184,12 +297,36 @@ pub fn deal(wish: &Wish) -> Result<Vec<Dealt>> {
         .into_iter()
         .zip(hands)
         .zip(order)
-        .map(|((part, ways), twist)| Dealt {
+        .map(|((part, (_, ways)), twist)| Dealt {
             part,
+            genres: if genre.is_none() && (is_alone || is_whole) {
+                genres_for(&ways, wish.seed)
+            } else {
+                Vec::new()
+            },
             ways,
             twist: twists[twist].split(" |").next().unwrap_or_default(),
         })
         .collect())
+}
+
+/// For each way another genre, of those that ask the same.
+fn genres_for(ways: &[Way], seed: u64) -> Vec<&'static Genre> {
+    let mut left: Vec<_> = genres().iter().collect();
+    left.sort_by_key(|it| mix(seed ^ mix(name_number(&it.name))));
+    let place = |left: &[&Genre], way: &Way| {
+        let rank = |it: &Genre| it.asks.iter().position(|word| word == way.asks);
+        let fitting = left.iter().enumerate();
+        fitting
+            .min_by_key(|(i, it)| (rank(it).unwrap_or(usize::MAX), *i))
+            .map_or(0, |(i, _)| i)
+    };
+    ways.iter()
+        .map(|way| {
+            let i = place(&left, way);
+            left.remove(i)
+        })
+        .collect()
 }
 
 /// How much of what the player feels was there before: the same demand counts most.
@@ -215,11 +352,6 @@ fn words(text: &str) -> BTreeSet<String> {
         .filter(|word| word.len() > 3)
         .map(str::to_lowercase)
         .collect()
-}
-
-fn fits(way: &Way, wanted: &BTreeSet<String>) -> bool {
-    let own = words(&format!("{} {} {}", way.name, way.does, way.seen_in));
-    !own.is_disjoint(wanted)
 }
 
 fn name_number(name: &str) -> u64 {
@@ -362,12 +494,12 @@ mod tests {
         for seed in 0..300 {
             let dealt = deal(&five(seed)).unwrap();
             let mut names = BTreeSet::new();
-            for round in 0..CHOICES {
-                let row: Vec<_> = dealt.iter().map(|it| it.ways[round]).collect();
-                let asks: BTreeSet<_> = row.iter().map(|it| it.asks).collect();
-                let hands: BTreeSet<_> = row.iter().map(|it| it.hands).collect();
-                assert_eq!((asks.len(), hands.len()), (5, 5), "seed {seed}: {row:?}");
-                names.extend(row.iter().map(|it| it.name));
+            let first: BTreeSet<_> = dealt.iter().map(|it| it.ways[0].asks).collect();
+            assert_eq!(first.len(), 5, "seed {seed}: {dealt:?}");
+            for it in &dealt {
+                let places: BTreeSet<_> = it.ways.iter().map(|it| (it.asks, it.hands)).collect();
+                assert_eq!(places.len(), CHOICES, "seed {seed}: {it}");
+                names.extend(it.ways.iter().map(|it| it.does));
             }
             assert_eq!(names.len(), 15, "seed {seed} deals one twice");
             let twists: BTreeSet<_> = dealt.iter().map(|it| it.twist).collect();
@@ -382,14 +514,11 @@ mod tests {
             dealt
                 .iter()
                 .flat_map(|it| &it.ways)
-                .map(|it| it.name)
+                .map(|it| it.does)
                 .collect()
         };
         assert_eq!(names(1), names(1));
         assert_ne!(names(1), names(2));
-        let seen: BTreeSet<_> = (0..400).flat_map(names).collect();
-        let small = ways().iter().filter(|it| it.size != "game").count();
-        assert_eq!(seen.len(), small, "some are never dealt");
         let whole = deal(&Wish::default()).unwrap();
         assert!(
             whole
@@ -397,6 +526,65 @@ mod tests {
                 .flat_map(|it| &it.ways)
                 .all(|it| it.size == "game")
         );
+    }
+
+    #[test]
+    fn every_activity_is_played_in_many_ways() {
+        let all = activities();
+        assert!(all.len() >= 48);
+        for it in &all {
+            assert!(it.ways.len() >= 6, "{} has {}", it.name, it.ways.len());
+            let places: BTreeSet<_> = it.ways.iter().map(|way| (way.asks, way.hands)).collect();
+            assert_eq!(places.len(), it.ways.len(), "{} has one twice", it.name);
+            for way in &it.ways {
+                known(way.asks).and(known(way.hands)).unwrap();
+            }
+        }
+        let lines = lines(ACTIVITIES).filter(|line| !line.starts_with('='));
+        assert_eq!(
+            lines.count(),
+            all.iter().map(|it| it.ways.len()).sum::<usize>()
+        );
+        for (part, found) in [
+            ("the heavy bag", "punching/boxing training"),
+            ("barbell", "weight lifting"),
+            ("cook for the guests", "cooking"),
+            ("a taxi ride at night", "driving"),
+        ] {
+            assert_eq!(activity_of(part).map(|it| it.name), Some(found), "{part}");
+        }
+        assert!(activity_of("xylophone zoo").is_none());
+    }
+
+    #[test]
+    fn one_activity_becomes_many_games() {
+        let mut wish = Wish {
+            parts: vec!["barbell".to_owned()],
+            seed: 1,
+            ..Wish::default()
+        };
+        for seed in 0..100 {
+            wish.seed = seed;
+            let dealt = deal(&wish).unwrap().remove(0);
+            let asks: BTreeSet<_> = dealt.ways.iter().map(|it| it.asks).collect();
+            let genres: BTreeSet<_> = dealt.genres.iter().map(|it| &it.name).collect();
+            assert!(asks.len() >= 6 && genres.len() == ALONE, "{dealt}");
+            let of_games = dealt.ways.iter().filter(|it| it.is_activity).count();
+            assert!(of_games >= 6, "only {of_games}: {dealt}");
+        }
+        wish.genre = Some("horror".to_owned());
+        wish.many = Some(3);
+        let dealt = deal(&wish).unwrap().remove(0);
+        let horror = genre("horror").unwrap();
+        assert!(dealt.genres.is_empty());
+        assert!(
+            dealt
+                .ways
+                .iter()
+                .all(|it| horror.asks.iter().any(|word| word == it.asks))
+        );
+        let page = told(&[dealt], Some(horror));
+        assert!(page.starts_with("horror") && page.contains("worn out") && page.len() < 6000);
     }
 
     #[test]

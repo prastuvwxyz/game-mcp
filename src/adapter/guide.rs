@@ -29,7 +29,7 @@ const TOPICS: [(&str, &str, &str); 80] = [
     page!("check", "tape", "record a person playing, and play it again as a test"),
     page!("check", "team", "one command that checks a game, compares pictures and writes a report, also in CI"),
     page!("start", "code", "how to lay out the code: folders, layers, names, tests, saves; three.js and Unity"),
-    page!("start", "ideas", "many different ways to play for a game and its parts, and a look at a plan: is it one game in many pictures?"),
+    page!("start", "ideas", "one activity as many games, in any genre; different ways for the parts of a game; is a plan one game in many pictures?"),
     page!("start", "genres", "what to build first and what to test: action, platformer, RPG, MMO, puzzle, racing, strategy..."),
     page!("rules", "puzzle", "levels that can be solved, proof of it, making levels, undo and hints"),
     code!("kit/web/prove.js", "code: the shortest way through a puzzle, or proof that there is none; is there exactly one answer?"),
