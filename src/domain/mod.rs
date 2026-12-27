@@ -14,4 +14,5 @@ pub mod shade;
 pub mod sound;
 pub mod speed;
 pub mod suite;
+pub mod trace;
 pub mod walk;

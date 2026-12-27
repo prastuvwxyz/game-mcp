@@ -11,7 +11,7 @@ use crate::{
         files::{
             figure,
             model::{self, Budget, Check},
-            picture, report, snapshots, sound, suite, terrain,
+            picture, report, snapshots, sound, suite, terrain, trace as tracing,
         },
         guide,
         web::{
@@ -28,6 +28,7 @@ use crate::{
         report::Outcome,
         script::{self, Action},
         sound::Cut,
+        trace,
         walk::{Walk, Walker},
     },
     port::{Game, Look, OpenOptions},
@@ -258,6 +259,28 @@ enum Command {
     /// Make the sounds of a game from recordings: cut them, measure them, put them together.
     #[command(subcommand)]
     Sound(SoundCommand),
+    /// Trace a picture you may use: its areas of colour become shapes, sharp at any size, without the background.
+    Trace {
+        /// The picture, a .png.
+        picture: PathBuf,
+        /// The .svg to write, or a .png.
+        file: PathBuf,
+        /// One figure of a picture with more: left, top, width and height in pixels, as 1360,95,980,1400.
+        #[arg(long, value_delimiter = ',')]
+        crop: Option<Vec<u32>>,
+        /// A place that is not of the figure, as its shadow on the ground: x,y in the picture. As often as you need.
+        #[arg(long, value_name = "X,Y")]
+        without: Vec<String>,
+        /// 1 to 10: how small a difference of colour still makes a shape.
+        #[arg(long, default_value_t = 6)]
+        detail: u32,
+        /// Of a .png, in pixels; as high as the picture without it.
+        #[arg(long)]
+        height: Option<u32>,
+        /// Keep what is behind the figure.
+        #[arg(long)]
+        background: bool,
+    },
     /// Make a web or Unity game an app that starts with a double click, and open it. On a Mac only.
     App {
         folder: PathBuf,
@@ -659,6 +682,35 @@ pub fn run() -> Result<ExitCode> {
             let sheet = figure::make(&recipe, &file, &wish)?;
             println!("{}", serde_json::to_string_pretty(&sheet)?);
             return Ok(clean(sheet.findings.is_empty()));
+        }
+        Command::Trace {
+            picture,
+            file,
+            crop,
+            without,
+            detail,
+            height,
+            background,
+        } => {
+            let crop = crop
+                .map(|four| four.try_into())
+                .transpose()
+                .map_err(|_| anyhow::anyhow!("crop is left,top,width,height"))?;
+            let without = without
+                .iter()
+                .map(|place| {
+                    let (x, y) = place.split_once(',').context("a place is x,y")?;
+                    Ok([x.trim().parse()?, y.trim().parse()?])
+                })
+                .collect::<Result<_>>()?;
+            let wish = trace::Wish {
+                without,
+                crop,
+                detail,
+                background,
+            };
+            let sheet = tracing::make(&picture, &file, &wish, height)?;
+            println!("{}", serde_json::to_string_pretty(&sheet)?);
         }
         Command::Serve {
             folder,

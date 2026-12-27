@@ -26,6 +26,7 @@ mod speed;
 mod tape;
 mod team;
 mod terrain;
+mod trace;
 mod unity;
 mod unity_editor;
 mod wallet;

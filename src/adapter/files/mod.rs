@@ -22,6 +22,7 @@ pub mod snapshots;
 pub mod sound;
 pub mod suite;
 pub mod terrain;
+pub mod trace;
 
 /// The apps we make.
 pub(crate) const BUILD: &str = "Build";
