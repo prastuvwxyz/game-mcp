@@ -23,6 +23,7 @@ use crate::{
         guide,
     },
     domain::{
+        ideas::{self, Plan, Wish},
         report::{Format, Report, Shot},
         script,
         walk::{Walk, Walker},
@@ -38,15 +39,15 @@ struct OpenParams {
     target: String,
     /// The same seed and script give the same result. Default 1.
     seed: Option<u32>,
-    /// Viewport width in pixels, web only. Default 1280.
+    /// Pixels, web only. Default 1280.
     width: Option<u32>,
-    /// Viewport height in pixels, web only. Default 720.
+    /// Pixels, web only. Default 720.
     height: Option<u32>,
-    /// How many play together, web only, each in its own browser. Default 1, at most 8.
+    /// How many play together, web only, at most 8.
     players: Option<usize>,
-    /// A touch screen, web only: tap and click use a finger. Default false.
+    /// A touch screen, web only: tap and click use a finger.
     touch: Option<bool>,
-    /// Draw with the real graphics card, web only: for heavy scenes and WebGPU. Default false.
+    /// Draw with the real graphics card, web only: for heavy scenes, WebGPU.
     gpu: Option<bool>,
 }
 
@@ -117,7 +118,7 @@ struct MeasureParams {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 struct EvalParams {
-    /// JavaScript with scene, camera, renderer and game in reach, or C# in Unity. An expression, or statements with return.
+    /// JavaScript (scene, camera, renderer, game), or C# in Unity: an expression, or statements with return.
     code: String,
 }
 
@@ -128,7 +129,7 @@ struct SpeedParams {
     target: String,
     /// As in play: ends on the frame to time.
     script: Option<String>,
-    /// Another build: which is faster?
+    /// Another build to compare.
     against: Option<String>,
 }
 
@@ -145,7 +146,7 @@ struct SweepParams {
     seeds: Option<u32>,
     /// The first seed. Default 1.
     seed: Option<u32>,
-    /// Scene of a won game: compare a skilled, a careless and an idle bot.
+    /// Scene of a won game: compare skilled, careless, hasty and idle players.
     win: Option<String>,
 }
 
@@ -162,10 +163,25 @@ struct ModelParams {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+struct IdeasParams {
+    /// What the game is about.
+    about: Option<String>,
+    /// Its activities. Empty: ideas for a whole game.
+    parts: Option<Vec<String>>,
+    /// Such as timing, tap.
+    avoid: Option<Vec<String>>,
+    /// Another, other ideas.
+    seed: Option<u32>,
+    /// Your own, as JSON: are its parts too alike? (guide: ideas)
+    plan: Option<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 struct GuideParams {
     /// workflow, techniques, genres, online, kit/web/path.js... Empty lists them.
     topic: Option<String>,
-    /// For kit/ files: copies the file into this folder instead of returning it. Never overwrites.
+    /// Copies a kit/ file into this folder instead of returning it. Never overwrites.
     copy_to: Option<PathBuf>,
 }
 
@@ -220,7 +236,7 @@ impl ServerHandler for GameServer {}
 #[tool_router]
 impl GameServer {
     #[tool(
-        description = "Open a web or Unity game paused at its first frame, closing any game already open. Open it again to load changed code. Needs no change to the game; with a window.game hook (guide: hook) the state is richer. Unity starts by itself when closed. Returns scene, state and errors."
+        description = "Open a web or Unity game paused at its first frame; closes the one before. Again after a change of code. With a window.game hook (guide: hook) the state is richer. Returns scene, state and errors."
     )]
     async fn open(
         &self,
@@ -247,7 +263,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Drive the open game with a script, then return scene, state, errors, failed checks and screenshots."
+        description = "Drive the open game with a script; returns scene, state, errors, failed checks and screenshots."
     )]
     async fn play(
         &self,
@@ -261,7 +277,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "See the scene as text: a tree of objects with position, material, place on screen, and why something is NOT SEEN; or everything about one object: light, shadow, body, script fields, distance to the ground. three.js, PixiJS, Phaser, Unity 2D and 3D."
+        description = "See the scene as text: a tree of objects with position, material, place on screen, and why something is NOT SEEN; or all about one object. three.js, PixiJS, Phaser, Unity."
     )]
     async fn inspect(
         &self,
@@ -280,7 +296,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Path finding over the 3D scene as it is now: can a walker reach these objects, how far, by which way, and where does it get stuck? For level checks and for steering play."
+        description = "Path finding over the 3D scene as it is now: can a walker reach these objects, how far, by which way, where does it get stuck?"
     )]
     async fn path(
         &self,
@@ -300,7 +316,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Try a value in the running game: move, recolour, light, tune. Returns before -> after. Nothing is saved."
+        description = "Try a value in the running game. Returns before -> after. Nothing is saved."
     )]
     async fn set(
         &self,
@@ -316,7 +332,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Play some steps and report, for one step, the time without the graphics card, draw calls and triangles; also network traffic, what grew (leaks), the heaviest objects, and findings with a fix for each."
+        description = "Play some steps and report time without the graphics card, draw calls, triangles, network traffic, leaks, the heaviest objects, and a fix for each finding."
     )]
     async fn measure(
         &self,
@@ -329,9 +345,7 @@ impl GameServer {
         .await
     }
 
-    #[tool(
-        description = "Run code inside the open game and return its value, for what the other tools do not cover."
-    )]
+    #[tool(description = "Run code inside the open game and return its value.")]
     async fn eval(
         &self,
         Parameters(params): Parameters<EvalParams>,
@@ -341,7 +355,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Time a frame of a web game on the real graphics card: fps, and what takes the time, found by leaving things out. Closes the game."
+        description = "Time a frame of a web game on the real graphics card: fps, and what takes the time. Closes the game."
     )]
     async fn speed(
         &self,
@@ -405,7 +419,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Check 3D model files (.glb, .gltf) before they go in a game: triangles, size, bones, textures, and what to repair."
+        description = "Check 3D model files (.glb, .gltf): triangles, size, bones, textures, and what to repair."
     )]
     async fn model(
         &self,
@@ -428,8 +442,28 @@ impl GameServer {
         .await
     }
 
+    #[tool(description = "Before you design or add gameplay: ways to play, no two alike.")]
+    async fn ideas(
+        &self,
+        Parameters(params): Parameters<IdeasParams>,
+    ) -> Result<CallToolResult, ErrorData> {
+        self.run(move |_| {
+            if let Some(plan) = params.plan {
+                return said(serde_json::to_string(&Plan::read(&plan)?.findings())?);
+            }
+            let wish = Wish {
+                about: params.about.unwrap_or_default(),
+                parts: params.parts.unwrap_or_default(),
+                avoid: params.avoid.unwrap_or_default(),
+                seed: params.seed.unwrap_or(1).into(),
+            };
+            said(ideas::told(&ideas::deal(&wish)?))
+        })
+        .await
+    }
+
     #[tool(
-        description = "Short how-to: workflow, genres, online, 2D, light, terrain, economy, optimisation, the hook. Also techniques (AI, movement, saves...) with tested code to copy (kit/...)."
+        description = "Short how-to: workflow, genres, online, 2D, light, economy, optimisation, the hook, techniques (AI, movement, saves...) with tested code to copy (kit/...)."
     )]
     async fn guide(
         &self,
@@ -446,7 +480,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "For a person to play: make the game a Mac app in its Build folder and start it. Do it again after a change. Unity takes minutes. Closes the open game. Returns the path."
+        description = "For a person to play: make the game a Mac app in its Build folder and start it. Again after a change. Unity takes minutes. Closes the open game."
     )]
     async fn app(
         &self,
@@ -463,7 +497,7 @@ impl GameServer {
         .await
     }
 
-    #[tool(description = "Close the open game: its browser, or Play Mode in Unity.")]
+    #[tool(description = "Close the open game.")]
     async fn close(&self) -> Result<CallToolResult, ErrorData> {
         *self.game.lock().unwrap_or_else(PoisonError::into_inner) = None;
         Ok(CallToolResult::success(vec![ContentBlock::text("closed")]))

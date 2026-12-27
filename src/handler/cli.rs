@@ -24,6 +24,7 @@ use crate::{
     domain::{
         effect::{Kind, Recipe},
         figure::{Move, Style, Trail},
+        ideas::{self, Plan, Wish},
         report::Outcome,
         script::{self, Action},
         walk::{Walk, Walker},
@@ -214,6 +215,28 @@ enum Command {
         /// Only make it.
         #[arg(long)]
         no_open: bool,
+    },
+    /// Ways to play for a new game or its parts, each different from the others. See `guide ideas`.
+    ///
+    /// Without --part: ideas for a whole game. The same seed gives the same ideas.
+    Ideas {
+        /// What the game is about, such as "a small gym".
+        #[arg(default_value = "")]
+        about: String,
+        /// An activity that needs a way to play; once for each.
+        #[arg(long = "part")]
+        parts: Vec<String>,
+        /// Not wanted: timing, tap, ... Once for each.
+        #[arg(long)]
+        avoid: Vec<String>,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        /// Instead: a plan (JSON) to look at. Exits 3 when its parts are too much alike.
+        #[arg(long, conflicts_with_all = ["about", "parts", "avoid"])]
+        check: Option<PathBuf>,
+        /// Instead: every way there is, one line each.
+        #[arg(long, conflicts_with_all = ["about", "parts", "avoid", "check"])]
+        all: bool,
     },
     /// Print a short how-to; without a topic, the list of topics.
     Guide {
@@ -611,6 +634,36 @@ pub fn run() -> Result<ExitCode> {
             let checked = Check::new(files, budget)?.run()?;
             println!("{}", serde_json::to_string_pretty(&checked)?);
             return Ok(clean(checked.is_clean()));
+        }
+        Command::Ideas {
+            check: Some(plan), ..
+        } => {
+            let text = fs::read_to_string(&plan)
+                .with_context(|| format!("could not read {}", plan.display()))?;
+            let findings = Plan::read(&text)?.findings();
+            println!("{}", serde_json::to_string_pretty(&findings)?);
+            return Ok(clean(findings.is_empty()));
+        }
+        Command::Ideas { all: true, .. } => {
+            for way in ideas::ways() {
+                println!("{way}");
+            }
+        }
+        Command::Ideas {
+            about,
+            parts,
+            avoid,
+            seed,
+            check: None,
+            all: false,
+        } => {
+            let wish = Wish {
+                about,
+                parts,
+                avoid,
+                seed,
+            };
+            println!("{}", ideas::told(&ideas::deal(&wish)?));
         }
         Command::Guide {
             topic,

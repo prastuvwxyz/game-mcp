@@ -15,7 +15,7 @@ namespace GameMcp
         static string _scene;
 
         /// <summary>Plays until the scene is another one, or for this many steps. Call again until `done`.</summary>
-        public static object Play(Func<object, string, Dictionary<string, object>, IEnumerable<string>> think, int steps, int every, bool first, bool careless = false)
+        public static object Play(Func<object, string, Dictionary<string, object>, IEnumerable<string>> think, int steps, int every, bool first, Func<List<string>, List<string>> player = null)
         {
             IGame game = GameHook.Current;
             if (first) { _scene = game.Scene; Calm(); }
@@ -27,7 +27,7 @@ namespace GameMcp
                 while (!done && watch.Elapsed.TotalSeconds < Turn)
                 {
                     List<string> keys = (think(game.State, game.Scene, Memory) ?? Array.Empty<string>()).ToList();
-                    Press(game, careless ? Late(keys) : keys);
+                    Press(game, player == null ? keys : player(keys));
                     int now = Math.Min(every, steps - played);
                     Motion.Step(game, now);
                     played += now;
@@ -47,6 +47,7 @@ namespace GameMcp
         {
             Memory.Clear();
             Down.Clear();
+            Known.Clear();
             Calm();
             _luck = unchecked((uint)GameHook.Seed(1) * 0x9e3779b1u);
         }
@@ -65,7 +66,7 @@ namespace GameMcp
             _slips = 0;
         }
 
-        static List<string> Late(List<string> keys)
+        public static List<string> Late(List<string> keys)
         {
             Seen.Enqueue(keys);
             if (Seen.Count <= 3) return _did;
@@ -77,6 +78,20 @@ namespace GameMcp
                 if (_luck / 4294967296.0 < 0.2) { _slips = 4; return _did; }
             }
             return _did = now;
+        }
+
+        // A person who presses anything: only which keys there are comes from the bot. One of them for a tenth to
+        // half a second, let go, the next.
+        static readonly List<string> Known = new List<string>();
+
+        public static List<string> Any(List<string> keys)
+        {
+            Known.AddRange(keys.Except(Known).ToList());
+            if (_slips > 0) { _slips--; return _did; }
+            _luck = unchecked(_luck * 1664525u + 1013904223u);
+            bool isDown = _did.Count > 0;
+            _slips = isDown ? 0 : (int)((_luck >> 8) % 5);
+            return _did = isDown ? new List<string>() : Known.Skip((int)(_luck / 4294967296.0 * Known.Count)).Take(1).ToList();
         }
 
         static void Press(IGame game, List<string> keys)

@@ -14,6 +14,8 @@ pub enum Skill {
     Skilled,
     /// Reacts late, and goes on with the wrong key now and then.
     Careless,
+    /// Presses any of the bot's keys, without looking.
+    Hasty,
     /// Presses nothing.
     Idle,
 }

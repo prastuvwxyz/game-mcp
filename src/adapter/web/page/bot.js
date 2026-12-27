@@ -28,6 +28,15 @@ const careless = bot => (...seen) => {
   }
   return did = now;
 };
+// A person who presses anything: only which keys there are comes from the bot. One of them for a tenth to half a second, let go, the next.
+const known = new Set();
+const hasty = bot => (...seen) => {
+  for (const key of [bot(...seen) ?? []].flat()) known.add(key);
+  if (slips > 0) { slips--; return did; }
+  luck = (Math.imul(luck, 1664525) + 1013904223) >>> 0;
+  slips = did.length ? 0 : (luck >>> 8) % 5;
+  return did = did.length ? [] : [...known].slice(Math.floor(luck / 4294967296 * known.size)).slice(0, 1);
+};
 /** Also after an error: code that Chrome stops does not reach its `finally`. */
 function botStop() { skipping = false; late = []; did = []; slips = 0; botPress([]); }
 /** Steps until the bot looks again. A video stops in between, and must not change how the bot plays. */

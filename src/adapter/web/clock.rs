@@ -153,6 +153,7 @@ pub(super) fn bot_function(code: &str, skill: Skill) -> String {
     match skill {
         Skill::Skilled => bot,
         Skill::Careless => format!("__gameMcp.careless({bot})"),
+        Skill::Hasty => format!("__gameMcp.hasty({bot})"),
         Skill::Idle => "() => []".to_owned(),
     }
 }

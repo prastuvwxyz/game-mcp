@@ -115,6 +115,7 @@ fn many(
     let players = [
         ("skilled", &balance.skilled),
         ("careless", &balance.careless),
+        ("hasty", &balance.hasty),
         ("idle", &balance.idle),
     ];
     let won = players
