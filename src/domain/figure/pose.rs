@@ -39,8 +39,8 @@ pub enum Move {
     Plunge,
     /// Out of a dash: the point far forward.
     Thrust,
-    /// Out of a run: one long step, the blade from behind to the front.
-    Sweep,
+    /// Out of a run: one long step, the blade over the shoulder and down.
+    Cleave,
     /// Low and far forward, out of the way of a blow.
     Dash,
     /// Thrown back by a blow.
@@ -661,8 +661,8 @@ const THRUST: Table = Table {
     ..IDLE
 };
 
-/// The blade is behind her in a run already: one long step, and it comes round from there, low and then up.
-const SWEEP: Table = Table {
+/// The blade is behind her in a run already: one long step, over the shoulder and down in front. 294 is -66 once around.
+const CLEAVE: Table = Table {
     seconds: 0.54,
     frames: 22,
     looped: false,
@@ -670,8 +670,8 @@ const SWEEP: Table = Table {
     times: [0.0, 0.12, 0.26, 0.38, 0.50, 0.68, 0.86, 1.0],
     lands: Some(0.50),
     cuts: 0.24,
-    lean: [27.0, 34.0, 36.0, 28.0, 18.0, 16.0, 8.0, 0.0],
-    tip: [13.0, 16.0, 17.0, 14.0, 9.0, 8.0, 3.0, 0.0],
+    lean: [27.0, 20.0, 8.0, 18.0, 40.0, 42.0, 20.0, 0.0],
+    tip: [13.0, 10.0, 4.0, 10.0, 20.0, 21.0, 9.0, 0.0],
     turn: [0.8, 0.8, 0.8, 0.8, 0.7, 0.6, 0.3, 0.0],
     ahead: [0.0, 0.08, 0.30, 0.70, 1.00, 1.12, 0.60, 0.0],
     thigh: [
@@ -687,14 +687,14 @@ const SWEEP: Table = Table {
         [12.0, 6.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
     ],
     arm: [
-        [-66.0, -80.0, -74.0, -10.0, 70.0, 108.0, 58.0, -6.0],
-        [38.0, 54.0, 30.0, -30.0, -64.0, -62.0, -20.0, 6.0],
+        [294.0, 248.0, 184.0, 128.0, 66.0, 30.0, 8.0, -6.0],
+        [38.0, 60.0, 74.0, 0.0, -66.0, -70.0, -26.0, 6.0],
     ],
     elbow: [
-        [10.0, 10.0, 12.0, 6.0, 4.0, 16.0, 28.0, 32.0],
+        [10.0, 28.0, 58.0, 26.0, 4.0, 8.0, 22.0, 32.0],
         [94.0, 80.0, 56.0, 34.0, 20.0, 20.0, 26.0, 36.0],
     ],
-    weapon: [-74.0, -92.0, -92.0, -6.0, 90.0, 142.0, 106.0, 62.0],
+    weapon: [286.0, 284.0, 262.0, 192.0, 80.0, 34.0, 46.0, 62.0],
     wind: [1300.0, 300.0],
     weight: 640.0,
     ..IDLE
@@ -888,7 +888,7 @@ impl Move {
             | Self::Aerial
             | Self::Plunge
             | Self::Thrust
-            | Self::Sweep
+            | Self::Cleave
             | Self::Dash => None,
             Self::Walk => Some(&FACED_WALK),
             Self::Run => Some(&FACED_RUN),
@@ -917,7 +917,7 @@ impl Move {
             Self::Aerial => &AERIAL,
             Self::Plunge => &PLUNGE,
             Self::Thrust => &THRUST,
-            Self::Sweep => &SWEEP,
+            Self::Cleave => &CLEAVE,
             Self::Dash => &DASH,
             Self::Hurt => &HURT,
             Self::Die => &DIE,
@@ -1219,7 +1219,7 @@ pub fn poses(recipe: &Recipe, action: Option<Move>, frames: u32) -> Vec<Pose> {
         Move::Aerial => meet(&mut poses, &jump(1, 1.0), &jump(2, 0.94)),
         Move::Plunge => meet(&mut poses, &jump(1, 1.0), &at(Move::Idle, 0.0)),
         Move::Thrust => meet(&mut poses, &at(Move::Dash, 0.5), &at(Move::Idle, 0.0)),
-        Move::Sweep => meet(&mut poses, &at(Move::Run, 0.5), &at(Move::Idle, 0.0)),
+        Move::Cleave => meet(&mut poses, &at(Move::Run, 0.5), &at(Move::Idle, 0.0)),
         _ => {}
     }
     poses

@@ -542,11 +542,11 @@ mod tests {
             Move::Hurt,
             Move::Jump,
             Move::Thrust,
-            Move::Sweep,
+            Move::Cleave,
         ] {
             let poses = pose::poses(&turned, Some(action), 24);
             // Out of a dash or a run it begins as that looks.
-            let joins = matches!(action, Move::Thrust | Move::Sweep);
+            let joins = matches!(action, Move::Thrust | Move::Cleave);
             for pose in if joins { &poses[23..] } else { &poses[..] }
                 .iter()
                 .step_by(23)
@@ -614,7 +614,7 @@ mod tests {
                 Move::Spin,
                 Move::Aerial,
                 Move::Thrust,
-                Move::Sweep,
+                Move::Cleave,
             ] {
                 let frames = action.frames(&recipe);
                 let lands = action.lands(&recipe).unwrap() * (frames - 1) as f32;
