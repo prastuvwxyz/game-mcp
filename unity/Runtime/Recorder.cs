@@ -42,6 +42,16 @@ namespace GameMcp
             _one = it.AddComponent<Recorder>();
             _one._seed = GameHook.Seed(1);
             Application.runInBackground = true;
+            _one.Say("recording; stop Play Mode to save");
+            UnityEditor.EditorApplication.playModeStateChanged += Leave;
+        }
+
+        /// <summary>Who stops has finished too: nothing they did may be lost.</summary>
+        static void Leave(UnityEditor.PlayModeStateChange change)
+        {
+            if (change != UnityEditor.PlayModeStateChange.ExitingPlayMode) return;
+            UnityEditor.EditorApplication.playModeStateChanged -= Leave;
+            if (_one != null && _one._events.Count > 0) Finish();
         }
 
         void Update()
@@ -105,7 +115,7 @@ namespace GameMcp
             // CreateNew: an older tape is never written over.
             using (var stream = new FileStream(file, FileMode.CreateNew)) using (var writer = new StreamWriter(stream)) writer.Write(text);
             string shown = $"tapes/{Path.GetFileName(file)}";
-            _one.Say($"saved {shown}. Stop Play Mode, then: game-mcp play {shown} tape");
+            _one.Say($"saved {shown}. When Play Mode has stopped: game-mcp play {shown} tape");
             return file;
         }
 
@@ -134,14 +144,22 @@ namespace GameMcp
                 }
                 else if (Tape.CodeOf(now.keyCode) is string code) Key(code, down);
             }
-            if (now.type == EventType.MouseDown && now.button == 0)
+            // On a Mac the F keys are often keys for music, so there are buttons too. A press on them is not the game's.
+            Vector2 at = now.mousePosition;
+            Matrix4x4 before = GUI.matrix;
+            float large = Mathf.Max(1, Screen.height / 480f), top = Screen.height / large - 30;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(large, large, 1));
+            if (_done) GUI.Box(new Rect(8, top, Screen.width / large - 16, 24), _says);
+            else
             {
-                Rect screen = Look.Screen;
-                Tap(now.mousePosition.x * screen.width / Screen.width, now.mousePosition.y * screen.height / Screen.height);
+                GUI.Box(new Rect(8, top, 70, 24), $"● {_steps / 60} s");
+                if (GUI.Button(new Rect(82, top, 70, 24), "Bug (F8)")) Mark();
+                if (GUI.Button(new Rect(156, top, 76, 24), "Save (F9)")) Finish();
             }
-            if (now.type != EventType.Repaint) return;
-            string text = $"● {_steps / 60} s   F8 bug   F9 save   {_says}";
-            GUI.Label(new Rect(8, Screen.height - 24, Screen.width - 16, 20), _done ? _says : text);
+            GUI.matrix = before;
+            if (now.type != EventType.MouseDown || now.button != 0) return;
+            Rect screen = Look.Screen;
+            Tap(at.x * screen.width / Screen.width, at.y * screen.height / Screen.height);
         }
 
         static void Held(string code, bool down)
