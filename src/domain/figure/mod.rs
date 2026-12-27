@@ -80,7 +80,17 @@ pub fn draw(
     // Room for the line around the figure and its glow, and 2 pixels that keep frames apart.
     let room = 4.0 + recipe.line * height as f32 / 400.0 * 2.0 + height as f32 * 0.02;
     let from = [0, 1].map(|n| low[n] * scale - room);
-    let [width, tall] = [0, 1].map(|n| (high[n] * scale + room - from[n]).ceil() as u32);
+    let sides = [0, 1].map(|n| (high[n] * scale + room - from[n]).ceil());
+    // Before they become whole numbers and are multiplied: a tiny body with a huge weapon would go past the end.
+    ensure!(
+        sides
+            .iter()
+            .all(|side| (1.0..=MAX_SIDE as f32).contains(side)),
+        "one frame of {}x{} pixels is too large: something reaches far away from the body, or use a smaller height",
+        sides[0],
+        sides[1]
+    );
+    let [width, tall] = sides.map(|side| side as u32);
     // As square as it can be; the side that is too long decides.
     let columns = (1..=frames)
         .min_by_key(|columns| (columns * width).max(frames.div_ceil(*columns) * tall))
@@ -274,6 +284,29 @@ mod tests {
         assert_eq!(figure().gaps(), Vec::<String>::new());
         let open = Recipe::read(&blocks(74)).unwrap();
         assert_eq!(open.gaps(), ["no shape on the shin covers the knee"]);
+    }
+
+    #[test]
+    fn a_tiny_body_with_a_huge_weapon_is_refused() {
+        // A body 0.1 high, and a blade 10000 long: billions of pixels.
+        let tiny = blocks(66).replace("\"waist\"", "\"weapon\": [[50, 50], [9999, 50]], \"waist\"");
+        let mut recipe = Recipe::read(&tiny).unwrap();
+        for dot in recipe
+            .parts
+            .iter_mut()
+            .flat_map(|part| &mut part.shapes)
+            .flat_map(|shape| &mut shape.points)
+        {
+            dot.at = dot.at.map(|n| n / 1000.0);
+        }
+        let mut blade = recipe.parts[0].clone();
+        blade.on = recipe::Bone::Weapon;
+        blade.shapes[0].points[1].at = [9999.0, 50.0];
+        recipe.parts.push(blade);
+        for frames in [4, 64] {
+            let error = draw(&recipe, Some(Move::Run), 1024, Some(frames)).unwrap_err();
+            assert!(error.to_string().contains("too large"), "{error}");
+        }
     }
 
     #[test]
