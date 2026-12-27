@@ -41,7 +41,12 @@ pub fn open(target: &str, options: &OpenOptions) -> Result<Box<dyn Game>> {
             options.server.is_none(),
             "a tape is of a game without a server"
         );
-        return Ok(Box::new(WebGame::open_tape(Path::new(target), options)?));
+        let file = Path::new(target);
+        return Ok(if unity::project_of(file).is_some() {
+            Box::new(UnityGame::open_tape(file, options)?)
+        } else {
+            Box::new(WebGame::open_tape(file, options)?)
+        });
     }
     Ok(if options.players != 1 {
         Box::new(Party::open(target, options, options.players)?)

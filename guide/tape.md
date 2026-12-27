@@ -1,6 +1,6 @@
 # Record a person, and play it again as a test
 
-For a web game that runs in the browser alone. The person needs nothing but this:
+For a web game that runs in the browser alone; for Unity see below. The person needs nothing but this:
 
 `game-mcp serve <folder> --record`, open the address in **Chrome**, play.
 
@@ -15,6 +15,12 @@ A tape is opened like a game: `open` with the file as target, or `game-mcp play 
 - `tape:1`: to two seconds before the first mark. Then look closely: `tape:1 step:60 shot:a step:30 shot:b step:30 shot:c`
 - `tape:free`: do not compare. For after a change that is meant to play differently, with your own checks: `watch tape:free expect:hero.hp>0`
 - Every `step` plays the tape too.
+
+## In Unity
+
+The game needs a `GameHook` (guide: hook). Menu **game-mcp, Record a play**, click into the Game view, play. **F8** marks a bug, **F9** saves `tapes/<date>.json` in the project; then stop Play Mode. While it is recorded the game gets its keys and its steps from the recorder, as from game-mcp, so its own reading of the keyboard is off.
+
+`game-mcp play tapes/stuck.json tape`, `tape:1` and `tape:free` work as above. On the tape are keys and taps, not the mouse on its way, a gamepad, or what PlayerPrefs held: start from a new game. What moves by physics or real time instead of `Step` comes out differently.
 
 ## From a bug to a test
 

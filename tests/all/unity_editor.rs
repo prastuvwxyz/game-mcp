@@ -207,3 +207,80 @@ fn buttons_and_materials_are_looked_at() {
     assert!(error.contains("Half\" is covered by"), "{error}");
     assert!(!error.contains("RUNTIME"), "{error}");
 }
+
+/// A person's keys are sent by the test: an Editor without a window has no keyboard. The rest is as in the menu
+/// "Record a play": the game runs by itself at normal speed, and the tape is played back without a picture.
+#[test]
+#[ignore = "needs an open Unity Editor"]
+fn a_person_is_recorded_in_unity_and_played_again() {
+    use std::{env, fs, path::PathBuf, process::Command, thread, time::Duration};
+    let project = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/unity-arena");
+    let cli = env::home_dir().unwrap().join(".unity/bin/unity");
+    let command = |name: &[&str], flags: &[&str]| {
+        let output = Command::new(&cli)
+            .arg("command")
+            .args(name)
+            .args(["--project-path", project, "--timeout", "60"])
+            .args(["--result-only", "--non-interactive", "--no-banner", "--"])
+            .args(flags)
+            .output()
+            .unwrap();
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let eval = |code: &str| command(&["script", "eval"], &["--code", code]);
+    command(&["script", "recompile"], &[]);
+    eval("GameMcp.Recorder.Arm(5);");
+    command(&["editor", "set_auto_tick"], &["--enabled", "true"]);
+    command(&["editor.playmode", "start"], &[]);
+    let pause = |ms| thread::sleep(Duration::from_millis(ms));
+    pause(1500);
+    for (key, down, wait) in [
+        ("Enter", true, 200),
+        ("Enter", false, 300),
+        ("ArrowRight", true, 700),
+        ("ArrowUp", true, 500),
+        ("ArrowRight", false, 400),
+        ("ArrowUp", false, 1500),
+    ] {
+        eval(&format!("GameMcp.Recorder.Key(\"{key}\", {down});"));
+        pause(wait);
+    }
+    eval("GameMcp.Recorder.Mark();");
+    pause(1500);
+    let said = eval("return GameMcp.Recorder.Finish();");
+    command(&["editor.playmode", "stop"], &[]);
+    command(&["editor", "set_auto_tick"], &["--enabled", "false"]);
+    let tape: PathBuf = serde_json::from_str::<String>(said.trim())
+        .expect(&said)
+        .into();
+
+    let play = |file: &PathBuf, script: &str| {
+        let game = engine::open(file.to_str().unwrap(), &OpenOptions::default()).unwrap();
+        game.play(&parse(script).unwrap()).unwrap().0
+    };
+    let [first, second] = [0, 1].map(|_| play(&tape, "tape"));
+    let early = play(&tape, "tape:1 step:30");
+    // Another key at one moment is another game.
+    let text = fs::read_to_string(&tape).unwrap();
+    let other = tape.with_file_name("other.json");
+    fs::write(&other, text.replace("ArrowUp", "ArrowDown")).unwrap();
+    let changed = [play(&other, "tape"), play(&other, "tape:free")];
+    for file in [&tape, &other] {
+        fs::remove_file(file).unwrap();
+    }
+    drop(fs::remove_dir(tape.parent().unwrap())); // only when nobody keeps tapes there
+
+    assert_eq!((first.passed, &first.failed), (1, &vec![]), "{first:?}");
+    assert_eq!(first, second);
+    assert_eq!(first.scene, "play");
+    assert!(
+        first.state["hero"]["x"].as_f64().unwrap() > 1.0,
+        "{first:?}"
+    );
+    assert_ne!(early.state, first.state);
+    assert!(
+        changed[0].failed[0].contains("not as on the tape at step"),
+        "{changed:?}"
+    );
+    assert!(changed[1].is_clean(), "{changed:?}");
+}

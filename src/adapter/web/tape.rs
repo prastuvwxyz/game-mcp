@@ -39,12 +39,16 @@ pub struct Tape {
     marks: Vec<u32>,
     /// Step, kind, where, and what.
     events: Vec<(u32, String, String, Value)>,
+    /// Step, and what the game was like: on the web only what changed, and what was gone.
+    #[serde(default)]
+    checks: Vec<(u32, Value, Value)>,
     #[serde(skip)]
     text: String,
 }
 
 impl Tape {
-    /// Reads a tape, and finds the game it belongs to: the nearest folder above with an `index.html`.
+    /// Reads a tape, and finds the game it belongs to: the nearest folder above with an
+    /// `index.html`, or the Unity project around it.
     pub fn open(file: &Path) -> Result<(Self, PathBuf)> {
         let text = fs::read_to_string(file)
             .with_context(|| format!("could not read the tape {}", file.display()))?;
@@ -53,7 +57,10 @@ impl Tape {
         let game = file
             .ancestors()
             .skip(1)
-            .find(|folder| folder.join("index.html").is_file())
+            .find(|folder| {
+                folder.join("index.html").is_file()
+                    || folder.join("ProjectSettings/ProjectVersion.txt").is_file()
+            })
             .context("no game around the tape: keep it in the game's folder, under tapes")?;
         Ok((tape, game.to_owned()))
     }
@@ -80,6 +87,16 @@ impl Tape {
         }
         tape.text = text;
         Ok(tape)
+    }
+
+    pub(crate) fn events(&self) -> &[(u32, String, String, Value)] {
+        &self.events
+    }
+
+    /// What the game was like after this step.
+    pub(crate) fn check_at(&self, step: u32) -> Option<&Value> {
+        let found = self.checks.binary_search_by_key(&step, |it| it.0).ok()?;
+        Some(&self.checks[found].1)
     }
 
     /// For the page. JSON is JavaScript.
