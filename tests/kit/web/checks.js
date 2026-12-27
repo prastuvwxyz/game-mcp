@@ -68,6 +68,20 @@ const length = path => path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x 
   const clip = await sounds.buffer('swish', 0), heard = clip.getChannelData(0), top = heard.reduce((best, it, i) => Math.abs(it) > Math.abs(heard[best]) ? i : best, 0);
   near('the blow is at 0.03 s', top / clip.sampleRate, 0.03, 0.01);
   same('all clips are there', sounds.buffers.size, Object.values(files).flat().length);
+  // Audio that is stuck, then one that runs: two sounds at once share the new one, and nothing is thrown.
+  const contexts = [], node = () => new Proxy({}, { get: (_, key) => key === 'connect' ? it => it : key === 'start' ? () => started++ : key === 'stop' ? () => {} : { value: 0 }, set: () => true });
+  let started = 0;
+  const context = state => ({ state, currentTime: 5, destination: {}, resume: () => new Promise(() => {}), async close() { this.state = 'closed'; }, createDynamicsCompressor: node, createGain: node, createStereoPanner: node, createBufferSource: node });
+  const make = () => { const one = context(contexts.length ? 'running' : 'interrupted'); contexts.push(one); return one; };
+  const stuck = new Sounds(files, { folder: 'sounds/', make, touched: () => true });
+  await stuck.ready();
+  const both = await Promise.all([stuck.play([{ pile: 'swish' }]), stuck.play([{ pile: 'thud' }])]);
+  same('both are heard, on one new context', [both.map(it => it.length), started, contexts.map(it => it.state)], [[1, 1], 2, ['closed', 'running']]);
+  const early = new Sounds(files, { folder: 'sounds/', make: () => context('suspended'), touched: () => false });
+  same('before a click it is silent and says so', [await early.play([{ pile: 'thud' }]), early.trouble], [[], 'no click or key yet']);
+  const broken = new Sounds({ ...files, gone: ['gone.wav'] }, { folder: 'sounds/', make: () => context('running') });
+  same('a missing file leaves the others', (await broken.play([{ pile: 'gone' }, { pile: 'thud' }])).map(it => it.pile), ['thud']);
+  same('and is named', broken.trouble.startsWith('gone.wav'), true);
 }
 
 // input: keys and a gamepad that is held here

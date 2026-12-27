@@ -162,6 +162,55 @@ mod tests {
         assert!((found[0].rings - 1.73).abs() < 0.2, "{found:?}");
     }
 
+    fn hum(seconds: u32) -> BTreeMap<String, Vec<Recording>> {
+        let samples = (0..RATE * seconds)
+            .map(|i| (std::f64::consts::TAU * 441.0 * f64::from(i) / f64::from(RATE)).cos() as f32)
+            .collect();
+        BTreeMap::from([("hum".to_owned(), vec![Recording::new(samples).unwrap()])])
+    }
+
+    #[test]
+    fn far_into_a_recording_it_is_as_high_as_at_its_beginning() {
+        let things = hum(55);
+        let tone = |start: f32| {
+            let recipe = Recipe::read(&format!(
+                r#"{{"things":{{"hum":"a.wav"}},"sounds":{{"a":{{"layers":[{{"way":"play","from":"hum","start":{start},"long":1,"size":1.2}}]}}}}}}"#
+            ))
+            .unwrap();
+            modes(&recipe.sounds["a"].render(&things, 1, 1).unwrap())[0].hertz
+        };
+        assert!(
+            (tone(50.0) - tone(1.0)).abs() < 1.5,
+            "{} {}",
+            tone(50.0),
+            tone(1.0)
+        );
+    }
+
+    #[test]
+    fn what_is_cut_to_land_in_time_begins_without_a_click() {
+        let mut samples = hum(1).remove("hum").unwrap().remove(0).samples;
+        samples.iter_mut().for_each(|it| *it *= 0.5);
+        samples[20_000] = 1.0;
+        let things = BTreeMap::from([("hum".to_owned(), vec![Recording::new(samples).unwrap()])]);
+        let recipe = Recipe::read(
+            r#"{"things":{"hum":"a.wav"},"sounds":{"a":{"layers":[{"way":"play","from":"hum","lands":0.03}]}}}"#,
+        )
+        .unwrap();
+        for version in 1..=8 {
+            let made = recipe.sounds["a"].render(&things, 1, version).unwrap();
+            assert!(made[0].abs() < 0.02, "{}", made[0]);
+            assert!((tell(&made).lands - 0.03).abs() < 0.001);
+        }
+    }
+
+    #[test]
+    fn the_recipe_in_the_guide_works() {
+        let guide = include_str!("../../../guide/rules/sound.md");
+        let recipe = guide.split("```json").nth(1).unwrap();
+        Recipe::read(recipe.split("```").next().unwrap()).unwrap();
+    }
+
     #[test]
     fn a_larger_thing_is_deeper() {
         let deep = render(r#"{"way":"strike","from":"bell","size":2}"#, 1);

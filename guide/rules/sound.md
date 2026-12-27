@@ -53,6 +53,7 @@ strike(sounds, 'sword', 'flesh', { lands: 0.2, force: 0.9 });   // the blow of t
 
 `kit/web/blows.js` has 14 weapons and 11 materials as data, and names the piles they need. A pile that is missing is left out, so start with `swish`, `clash`, `slice`, `thud` and the material of your first enemy.
 
+- No sound? Read `sounds.trouble`: a missing file, or no click yet. The game goes on.
 - Loudness follows `force`; a touch is softer and has no wet tail. Steps are 0.3 of a blow.
 - At most 24 at once; the oldest goes first. Music goes down while someone speaks.
 - Viral sounds have owners too. Take the pattern (a rising tone for each hit in a row, silence just before the blow), not the recording.
