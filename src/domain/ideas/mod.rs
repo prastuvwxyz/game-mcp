@@ -607,10 +607,10 @@ impl Plan {
                 .map(|part| part.name.as_str())
                 .collect();
             if !names.is_empty() {
+                // No name in the command: the plan may be a stranger's, and the command is there to be copied.
                 findings.push(format!(
-                    "{}: \"{what}\" is what everybody makes first, and players know it. Take another way: `game-mcp ideas --part \"{}\" --avoid timing --many 8`",
-                    names.join(", "),
-                    names[0]
+                    "{}: \"{what}\" is what everybody makes first, and players know it. Take another way: `game-mcp ideas --part <activity> --avoid timing --many 8`",
+                    names.join(", ")
                 ));
             }
         }
@@ -796,7 +796,9 @@ mod tests {
         ] {
             let told = findings(does);
             assert!(
-                told.len() == 1 && told[0].starts_with("oil: \""),
+                told.len() == 1
+                    && told[0].starts_with("oil: \"")
+                    && told[0].contains("--part <activity>"),
                 "{told:?}"
             );
         }
