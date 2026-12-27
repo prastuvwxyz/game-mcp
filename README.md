@@ -78,7 +78,7 @@ The exit code says whether it passed, so this line works as a test in CI. A fail
 game-mcp inspect examples/arena press:Enter step:60              # the scene as a tree
 game-mcp inspect examples/arena press:Enter step:60 --find hero  # one object in full
 game-mcp measure examples/arena press:Enter --steps 300          # time, draw calls, leaks, findings
-game-mcp speed examples/forest press:Enter step:60               # fps on your graphics card, and what takes the time
+game-mcp speed examples/forest press:Enter step:60               # how long it takes to start, fps on your graphics card, and what takes the time
 game-mcp play examples/arena press:Enter step:900 --seeds 20     # 20 seeds: who fails, how numbers spread
 game-mcp path examples/arena press:Enter step:60 --from hero --to enemies   # can it walk there?
 game-mcp serve examples/village                                  # play it yourself in a browser
@@ -181,7 +181,7 @@ claude mcp add game -- game-mcp mcp
 | `path` | Which objects a walker can reach, and by which way |
 | `set` | Try a value in the running game: position, colour, light, speed |
 | `measure` | Time, draw calls, traffic, leaks, and findings with fixes |
-| `speed` | Web: fps on the real graphics card, what takes the time, and which of two builds is faster |
+| `speed` | Web: how long the game takes to start, fps on the real graphics card, what takes the time, and which of two builds is faster |
 | `eval` | JavaScript or C# inside the game |
 | `sweep` | One script or bot, many seeds: how often it wins, how the numbers spread |
 | `model` | Check .glb and .gltf files: triangles, bones, textures, holes, a bad normal map, and whether parts fit one skeleton |

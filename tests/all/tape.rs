@@ -197,6 +197,10 @@ impl Person {
         self.pad(0, -0.2);
         pause(700);
         self.key("KeyD", false);
+        self.resizes();
+    }
+
+    fn resizes(&self) {
         self.tab
             .set_bounds(headless_chrome::types::Bounds::Normal {
                 left: None,
@@ -205,7 +209,7 @@ impl Person {
                 height: Some(600.0),
             })
             .unwrap();
-        pause(900);
+        thread::sleep(Duration::from_millis(900));
     }
 
     /// Returns the tape.
@@ -223,6 +227,34 @@ impl Person {
         });
         read().unwrap().0
     }
+}
+
+/// Every 60th frame, when the values are written down, works on for long after the frame: a click then comes when the
+/// frame is over and its values are not yet read.
+const SLOW_AFTER_A_FRAME: &str = r"<!doctype html><meta charset=utf-8><link rel=icon href='data:,'><body style='height:100vh'><script>
+const s = { clicks: 0, n: 0, sum: 0 }, { port1, port2 } = new MessageChannel();
+addEventListener('pointerdown', () => { s.clicks++; });
+port1.onmessage = () => { let sum = 0; for (let i = 0; i < 3e8; i++) sum += Math.sqrt(i); s.sum = sum > 0 ? 1 : 0; };
+requestAnimationFrame(function loop() { if (++s.n % 60 === 0) port2.postMessage(0); requestAnimationFrame(loop); });
+window.game = { scene: 'play', get state() { return s; }, press() {}, hold() {}, step() {} };
+</script>";
+
+#[test]
+fn a_click_between_two_frames_is_not_a_difference() {
+    use Input::DispatchMouseEventTypeOption as Mouse;
+    let game = tempfile::tempdir().unwrap();
+    fs::write(game.path().join("index.html"), SLOW_AFTER_A_FRAME).unwrap();
+    let person = Person::sits_down(game.path());
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_secs(5) {
+        person.mouse(Mouse::MousePressed, 200.0, 200.0, true);
+        person.mouse(Mouse::MouseReleased, 200.0, 200.0, false);
+    }
+    person.resizes();
+    let tape = person.saves(game.path());
+    drop(person);
+    let report = play(&tape, "tape");
+    assert_eq!(report.failed, [""; 0]);
 }
 
 fn play(tape: &Path, script: &str) -> Report {

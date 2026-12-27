@@ -134,7 +134,7 @@ function newRecorder({ seed, played, read, realTime }) {
     seed, width: innerWidth, height: innerHeight, touch: navigator.maxTouchPoints > 0,
     saves: savesNow(),
   };
-  let known = {}, isOn = true, label = null, ours = null, buttons = [];
+  let known = {}, due = TAPE.every, isOn = true, label = null, ours = null, buttons = [];
 
   function savesNow() {
     const saves = Object.entries({ ...localStorage }).filter(([key, value]) => {
@@ -212,12 +212,15 @@ function newRecorder({ seed, played, read, realTime }) {
     /** After every frame. */
     look() {
       const now = played();
-      if (!isOn || now % TAPE.every) return;
+      if (!isOn) return;
+      if (now % 300 === 0) say(`${Math.round((performance.now() - began) / 1000)} s`);
+      if (now % 600 === 0) save(false).catch(problem);
+      // What came after this frame is already in the values, but is played back before the next one: compare then.
+      if (now < due || events.at(-1)?.[0] === now) return;
+      due = now + TAPE.every;
       const values = read(), changed = Object.entries(values).filter(([path, value]) => known[path] !== value), gone = Object.keys(known).filter(path => !(path in values));
       checks.push([now, Object.fromEntries(changed), gone]);
       known = values;
-      if (now % 300 === 0) say(`${Math.round((performance.now() - began) / 1000)} s`);
-      if (now % 600 === 0) save(false).catch(problem);
     },
   };
 }
