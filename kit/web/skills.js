@@ -25,9 +25,9 @@ export function skills({ tree, hero, level = () => Infinity, language = 'en', ch
     const it = tree.find(a => a.id === chosen), have = hero.learned[it.id] ?? 0, most = it.most ?? 1, why = refuse(tree, hero, it.id, level());
     const reason = why === 'needs' ? `${words.first}: ${it.needs.filter(id => !hero.learned[id]).map(id => tree.find(a => a.id === id).name).join(', ')}` : why === 'level' ? `${words.level} ${it.level}` : why === 'points' ? words.short : null;
     const grove = make('div', { className: 'grove' }, board); grove.dataset.rolls = ''; // opened, the finger is on a skill, never on the way back
-    page.append(make('div', { className: 'store' }, make('div', { className: 'bar-line' }, make('span', {}, make('b', { textContent: hero.points }), ` ${words.points}`), make('button', { className: 'quiet', textContent: words.reset, key: 'reset', disabled: !Object.keys(hero.learned).length, onclick: () => { forget(tree, hero); changed(); screens.draw(); } })), grove),
+    page.append(make('div', { className: 'store' }, make('div', { className: 'bar-line' }, make('span', {}, make('b', { textContent: hero.points }), ` ${words.points}`)), grove),
       make('div', { className: 'detail' }, make('header', { icon: it.icon }, make('h3', { textContent: it.name }), make('p', { textContent: `${have} / ${most}` })),
         have ? make('p', {}, make('b', { textContent: `${words.now}: ` }), it.about(have)) : null, have < most ? make('p', {}, make('b', { textContent: `${words.next}: ` }), it.about(have + 1)) : null, reason ? make('p', { className: 'why', textContent: reason }) : null,
-        make('div', { className: 'acts' }, make('button', { key: 'do', textContent: why === 'full' ? words.most : words.learn, disabled: !!why, onclick: () => { learn(tree, hero, it.id, level()); changed(); screens.draw(); } }))));
+        make('div', { className: 'acts' }, make('button', { key: 'do', textContent: why === 'full' ? words.most : words.learn, disabled: !!why, onclick: () => { learn(tree, hero, it.id, level()); changed(); screens.draw(); } }), make('button', { className: 'quiet', textContent: words.reset, key: 'reset', disabled: !Object.keys(hero.learned).length, onclick: () => { forget(tree, hero); changed(); screens.draw(); } }))));
   };
 }

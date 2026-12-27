@@ -1,0 +1,21 @@
+// Small helps for places that are painted on a canvas.
+export const any = i => { const it = Math.sin(i * 127.1 + 311.7) * 43758.5453; return it - Math.floor(it); };
+export const glow = (pen, x, y, r, colour, much) => { const g = pen.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, colour); g.addColorStop(1, 'transparent'); pen.globalAlpha = much; pen.fillStyle = g; pen.fillRect(x - r, y - r, 2 * r, 2 * r); pen.globalAlpha = 1; };
+export const shape = (pen, colour, ...points) => { pen.fillStyle = colour; pen.beginPath(); points.forEach(([x, y], i) => (i ? pen.lineTo(x, y) : pen.moveTo(x, y))); pen.closePath(); pen.fill(); };
+export const mix = (a, b, t) => `color-mix(in srgb, ${b} ${Math.round(t * 100)}%, ${a})`;
+
+/** The camera of kit/web/screens.js goes to the part of the place where the page is, and the place lives while it is open. */
+export function live(screens) {
+  const { root, place, canvas } = screens, style = getComputedStyle(root), colours = Object.fromEntries(['paper', 'ink', 'accent', 'second'].map(it => [it, style.getPropertyValue(`--${it}`).trim() || '#888']));
+  let last = performance.now(), time = 0, view = null;
+  const frame = now => {
+    if (!screens.isOpen) return;
+    const dt = Math.min(0.1, Math.max(0, now - last) / 1000), goal = place.views[screens.at] ?? [0, 0], isCalm = screens.isCalm(), near = isCalm ? 1 : 1 - Math.exp(-dt * 7); last = now; if (!isCalm) time += dt;
+    view = view ? view.map((it, i) => (Math.abs(goal[i] - it) < 0.002 ? goal[i] : it + (goal[i] - it) * near)) : goal;
+    const w = root.clientWidth, h = root.clientHeight, fine = Math.min(2, devicePixelRatio || 1), page = root.querySelector('.sheet'), wide = Math.round(w * fine), high = Math.round(h * fine);
+    if (canvas.width !== wide || canvas.height !== high) { canvas.width = wide; canvas.height = high; }
+    const pen = canvas.getContext('2d'); pen.setTransform(fine, 0, 0, fine, 0, 0); place.paint(pen, w, h, view, time, colours, [page.offsetLeft, page.offsetTop, page.offsetWidth, page.offsetHeight]);
+    requestAnimationFrame(frame);
+  };
+  frame(last);
+}

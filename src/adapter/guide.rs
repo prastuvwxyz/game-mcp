@@ -23,7 +23,7 @@ macro_rules! code {
 }
 
 #[rustfmt::skip]
-const TOPICS: [(&str, &str, &str); 104] = [
+const TOPICS: [(&str, &str, &str); 110] = [
     page!("start", "workflow", "from idea to a tested game, step by step"),
     page!("start", "hook", "the window.game / GameHook contract, with code"),
     page!("check", "tape", "record a person playing, and play it again as a test"),
@@ -74,7 +74,13 @@ const TOPICS: [(&str, &str, &str); 104] = [
     code!("kit/web/screens.js", "code: the window with tabs: bag, skills, quests, shop"),
     code!("kit/web/screens.css", "code: how that window looks"),
     code!("kit/web/bag.js", "code: what the hero wears and carries, with what each thing changes"),
-    code!("kit/web/bag.css", "code: how things in boxes look"),
+    code!("kit/web/camp.js", "code: a camp at night as the place of these pages: fire, sky, map, cart"),
+    code!("kit/web/campfire.js", "code: its fire, blanket and hill"),
+    code!("kit/web/campthings.js", "code: its map and cart"),
+    code!("kit/web/merchant.js", "code: the hooded merchant of the camp"),
+    code!("kit/web/camp.css", "code: where all lies in the camp, also on a phone"),
+    code!("kit/web/bag.css", "code: how things, the hero and what changes look"),
+    code!("kit/web/brush.js", "code: a camera and small helps for places painted on a canvas"),
     code!("kit/web/skills.js", "code: a tree of skills"),
     code!("kit/web/pages.js", "code: quests and a shop"),
     code!("kit/web/widgets.js", "code: effects, the team, a map, skills with keys, and which of it when"),
@@ -162,7 +168,13 @@ pub fn hud_code(with_screens: bool) -> Result<Vec<(&'static str, String)>> {
         "screens.js",
         "screens.css",
         "bag.js",
+        "camp.js",
+        "campfire.js",
+        "campthings.js",
+        "merchant.js",
+        "camp.css",
         "bag.css",
+        "brush.js",
         "skills.js",
         "pages.js",
         "widgets.js",

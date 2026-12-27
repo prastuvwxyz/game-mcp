@@ -7,8 +7,19 @@
 | `gear.js` | the rules, without a picture: `add wear takeOff takeOut sort compare verdict`, `learn refuse forget`, `buy sell`. Each gives null, or why not |
 | `screens.js` `.css` | the window with tabs: one way in, one way out, the finger stays where it was; keys, stick, mouse, touch |
 | `bag.js` `.css` | what is worn, what is carried, what a thing would change |
+| `camp.js` `.css`, `campfire.js`, `campthings.js`, `merchant.js`, `brush.js` | the place where all of it is: a camp at night |
 | `skills.js`, `pages.js` | the tree; quests and the shop |
 | `widgets.js` `.css` | effects with their time, team, map, skills with keys, `Modes` |
+
+## A place, not a window
+
+A rounded card over a dimmed game, tabs as pills, a table of numbers, one bright and one grey button: that is a web page, and every first draft is one. Ask **where** the player is when they open the bag.
+
+- `camp.js`: the bag lies on a blanket by the fire, the skills are stars, the quests a map, the shop a cart. Between them the camera moves; nothing slides in.
+- The hero is large, stands in the light of the place, and what is worn is around them: `--hero my.png` (nothing behind it; without it a knight from a recipe).
+- Things are pictures of things, not signs in boxes: `game-mcp model picture sword.json sword.png --turn=20,10,-45` draws a recipe (guide: make) with the light of a studio. They are in `art/`; for your own, `:root{--thing-sword:url(my.png)}` after `skin.css`.
+- Your own place: a file with `views` (where the camera looks for each page) and `paint(pen, w, h, view, time, colours, box)`, and a CSS file like `camp.css` that says where the parts lie. Another world has another place: a hangar, a locker room, a desk.
+- Then put it beside three pictures of real games of the kind. Could it be one of them?
 
 ## The fight on the picture
 
@@ -49,6 +60,6 @@ One is followed, and stands on the HUD as a few words with a count, with its pla
 
 ## Test it with keys
 
-`play hud step:60 press:KeyI step:1 hud layout shot:bag press:KeyE step:1 hud layout shot:skills press:Escape hold:KeyD step:240 hold:KeyJ step:60 hud shot:fight`
+`play hud step:60 press:KeyI step:1 hud layout shot:bag press:KeyE step:60 hud layout shot:skills press:Escape hold:KeyD step:240 hold:KeyJ step:60 hud shot:fight`
 
 Then the rules alone, in thousands of rounds: can a bag get stuck, can money come from nothing, is every skill reachable? (guide: balance)

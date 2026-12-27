@@ -37,7 +37,7 @@ A large dark see-through card with a glow comes from no world, so every first dr
 2. Three directions from **three different things**, not three colours of one:
    `game-mcp hud racing --folder a --thing sign --style flat`, `--folder b --thing tape`, `--folder c --thing plate`. Look at all three over the real game.
 3. Choose, and write it down in `docs/art.md`: the thing, one odd shape used everywhere, line, three colours, two fonts, one verb for how it moves.
-4. Replace a frame or icon by your own drawing where it matters most: the files in `art/` are plain SVG. Keep the names.
+4. Replace a frame or icon by your own drawing where it matters most: in a CSS file of yours after `skin.css`, `:root{--icon-coin:url(coin.png)}`. `skin.css` and `art/` are made anew each time; `art/` holds the drawings as SVG, to begin from.
 
 `--style` is the way of drawing, the same as for `figure`, so hero and HUD are of one hand. `--thing` is what the frames are made of:
 

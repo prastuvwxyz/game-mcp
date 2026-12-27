@@ -2,9 +2,10 @@
 
 use std::{fmt::Write, fs, path::Path};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use serde::Serialize;
 
+use super::things;
 use crate::domain::hud::{
     look::{Look, looks},
     plan::Plan,
@@ -24,6 +25,9 @@ const PREVIEW: &str = include_str!("hud.html");
 /// A small game to try bag, skills, quests and shop in.
 const DEEP: &str = include_str!("deep.html");
 
+/// What the page of `--look all` says of itself, so that no other page is ever replaced.
+const SHEET: &str = "<!-- looks of game-mcp hud -->";
+
 /// How a HUD is dressed.
 pub enum Dress {
     Look(Look),
@@ -31,6 +35,14 @@ pub enum Dress {
 }
 
 impl Dress {
+    /// How its icons are drawn.
+    fn icon(&self) -> &'static str {
+        match self {
+            Self::Look(look) => look.icon(),
+            Self::Framed(_) => "gloss",
+        }
+    }
+
     fn name(&self) -> String {
         match self {
             Self::Look(look) => look.name.to_owned(),
@@ -67,11 +79,30 @@ pub fn read(file: &Path) -> Result<Plan> {
 }
 
 /// `code` are the files of the kit. The look is written anew each time; a plan or code that is there stays.
-pub fn write(plan: &Plan, dress: &Dress, code: &[(&str, String)], folder: &Path) -> Result<Made> {
+pub fn write(
+    plan: &Plan,
+    dress: &Dress,
+    code: &[(&str, String)],
+    hero: Option<&Path>,
+    folder: &Path,
+) -> Result<Made> {
+    if !folder.join("plan.json").exists() {
+        // Made anew each time later on; but the first time they can only be somebody's own.
+        let theirs = ["skin.css", "font.woff2", "font-licence.txt", "art"]
+            .iter()
+            .find(|it| folder.join(it).exists());
+        if let Some(theirs) = theirs {
+            bail!(
+                "{} is there already and is not of a HUD: choose a new folder, such as {}",
+                folder.join(theirs).display(),
+                folder.join("hud").display()
+            );
+        }
+    }
     let art = folder.join("art");
     fs::create_dir_all(&art).with_context(|| format!("could not make {}", art.display()))?;
     let (icons, keys) = (plan.icons(), plan.keys());
-    let (pictures, css, unread) = match dress {
+    let (pictures, mut css, unread) = match dress {
         Dress::Look(look) => {
             let pictures = look.pictures(&icons, &keys, &plan.mains())?;
             let css = look.css(&pictures);
@@ -86,6 +117,11 @@ pub fn write(plan: &Plan, dress: &Dress, code: &[(&str, String)], folder: &Path)
     // Loops, not maps: each file may fail.
     for (name, svg) in &pictures {
         fs::write(art.join(format!("{name}.svg")), svg)?;
+    }
+    if plan.is_deep() {
+        let icon = dress.icon();
+        css += &things::write(icon, &art)?;
+        things::hero(hero, icon, folder)?;
     }
     fs::write(folder.join("skin.css"), css)?;
     if let Dress::Look(look) = dress {
@@ -121,7 +157,7 @@ pub fn write(plan: &Plan, dress: &Dress, code: &[(&str, String)], folder: &Path)
         settings: plan.settings.len(),
         look: dress.name(),
         next: format!(
-            "look at it: game-mcp play {} step:120 hud layout shot:hud press:Escape shot:settings",
+            "look at it: game-mcp play {} step:120 hud layout shot:hud press:Escape shot:settings; and add a setting for the keys of each action (guide: settings)",
             folder.display()
         ),
     })
@@ -132,8 +168,16 @@ pub fn write_all(
     plan: &Plan,
     genre: &str,
     code: &[(&str, String)],
+    hero: Option<&Path>,
     folder: &Path,
 ) -> Result<Vec<Made>> {
+    let index = folder.join("index.html");
+    if index.exists() && !fs::read_to_string(&index)?.contains(SHEET) {
+        bail!(
+            "{} is there already and is not a sheet of looks: choose a new folder",
+            index.display()
+        );
+    }
     let mut all = looks();
     all.sort_by_key(|it| !it.suits.contains(&genre));
     let (width, height) = plan.screen.size();
@@ -147,13 +191,13 @@ pub fn write_all(
             look.name, look.about
         );
         let place = folder.join(look.name);
-        made.push(write(plan, &Dress::Look(look), code, &place)?);
+        made.push(write(plan, &Dress::Look(look), code, hero, &place)?);
     }
     let page = include_str!("looks.html")
         .replace("COLUMN", if width < height { "220" } else { "420" })
         .replace("WIDTH", &width.to_string())
         .replace("HEIGHT", &height.to_string())
         .replace("SHOWN", &shown);
-    fs::write(folder.join("index.html"), page)?;
+    fs::write(index, page)?;
     Ok(made)
 }

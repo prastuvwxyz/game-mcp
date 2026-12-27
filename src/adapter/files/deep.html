@@ -7,11 +7,16 @@
 <link rel="stylesheet" href="skin.css">
 <link rel="stylesheet" href="screens.css">
 <link rel="stylesheet" href="bag.css">
+<link rel="stylesheet" href="camp.css">
 <link rel="stylesheet" href="widgets.css">
 <style>body { margin: 0; background: #000; overflow: hidden; touch-action: none } body > canvas { position: fixed; inset: 0; width: 100%; height: 100% }</style>
 <canvas></canvas>
 <script type="module">
 import { Alive } from './alive.js';
+import * as place from './camp.js';
+import { glow, mix } from './brush.js';
+import { fire } from './campfire.js';
+import { merchant } from './merchant.js';
 import { bag } from './bag.js';
 import { add, total } from './gear.js';
 import { Hud } from './hud.js';
@@ -53,18 +58,18 @@ const hero = { x: TOWN.x + 60, y: TOWN.y + 40, look: 0, money: 140, room: 24, ba
 const say_ = say; // the sample things: made once, by the same dice
 hero.worn.weapon = { ...thing(2, 0, 'weapon'), icon: 'sword', name: say_('Old sword', 'Pedang tua'), rarity: 0, stats: { attack: 9 } }; hero.worn.boots = thing(1, 0, 'boots'); hero.worn.armour = thing(1, 0.2, 'armour');
 for (const best of [0.5, 0.75, 0, 0.2, 0.4, 0.62, 0.9]) add(hero, thing(3, best)); add(hero, potion(3)); hero.bag.slice(3).forEach(it => { it.isNew = false; });
-const friend = { id: 'ayu', name: 'Ayu', icon: 'bow', x: hero.x - 70, y: hero.y + 40, health: 80, most: 80, wait: 0 }, keeper = { x: TOWN.x - 90, y: TOWN.y - 70 };
-const FOES = { slime: { most: 34, hit: 6, speed: 62, size: 20, xp: 22 }, wolf: { most: 52, hit: 9, speed: 118, size: 22, xp: 34 }, giant: { most: 900, hit: 22, speed: 54, size: 58, xp: 400 } };
-let foes = [], drops = [], numbers = [], stock = [], time = 0, down = 0, mode = 'town', kills = { slime: 0, wolf: 0, giant: 0 }, followed = 'slimes', paid = new Set();
+const friend = { id: 'momo', name: 'Momo', icon: 'bat', x: hero.x - 70, y: hero.y + 40, health: 80, most: 80, wait: 0 }, keeper = { x: TOWN.x - 90, y: TOWN.y - 70 };
+const FOES = { slime: { most: 34, hit: 6, speed: 62, size: 24, xp: 22 }, spider: { most: 52, hit: 9, speed: 112, size: 26, xp: 34 }, golem: { most: 900, hit: 22, speed: 54, size: 74, xp: 400 } };
+let foes = [], drops = [], numbers = [], stock = [], time = 0, down = 0, mode = 'town', kills = { slime: 0, spider: 0, golem: 0 }, followed = 'slimes', paid = new Set();
 const spawn = (kind, x, y) => foes.push({ kind, ...FOES[kind], health: FOES[kind].most, x, y, home: [x, y], wait: 1, slow: 0, burn: 0, flash: 0 });
-const fill = () => { foes = []; for (let i = 0; i < 9; i++) spawn('slime', 950 + roll() * 620, 300 + roll() * 950); for (let i = 0; i < 6; i++) spawn('wolf', 1580 + roll() * 450, 250 + roll() * 1000); if (!kills.giant) spawn('giant', LAIR.x, LAIR.y); };
+const fill = () => { foes = []; for (let i = 0; i < 9; i++) spawn('slime', 950 + roll() * 620, 300 + roll() * 950); for (let i = 0; i < 6; i++) spawn('spider', 1580 + roll() * 450, 250 + roll() * 1000); if (!kills.golem) spawn('golem', LAIR.x, LAIR.y); };
 const restock = () => { stock = [potion(), ...['weapon', 'helmet', 'shield', 'ring', 'gloves', 'amulet'].map(kind => thing(hero.level + 1, 0.35, kind))]; stock[0].count = 1; };
 fill(); restock();
 const has = node => hero.learned[node] ?? 0, stat = (name, from) => total(hero, name, from), most = () => stat('health', 80) + has('heart') * 20 + hero.level * 8, power = () => stat('attack', 6) * (1 + has('edge') * 0.08), wants = () => 60 + hero.level * 40;
 const QUESTS = () => [
-  { id: 'slimes', name: say('Slimes on the road', 'Lendir di jalan'), about: say('They eat what the farmers bring to market.', 'Mereka memakan hasil panen yang dibawa ke pasar.'), steps: [{ text: say('Slimes beaten', 'Lendir dikalahkan'), have: Math.min(6, kills.slime), need: 6 }], reward: [['coin', 120], ['potion', 2]], at: { x: 1250, y: 760 } },
-  { id: 'wolves', name: say('The pack in the hills', 'Kawanan di bukit'), about: say('Nobody dares to go to the well any more.', 'Tak ada lagi yang berani ke sumur.'), steps: [{ text: say('Wolves beaten', 'Serigala dikalahkan'), have: Math.min(4, kills.wolf), need: 4 }], reward: [['coin', 200]], at: { x: 1800, y: 760 } },
-  { id: 'giant', name: say('The giant of the old gate', 'Raksasa gerbang tua'), about: say('It sleeps by day. Go now, and take potions with you.', 'Ia tidur di siang hari. Pergilah sekarang, dan bawa ramuan.'), steps: [{ text: say('Giant beaten', 'Raksasa dikalahkan'), have: Math.min(1, kills.giant), need: 1 }], reward: [['coin', 600], ['potion', 5]], at: LAIR },
+  { id: 'slimes', name: say('Slimes on the road', 'Lendir di jalan'), about: say('They eat what the farmers bring to market.', 'Mereka memakan hasil panen yang dibawa ke pasar.'), steps: [{ text: say('Slimes beaten', 'Lendir dikalahkan'), have: Math.min(6, kills.slime), need: 6 }], reward: [['coin', 120], ['potion', 2]], at: { x: 1250, y: 760 }, on: [0.33, 0.52] },
+  { id: 'spiders', name: say('Webs over the well', 'Jaring di sumur'), about: say('Nobody dares to go to the well any more.', 'Tak ada lagi yang berani ke sumur.'), steps: [{ text: say('Spiders beaten', 'Laba-laba dikalahkan'), have: Math.min(4, kills.spider), need: 4 }], reward: [['coin', 200]], at: { x: 1800, y: 760 }, on: [0.57, 0.47] },
+  { id: 'golem', name: say('The golem of the old gate', 'Golem gerbang tua'), about: say('It sleeps by day. Go now, and take potions with you.', 'Ia tidur di siang hari. Pergilah sekarang, dan bawa ramuan.'), steps: [{ text: say('Golem beaten', 'Golem dikalahkan'), have: Math.min(1, kills.golem), need: 1 }], reward: [['coin', 600], ['potion', 5]], at: LAIR, on: [0.84, 0.28] },
 ].map(it => ({ ...it, isDone: it.steps.every(s => s.have >= s.need) }));
 
 const held = new Set(), pressed = new Set();
@@ -72,8 +77,8 @@ function hurt(foe, much, colour = '#fff') {
   foe.health -= much; foe.flash = 0.12; numbers.push({ x: foe.x + (made_ = (made_ + 23) % 70) - 35, y: foe.y - foe.size, text: Math.round(much), age: 0, colour });
   if (foe.health > 0) return;
   foes = foes.filter(it => it !== foe); kills[foe.kind]++; hero.xp += foe.xp;
-  const coins = 6 + Math.floor(roll() * 10) * (foe.kind === 'giant' ? 20 : 1); hero.money += coins; seen.push(['coins', foe.x, foe.y]);
-  if (roll() < (foe.kind === 'slime' ? 0.45 : 0.75) || foe.kind === 'giant') drops.push({ x: foe.x, y: foe.y, item: roll() < 0.25 ? potion() : thing(hero.level + 1, foe.kind === 'giant' ? 0.9 : 0.12) });
+  const coins = 6 + Math.floor(roll() * 10) * (foe.kind === 'golem' ? 20 : 1); hero.money += coins; seen.push(['coins', foe.x, foe.y]);
+  if (roll() < (foe.kind === 'slime' ? 0.45 : 0.75) || foe.kind === 'golem') drops.push({ x: foe.x, y: foe.y, item: roll() < 0.25 ? potion() : thing(hero.level + 1, foe.kind === 'golem' ? 0.9 : 0.12) });
   while (hero.xp >= wants()) { hero.xp -= wants(); hero.level++; hero.points++; hero.health = most(); seen.push(['say', say(`Level ${hero.level}! A point to spend.`, `Level ${hero.level}! Ada poin baru.`)]); }
   for (const it of QUESTS()) if (it.isDone && !paid.has(it.id)) { paid.add(it.id); hero.money += it.reward[0][1]; for (const [what, many] of it.reward) if (what === 'potion' && add(hero, potion(many))) drops.push({ x: hero.x, y: hero.y, item: potion(many) }); seen.push(['say', `${it.name} ✓`]); followed = QUESTS().find(q => !q.isDone)?.id ?? it.id; }
 }
@@ -110,9 +115,9 @@ function update(dt) {
   }
   for (const foe of [...foes]) {
     foe.wait -= dt; foe.flash -= dt; foe.slow = Math.max(0, foe.slow - dt); if (foe.burn > 0) { const was = Math.ceil(foe.burn); foe.burn -= dt; if (Math.ceil(foe.burn) < was) { hurt(foe, 5, '#ff9a4d'); if (foe.health <= 0) continue; } }
-    const goal = far(foe, hero) < (foe.kind === 'giant' ? 420 : 300) && !inTown() ? hero : { x: foe.home[0], y: foe.home[1] }, off = far(foe, goal), pace = foe.speed * (foe.slow ? 0.4 : 1), close = foe.size + 24;
+    const goal = far(foe, hero) < (foe.kind === 'golem' ? 420 : 300) && !inTown() ? hero : { x: foe.home[0], y: foe.home[1] }, off = far(foe, goal), pace = foe.speed * (foe.slow ? 0.4 : 1), close = foe.size + 24;
     foe.angry = goal === hero; if (off > (goal === hero ? close : 8)) { foe.x += (goal.x - foe.x) / off * pace * dt; foe.y += (goal.y - foe.y) / off * pace * dt; }
-    if (goal === hero && off < close + 8 && foe.wait <= 0) { foe.wait = foe.kind === 'giant' ? 1.8 : 1.2; if (hero.roll <= 0) { const much = foe.hit * 60 / (60 + stat('armour', 0)); hero.health -= much; hero.hurt = 0.3; numbers.push({ x: hero.x, y: hero.y - 40, text: `-${Math.round(much)}`, age: 0, colour: '#ff6b7d' }); } }
+    if (goal === hero && off < close + 8 && foe.wait <= 0) { foe.wait = foe.kind === 'golem' ? 1.8 : 1.2; if (hero.roll <= 0) { const much = foe.hit * 60 / (60 + stat('armour', 0)); hero.health -= much; hero.hurt = 0.3; numbers.push({ x: hero.x, y: hero.y - 40, text: `-${Math.round(much)}`, age: 0, colour: '#ff6b7d' }); } }
   }
   const back = far(friend, hero), foe = foes.filter(f => far(f, friend) < 260).sort((a, b) => far(a, friend) - far(b, friend))[0];
   if (back > 85) { friend.x += (hero.x - friend.x) / back * 200 * dt; friend.y += (hero.y - friend.y) / back * 200 * dt; } friend.wait -= dt; friend.health = Math.min(80, friend.health + dt * 2);
@@ -125,15 +130,14 @@ function update(dt) {
 }
 
 // ---- HUD and screens
-const ground = pen => { pen.fillStyle = '#5c8f63'; pen.fillRect(0, 0, WIDE, HIGH); pen.strokeStyle = '#d9c391'; pen.lineWidth = 70; pen.beginPath(); pen.moveTo(TOWN.x, TOWN.y); pen.bezierCurveTo(1000, 700, 1500, 900, LAIR.x, LAIR.y); pen.stroke(); pen.fillStyle = '#c9b28a'; pen.beginPath(); pen.arc(TOWN.x, TOWN.y, 200, 0, 7); pen.fill(); };
+const ground = pen => { pen.fillStyle = '#2d4a47'; pen.fillRect(0, 0, WIDE, HIGH); for (const [wide, colour] of [[86, '#3d4a3f'], [66, '#7a674b'], [40, '#8b7656']]) { pen.strokeStyle = colour; pen.lineWidth = wide; pen.beginPath(); pen.moveTo(TOWN.x, TOWN.y); pen.bezierCurveTo(1000, 700, 1500, 900, LAIR.x, LAIR.y); pen.stroke(); pen.fillStyle = colour; pen.beginPath(); pen.ellipse(TOWN.x, TOWN.y, 130 + wide, 85 + wide * 0.8, 0, 0, 7); pen.fill(); } };
 const KEYS = { attack: 'KeyJ', dodge: 'KeyK', 'use-item': 'KeyH', 'skill-1': 'Digit1', 'skill-2': 'Digit2', 'skill-3': 'Digit3' };
 const hud = new Hud(document.body, plan, { draw: { buffs: effects(5), team: team(), map: map({ paint: ground, reach: 900 }), skills: hotbar() }, press: it => { if (it === 'bag-button') open(nearKeeper() ? 'shop' : 'bag'); else if (KEYS[it]) game.hold(KEYS[it], true); }, release: it => KEYS[it] && game.hold(KEYS[it], false) });
 const alive = new Alive(hud); alive.enter();
 const stick = plan.elements.some(it => it.form === 'stick') ? new Stick(document.body) : { x: 0, y: 0 }, modes = new Modes(hud, { fight: ['boss', 'skills', 'attack', 'skill-1', 'skill-2', 'skill-3', 'dodge', 'use-item', 'buffs', 'team', 'mana'], way: ['skills', 'attack', 'skill-1', 'skill-2', 'skill-3', 'dodge', 'use-item', 'goal', 'team', 'buffs', 'mana', 'money', 'bag-button'], town: ['money', 'goal', 'bag-button'] });
-const picture = el => { const canvas = el.appendChild(document.createElement('canvas')), pen = canvas.getContext('2d'); canvas.width = 220; canvas.height = 300; pen.translate(110, 235); pen.scale(3.2, 3.2); person(pen, '#3f6fd8', hero.worn, 0.3, 0); };
 const language = plan.language, level = () => hero.level, base = { attack: 6, armour: 0, health: 80 };
-const screens = new Screens(document.body, { words: { close: say('Close', 'Tutup') }, purse: () => [['coin', hero.money]], close: () => { game.scene = 'play'; hud.hide(false); }, tabs: [
-  { id: 'bag', name: say('Bag', 'Tas'), icon: 'bag', news: () => hero.bag.filter(it => it.isNew).length, draw: bag({ hero, slots: SLOTS, words: (await import('./bag.js')).WORDS[language], level, base, figure: picture, use: () => heal(40) }) },
+const screens = new Screens(document.body, { place, isCalm: () => !settings.get('motion'), words: { close: say('Close', 'Tutup') }, purse: () => [['coin', hero.money]], close: () => { game.scene = 'play'; hud.hide(false); }, tabs: [
+  { id: 'bag', name: say('Bag', 'Tas'), icon: 'bag', news: () => hero.bag.filter(it => it.isNew).length, draw: bag({ hero, slots: SLOTS, words: (await import('./bag.js')).WORDS[language], level, base, use: () => heal(40) }) },
   { id: 'skills', name: say('Skills', 'Jurus'), icon: 'spark', news: () => hero.points, draw: skills({ tree: TREE, hero, level, language }) },
   { id: 'quests', name: say('Quests', 'Misi'), icon: 'scroll', draw: quests({ all: QUESTS, followed: () => followed, follow: it => { followed = it; }, language }) },
   { id: 'shop', name: say('Shop', 'Toko'), icon: 'cart', draw: shop({ hero, stock: () => stock, slots: SLOTS, language }) },
@@ -144,38 +148,49 @@ const OPENS = { KeyI: 'bag', KeyL: 'skills', KeyO: 'quests', Escape: 'settings' 
 
 // ---- The picture
 const canvas = document.querySelector('canvas'), pen = canvas.getContext('2d'), camera = { x: hero.x, y: hero.y }; let rings = [];
-function person(pen, colour, worn = {}, look = 0, swing = 0) {
-  const round = (x, y, w, h, r, c) => { pen.fillStyle = c; pen.beginPath(); pen.roundRect(x, y, w, h, r); pen.fill(); }, side = Math.cos(look) < 0 ? -1 : 1;
-  pen.save(); pen.scale(side, 1); pen.fillStyle = 'rgb(0 0 0 / .25)'; pen.beginPath(); pen.ellipse(0, 1, 15, 5, 0, 0, 7); pen.fill();
-  round(-9, -12, 7, 13, 3, worn.boots ? '#7a4a2a' : '#4b3a30'); round(2, -12, 7, 13, 3, worn.boots ? '#7a4a2a' : '#4b3a30'); round(-12, -36, 24, 27, 9, worn.armour ? '#93a3b8' : colour); round(-12, -20, 24, 5, 2, '#5a3b22');
-  round(-11, -58, 22, 23, 11, '#f0c49a'); if (worn.helmet) round(-12, -61, 24, 14, 7, '#aab6c8'); else round(-12, -60, 24, 10, 7, '#3a2a22'); pen.fillStyle = '#1c1c26'; pen.fillRect(3, -48, 3, 5);
-  pen.save(); pen.translate(11, -26); pen.rotate(-0.5 + (swing > 0 ? (1 - swing / 0.34) * 2.4 - 1 : 0)); round(-4, -4, 8, 9, 4, worn.gloves ? '#7a4a2a' : '#f0c49a'); if (worn.weapon) { round(-1.8, -34, 4.4, 32, 2, '#e8eef6'); round(-6, -5, 13, 3.4, 1.6, '#c9962f'); } pen.restore(); if (worn.shield) round(-19, -33, 12, 18, 6, '#4d7bd0'); pen.restore();
+const photo = async name => { const it = new Image(); it.src = name; await it.decode(); return it; }, names = ['slime', 'spider', 'golem', 'bat', 'conifer', 'bush', 'rock', 'lantern', 'barrel', 'sword', 'axe', 'dagger', 'staff', 'shield', 'helmet', 'mail', 'glove', 'boot', 'ring', 'amulet', 'potion'];
+const photos = Object.fromEntries(await Promise.all([...names.map(async it => [it, await photo(`art/thing-${it}.png`)]), (async () => ['hero', await photo('hero.png')])()])), white = {};
+for (const it of ['slime', 'spider', 'golem', 'hero']) { const flat = white[it] = document.createElement('canvas'), ink = flat.getContext('2d'); flat.width = photos[it].width; flat.height = photos[it].height; ink.drawImage(photos[it], 0, 0); ink.globalCompositeOperation = 'source-in'; ink.fillStyle = '#fff'; ink.fillRect(0, 0, flat.width, flat.height); }
+const colours = Object.fromEntries(['accent', 'second'].map(it => [it, getComputedStyle(document.documentElement).getPropertyValue(`--${it}`).trim()])); colours.night = '#0b1020';
+/** A picture on its feet: `lean` in radians, `flat` presses it together, as a hop does. */
+function put(name, x, y, high, { side = 1, lean = 0, flat = 1, up = 0, isLit = false, shade = 0.42 } = {}) {
+  const it = isLit ? white[name] : photos[name], wide = high * photos[name].width / photos[name].height; pen.save(); pen.translate(x, y); pen.fillStyle = `rgb(4 8 20 / ${shade})`; pen.beginPath(); pen.ellipse(0, 0, wide * 0.4, wide * 0.13, 0, 0, 7); pen.fill();
+  pen.translate(0, -up); pen.rotate(lean); pen.scale(side / Math.sqrt(flat), flat); pen.drawImage(it, -wide / 2, -high * 0.97, wide, high); pen.restore();
+}
+function tent(x, y, s, colour) {
+  pen.save(); pen.translate(x, y); pen.scale(s, s); pen.fillStyle = 'rgb(4 8 20 / .4)'; pen.beginPath(); pen.ellipse(0, 0, 104, 24, 0, 0, 7); pen.fill(); const side = (c, ...points) => { pen.fillStyle = c; pen.beginPath(); points.forEach(([a, b]) => pen.lineTo(a, b)); pen.fill(); };
+  side(mix(colour, '#0b1020', 0.45), [0, -128], [96, -4], [30, 8]); side(mix(colour, '#0b1020', 0.12), [0, -128], [30, 8], [-88, 0]); side('#ffd98a', [-6, -92], [4, 6], [-44, 3]); side(mix(colour, '#0b1020', 0.3), [-6, -96], [-20, 5], [-50, 3]); pen.strokeStyle = '#2a1a12'; pen.lineWidth = 5; pen.beginPath(); pen.moveTo(-7, -146); pen.lineTo(3, -118); pen.moveTo(8, -146); pen.lineTo(-2, -118); pen.stroke(); pen.restore();
 }
 const spread = i => { const it = Math.sin(i * 127.1 + 11.7) * 43758.5; return it - Math.floor(it); };
 function draw() {
   const w = canvas.width = innerWidth, h = canvas.height = innerHeight, zoom = Math.max(0.8, Math.min(1.5, h / 560)); camera.x += (hero.x - camera.x) * 0.12; camera.y += (hero.y - 20 - camera.y) * 0.12;
   const cx = Math.max(w / 2 / zoom, Math.min(WIDE - w / 2 / zoom, camera.x)), cy = Math.max(h / 2 / zoom, Math.min(HIGH - h / 2 / zoom, camera.y)); pen.setTransform(zoom, 0, 0, zoom, w / 2 - cx * zoom, h / 2 - cy * zoom); ground(pen);
-  for (let i = 0; i < 170; i++) { const x = WIDE * spread(i + 1000), y = HIGH * spread(i + 1500); pen.fillStyle = i % 2 ? '#6da271' : '#4f8057'; pen.beginPath(); pen.ellipse(x, y, 26 + i % 5 * 7, 9 + i % 3 * 3, 0, 0, 7); pen.fill(); }
-  const stand = [];
-  for (let i = 0; i < 90; i++) { const x = WIDE * spread(i), y = 50 + (HIGH - 70) * spread(i + 500); if (Math.hypot(x - TOWN.x, y - TOWN.y) < 360 || Math.hypot(x - LAIR.x, y - LAIR.y) < 260) continue; stand.push([y, () => { pen.fillStyle = 'rgb(0 0 0 / .2)'; pen.beginPath(); pen.ellipse(x, y, 26, 8, 0, 0, 7); pen.fill(); pen.fillStyle = '#5a4030'; pen.fillRect(x - 5, y - 22, 10, 22); for (const [dy, r, c] of [[-38, 27, '#2f6549'], [-52, 22, '#3a7a56'], [-64, 14, '#4d9468']]) { pen.fillStyle = c; pen.beginPath(); pen.arc(x, y + dy, r, 0, 7); pen.fill(); } }]); }
-  for (const [x, y, c] of [[TOWN.x - 210, TOWN.y - 120, '#c65b45'], [TOWN.x + 170, TOWN.y - 170, '#4b78c2'], [TOWN.x - 170, TOWN.y + 190, '#c28a3a'], [TOWN.x + 210, TOWN.y + 170, '#7b5ab5']]) stand.push([y, () => { pen.fillStyle = '#efe0c2'; pen.fillRect(x - 55, y - 70, 110, 70); pen.fillStyle = '#6b4a30'; pen.fillRect(x - 13, y - 38, 26, 38); pen.fillStyle = '#ffe9a8'; pen.fillRect(x + 23, y - 50, 18, 18); pen.fillStyle = c; pen.beginPath(); pen.moveTo(x - 70, y - 66); pen.lineTo(x, y - 122); pen.lineTo(x + 70, y - 66); pen.fill(); }]);
-  stand.push([keeper.y, () => { pen.save(); pen.translate(keeper.x, keeper.y); person(pen, '#b04a7a', {}, 0); pen.fillStyle = '#ffd23f'; pen.font = '800 26px system-ui'; pen.textAlign = 'center'; pen.fillText('!', 0, -70 + Math.sin(time * 4) * 3); pen.restore(); }], [hero.y, () => { pen.save(); pen.translate(hero.x, hero.y); if (hero.hurt > 0.2) pen.globalAlpha = 0.5; if (down > 0) pen.rotate(1.5); person(pen, '#3f6fd8', hero.worn, hero.look, hero.swing); pen.restore(); }], [friend.y, () => { pen.save(); pen.translate(friend.x, friend.y); person(pen, '#3f9e6b', {}, hero.look); pen.restore(); }]);
-  for (const it of drops) stand.push([it.y - 5, () => { const c = ['#8d97a8', '#3fae5a', '#3b8df0', '#a65cf0', '#f0a21e'][it.item.rarity]; pen.fillStyle = c; pen.globalAlpha = 0.35; pen.fillRect(it.x - 5, it.y - 90, 10, 90); pen.globalAlpha = 1; pen.beginPath(); pen.roundRect(it.x - 11, it.y - 18, 22, 18, 5); pen.fill(); }]);
+  for (let i = 0; i < 260; i++) { const x = WIDE * spread(i + 1000), y = HIGH * spread(i + 1500), s = 0.6 + spread(i + 40); if (i % 3) { pen.strokeStyle = i % 2 ? '#4d7566' : '#3f6459'; pen.lineWidth = 2.5; pen.beginPath(); for (const [d, high] of [[-9, 7], [-3, 13], [3, 16], [9, 8]]) { pen.moveTo(x + d * s, y); pen.quadraticCurveTo(x + d * s, y - high * 0.6 * s, x + (d + high * 0.35 + Math.sin(time * 1.4 + x) * 1.5) * s, y - high * s); } pen.stroke(); } else { pen.fillStyle = i % 2 ? '#33544e' : '#284340'; pen.beginPath(); pen.ellipse(x, y, 60 * s, 20 * s, 0, 0, 7); pen.fill(); } }
+  const stand = [], fires = [[TOWN.x + 6, TOWN.y - 10, 240]], isFar = x => Math.abs(x - cx) > w / 2 / zoom + 160;
+  for (let i = 0; i < 120; i++) { const x = WIDE * spread(i), y = 50 + (HIGH - 70) * spread(i + 500), road = Math.abs(y - (760 + Math.sin(x / 420) * 60)) < 90, kind = i % 9 === 0 ? 'rock' : i % 4 === 0 ? 'bush' : 'conifer'; if (isFar(x) || road || Math.hypot(x - TOWN.x, y - TOWN.y) < 330 || Math.hypot(x - LAIR.x, y - LAIR.y) < 240) continue; stand.push([y, () => put(kind, x, y, { rock: 46, bush: 42, conifer: 118 }[kind] * (0.8 + spread(i + 70) * 0.5), { lean: kind === 'rock' ? 0 : Math.sin(time * 0.9 + i) * 0.015 })]); }
+  for (const [x, y, s, c] of [[TOWN.x - 250, TOWN.y - 60, 1, colours.second], [TOWN.x + 190, TOWN.y - 120, 0.9, colours.accent], [TOWN.x - 190, TOWN.y + 150, 0.95, colours.accent], [TOWN.x + 215, TOWN.y + 130, 1.05, colours.second]]) stand.push([y, () => tent(x, y, s, c)]);
+  for (const [x, y] of [[TOWN.x - 120, TOWN.y - 120], [TOWN.x + 118, TOWN.y + 118], [LAIR.x - 190, LAIR.y + 90], [LAIR.x - 60, LAIR.y + 190]]) { stand.push([y, () => put('lantern', x, y, 46)]); fires.push([x, y - 18, 130]); }
+  for (const [x, y] of [[TOWN.x - 128, TOWN.y - 40], [TOWN.x - 104, TOWN.y - 28], [TOWN.x + 150, TOWN.y + 60]]) stand.push([y, () => put('barrel', x, y, 38)]);
+  const pace = Math.hypot(hero.vx ?? 0, hero.vy ?? 0), step = Math.abs(Math.sin(time * 9)) * Math.min(1, pace / 150), side = Math.cos(hero.look) < 0 ? -1 : 1;
+  stand.push([TOWN.y, () => fire(pen, TOWN.x + 6, TOWN.y, 0.55, time, '#ff8a2a')], [keeper.y, () => { pen.save(); pen.translate(keeper.x, keeper.y); pen.scale(0.29, 0.29); merchant(pen, time, colours); pen.restore(); pen.fillStyle = '#ffd23f'; pen.font = '800 26px system-ui'; pen.textAlign = 'center'; pen.fillText('!', keeper.x, keeper.y - 104 + Math.sin(time * 4) * 3); }],
+    [hero.y, () => { if (hero.roll > 0) pen.globalAlpha = 0.55; put('hero', hero.x + (hero.swing > 0.2 ? side * 9 : 0), hero.y, 92, { side: -side, up: step * 6, lean: down > 0 ? 1.4 : side * (pace / 2600 + (hero.swing > 0.2 ? 0.16 : 0)), isLit: hero.hurt > 0.26 }); pen.globalAlpha = 1; }], [friend.y + 1, () => put('bat', friend.x, friend.y, 34, { up: 46 + Math.sin(time * 5) * 7, flat: 1 + Math.sin(time * 16) * 0.12, side: side, shade: 0.25 })]);
+  for (const it of drops) stand.push([it.y - 5, () => { const c = ['#8d97a8', '#3fae5a', '#3b8df0', '#a65cf0', '#f0a21e'][it.item.rarity]; pen.fillStyle = c; pen.globalAlpha = 0.35; pen.fillRect(it.x - 5, it.y - 90, 10, 90); pen.globalAlpha = 1; const thing = photos[it.item.icon]; pen.beginPath(); pen.ellipse(it.x, it.y, 20, 7, 0, 0, 7); pen.globalAlpha = 0.5; pen.fill(); pen.globalAlpha = 1; pen.drawImage(thing, it.x - 17, it.y - 38 + Math.sin(time * 3 + it.x) * 3, 34, 34); }]);
   for (const f of foes) stand.push([f.y, () => {
-    const s = f.size, hop = Math.abs(Math.sin(time * (f.kind === 'slime' ? 5 : 8) + f.home[0])) * (f.kind === 'giant' ? 3 : 7); pen.fillStyle = 'rgb(0 0 0 / .25)'; pen.beginPath(); pen.ellipse(f.x, f.y, s * 1.1, s * 0.35, 0, 0, 7); pen.fill();
-    pen.fillStyle = f.flash > 0 ? '#fff' : f.slow ? '#8fc8ee' : { slime: '#7ed957', wolf: '#6d7690', giant: '#8a6a55' }[f.kind]; pen.beginPath(); if (f.kind === 'slime') pen.ellipse(f.x, f.y - s * 0.7 - hop, s * (1.1 - hop * 0.02), s * (0.8 + hop * 0.02), 0, 0, 7); else pen.roundRect(f.x - s, f.y - s * 1.7 - hop, s * 2, s * 1.7, s * 0.6); pen.fill();
-    if (f.kind !== 'slime') { pen.beginPath(); pen.moveTo(f.x - s, f.y - s * 1.4 - hop); pen.lineTo(f.x - s * 0.8, f.y - s * 2.2 - hop); pen.lineTo(f.x - s * 0.3, f.y - s * 1.6 - hop); pen.moveTo(f.x + s, f.y - s * 1.4 - hop); pen.lineTo(f.x + s * 0.8, f.y - s * 2.2 - hop); pen.lineTo(f.x + s * 0.3, f.y - s * 1.6 - hop); pen.fill(); }
-    pen.fillStyle = f.angry ? '#c4162c' : '#1c1c26'; for (const d of [-0.35, 0.35]) { pen.beginPath(); pen.arc(f.x + d * s, f.y - s * 0.85 - hop, s * 0.13, 0, 7); pen.fill(); }
-    if (f.health < f.most && f.kind !== 'giant') { pen.fillStyle = 'rgb(10 14 28 / .75)'; pen.fillRect(f.x - 22, f.y - s * 2.5 - 8, 44, 7); pen.fillStyle = '#ff5468'; pen.fillRect(f.x - 21, f.y - s * 2.5 - 7, 42 * Math.max(0, f.health / f.most), 5); }
+    const s = f.size, beat = Math.sin(time * (f.kind === 'slime' ? 5 : 11) + f.home[0]), isSlime = f.kind === 'slime', wind = f.angry && f.wait < 0.35 ? (0.35 - Math.max(0, f.wait)) * 0.5 : 0; if (f.slow) { pen.shadowColor = '#7fd4ff'; pen.shadowBlur = 14; } if (f.burn > 0) { pen.shadowColor = '#ff8a2a'; pen.shadowBlur = 16; }
+    put(f.kind, f.x, f.y, s * (isSlime ? 2 : 1.95), { side: hero.x < f.x ? 1 : -1, up: isSlime ? Math.max(0, beat) * 9 : 0, flat: 1 + (isSlime ? beat * 0.09 : Math.abs(beat) * 0.025) - wind, lean: isSlime ? 0 : beat * 0.02, isLit: f.flash > 0 }); pen.shadowBlur = 0; pen.shadowColor = 'transparent';
+    if (f.health < f.most && f.kind !== 'golem') { pen.fillStyle = 'rgb(10 14 28 / .75)'; pen.fillRect(f.x - 22, f.y - s * 2.5 - 8, 44, 7); pen.fillStyle = '#ff5468'; pen.fillRect(f.x - 21, f.y - s * 2.5 - 7, 42 * Math.max(0, f.health / f.most), 5); }
   }]);
   stand.sort((a, b) => a[0] - b[0]).forEach(([, it]) => it());
+  // The last light: darker away from the hero, warm by a fire.
+  pen.save(); pen.setTransform(1, 0, 0, 1, 0, 0); const at = [(hero.x - cx) * zoom + w / 2, (hero.y - 30 - cy) * zoom + h / 2], dark = pen.createRadialGradient(...at, h * 0.22, ...at, Math.max(w, h) * 0.72); dark.addColorStop(0, 'rgb(12 14 44 / .1)'); dark.addColorStop(1, 'rgb(8 9 34 / .72)'); pen.fillStyle = dark; pen.fillRect(0, 0, w, h); pen.globalCompositeOperation = 'lighter';
+  for (const [x, y, r] of fires) glow(pen, (x - cx) * zoom + w / 2, (y - cy) * zoom + h / 2, r * zoom * (0.95 + 0.05 * Math.sin(time * 9 + x)), '#ff9a3c', 0.34); pen.restore();
   for (const r of rings) { const t = r.age / 0.45; pen.globalAlpha = 1 - t; pen.strokeStyle = { fire: '#ff9a3d', frost: '#9fe0ff', haste: '#a8ffc6' }[r.skill]; pen.lineWidth = 16 * (1 - t) + 3; pen.beginPath(); pen.ellipse(hero.x, hero.y - 10, r.reach * t, r.reach * t * 0.75, 0, 0, 7); pen.stroke(); pen.globalAlpha = 1; }
-  if (hero.swing > 0.1) { pen.strokeStyle = 'rgb(255 255 255 / .75)'; pen.lineWidth = 9; pen.lineCap = 'round'; pen.beginPath(); pen.arc(hero.x, hero.y - 26, 74, hero.look - 1, hero.look - 1 + (1 - hero.swing / 0.34) * 2.2); pen.stroke(); }
+  if (hero.swing > 0.1) { const t = 1 - hero.swing / 0.34, a = hero.look - 1.3, b = a + Math.min(1, t * 2.2) * 2.6; for (const [r, colour] of [[96, 'rgb(255 122 30 / .55)'], [90, 'rgb(255 214 130 / .9)'], [84, '#fff']]) { pen.fillStyle = colour; pen.beginPath(); pen.ellipse(hero.x, hero.y - 34, r, r * 0.72, 0, a, b); pen.ellipse(hero.x - Math.cos(hero.look) * 12, hero.y - 34 - Math.sin(hero.look) * 9, r - 6, (r - 8) * 0.68, 0, b, a, true); pen.fill(); } }
   pen.textAlign = 'center'; for (const it of numbers) { const s = it.age < 0.1 ? 1.5 - it.age * 5 : 1; pen.font = `800 ${21 * s}px system-ui`; pen.globalAlpha = Math.min(1, (0.8 - it.age) * 4); pen.lineWidth = 5; pen.strokeStyle = '#0a0e1c'; pen.fillStyle = it.colour; pen.strokeText(it.text, it.x, it.y - it.age * 46); pen.fillText(it.text, it.x, it.y - it.age * 46); } pen.globalAlpha = 1;
   return { zoom, cx, cy, w, h };
 }
 function show(view) {
-  const near = foes.filter(it => it.angry && far(it, hero) < 300).sort((a, b) => far(a, hero) - far(b, hero))[0], boss = foes.find(it => it.kind === 'giant'), quest = QUESTS().find(it => it.id === followed), wait = skill => (hero.waits[skill] ?? 0) / REST[skill], step = quest.steps[0], at = quest.isDone ? keeper : quest.at;
+  const near = foes.filter(it => it.angry && far(it, hero) < 300).sort((a, b) => far(a, hero) - far(b, hero))[0], boss = foes.find(it => it.kind === 'golem'), quest = QUESTS().find(it => it.id === followed), wait = skill => (hero.waits[skill] ?? 0) / REST[skill], step = quest.steps[0], at = quest.isDone ? keeper : quest.at;
   for (const [what, a, b] of seen) { if (what === 'say') hud.say(a); if (what === 'coins') alive.fly('money', (a - view.cx) * view.zoom + view.w / 2, (b - view.cy) * view.zoom + view.h / 2, 4); if (what === 'ring') rings.push({ skill: a, reach: b, age: 0 }); } seen = [];
   rings = rings.filter(r => (r.age += 1 / 60) < 0.45); modes.step(1 / 60, mode);
   const skill = s => (has(s) ? { wait: wait(s) } : { wait: 1 }), marks = [...foes.map(({ x, y }) => ({ x, y, kind: 'enemy' })), { ...friend, kind: 'friend' }, { ...keeper, kind: 'shop' }, { ...at, kind: 'goal' }].map(({ x, y, kind }) => ({ x, y, kind }));

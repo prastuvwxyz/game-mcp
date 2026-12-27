@@ -8,6 +8,8 @@
  *
  * `draw(page, screens)` fills the page anew each time. What can be pressed gets a `key`, so the finger stays where it was.
  */
+import { live } from './brush.js';
+
 export function make(tag, props = {}, ...kids) {
   const el = document.createElement(tag), { icon, key, about, ...rest } = props;
   Object.assign(el, rest); el.append(...kids.filter(it => it !== null && it !== undefined && it !== false));
@@ -16,29 +18,34 @@ export function make(tag, props = {}, ...kids) {
   if (about) el.setAttribute('aria-label', about);
   return el;
 }
-export function sign(icon) { const el = document.createElement('i'); el.style.backgroundImage = `var(--icon-${icon})`; el.dataset.icon = icon; return el; }
+/** A thing has its own picture when there is one, else the sign. */
+export function sign(icon) { const el = document.createElement('i'); el.style.backgroundImage = `var(--thing-${icon}, var(--icon-${icon}))`; el.dataset.icon = icon; return el; }
 
 const HOW = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Escape: 'back', KeyQ: 'before', KeyE: 'next' };
 
 export class Screens {
   isOpen = false; #keys = {}; #touched = false; #said = 0;
 
-  constructor(into, { tabs, purse = () => [], close = () => {}, words = {} }) {
-    Object.assign(this, { tabs, purse, close, words: { close: 'Close', ...words } }); this.at = tabs[0].id;
+  constructor(into, { tabs, place, purse = () => [], close = () => {}, words = {}, isCalm = () => false }) {
+    Object.assign(this, { tabs, place, purse, close, isCalm, words: { close: 'Close', ...words } }); this.at = tabs[0].id;
     this.root = into.appendChild(make('div', { className: 'menu screens', hidden: true }));
-    this.root.setAttribute('role', 'dialog');
+    this.root.setAttribute('role', 'dialog'); this.root.setAttribute('aria-modal', 'true'); this.root.tabIndex = -1;
+    // A click beside everything takes the focus away, and with it the keyboard: it stays in the window.
+    this.root.addEventListener('focusout', () => queueMicrotask(() => { if (this.isOpen && !this.root.contains(document.activeElement)) this.root.focus({ preventScroll: true }); }));
     this.root.addEventListener('pointerdown', () => { this.#touched = true; });
     // The finger that opened it is still down: its click must not choose what appeared under it.
     this.root.addEventListener('click', e => { if (e.detail && !this.#touched) { e.stopPropagation(); e.preventDefault(); } }, true);
-    this.root.addEventListener('keydown', e => { const how = HOW[e.code]; if (how) { e.preventDefault(); this.go(how); } e.stopPropagation(); });
+    this.root.addEventListener('keydown', e => { if (e.repeat && (e.code === 'Enter' || e.code === 'Space')) e.preventDefault(); const how = HOW[e.code]; if (how) { e.preventDefault(); this.go(how); } e.stopPropagation(); });
     this.root.addEventListener('focusin', e => { const { key } = e.target.dataset; if (key) this.#keys[this.at] = key; });
   }
 
   open(id = this.at) {
     if (!this.isOpen) this.from = document.activeElement;
-    this.#touched = false; this.isOpen = true; this.root.hidden = false; this.show(id);
+    this.#touched = false; this.isOpen = true; this.root.hidden = false; this.show(id); if (this.place) live(this);
   }
   shut() { this.isOpen = false; this.root.hidden = true; this.from?.focus?.(); this.close(); }
+  /** Away with it, for good. */
+  remove() { this.isOpen = false; this.root.remove(); }
   show(id) { this.at = id; this.draw(); this.root.querySelector('.sheet').classList.add('new'); }
 
   draw() {
@@ -49,7 +56,8 @@ export class Screens {
     }));
     tabs.setAttribute('role', 'tablist'); this.root.setAttribute('aria-label', tab.name);
     this.say_ = make('div', { className: 'said', hidden: true }); this.say_.setAttribute('role', 'status');
-    this.root.replaceChildren(make('div', { className: 'head' }, tabs, make('div', { className: 'purse' }, ...this.purse().map(([icon, many]) => make('span', { icon }, many.toLocaleString()))), make('button', { className: 'shut', about: this.words.close, onclick: () => this.shut() }, '✕')), page, this.say_);
+    this.root.dataset.page = tab.id;
+    this.root.replaceChildren(...(this.place ? [this.canvas ??= make('canvas')] : []), make('div', { className: 'head' }, make('h2', { textContent: tab.name }), tabs, make('div', { className: 'purse' }, ...this.purse().map(([icon, many]) => make('span', { icon }, many.toLocaleString()))), make('button', { className: 'shut', about: this.words.close, onclick: () => this.shut() }, '✕')), page, this.say_);
     tab.draw(page, this);
     this.root.querySelectorAll('[data-rolls]').forEach((it, i) => { it.scrollTop = rolled[i] ?? 0; });
     const stops = this.#stops(), last = this.#keys[this.at], was = last && stops.find(it => it.dataset.key === last);

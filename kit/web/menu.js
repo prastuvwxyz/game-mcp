@@ -20,7 +20,9 @@ export class SettingsMenu {
     Object.assign(this, { settings, close, act, title, words: { ...WORDS[language], ...words } });
     this.groups = [...new Set(settings.list.map(it => it.group))]; this.group = this.groups[0];
     this.root = into.appendChild(make('div', { className: 'menu', hidden: true }));
-    this.root.setAttribute('role', 'dialog'); this.root.setAttribute('aria-label', title);
+    this.root.setAttribute('role', 'dialog'); this.root.setAttribute('aria-modal', 'true'); this.root.tabIndex = -1;
+    // A click beside everything takes the focus away, and with it the keys: it stays in the menu.
+    this.root.addEventListener('focusout', () => queueMicrotask(() => { if (!this.root.hidden && !this.root.contains(document.activeElement)) this.root.focus({ preventScroll: true }); })); this.root.setAttribute('aria-label', title);
     // The finger that opened the menu is still down: its click must not choose what appeared under it.
     this.root.addEventListener('pointerdown', () => { this.touched = true; });
     this.root.addEventListener('click', e => { if (e.detail && !this.touched) { e.stopPropagation(); e.preventDefault(); } }, true);
@@ -34,7 +36,11 @@ export class SettingsMenu {
   open() { this.touched = false; this.from = document.activeElement; this.root.hidden = false; this.#draw(); this.#stops()[0]?.focus(); }
   shut() { this.asks = null; this.root.hidden = true; this.from?.focus?.(); this.close(); }
 
+  /** Away with it, for good. */
+  remove() { this.root.remove(); }
+
   go(how) {
+    this.asks?.(null);
     const at = document.activeElement, all = this.#stops(), i = all.indexOf(at), turn = how === 'next' ? 1 : -1;
     if (how === 'back') return this.shut();
     if (how === 'up' || how === 'down') return all[(i + (how === 'down' ? 1 : -1) + all.length) % all.length]?.focus();
@@ -45,6 +51,7 @@ export class SettingsMenu {
   #stops() { return [...this.root.querySelectorAll('.row button,.row input'), ...this.root.querySelectorAll('.ends button')]; }
 
   #draw() {
+    this.asks = null;
     const { settings: all, words } = this;
     const tabs = make('div', { className: 'tabs' }, ...this.groups.map(name => { const tab = make('button', { textContent: name, onclick: () => { this.group = name; this.#draw(); this.root.querySelector('[aria-selected=true]').focus(); } }); tab.setAttribute('role', 'tab'); tab.setAttribute('aria-selected', name === this.group); return tab; }));
     tabs.setAttribute('role', 'tablist');
@@ -62,10 +69,11 @@ export class SettingsMenu {
     else control = make('button', { onclick: () => {
       if (it.form === 'switch') all.set(it.id, !value());
       else if (it.form === 'choice') all.set(it.id, it.options[(it.options.indexOf(value()) + 1) % it.options.length]);
-      else { out.textContent = words.press; this.asks = code => { this.asks = null; if (code !== 'Escape') all.set(it.id, [code]); say(); }; return; }
+      else { out.textContent = words.press; this.asks = code => { this.asks = null; if (code && code !== 'Escape') all.set(it.id, [code]); say(); }; return; }
       say();
     } }, out);
     if (it.form === 'switch') { control.setAttribute('role', 'switch'); const click = control.onclick; control.onclick = () => { click(); control.setAttribute('aria-checked', value()); }; control.setAttribute('aria-checked', value()); }
+    if (it.form === 'keys') control.onblur = () => this.asks?.(null); // gone elsewhere: the next key is no answer
     control.setAttribute('aria-label', it.name); say();
     return make('div', { className: 'row' }, make('span', { textContent: it.form === 'action' ? '' : it.name }), make('div', { className: 'value' }, control, ...(it.form === 'slider' ? [out] : [])), ...(it.about ? [make('small', { textContent: it.about })] : []));
   }

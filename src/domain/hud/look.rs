@@ -104,6 +104,11 @@ pub fn look_for(genre: &str, seed: u64) -> Result<Look> {
 }
 
 impl Look {
+    /// How its icons are drawn: gloss, flat, mono, sticker or pixel.
+    pub fn icon(&self) -> &'static str {
+        self.signs
+    }
+
     /// With other colours: paper, ink, accent, second.
     pub fn with_colours(mut self, colours: &[String]) -> Result<Self> {
         ensure!(colours.len() <= 4, "colours are paper, ink, accent, second");

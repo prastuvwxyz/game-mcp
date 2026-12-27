@@ -504,6 +504,8 @@ impl Plan {
             settings: settings()
                 .iter()
                 .filter(|it| it.need != "nice" && asked(&it.when, &has))
+                // Only the game knows its actions: a row for each is added by hand (guide: settings).
+                .filter(|it| it.form != "keys")
                 .map(|it| it.setting(tongue))
                 .collect::<Result<_>>()?,
             screens: screens()
@@ -663,6 +665,8 @@ impl Plan {
             .iter()
             .filter(|it| it.need == "must" && asked(&it.when, &self.has))
             .filter(|it| !self.settings.iter().any(|own| own.id == it.id))
+            // The rows for keys are made by hand: see `Plan::of`.
+            .filter(|it| it.form != "keys")
             .map(|it| {
                 let why = if it.when.is_empty() {
                     String::new()

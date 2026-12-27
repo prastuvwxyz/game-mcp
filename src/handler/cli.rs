@@ -30,6 +30,7 @@ use crate::{
             skin::{Skin, Thing, icon_names},
         },
         ideas::{self, Plan, Wish},
+        make::Shot,
         report::Outcome,
         script::{self, Action},
         sound::Cut,
@@ -38,7 +39,7 @@ use crate::{
     port::{Game, Look, OpenOptions},
     usecase::{choices, measure, speed, sweep, test},
 };
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, anyhow};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use serde_json::json;
 
@@ -333,6 +334,9 @@ enum Command {
         /// Paper, ink, accent, second: '#f4e8cd,#2b2017,#b5382a'. Without them, those of the thing.
         #[arg(long, value_delimiter = ',')]
         colours: Vec<String>,
+        /// Your hero, a .png with nothing behind it, for the bag of a game with loot. Without it, a knight.
+        #[arg(long, requires = "folder")]
+        hero: Option<PathBuf>,
         #[arg(long, default_value_t = 1)]
         seed: u64,
         /// Instead: look at this plan.json.
@@ -368,6 +372,28 @@ enum ModelCommand {
         /// Most triangles, in place of what the recipe says: a simpler one for far away.
         #[arg(long)]
         triangles: Option<usize>,
+    },
+    /// Take the picture of one thing for a bag, a shop or a card: a square .png with nothing behind it.
+    Picture {
+        /// The recipe, a .json file.
+        recipe: PathBuf,
+        /// The .png to write.
+        file: PathBuf,
+        /// Side in pixels: twice what it has on the screen.
+        #[arg(long, default_value_t = 256)]
+        size: usize,
+        /// Around, down and sideways, in degrees.
+        #[arg(
+            long,
+            value_delimiter = ',',
+            num_args = 1,
+            default_value = "30,16,0",
+            allow_hyphen_values = true
+        )]
+        turn: Vec<f32>,
+        /// A dark line around it, as a share of the picture. 0 is none.
+        #[arg(long, default_value_t = 0.015)]
+        line: f32,
     },
     /// Keep a thing that a three.js game makes with code as a .glb, with fewer triangles, so that it is loaded and
     /// not made again at every start. See `guide heavy`.
@@ -764,6 +790,20 @@ pub fn run() -> Result<ExitCode> {
             println!("{}", serde_json::to_string_pretty(&made)?);
             return Ok(clean(made.findings.is_empty()));
         }
+        Command::Model(ModelCommand::Picture {
+            recipe,
+            file,
+            size,
+            turn,
+            line,
+        }) => {
+            let turn = turn
+                .try_into()
+                .map_err(|_| anyhow!("--turn has three numbers: around,down,sideways"))?;
+            model::draw(&recipe, &file, Shot { size, turn, line })?;
+            println!("{}", file.display());
+            return Ok(clean(true));
+        }
         Command::Model(ModelCommand::Keep {
             game,
             thing,
@@ -866,6 +906,7 @@ pub fn run() -> Result<ExitCode> {
             style,
             thing,
             colours,
+            hero,
             seed,
             ..
         } => {
@@ -878,7 +919,7 @@ pub fn run() -> Result<ExitCode> {
             let plan = hud::plan_in(&folder)?.unwrap_or(plan);
             let code = guide::hud_code(plan.is_deep())?;
             if wanted.as_deref() == Some("all") {
-                let made = hud::write_all(&plan, &known, &code, &folder)?;
+                let made = hud::write_all(&plan, &known, &code, hero.as_deref(), &folder)?;
                 println!("{} looks: game-mcp serve {}", made.len(), folder.display());
                 return Ok(clean(made.iter().all(|it| it.findings.is_empty())));
             }
@@ -894,7 +935,7 @@ pub fn run() -> Result<ExitCode> {
                 let look = wanted.map_or_else(|| look_for(&known, seed), |it| look(&it))?;
                 hud::Dress::Look(look.with_colours(&colours)?)
             };
-            let made = hud::write(&plan, &dress, &code, &folder)?;
+            let made = hud::write(&plan, &dress, &code, hero.as_deref(), &folder)?;
             println!("{}", serde_json::to_string_pretty(&made)?);
             return Ok(clean(made.findings.is_empty()));
         }

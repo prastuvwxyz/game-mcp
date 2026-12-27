@@ -16,16 +16,19 @@ const FROM_SYSTEM = {
   contrast: () => (wants('(prefers-contrast: more)') ? true : undefined),
 };
 
-export class Settings {
-  #values = {}; #listeners = new Set();
+/** Even asking for it fails where a page may keep nothing, such as in a frame of another site. */
+function kept() { try { return globalThis.localStorage; } catch { return null; } }
 
-  constructor(list, { key = 'settings', store = globalThis.localStorage, page = globalThis.document?.documentElement } = {}) {
+export class Settings {
+  #values = {}; #listeners = new Set(); #tried = new Map();
+
+  constructor(list, { key = 'settings', store = kept(), page = globalThis.document?.documentElement } = {}) {
     Object.assign(this, { list, key, store, page });
     this.by = new Map(list.map(it => [it.id, it]));
-    let kept = {};
+    let saved = {};
     // A save from an older version, or a broken one, must not stop the game.
-    try { kept = JSON.parse(store?.getItem(key)) ?? {}; } catch { /* first values */ }
-    for (const it of list) this.#values[it.id] = this.#fit(it, kept[it.id]) ?? this.first(it.id);
+    try { saved = JSON.parse(store?.getItem(key)) ?? {}; } catch { /* first values */ }
+    for (const it of list) this.#values[it.id] = this.#fit(it, saved[it.id]) ?? this.first(it.id);
     this.#toPage();
   }
 
@@ -37,20 +40,23 @@ export class Settings {
     const fit = this.#fit(this.by.get(id), value);
     if (fit === undefined) throw new Error(`${id} cannot be ${JSON.stringify(value)}`);
     this.#values[id] = fit;
-    try { this.store?.setItem(this.key, JSON.stringify(this.#values)); } catch { /* full, or private: it holds until the page closes */ }
+    // What is only tried is not kept: who closes the game in the dark gets the old one back.
+    const sure = { ...this.#values, ...Object.fromEntries([...this.#tried].map(([it, { before }]) => [it, before])) };
+    try { this.store?.setItem(this.key, JSON.stringify(sure)); } catch { /* full, or private: it holds until the page closes */ }
     this.#toPage();
     for (const listener of this.#listeners) listener(id, fit);
   }
 
   /** For what can make the screen unusable: goes back by itself unless the returned function is called in time. */
   attempt(id, value, seconds = 15) {
-    const before = this.get(id), back = setTimeout(() => this.set(id, before), seconds * 1000);
-    this.set(id, value);
-    return () => clearTimeout(back);
+    const old = this.#tried.get(id), before = old ? old.before : this.get(id); clearTimeout(old?.back);
+    const end = to => { this.#tried.delete(id); this.set(id, to); }, own = { before, back: setTimeout(() => end(before), seconds * 1000) };
+    this.#tried.set(id, own); this.set(id, value);
+    return () => { if (this.#tried.get(id) === own) { clearTimeout(own.back); end(this.get(id)); } };
   }
 
-  /** One group, or all. Never the language: who cannot read the menu cannot find it again. */
-  reset(group) { for (const it of this.list) if ((!group || it.group === group) && it.form !== 'action' && it.id !== 'language') this.set(it.id, this.first(it.id)); }
+  /** One group, or all. Never the language, who cannot read the menu cannot find it again, and never the keys along with it. */
+  reset(group) { for (const it of this.list) if ((!group || it.group === group) && !['action', 'keys'].includes(it.form) && it.id !== 'language') this.set(it.id, this.first(it.id)); }
 
   /** 0 to 1 for a GainNode. The ear hears half at a tenth, so the slider is squared, and the total volume counts too. */
   loudness(id) { const part = it => (this.by.has(it) ? this.get(it) / 100 : 1); return (part(id) * (id === 'volume' ? 1 : part('volume'))) ** 2; }

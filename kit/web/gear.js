@@ -81,10 +81,12 @@ export function forget(tree, hero) {
 }
 
 // ---- A shop: things for coins of the game. For real money: guide wallet.
+/** A pile costs as much as all in it. */
+export const cost = item => item.price * (item.count ?? 1);
 export function buy(hero, item) {
-  if (hero.money < item.price) return 'money';
+  if (hero.money < cost(item)) return 'money';
   const why = add(hero, item);
-  if (!why) hero.money -= item.price;
+  if (!why) hero.money -= cost(item);
   return why;
 }
 /** What the shop pays: a quarter, rounded down, so buying and selling never makes money. */

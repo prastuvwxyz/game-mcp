@@ -833,12 +833,19 @@ const threw = run => { try { run(); return null; } catch (error) { return error.
   same('a broken save is no crash', open('broken').get('music'), 50);
   const it = open('new'), heard = []; it.on((id, value) => heard.push([id, value])); it.set('jump', ['KeyW']); it.set('language', 'Indonesia');
   same('it is kept', open('new').get('jump'), ['KeyW']); same('it is told', heard[0], ['jump', ['KeyW']]);
-  it.reset('b'); same('back to first values, but never the language', [it.get('jump'), it.get('language')], [['Space'], 'Indonesia']);
+  it.reset('b'); same('back to first values, but never the language and never the keys', [it.get('jump'), it.get('language')], [['KeyW'], 'Indonesia']);
   near('half is a quarter for the ear', it.loudness('music'), 0.25, 1e-9); it.set('volume', 0); same('no volume is silence', it.loudness('music'), 0);
   let refused = 0; for (const bad of [() => it.set('hold', 'Fly'), () => it.set('volume', NaN), () => it.get('nope')]) try { bad(); } catch { refused++; }
   same('nonsense is refused', refused, 3);
   it.set('volume', 80); it.attempt('volume', 10, 0.02); const keep = it.attempt('music', 20, 0.02); keep(); await new Promise(done => setTimeout(done, 120));
   same('goes back by itself unless it is confirmed', [it.get('volume'), it.get('music')], [80, 20]);
+}
+
+{
+  const list = [{ id: 'mode', group: 'a', form: 'choice', options: ['a', 'b', 'c'], value: 'a' }, { id: 'jump', group: 'a', form: 'keys', value: ['KeyW'] }], kept = new Map(), store = { getItem: it => kept.get(it) ?? null, setItem: (it, to) => kept.set(it, to) };
+  const all = new Settings(list, { store, page: null }), saved = () => JSON.parse(kept.get('settings')).mode; all.set('jump', ['KeyZ']);
+  all.attempt('mode', 'b', 0.01); all.attempt('mode', 'c', 0.03); same('what is tried is not kept', saved(), 'a'); await new Promise(done => setTimeout(done, 80)); same('tried twice, back to the first', [all.get('mode'), saved()], ['a', 'a']);
+  const sure = all.attempt('mode', 'b', 0.02); sure(); await new Promise(done => setTimeout(done, 50)); same('said yes to', [all.get('mode'), saved()], ['b', 'b']); all.reset('a'); same('keys stay', [all.get('mode'), all.get('jump')], ['a', ['KeyZ']]);
 }
 
 {
@@ -853,6 +860,7 @@ const threw = run => { try { run(); return null; } catch (error) { return error.
   same('no room to take it off', gear.takeOff(hero, 'weapon'), 'full'); same('from everything worn', gear.total(hero, 'attack', 5), 17);
   same('one of the pile', [gear.takeOut(hero, 'f').count, hero.bag[0].count], [1, 3]); gear.sort(hero, 'rarity'); same('sorted when asked', hero.bag.map(it => it.id), ['s2', 'f', 'o']);
   const was = hero.money; gear.sell(hero, 's2'); same('sold for a quarter', hero.money - was, 22); same('buying and selling makes no money', gear.worth(sword) < sword.price, true);
+  { const many = { ...food, id: 'm', name: 'Arrow', price: 25, count: 5 }, poor = { money: 130, room: 9, bag: [], worn: {} }; gear.buy(poor, many); for (let i = 0; i < 5; i++) gear.sell(poor, 'm'); same('a pile sold one by one makes no money', poor.money, 35); }
   same('too dear', gear.buy(hero, { ...sword, price: 999 }), 'money'); same('bought', [gear.buy(hero, { ...sword, id: 'n' }), hero.money], [null, 32]);
   const tree = [{ id: 'a', most: 2 }, { id: 'b', needs: ['a'], cost: 2 }, { id: 'c', level: 5 }];
   same('first the one before it', gear.learn(tree, hero, 'b', 9), 'needs'); same('learned', [gear.learn(tree, hero, 'a', 9), hero.points, hero.learned.a], [null, 1, 1]); same('too few points', gear.learn(tree, hero, 'b', 9), 'points'); same('not yet', gear.learn(tree, hero, 'c', 4), 'level');

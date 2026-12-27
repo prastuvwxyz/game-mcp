@@ -43,6 +43,7 @@ export class Hud {
       own.wait = el.appendChild(document.createElement('u'));
       const down = on => e => { e.preventDefault(); if (on) el.setPointerCapture?.(e.pointerId); el.toggleAttribute('data-down', on); el.classList.toggle('let', !on); (on ? press : release)(it.id); };
       el.onpointerdown = down(true); el.onpointerup = el.onpointercancel = down(false);
+      el.onclick = e => { if (!e.detail) { press(it.id); setTimeout(release, 60, it.id); } }; // from a keyboard
     }
     own.text = el.appendChild(document.createElement('span'));
     if (it.form === 'pips') { own.pips = own.text; own.icon = el.firstChild; }
@@ -51,7 +52,7 @@ export class Hud {
     this.places[it.place].append(el); this.things.set(it.id, own);
   }
 
-  /** `values` by id: a number, a text, `{ now, most }`, `{ wait: 0..1 }` for a button, `null` for not there. */
+  /** By id: a number, a text, `{ now, most }`, `{ wait: 0..1 }` for a button, `null` for not there. */
   step(dt, values = {}) {
     this.time += dt;
     for (const [id, own] of this.things) {
@@ -65,12 +66,12 @@ export class Hud {
   }
 
   #show(own, value) {
-    const { it, el } = own, now = value?.now ?? value, most = value?.most, key = `${now}|${most}|${value?.wait}`;
-    if (key === own.shown && !(value === Object(value) && this.draw[it.id])) return;
+    const { it, el } = own, now = value?.now ?? value, most = value?.most, draw = this.draw[it.id], key = Array.isArray(value) ? value.map(it => it.id).join() : `${now}|${most}|${value?.wait}`;
+    if (key === own.shown) { if (draw && value) draw(el, value); return; }
     const first = own.shown === null; own.shown = key; own.changed = this.time;
     el.toggleAttribute('data-gone', value === null);
     if (value === null) return;
-    if (this.draw[it.id]) { this.draw[it.id](el, value); return; }
+    if (draw) { draw(el, value); return; }
     if (it.form === 'button') { own.wait.style.setProperty('--wait', value.wait ?? 0); el.setAttribute('aria-disabled', !!value.wait); return; }
     if (own.bar) {
       const before = own.share; own.share = Math.max(0, Math.min(1, now / most)); own.fell = before - own.share > 0.04; if (first || own.share > own.late) own.late = own.share;
@@ -83,11 +84,9 @@ export class Hud {
     if (!first && (own.fell || it.form === 'number')) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
   }
 
-  /** One message at a time, each for as long as it takes to read. */
   say(text) { if (this.#waiting.length < 4) this.#waiting.push(text); }
-  /** Look here, even when it rested. */
   warn(id) { const own = this.things.get(id); own.changed = this.time; own.el.classList.add('pop'); }
-  /** A sign for a place in the world; at the edge, with an arrow, when that is outside. x and y in pixels. */
+  /** A sign for a place in the world, in pixels. */
   lead(id, x, y) {
     let el = this.things.get(`lead ${id}`);
     if (!el) { el = this.root.appendChild(document.createElement('div')); el.className = 'lead thing bare'; el.innerHTML = '<i style="background-image:var(--icon-pin)"></i>'; this.things.set(`lead ${id}`, el = { el, it: {}, shown: '' }); }
@@ -95,6 +94,6 @@ export class Hud {
     el.el.firstChild.style.cssText = `background-image:var(--icon-${out ? 'arrow' : 'pin'});transform:rotate(${out ? Math.atan2(dy, dx) + Math.PI / 2 : 0}rad)`;
     el.el.style.transform = `translate(${innerWidth / 2 + dx / far}px,${innerHeight / 2 + dy / far}px) translate(-50%,-50%)`;
   }
-  /** For a film or a menu. */
+  remove() { this.root.remove(); }
   hide(away) { this.root.toggleAttribute('data-away', away); }
 }

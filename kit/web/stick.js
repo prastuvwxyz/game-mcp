@@ -7,7 +7,7 @@
  *     hero.move(stick.x, stick.y);
  */
 export class Stick {
-  x = 0; y = 0; #finger = null;
+  x = 0; y = 0; #finger = null; #end = new AbortController();
 
   /** `reach`: so many pixels to the edge. `dead`: a share in the middle that says nothing, as a thumb never lies still. */
   constructor(into, { side = 'left', reach = 56, dead = 0.15 } = {}) {
@@ -22,8 +22,11 @@ export class Stick {
     };
     this.area.onpointermove = e => { if (e.pointerId === this.#finger) this.#to(e.clientX - this.from[0], e.clientY - this.from[1]); };
     this.area.onpointerup = this.area.onpointercancel = e => { if (e.pointerId === this.#finger) this.let(); };
-    addEventListener('blur', () => this.let());
+    addEventListener('blur', () => this.let(), { signal: this.#end.signal });
   }
+
+  /** Away with it, for good. */
+  remove() { this.#end.abort(); this.let(); this.area.remove(); }
 
   #to(dx, dy) {
     const far = Math.hypot(dx, dy), share = Math.min(1, far / this.reach), felt = Math.max(0, (share - this.dead) / (1 - this.dead));

@@ -12,6 +12,7 @@ A setting does not excuse the design. The game is safe and readable before anybo
 
 - From the **title and the pause**. Before the first spoken word: language, text size, subtitles, sound; each can be skipped. At most four.
 - Every change **at once**, to be seen behind or beside it, and saved without a button. Only what can make the screen black (resolution, window) goes back by itself after 15 s: `settings.attempt(id, value)`.
+- The keys are not in the plan: only you know the actions. Add a row for each, `form: 'keys'`; for a gamepad listen yourself, the menu hears only the keyboard.
 - Reset one page, not all; never the language and never the keys along with it.
 - Groups of at most eight or nine, comfort not hidden under Picture. One line of help says what the **player** gets: "helps against sickness".
 - With keys, stick, mouse and finger. One press, one step; the end leads to the beginning; back always leaves. What is chosen is seen by more than its colour.

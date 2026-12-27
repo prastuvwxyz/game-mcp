@@ -338,6 +338,12 @@ fn a_deep_game_is_played_through_its_screens() {
         .parse()
         .unwrap();
     assert!(after > before, "{before} and {after}");
+    // A click beside everything must not take the keys away.
+    at("document.activeElement.blur()");
+    assert_eq!(
+        at("document.activeElement.closest('.screens') !== null"),
+        "true"
+    );
     let report = play(
         &game,
         "press:KeyE step:1 hud layout press:ArrowLeft press:Enter step:1",
@@ -383,5 +389,23 @@ fn its_screens_can_be_read_in_every_kind_of_look() {
         let script = "step:60 hud layout press:KeyI step:1 press:Enter step:1 hud layout press:KeyE step:1 hud layout press:KeyE step:1 hud layout press:KeyE step:1 hud layout";
         let report = play(&opened(&folder, width, height), script);
         assert!(report.is_clean(), "{look}: {:?}", report.failed);
+    }
+}
+
+#[test]
+fn nothing_of_somebody_else_is_written_over() {
+    for (file, more) in [("index.html", "all"), ("skin.css", "glass")] {
+        let folder = TempDir::new().unwrap();
+        fs::write(folder.path().join(file), "mine").unwrap();
+        let said = Command::new(env!("CARGO_BIN_EXE_game-mcp"))
+            .args(["hud", "racing", "--look", more, "--folder"])
+            .arg(folder.path())
+            .output()
+            .unwrap();
+        assert!(!said.status.success(), "{file}");
+        assert_eq!(
+            fs::read_to_string(folder.path().join(file)).unwrap(),
+            "mine"
+        );
     }
 }

@@ -4,7 +4,7 @@
 //
 // slots: [{ id: 'weapon', icon: 'sword', name: 'Weapon' }], the first half stands left of the hero, the rest right.
 // `figure(el)` puts your hero in the middle: a canvas, a picture. Without it, a sign.
-import { compare, sort, takeOff, takeOut, total, verdict, wear } from './gear.js';
+import { add, compare, sort, takeOff, takeOut, total, verdict, wear } from './gear.js';
 import { make, sign } from './screens.js';
 
 const MARKS = { better: '▲', worse: '▼', mixed: '◆', same: '' };
@@ -20,10 +20,11 @@ export function tile(item, { words, mark = 'same', chosen = false, onclick, key,
   el.dataset.rarity = rarity; el.style.setProperty('--many', rarity); el.setAttribute('aria-pressed', chosen); return el;
 }
 
-/** What it is and what it changes, in numbers and with a sign. */
+/** What it is, and what it changes: a bar for what is, with what comes on top or goes. The longest fills its row. */
 export function detail(item, worn, words, ...acts) {
-  const rows = compare(worn, item).map(({ stat, now, then, by }) => make('li', { className: by > 0 ? 'better' : by < 0 ? 'worse' : '' }, make('span', { textContent: words.stats[stat] ?? stat }), make('span', { textContent: worn ? `${now} → ${then}` : `+${then}` }), make('b', { textContent: by ? `${by > 0 ? '▲' : '▼'} ${Math.abs(by)}` : '=' })));
-  const el = make('div', { className: 'detail' }, make('header', { icon: item.icon }, make('h3', { textContent: item.name }), make('p', { textContent: [words.rarity[item.rarity ?? 0], item.level && `${words.level} ${item.level}`].filter(Boolean).join(' · ') })), item.about ? make('p', { textContent: item.about }) : null, rows.length ? make('ul', {}, ...rows) : null, make('div', { className: 'acts' }, ...acts));
+  const all = compare(worn, item), most = Math.max(1, ...all.map(it => Math.max(it.now, it.then)));
+  const rows = all.map(({ stat, now, then, by }) => { const bar = make('u'), el = make('li', { className: by > 0 ? 'better' : by < 0 ? 'worse' : '' }, make('span', { textContent: words.stats[stat] ?? stat }), bar, make('b', { textContent: worn && by ? `${then} ${by > 0 ? '▲' : '▼'}${Math.abs(by)}` : `${then}` })); bar.style.cssText = `--least:${Math.min(now, then) / most};--most:${Math.max(now, then) / most}`; return el; });
+  const el = make('div', { className: 'detail' }, make('header', {}, make('h3', { textContent: item.name }), make('p', { textContent: [words.rarity[item.rarity ?? 0], item.level && `${words.level} ${item.level}`].filter(Boolean).join(' · ') })), item.about ? make('p', { textContent: item.about }) : null, rows.length ? make('ul', {}, ...rows) : null, make('div', { className: 'acts' }, ...acts));
   el.dataset.rarity = item.rarity ?? 0; return el;
 }
 
@@ -47,7 +48,7 @@ export function bag({ hero, slots, words = WORDS.en, level = () => Infinity, use
       kinds.includes(item.kind) ? make('button', { textContent: words.wear, key: 'do', onclick: act(() => wear(hero, item.id, kinds, level())) }) : item.kind === 'use' ? make('button', { textContent: words.use, key: 'do', onclick: act(() => { use(takeOut(hero, item.id)); }) }) : null,
       quiet(words.drop, () => { dropped = takeOut(hero, item.id); }, 'drop'))
       : worn ? detail(worn, null, words, quiet(words.off, () => takeOff(hero, worn.kind), 'do'))
-      : make('div', { className: 'detail none' }, make('p', { textContent: hero.bag.length ? words.choose : words.empty }), dropped ? quiet(`${words.undo}: ${dropped.name}`, () => { hero.bag.push(dropped); dropped = null; }, 'undo') : null);
+      : make('div', { className: 'detail none' }, make('p', { textContent: hero.bag.length ? words.choose : words.empty }), dropped ? quiet(`${words.undo}: ${dropped.name}`, () => { const why = add(hero, dropped); if (!why) dropped = null; return why; }, 'undo') : null);
     page.append(
       make('div', { className: 'doll' }, make('div', {}, ...slots.slice(0, half).map(slot)), middle, make('div', {}, ...slots.slice(half).map(slot)),
         make('ul', { className: 'sums' }, ...Object.entries(base).map(([stat, from]) => make('li', {}, make('span', { textContent: words.stats[stat] ?? stat }), make('b', { textContent: total(hero, stat, from) }))))),
