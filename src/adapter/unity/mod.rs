@@ -470,9 +470,10 @@ impl Game for UnityGame {
                     | Action::Pad(..)
                     | Action::Stick(..)
                     | Action::VideoEnd
+                    | Action::Monkey { .. }
                     | Action::Bot { live: true, .. }
             )),
-            "move, drag, wheel, type, touch, lift, away, watch:picture, look:<hero>, sheet, reload, restart, video, pad, stick and a live bot work on the web only; in Unity use tap, click, press and hold"
+            "monkey, move, drag, wheel, type, touch, lift, away, watch:picture, look:<hero>, sheet, reload, restart, video, pad, stick and a live bot work on the web only; in Unity use tap, click, press and hold"
         );
         let (mut shots, mut checks) = (Vec::new(), Checks::default());
         let ended = self.run(actions, &mut shots, &mut checks);

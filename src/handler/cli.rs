@@ -31,7 +31,10 @@ use crate::{
         walk::{Walk, Walker},
     },
     port::{Game, Look, OpenOptions},
-    usecase::{choices, measure, speed, sweep, test},
+    usecase::{
+        check::{self, Try},
+        choices, measure, speed, sweep, test,
+    },
 };
 use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -108,6 +111,23 @@ enum Command {
         /// The number in the state that a player wants more of, such as coins.
         #[arg(long, requires = "choices")]
         score: Option<String>,
+    },
+    /// Find where a web game breaks, without a script or a bot. See `guide check`.
+    ///
+    /// Plays the game's own loop with random keys, with random fingers on a phone, and with nobody. Exits 0 when
+    /// nothing broke, 3 when something did.
+    Check {
+        /// Folder of a web game, or a localhost URL.
+        target: String,
+        /// How long each of them plays, in seconds of the game.
+        #[arg(long, default_value_t = 90, value_parser = clap::value_parser!(u32).range(5..=600))]
+        seconds: u32,
+        /// How many games with keys, and as many with fingers.
+        #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u32).range(1..=50))]
+        seeds: u32,
+        /// The scene of a won game, when it is not `won` or `victory`.
+        #[arg(long)]
+        win: Option<String>,
     },
     /// Check a game as its game-mcp.toml says, and write a report with pictures. See `guide team`.
     ///
@@ -400,6 +420,9 @@ struct GameArgs {
     /// Draw with this machine's graphics card, web only: faster, and WebGPU works, but pictures differ between machines.
     #[arg(long)]
     gpu: bool,
+    /// The game runs its own loop, with real keys, as for a person, web only. A hook can hide what breaks there.
+    #[arg(long)]
+    own_loop: bool,
     /// Play in Safari, on a Mac: a window opens for the time of the script. Allow it once with `safaridriver --enable`.
     #[arg(long)]
     safari: bool,
@@ -431,6 +454,7 @@ impl GameArgs {
             touch: self.touch,
             gpu: self.gpu,
             safari: self.safari,
+            own_loop: self.own_loop,
             server: self.server.clone(),
             ..OpenOptions::default()
         }
@@ -498,6 +522,26 @@ pub fn run() -> Result<ExitCode> {
             return Ok(clean(sweep.clean == sweep.runs));
         }
         Command::Play { game, out, .. } => return play(&game, &out),
+        Command::Check {
+            target,
+            seconds,
+            seeds,
+            win,
+        } => {
+            let options = OpenOptions::default();
+            let checked = check::check(
+                |options| engine::open(&target, options),
+                engine::at_once(&target, &options),
+                &options,
+                &Try {
+                    steps: seconds * 60,
+                    seeds,
+                    win,
+                },
+            )?;
+            println!("{}", serde_json::to_string_pretty(&checked)?);
+            return Ok(clean(checked.problems.is_empty()));
+        }
         Command::Test {
             folder,
             start: true,

@@ -23,6 +23,14 @@ pub fn open(target: &str, options: &OpenOptions) -> Result<Box<dyn Game>> {
         options.players == 1 || !is_unity(target),
         "several players work on the web only; in Unity use its Multiplayer Play Mode package"
     );
+    ensure!(
+        !options.own_loop
+            || (options.players == 1
+                && !options.safari
+                && !target.ends_with(".json")
+                && !is_unity(target)),
+        "the game's own loop is played by one player of a web game, in Chrome"
+    );
     if options.safari {
         ensure!(
             options.players == 1

@@ -17,6 +17,7 @@ pub(crate) const PAGE: &str = concat!(
     include_str!("page/loading.js"),
     include_str!("page/scene.js"),
     include_str!("page/clock.js"),
+    include_str!("page/monkey.js"),
     include_str!("page/moving.js"),
     include_str!("page/inspect.js"),
     include_str!("page/measure.js"),
