@@ -13,7 +13,7 @@ use super::{
 };
 use crate::{
     adapter::{
-        files::{credits, models},
+        files::{credits, models, picture},
         pace::REAL_TIME_LIMIT,
     },
     domain::{
@@ -34,6 +34,12 @@ struct Compared {
     different: Option<String>,
 }
 
+/// What a sheet can be at most. The game runs in the same page and could put anything in its place.
+const MOST_PICTURES: usize = 6;
+const MOST_SIDE: u32 = 1500;
+/// A picture of that size in Base64, even when nothing of it can be packed.
+const MOST_TEXT: usize = MOST_SIDE as usize * MOST_SIDE as usize * 4 / 3 * 4 + 100_000;
+
 /// Every thing of the game alone.
 #[derive(Deserialize)]
 struct Sheet {
@@ -49,12 +55,17 @@ struct Picture {
 }
 
 impl Picture {
-    /// The page chose the name, and it becomes a file name.
+    /// The name becomes a file name, and the picture goes to the agent.
     fn into_shot(self) -> Result<Shot> {
+        const WRONG: &str = "the page gave something else than a sheet";
+        ensure!(self.data.len() <= MOST_TEXT, WRONG);
+        let bytes = BASE64_STANDARD.decode(self.data).context(WRONG)?;
+        let (width, height) = picture::size(&bytes).context(WRONG)?;
+        ensure!(width <= MOST_SIDE && height <= MOST_SIDE, WRONG);
         Ok(Shot {
             name: file_name(&self.name)?,
             format: Format::Png,
-            bytes: BASE64_STANDARD.decode(self.data)?,
+            bytes,
         })
     }
 }
@@ -129,6 +140,10 @@ impl WebGame {
                 Action::Sheet(name) => {
                     let ask = format!("JSON.stringify(__gameMcp.sheet({}))", json!(name));
                     let sheet: Sheet = serde_json::from_str(&self.whole_text(&ask)?)?;
+                    ensure!(
+                        sheet.pictures.len() <= MOST_PICTURES,
+                        "the page gave too many pictures"
+                    );
                     checks.watched.extend(sheet.saw);
                     for picture in sheet.pictures {
                         shots.push(picture.into_shot()?);

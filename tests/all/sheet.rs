@@ -29,7 +29,9 @@ const lamp = box(0.4, 2, 0.4, '#0f0', 0, 1, 0, place); lamp.name = 'lamp'; lamp.
 const cups = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.2, 0.4), new THREE.MeshStandardMaterial(), 50), at = new THREE.Matrix4(); cups.name = 'cup';
 for (let i = 0; i < 50; i++) cups.setMatrixAt(i, at.makeTranslation(i % 10 - 5, 0.2, i / 10 + 1)); scene.add(cups);
 window.game = { scene: 'play', get state() { return { children: scene.children.length, lamp: lamp.visible, cups: cups.count }; }, press() {}, hold() {}, step() { renderer.render(scene, camera); } };
-if (new URLSearchParams(location.search).has('things')) window.game.things = { pot: () => new THREE.Mesh(new THREE.SphereGeometry(0.5), new THREE.MeshStandardMaterial({ color: '#f80' })), broken: () => null };
+if (location.search === 'fake') HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,' + btoa('no picture');
+if (location.search === 'huge') { const { toDataURL } = HTMLCanvasElement.prototype; HTMLCanvasElement.prototype.toDataURL = function () { this.width = 1600; return toDataURL.call(this); }; }
+if (location.search === 'things') window.game.things = { pot: () => new THREE.Mesh(new THREE.SphereGeometry(0.5), new THREE.MeshStandardMaterial({ color: '#f80' })), broken: () => null };
 </script>"##;
 
 fn play(query: &str, script: &str) -> anyhow::Result<(Report, Vec<Shot>)> {
@@ -106,4 +108,12 @@ fn the_game_can_tell_how_its_things_are_made() {
         error.contains("things.broken() of window.game must return an Object3D"),
         "{error}"
     );
+}
+
+#[test]
+fn a_game_cannot_pass_something_else_as_a_sheet() {
+    for query in ["fake", "huge"] {
+        let error = format!("{:#}", play(query, "step:1 sheet:chair").unwrap_err());
+        assert!(error.contains("something else than a sheet"), "{error}");
+    }
 }
