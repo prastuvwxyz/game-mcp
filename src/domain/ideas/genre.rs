@@ -39,13 +39,17 @@ pub fn genres() -> &'static [Genre] {
     &GENRES
 }
 
-/// By name or a part of it: `horror`, `idle`, `match`.
+/// By name or the start of a word in it: `horror`, `idle`, `merge`. (`rts` is not in `sports`.)
 pub fn genre(name: &str) -> Result<&'static Genre> {
     let wanted = name.trim().to_lowercase();
     let names = || genres().iter().map(|it| it.name.as_str());
     genres()
         .iter()
-        .find(|it| wanted.len() > 1 && it.name.to_lowercase().contains(&wanted))
+        .find(|it| {
+            let name = it.name.to_lowercase();
+            let starts_word = |at: usize| !name[..at].ends_with(char::is_alphanumeric);
+            wanted.len() > 1 && name.match_indices(&wanted).any(|(at, _)| starts_word(at))
+        })
         .with_context(|| {
             format!(
                 "no genre is called {name}; there are {}",
@@ -109,7 +113,9 @@ mod tests {
         ] {
             assert!(genre(asked).unwrap().name.starts_with(found), "{asked}");
         }
-        assert!(genre("").is_err());
+        for unknown in ["", "rts", "art"] {
+            assert!(genre(unknown).is_err(), "{unknown}");
+        }
         let error = genre("opera").unwrap_err().to_string();
         assert!(error.contains("cozy"), "{error}");
     }

@@ -27,7 +27,7 @@ const price = CHOICE === 'greedy' ? 90 : CHOICE === 'fair' ? 50 : guess(state.cu
 
 `game-mcp play . --bot bot.js press:Enter step:1 bot:7200 --seeds 20 --choices fair,greedy,read --score coins`
 
-It fails when all end within a tenth of each other (the choice changes nothing), when one is best with nine of ten seeds (a right answer, not a choice), and when one is never best. Good is: another one wins, depending on the evening. That the clever way wins is right for a test of skill, and then no fault.
+(MCP: `sweep` with `choices` and `score`.) It fails when all end within a tenth of each other (the choice changes nothing), when one is best with nine of ten seeds (a right answer, not a choice), and when one is never best. Good is: another one wins, depending on the evening. That the clever way wins is right for a test of skill, and then no fault.
 
 ## The economy, days in a moment
 

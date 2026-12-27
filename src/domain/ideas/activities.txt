@@ -283,7 +283,7 @@ risk | pick | Choose a drill for a runner while the shown chance of failure clim
 logic | drag | Wire learning blocks together so the machine sorts the incoming data well and fast enough | Slow accurate blocks or quick rough ones, and where to train them | while True: learn() | https://medium.com/@kanghuaq/game-critique-while-true-learn-192b788cc64f
 plan | pick | Fill a child's monthly calendar with lessons, jobs and rest over many years | What kind of adult to aim for while money and stress pull against it | Princess Maker 2 | https://en.wikipedia.org/wiki/Princess_Maker_2
 plan | place | Bring rescued animals and energy tubes home from levels and hand them to a pet to shape its skills and looks | Which few things to carry back and which pet gets them | Sonic Adventure 2 (Chao Garden) | https://chao-island.com/wiki/Chaos_Drives
-search | tap | Watch a pupil repeat your move and stop them exactly where the mistake is | Correct every small slip or let some pass so they keep their courage | invented idea | new
+search | tap | Watch a pupil repeat your move and stop them exactly where the mistake is | Correct every small slip or let some pass so they keep their courage | - | new
 
 = playing music: music band piano guitar song
 rhythm | two | Hold the right frets with one hand and strum on the beat with the other | When to spend saved star power for points or survival | Guitar Hero | known
@@ -318,7 +318,7 @@ craft | move | Set exposure, aperture and focus by hand, then develop the film i
 risk | hold | Keep filming a monster beside your friends while oxygen and battery run down | Film a little longer for more views or get everybody back alive | Content Warning | https://store.steampowered.com/app/2881650
 steer | two | Jog along a scrolling street, avoid trouble and move a separate viewfinder to catch odd events | Which event deserves film when the supply is short | Gekibo: Gekisha Boy | https://en.wikipedia.org/wiki/Gekibo:_Gekisha_Boy
 express | place | Arrange photos, sounds and sketches on two scrapbook pages to remember a place that will vanish | What to keep, because there is more than the pages can hold | Season: A Letter to the Future | https://www.npr.org/2023/01/27/1150927868/season-a-letter-to-the-future-review
-balance | hold | Keep the camera still for a long night shot while wind and passers-by nudge you | When to end the shot, bright and maybe blurred or dark and sharp | invented idea | new
+balance | hold | Keep the camera still for a long night shot while wind and passers-by nudge you | When to end the shot, bright and maybe blurred or dark and sharp | - | new
 
 = hacking: hack computer code
 words | pick | Guess a password from a word list and learn how many letters were in the right place | Which word rules out the most others, and when to use a bracket trick | Fallout 76 | https://kotaku.com/fallout-76-hacking-minigame-guide-1851619315
@@ -341,7 +341,7 @@ words | pick | Turn letter dials to spell the answer to a riddle written on the 
 search | pick | Compare the shapes in the lock with your set of picks and find the match against the clock | Which pick truly fits when many look almost the same | Hillsfar | https://www.pcgamer.com/au/the-museum-of-mechanics-lockpicking-demonstrates-why-some-minigames-just-click
 risk | pick | Roll a die against the lock's difficulty and lose the tools if you fail | Who tries, what help to add and whether to spend a reroll here | Baldur's Gate 3 | https://bg3.wiki/wiki/Inspiration
 stealth | hold | Hold the right one of two picks to the door in real time while guards walk their rounds | Keep going or step back into the dark and finish later | Thief: The Dark Project | known
-people | speak | One player feels the pins and the other holds the drawing of the lock, so they must describe it to each other | Which detail to say first while somebody is coming | invented idea | new
+people | speak | One player feels the pins and the other holds the drawing of the lock, so they must describe it to each other | Which detail to say first while somebody is coming | - | new
 
 = searching a place: search clue look find
 search | tap | Poke at a busy drawn scene, opening tents and bushes, to find small people from a hint | Which part of the picture the hint points to | Hidden Folks | https://www.pcgamer.com/uk/hidden-folks-is-the-hidden-object-game-ive-been-waiting-for
@@ -405,8 +405,8 @@ people | move | Run on foot with friends, jump into customers' cars, park them a
 steer | move | Back a long trailer into a dock, where the trailer swings opposite to the way you steer | When to straighten up, pull forward and try again | Euro Truck Simulator 2 | https://www.gamepressure.com/eurotrucksimulator2/park-the-trailer/zb4610
 trade | pick | Own the car park and set its hourly rate, services and staff | Price against customer satisfaction, and what to improve next | Parking Tycoon: Business Simulator | https://nintendo.com/games/detail/parking-tycoon-business-simulator-switch
 search | pick | Walk along parked cars as an officer and fine only those that break the rules, within a time limit | Whether this car really breaks a rule, since mistakes cost you your job security | Parking Cop Simulator | https://store.steampowered.com/app/706030
-memory | pick | Take keys from guests all evening, then find each guest's car again from a face and a half-remembered description | Which car belongs to whom, and what to note down when it is busy | (new idea: Whose Car?) | new
-words | speak | Stand behind a car driven by someone who cannot see you and talk them into the gap | Which words to use and how early to say stop | (new idea: Back, Back, Stop!) | new
+memory | pick | Take keys from guests all evening, then find each guest's car again from a face and a half-remembered description | Which car belongs to whom, and what to note down when it is busy | - | new
+words | speak | Stand behind a car driven by someone who cannot see you and talk them into the gap | Which words to use and how early to say stop | - | new
 
 = flying: plane pilot fly
 plan | draw | Draw landing paths with a finger for many aircraft and keep them from meeting in the air | Who lands first and who circles | Flight Control | https://www.gamezebo.com/walkthroughs/flight-control-walkthrough/
@@ -418,7 +418,7 @@ craft | place | Snap a rocket together from parts, set the order of its stages, 
 aim | move | Fight in a plane that keeps drifting, using gravity and momentum as much as the engine | When to cut thrust and turn to shoot while drifting | Luftrausers | https://en.wikipedia.org/wiki/Luftrausers
 words | speak | Shout orders for controls that sit on your friends' panels while they shout yours | What to say first and which shouted order is meant for you | Spaceteam | https://en.wikipedia.org/wiki/Spaceteam
 risk | move | Skim over the ground in a solar craft that slows in every shadow while the sun is going down | Safe open line, or a tight gap to grab the boost that lifts the sun again | Race the Sun | https://en.wikipedia.org/wiki/Race_the_Sun_(video_game)
-space | drag | Load bags, cargo and passengers so the small plane is level, then watch the take-off show whether you were right | Where the heavy things go and what stays behind | (new idea: Weight and Wings) | new
+space | drag | Load bags, cargo and passengers so the small plane is level, then watch the take-off show whether you were right | Where the heavy things go and what stays behind | - | new
 
 = sailing: sail ship sea
 rhythm | move | Conduct a short song in time with a beat to turn the wind to the way you want to sail | Which direction to call for | The Legend of Zelda: The Wind Waker | https://strategywiki.org/wiki/The_Legend_of_Zelda:_The_Wind_Waker/Dragon_Roost_Island
@@ -430,7 +430,7 @@ care | move | Run around inside a big land ship, feed its furnace, press its but
 space | place | Turn and fit odd-shaped fish into a small hold that also has to carry the engine, lamps and rods | What to keep, what to throw out, and more engine or more cargo | Dredge | https://game8.co/articles/reviews/dredge-review
 steer | hold | Switch between half sail for precise handling and full sail for speed while waves and storms push the ship | How much sail to carry in this weather and in this fight | Assassin's Creed Black Flag Resynced | https://news.ubisoft.com/en-us/article/2ld4JIABg5aOvoiUlJlUWF/assassins-creed-black-flag-resynced-deep-dive-into-the-naval-gameplay
 people | pick | Keep a pirate crew willing to sail on, and share out the loot when they grow restless | One more raid, or go home and divide the plunder now | Sid Meier's Pirates! | known
-balance | two | Lean the crew out over the side with one thumb and let the sail in or out with the other so the boat stays flat | Lean further for speed or ease the sail and stay safe | (new idea: Lean Out!) | new
+balance | two | Lean the crew out over the side with one thumb and let the sail in or out with the other so the boat stays flat | Lean further for speed or ease the sail and stay safe | - | new
 
 = mining/digging: mine dig drill
 risk | move | Dig down while the lantern fades, then climb back up your own tunnels to sell what you found | Dig a little deeper or turn back with a nearly full bag | SteamWorld Dig | https://giantbomb.com/wiki/Games/SteamWorld_Dig
@@ -442,7 +442,7 @@ plan | swipe | Cut tunnels in the dirt so that water runs by itself to the right
 search | move | Walk with a detector whose beeps get higher and faster near buried treasure, then dig the exact spot | Which way to step after each change in sound | Dinkum | https://www.gamepur.com/guides/how-to-get-and-use-the-metal-detector-in-dinkum
 risk | pick | Everyone secretly chooses to go deeper into the mine or leave with their share before danger strikes | Stay or leave, guessing what the others will do | Diamant (Incan Gold, board game) | https://en.wikipedia.org/wiki/Diamant_(board_game)
 rhythm | move | Dig, walk and fight only on the beat of the music, opening your own way through the walls | Dig a shortcut, a trap for enemies or a secret, one beat at a time | Crypt of the NecroDancer | https://en.wikipedia.org/wiki/Crypt_of_the_NecroDancer
-care | swipe | Brush the earth off a fragile find with light strokes, softer where it turns out to be thin | Which tool, how hard, and which side to free first | (new idea: Soft Brush) | new
+care | swipe | Brush the earth off a fragile find with light strokes, softer where it turns out to be thin | Which tool, how hard, and which side to free first | - | new
 
 = hunting/tracking: hunt track
 stealth | move | Crouch slowly toward an animal with the wind in your face so it cannot smell you | The way round, the cover, and whether to stalk or wait | theHunter: Call of the Wild | https://blogs.plitch.com/en/blog/thehunter-tips-call-of-the-wild-tips
@@ -453,7 +453,7 @@ people | move | Several hunters travel a map together to find the hidden trail t
 aim | move | Swing a gun at running bucks but hold fire when a doe crosses, because hitting one ends your turn at that site | Shoot now or let the wrong animal pass | Big Buck Hunter Pro | https://giantbomb.com/big-buck-hunter-pro/3030-22443/
 search | move | Read footprints, scent and marks to follow a monster and find out what kind it is | Where the trail goes on when it breaks off | The Witcher 3 | https://www.nme.com/features/the-witcher-3-is-a-phenomenal-detective-sim-and-heres-why-2671388
 risk | pick | Throw bait, a rock or a ball at a wild creature that may run at any moment | Calm it and make it harder to catch, or anger it and make it more likely to flee | Pokemon Red and Blue (Safari Zone) | https://www.dragonflycave.com/mechanics/gen-i-safari-zone/
-rhythm | speak | Hear an animal call in the dark and copy its pitch and pauses with your own voice so it comes closer | Answer, wait or stay silent, since a wrong or eager reply scares it off | (new idea: Call Back) | new
+rhythm | speak | Hear an animal call in the dark and copy its pitch and pauses with your own voice so it comes closer | Answer, wait or stay silent, since a wrong or eager reply scares it off | - | new
 
 = caring for an animal: pet animal dog cat feed
 words | speak | Teach a puppy its name and tricks by saying the same words to it again and again | Which word goes with which trick, so that two do not sound alike | Nintendogs | https://en.wikipedia.org/wiki/Nintendogs
@@ -488,7 +488,7 @@ logic | place | Put spells and modifiers in order inside a wand, which then read
 memory | pick | Play four-note tunes you have heard, and play one backwards to get the opposite effect | Which tune fits, and whether its reverse is what you need | Loom | https://en.wikipedia.org/wiki/Loom_(video_game)
 aim | draw | Paint straight onto the world, with a line to cut, a circle to make a tree bloom and a circle in the sky for the sun | Which sign and exactly where in the scene | Okami | https://okami.fandom.com/wiki/Celestial_Brush_techniques
 risk | hold | Keep casting while a danger meter climbs, and hold a button to calm it before your own power brings you down | One more spell or stop and cool off in the middle of a fight | Warhammer 40,000: Darktide (Psyker) | https://primagames.com/tips/what-is-a-perils-of-the-warp-explosion-in-warhammer-40k-darktide-answered
-people | two | Two players each trace half of one sign at the same time, and the spell is only as good as the way the halves meet | Who leads, and a simple safe sign or a hard strong one | (new idea: Half a Rune) | new
+people | two | Two players each trace half of one sign at the same time, and the spell is only as good as the way the halves meet | Who leads, and a simple safe sign or a hard strong one | - | new
 
 = forging/crafting a weapon: forge smith craft weapon
 craft | drag | Pour the metal, hammer it into shape and fit the handle, then watch a soldier fight with it | Which metal and parts, and where to take more care | Jacksmith | https://poki.com/en/g/jacksmith
@@ -499,8 +499,8 @@ logic | place | Stick any found thing to any weapon and see what it becomes | Wh
 people | pick | Lead a shop of smiths, train them, send them to explore and to sell to heroes with different tastes | Who does which job and which hero gets which weapon | Holy Potatoes! A Weapon Shop?! | https://store.steampowered.com/app/363600
 express | draw | Draw the weapon yourself, and your drawing is what the hero carries in the game | What it should look like | Drawn to Life | https://en.wikipedia.org/wiki/Drawn_to_Life
 search | move | Hunt a certain monster for its parts, because the weapon is made from the thing you beat | Which monster to hunt for the weapon you want next | Monster Hunter | https://en.wikipedia.org/wiki/Monster_Hunter
-search | tap | Tap along a finished blade and listen for the dull note that gives away a hidden crack | Mend it, melt it down or sell it and hope | (new idea: Ring True) | new
-people | two | One player turns and holds the hot bar while the other swings the hammer, and neither can do both | When to turn, when to strike and how to signal it | (new idea: Holder and Striker) | new
+search | tap | Tap along a finished blade and listen for the dull note that gives away a hidden crack | Mend it, melt it down or sell it and hope | - | new
+people | two | One player turns and holds the hot bar while the other swings the hammer, and neither can do both | When to turn, when to strike and how to signal it | - | new
 
 = sword fighting: sword duel fight
 words | pick | Win a duel by answering each insult with the reply that fits it, learned from earlier opponents | Which comeback fits an insult you have not heard before | The Secret of Monkey Island | https://giantbomb.com/insult-swordfighting/3015-371/
