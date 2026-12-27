@@ -709,6 +709,11 @@ impl Canvas {
         } else {
             line
         };
+        let line = if self.look.cel && glows {
+            line * 0.35
+        } else {
+            line
+        };
         // A line drawn outside makes every spike blunt: by hand it lies mostly on the shape itself.
         let inward = if self.look.cel && !glows {
             line * 0.6
@@ -791,9 +796,7 @@ impl Canvas {
         if tools.kind == Stuff::Glow {
             // Only the heart of it: a crack, not a lamp.
             let base = blend(tools.fire.unwrap_or(SUN), [0.93, 0.56, 0.32], 0.55);
-            let rim = (tools.radius * 0.35)
-                .min(0.7 * u)
-                .max(tools.radius * 0.35 - 1.5 * u);
+            let rim = (tools.radius * 0.2).min(0.2 * u);
             let heart = smooth(rim * 0.8, rim * 1.2, edge.depth);
             let hot = smooth(tools.radius * 0.5, tools.radius * 0.9, edge.depth);
             tone = blend(tone, blend(base, HOT, hot * 0.8), heart);
