@@ -105,6 +105,12 @@ struct Piece<'a> {
     far: bool,
     /// Belongs to the weapon.
     held: bool,
+    /// Behind the whole body.
+    behind: bool,
+    /// The arm or leg of the other side, also in a front view.
+    other: bool,
+    /// The weapon and the arm that holds it, when there is fire on them.
+    burns: bool,
     order: i32,
     seed: u64,
     radius: f32,
@@ -136,6 +142,16 @@ fn order(bone: Bone, far: bool) -> i32 {
 impl<'a> Scene<'a> {
     pub fn new(recipe: &'a Recipe, pose: &'a Pose) -> Self {
         let mut pieces = Vec::new();
+        let burning = |name: &str| {
+            let made = &recipe.materials[name];
+            made.kind == Stuff::Glow || made.cracks.is_some()
+        };
+        let fire = recipe
+            .parts
+            .iter()
+            .filter(|part| part.on != Bone::Head)
+            .flat_map(|part| &part.shapes)
+            .any(|shape| burning(&shape.of));
         for (number, part) in recipe.parts.iter().enumerate() {
             for side in [Side::Far, Side::Near] {
                 if !part.is_on(side) {
@@ -170,6 +186,15 @@ impl<'a> Scene<'a> {
                         way,
                         far,
                         held: part.on == Bone::Weapon,
+                        behind: part.behind,
+                        other: side == Side::Far && part.on.is_limb(),
+                        burns: fire
+                            && (part.on == Bone::Weapon
+                                || side == Side::Near
+                                    && matches!(
+                                        part.on,
+                                        Bone::UpperArm | Bone::Forearm | Bone::Hand
+                                    )),
                         // A part above a bone comes after it.
                         order: place * 2 + i32::from(part.above.is_some()),
                         seed: hash((number * 64 + count) as u64),
@@ -619,6 +644,24 @@ impl Canvas {
         let edge = near.edge(at);
         let place = y * self.width + x;
         let under = self.colour[place][3];
+        let shape = tools.piece.shape;
+        if self.look.colours == Colours::Black {
+            self.silhouette(tools, at, edge, place);
+            return;
+        }
+        if shape.patch || shape.cut {
+            let cover = (edge.depth * FINE as f32 + 0.5).clamp(0.0, 1.0);
+            if shape.cut {
+                self.colour[place] = self.colour[place].map(|n| n * (1.0 - cover));
+                self.fire[place] = times(self.fire[place], 1.0 - cover);
+            } else if cover > 0.0 {
+                let tone = tools.ramp.stops[2];
+                for n in 0..3 {
+                    self.colour[place][n] += (tone[n] * under - self.colour[place][n]) * cover;
+                }
+            }
+            return;
+        }
         if !glows && under > 0.02 && edge.depth < u {
             // The shape is between the light and what lies under it.
             let shade = lit.edge([at[0] + away[0], at[1] + away[1]]).depth;
@@ -650,11 +693,18 @@ impl Canvas {
         } else {
             line
         };
+        // A line drawn outside makes every spike blunt: by hand it lies mostly on the shape itself.
+        let inward = if self.look.cel && !glows {
+            line * 0.6
+        } else {
+            0.0
+        };
+        let line = line - inward;
         let whole = ((edge.depth + line) * FINE as f32 + 0.5).clamp(0.0, 1.0);
         if whole <= 0.0 {
             return;
         }
-        let cover = (edge.depth * FINE as f32 + 0.5).clamp(0.0, 1.0);
+        let cover = ((edge.depth - inward) * FINE as f32 + 0.5).clamp(0.0, 1.0);
         let ink = if self.look.ink == Ink::Black {
             [0.02, 0.02, 0.03]
         } else if self.look.ink == Ink::White {
@@ -680,6 +730,90 @@ impl Canvas {
         self.fire[place] = blend(self.fire[place], times(fire, cover), whole);
     }
 
+    /// Black, and only what must be told apart: things behind are paler, fire lights the edges of what holds it.
+    fn silhouette(&mut self, tools: &Tools, at: Spot, edge: Edge, place: usize) {
+        const BEHIND: Tint = [0.115, 0.130, 0.148];
+        const FAR: Tint = [0.050, 0.062, 0.073];
+        const BLACK: Tint = [0.004, 0.005, 0.007];
+        const STROKE: Tint = [0.150, 0.158, 0.178];
+        const COPPER: Tint = [0.56, 0.29, 0.15];
+        let u = self.unit;
+        let piece = tools.piece;
+        if piece.shape.patch {
+            return;
+        }
+        // Neighbours grow together: no mist shines through the joints of the armour.
+        let grown = if piece.behind || piece.shape.cut {
+            0.0
+        } else {
+            0.9 * u
+        };
+        let cover = ((edge.depth + grown) * FINE as f32 + 0.5).clamp(0.0, 1.0);
+        if cover <= 0.0 {
+            return;
+        }
+        let old = self.colour[place];
+        if piece.shape.cut {
+            self.colour[place] = old.map(|n| n * (1.0 - cover));
+            return;
+        }
+        let mut tone = if piece.behind {
+            // The mist lies between us and its lower end.
+            let [low, high] = tools.bounds;
+            let down = (at[1] - low[1]) / (high[1] - low[1]).max(1.0);
+            times(BEHIND, 0.7 + 0.5 * down)
+        } else if piece.other {
+            FAR
+        } else {
+            BLACK
+        };
+        let mut fire = [0.0; 3];
+        if tools.kind == Stuff::Glow {
+            // Only the heart of it: a crack, not a lamp.
+            let base = tools.fire.unwrap_or(SUN);
+            let rim = (tools.radius * 0.35)
+                .min(0.7 * u)
+                .max(tools.radius * 0.35 - 1.5 * u);
+            let heart = smooth(rim * 0.8, rim * 1.2, edge.depth);
+            let hot = smooth(tools.radius * 0.5, tools.radius * 0.9, edge.depth);
+            tone = blend(tone, blend(base, [1.0, 0.86, 0.45], hot), heart);
+            fire = times(base, heart);
+        } else if let (Some(base), false) = (tools.fire, tools.veins.is_empty()) {
+            let (line, near) = veins(tools, at, u * 0.8);
+            tone = blend(
+                tone,
+                blend(base, [1.0, 0.86, 0.45], smooth(0.5, 1.0, line)),
+                smooth(0.0, 0.2, line),
+            );
+            fire = times(base, near * 0.4);
+        } else if tools.kind == Stuff::Cloth && !piece.behind {
+            // A few dry strokes for the folds.
+            for fold in &tools.folds {
+                let (side, along) = beside(at, fold);
+                // The bristles run along the stroke.
+                let dry = noise(piece.seed ^ 61, [along * 5.0, side / (1.0 * u)]);
+                let wide = 3.0 * u * (along * (1.0 - along) * 4.0).max(0.0).sqrt();
+                let stroke = smooth(wide, wide - 0.6 * u, side.abs()) * smooth(0.20, 0.34, dry);
+                tone = blend(tone, STROKE, stroke);
+            }
+        }
+        if piece.burns && tools.kind != Stuff::Glow {
+            // Drawn with a brush that runs dry here and there.
+            let hand = noise(piece.seed ^ 62, at.map(|n| n / (13.0 * u)));
+            let wide = 1.25 * u * smooth(0.30, 0.60, hand);
+            tone = blend(
+                tone,
+                COPPER,
+                smooth(wide, wide * 0.55, edge.depth) * smooth(0.30, 0.42, hand),
+            );
+        }
+        self.colour[place] = [0, 1, 2, 3].map(|n| {
+            let new = if n < 3 { tone[n] } else { 1.0 };
+            new * cover + old[n] * (1.0 - cover)
+        });
+        self.fire[place] = blend(self.fire[place], fire, cover);
+    }
+
     /// The colour of a pixel inside a shape, and the light it gives.
     fn surface(&self, tools: &Tools, at: Spot, edge: Edge, dark_side: &Around) -> (Tint, Tint) {
         let u = self.unit;
@@ -695,7 +829,11 @@ impl Canvas {
 
         if tools.kind == Stuff::Glow {
             let base = tools.fire.unwrap_or(SUN);
-            let hot = smooth(0.0, tools.radius * 0.8, edge.depth);
+            let hot = smooth(
+                0.0,
+                tools.radius * if self.look.cel { 0.5 } else { 0.8 },
+                edge.depth,
+            );
             let tone = blend(base, [1.0, 0.86, 0.38], hot * 0.85);
             if self.look.colours == Colours::BlackWhite {
                 return ([1.0; 3], [0.0; 3]);
@@ -750,9 +888,9 @@ impl Canvas {
                 fire = times(base, near * 0.22 * dim);
                 // Red at its border, then orange, and yellow where it is wide.
                 let red = [base[0] * 0.82, base[1] * 0.36, base[2] * 0.4];
-                let light = blend(red, base, smooth(0.42, 0.72, line));
-                let light = blend(light, [1.0, 0.84, 0.36], smooth(0.95, 1.5, line));
-                hot = Some((times(light, dim), smooth(0.30, 0.42, line)));
+                let light = blend(red, base, smooth(0.10, 0.45, line));
+                let light = blend(light, [1.0, 0.84, 0.36], smooth(0.50, 0.95, line));
+                hot = Some((times(light, dim), smooth(0.0, 0.12, line)));
             }
             Stuff::Stone => {
                 let size = (wide * 0.62).clamp(5.0, 17.0);
@@ -967,7 +1105,9 @@ impl Canvas {
             let out = [-way[1] * side.signum(), way[0] * side.signum()];
             let turned = dot(out, self.light);
             let there = hard(0.0, side.abs());
-            light = light.max(turned.max(0.0) * there * 0.75);
+            // Brightest at the edge itself, and gone at the border of the plate.
+            let fade = smooth(tools.radius * 1.1, 0.0, side.abs());
+            light = light.max(turned.max(0.0) * there * (0.18 + 0.62 * fade));
             shade = shade.max((-turned).max(0.0) * there * 0.45);
         }
         let round = self.round(tools);
@@ -984,10 +1124,21 @@ impl Canvas {
                 shade.max(hard(-0.2 * u, side) * (1.0 - hard(wide, side)) * f32::from(body > 0.05));
             let lit =
                 hard(-wide * 0.45, side) * (1.0 - hard(-0.2 * u, side)) * f32::from(body > 0.05);
-            light = light.max(lit * 0.55);
+            light = light.max(lit * 0.22);
         }
         tone = blend(tone, stops[1], shade.min(1.0) * 0.85);
         tone = blend(tone, stops[3], light * (1.0 - shade));
+        if tools.kind == Stuff::Stone {
+            // Broken faces: each looks another way.
+            let own = at.map(|n| n / (11.0 * u));
+            let (_, face) = stones(tools.piece.seed ^ 13, own);
+            let turned = share(hash(face)) - 0.5;
+            tone = blend(
+                tone,
+                if turned > 0.0 { stops[3] } else { stops[1] },
+                turned.abs() * 0.7,
+            );
+        }
         if matches!(tools.kind, Stuff::Metal | Stuff::Stone) {
             // The edge that looks to the light: a crescent, not a band.
             let turned = dot(edge.out, self.light);
@@ -1517,26 +1668,31 @@ fn curve(line: &[Spot]) -> Vec<Spot> {
         .collect()
 }
 
-/// How hot a place is from fire drawn by hand, and how much light falls on it. Lines melt together where they meet,
-/// and end in a point.
+/// How hot a place is from cracks drawn by hand (above 0 in the crack, 1 in its middle), and how much light falls on it.
 fn veins(tools: &Tools, at: Spot, u: f32) -> (f32, f32) {
     tools.veins.iter().fold((0.0, 0.0), |(line, light), vein| {
-        let last = (vein.len() - 1) as f32;
-        let (far, along) = vein
-            .windows(2)
-            .enumerate()
-            .map(|(n, two)| {
-                let (spot, part) = nearest(at, two[0], two[1]);
-                (distance(spot, at), (n as f32 + part) / last)
-            })
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-            .unwrap_or((f32::MAX, 0.0));
-        // Like a crack: never the same width twice.
-        let rough = noise(tools.piece.seed ^ 51, at.map(|n| n / (4.5 * u)));
-        let half = u * (0.30 + (0.55 + 1.0 * rough) * (along * (1.0 - along) * 4.0).sqrt());
+        let (side, along) = beside(at, vein);
+        // An end that meets another crack is as wide as the rest; a free one is a point.
+        let meets = |end: Spot| {
+            tools
+                .veins
+                .iter()
+                .any(|other| !std::ptr::eq(other, vein) && beside(end, other).0.abs() < 1.5 * u)
+        };
+        let point = |end: Spot, away: f32| {
+            if meets(end) {
+                1.0
+            } else {
+                smooth(0.0, 0.4, away)
+            }
+        };
+        let width = point(vein[0], along) * point(vein[vein.len() - 1], 1.0 - along);
+        let rough = noise(tools.piece.seed ^ 51, at.map(|n| n / (7.0 * u)));
+        let half = u * (0.25 + (0.25 + 1.5 * rough * rough) * width);
+        let far = side.abs();
         (
-            line + (-(far / half).powi(2)).exp(),
-            f32::max(light, (-(far / (half * 2.4)).powi(2)).exp()),
+            f32::max(line, 1.0 - far / half),
+            f32::max(light, smooth(half * 3.0 + 1.5 * u, half, far) * width),
         )
     })
 }

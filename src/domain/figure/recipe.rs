@@ -204,6 +204,12 @@ pub struct Shape {
     #[serde(default)]
     pub studs: Vec<Spot>,
     pub trim: Option<Trim>,
+    /// Only colour on what is there already: a shine, a stain. No line and no shadow, and never past what lies under it.
+    #[serde(default)]
+    pub patch: bool,
+    /// Takes away what lies under it: a hole in a cape.
+    #[serde(default)]
+    pub cut: bool,
 }
 
 /// A band along the edge.
@@ -492,6 +498,10 @@ impl Shape {
             Ok(())
         };
         known(&self.of)?;
+        ensure!(
+            !(self.patch && self.cut),
+            "a shape is a patch or a cut, not both"
+        );
         ensure!(
             (3..=MOST_POINTS).contains(&self.points.len()),
             "a shape has 3 to {MOST_POINTS} points"

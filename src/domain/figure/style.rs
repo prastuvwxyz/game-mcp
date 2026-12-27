@@ -260,6 +260,7 @@ impl Style {
                 shadow: 0.7,
                 engraved: 0.0,
                 cel: true,
+                glow: 0.55,
                 ..BASE
             },
             Self::Comic => Look {
