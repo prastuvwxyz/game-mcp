@@ -1,6 +1,9 @@
 //! Keeps a thing that a web game makes with code as a model file.
 
-use std::{fs, path::Path, time::Duration};
+use std::{
+    path::{Path, absolute},
+    time::Duration,
+};
 
 use anyhow::{Context, Result, ensure};
 use base64::{Engine, prelude::BASE64_STANDARD};
@@ -9,7 +12,7 @@ use serde_json::json;
 
 use super::WebGame;
 use crate::{
-    adapter::files::gltf::Gltf,
+    adapter::files::{gltf::Gltf, write_own},
     domain::{
         report::{clip, clip_all},
         script::Action,
@@ -96,10 +99,7 @@ pub fn keep(
         bytes.starts_with(b"glTF"),
         "the page gave something else than a model"
     );
-    if let Some(folder) = file.parent() {
-        fs::create_dir_all(folder)?;
-    }
-    fs::write(file, &bytes).with_context(|| format!("could not write {}", file.display()))?;
+    write(Path::new(target), file, &bytes)?;
     // It came from a page: is it whole?
     Gltf::read(file)?.placed()?;
     Ok(Kept {
@@ -109,4 +109,43 @@ pub fn keep(
         triangles: made.after,
         notes: clip_all(made.notes),
     })
+}
+
+/// Replaces a link in the place of the file and does not follow it. In the game's own folder a link on the way is
+/// refused too: a game from a stranger must not choose where we write.
+fn write(game: &Path, file: &Path, bytes: &[u8]) -> Result<()> {
+    let (game, file) = (absolute(game)?, absolute(file)?);
+    if let Ok(inside) = file.strip_prefix(&game) {
+        write_own(&game, inside, bytes)?;
+    } else {
+        let name = file.file_name().context("the file has no name")?;
+        write_own(
+            file.parent().context("the file is in no folder")?,
+            Path::new(name),
+            bytes,
+        )?;
+    }
+    Ok(())
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::{fs, os::unix::fs::symlink};
+
+    use super::*;
+
+    #[test]
+    fn a_model_is_not_written_through_a_link() {
+        let (game, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let theirs = other.path().join("theirs.glb");
+        fs::write(&theirs, "theirs").unwrap();
+        symlink(&theirs, game.path().join("hero.glb")).unwrap();
+        symlink(other.path(), game.path().join("model")).unwrap();
+        write(game.path(), &game.path().join("hero.glb"), b"ours").unwrap();
+        assert_eq!(fs::read(&theirs).unwrap(), b"theirs");
+        assert!(write(game.path(), &game.path().join("model/x.glb"), b"ours").is_err());
+        let outside = other.path().join("new/hero.glb");
+        write(game.path(), &outside, b"ours").unwrap();
+        assert_eq!(fs::read(outside).unwrap(), b"ours");
+    }
 }
