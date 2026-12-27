@@ -2,7 +2,7 @@
 
 Do one step at a time. A step is done when it was played and looked at, not when the code is written.
 
-1. **One sentence.** What does the player do, again and again, and why is it fun? Pick the genre (guide: genres).
+1. **One sentence.** What does the player do, again and again, and why is it fun? Pick the genre (guide: genres). Several activities, or no idea yet: deal them with `ideas` (guide: ideas), so they do not all become the same.
 2. **Grey box.** Plain boxes, one level, no art. Keep the rules (speed, damage, score) in plain functions with a fixed step and a seeded random; drawing only reads them. That makes every later step testable. Where the files go: guide code.
 3. **Hook.** Add it now (guide: hook). Without one, game-mcp still sees text and named objects, so give objects names.
 4. **Play it.** `open`, then `play` with `press:Enter step:60 shot:start`. Look at the picture. Check errors and nonfinite.

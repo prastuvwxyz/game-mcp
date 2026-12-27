@@ -133,7 +133,8 @@ fn a_careless_player_and_a_watched_game_are_the_same_in_unity_and_on_the_web() {
         .unwrap();
         let report = open(&options).unwrap().play(&watched).unwrap().0;
         assert!(report.is_clean(), "{report:?}");
-        let scenes = [found.skilled, found.careless, found.idle].map(|it| it.sweep.scenes);
+        let scenes =
+            [found.skilled, found.careless, found.hasty, found.idle].map(|it| it.sweep.scenes);
         (json!(scenes), report.watched)
     });
     assert_eq!(unity, web);

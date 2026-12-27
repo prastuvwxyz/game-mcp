@@ -24,12 +24,13 @@ use crate::{
     domain::{
         effect::{Kind, Recipe},
         figure::{Move, Style, Trail},
+        ideas::{self, Plan, Wish},
         report::Outcome,
         script::{self, Action},
         walk::{Walk, Walker},
     },
     port::{Game, Look, OpenOptions},
-    usecase::{measure, speed, sweep, test},
+    usecase::{choices, measure, speed, sweep, test},
 };
 use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -61,6 +62,12 @@ enum Command {
         /// The scene of a won game. With --seeds: also play with a careless and an idle bot, and compare.
         #[arg(long, requires = "seeds")]
         win: Option<String>,
+        /// With --seeds and --score: does it matter what the player chooses? `fair,greedy`; the bot reads CHOICE.
+        #[arg(long, value_delimiter = ',', requires_all = ["seeds", "score"], conflicts_with = "win")]
+        choices: Vec<String>,
+        /// The number in the state that a player wants more of, such as coins.
+        #[arg(long, requires = "choices")]
+        score: Option<String>,
     },
     /// Check a game as its game-mcp.toml says, and write a report with pictures. See `guide team`.
     ///
@@ -215,6 +222,34 @@ enum Command {
         #[arg(long)]
         no_open: bool,
     },
+    /// Ways to play for a new game or its parts, each different from the others. See `guide ideas`.
+    ///
+    /// Without --part: ideas for a whole game. The same seed gives the same ideas.
+    Ideas {
+        /// What the game is about, such as "a small gym".
+        #[arg(default_value = "")]
+        about: String,
+        /// An activity that needs a way to play; once for each.
+        #[arg(long = "part")]
+        parts: Vec<String>,
+        /// Not wanted: timing, tap, ... Once for each.
+        #[arg(long)]
+        avoid: Vec<String>,
+        /// horror, puzzle, idle, cozy, ... Its rules come along. Without one, a single part is shown in many.
+        #[arg(long)]
+        genre: Option<String>,
+        /// How many ways for each part, 1 to 16. Default 3, or 8 for a single part.
+        #[arg(long)]
+        many: Option<usize>,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        /// Instead: a plan (JSON) to look at. Exits 3 when its parts are too much alike.
+        #[arg(long, conflicts_with_all = ["about", "parts", "avoid"])]
+        check: Option<PathBuf>,
+        /// Instead: every way, activity and genre there is.
+        #[arg(long, conflicts_with_all = ["about", "parts", "avoid", "check"])]
+        all: bool,
+    },
     /// Print a short how-to; without a topic, the list of topics.
     Guide {
         #[arg(default_value = "")]
@@ -366,6 +401,25 @@ pub fn run() -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
     match Cli::parse().command {
+        Command::Play {
+            game,
+            seeds: Some(seeds),
+            choices,
+            score: Some(score),
+            ..
+        } => {
+            let compared = choices::compare(
+                |options| engine::open(&game.target, options),
+                engine::at_once(&game.target, &game.options()),
+                &game.actions()?,
+                &game.options(),
+                seeds,
+                &choices,
+                &score,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&compared)?);
+            return Ok(clean(compared.findings.is_empty()));
+        }
         Command::Play {
             game,
             seeds: Some(seeds),
@@ -611,6 +665,49 @@ pub fn run() -> Result<ExitCode> {
             let checked = Check::new(files, budget)?.run()?;
             println!("{}", serde_json::to_string_pretty(&checked)?);
             return Ok(clean(checked.is_clean()));
+        }
+        Command::Ideas {
+            check: Some(plan), ..
+        } => {
+            let text = fs::read_to_string(&plan)
+                .with_context(|| format!("could not read {}", plan.display()))?;
+            let findings = Plan::read(&text)?.findings();
+            println!("{}", serde_json::to_string_pretty(&findings)?);
+            return Ok(clean(findings.is_empty()));
+        }
+        Command::Ideas { all: true, .. } => {
+            for way in ideas::ways() {
+                println!("{way}");
+            }
+            for activity in ideas::activities() {
+                println!("\n{}", activity.name);
+                for way in activity.ways {
+                    println!("  {way}");
+                }
+            }
+            for genre in ideas::genres() {
+                println!("\n{genre}");
+            }
+        }
+        Command::Ideas {
+            about,
+            parts,
+            avoid,
+            genre,
+            many,
+            seed,
+            check: None,
+            all: false,
+        } => {
+            let wish = Wish {
+                about,
+                parts,
+                avoid,
+                genre,
+                many,
+                seed,
+            };
+            println!("{}", ideas::page(&wish)?);
         }
         Command::Guide {
             topic,

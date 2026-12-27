@@ -1,0 +1,526 @@
+# How real games play one activity in many ways. `= activity: other words for it`, then one line each:
+# asks | hands | what the player does | what there is to decide | seen in, or - for an idea of our own | page, `known` (from memory) or `new`
+# The pages say that the game exists and plays so; most were read as excerpts. asks and hands are our reading.
+
+= weight lifting: barbell gym dumbbell strength lifting
+plan | pick | Choose which machine to train on while energy and hunger run down and unused stats fade | Which stat to build today, and when to eat or work instead of train | Punch Club | https://punchclub.wiki.gg/wiki/Training
+balance | tap | Tap a separate button for each hand, and tap the weak arm's button about twice as fast to keep the bar level | How to load the plates, evenly or heavier on the strong side | Bench Press the Barbarian | https://geekcade.majorgeeks.com/game/bench-press-the-barbarian/
+risk | pick | Set the weight for your next attempt after seeing what rivals lifted or failed to lift | A safe lift now, or a heavier one that may fail | Mario & Sonic at the London 2012 Olympic Games | https://www.mariowiki.com/Weightlifting
+rhythm | tap | Press a repeating sequence of four buttons at a steady pace; one wrong press makes you stumble | Go for a fast pace or a safe steady one | Final Fantasy VII Remake (squats) | https://samurai-gamers.com/final-fantasy-7-remake/squats-mini-game-guide/
+people | tap | Two friends share one barbell, and each taps a different beat for one side so that it does not drop | Who takes the slow beat and who takes the fast one | Rhythm Weightlifter | https://apps.apple.com/app/id6755708164
+space | place | Order machines for a run-down gym, then place and rearrange them on the floor | Which machines to buy and what layout serves the members | Gym Rat Simulator | https://store.steampowered.com/app/4438370/Gym_Rat_Simulator/
+timing | move | Bodybuilders chase a thief, and you hold your arms in the pose that fits each hole in the wall | Which pose fits the next hole | Muscle March | https://en.wikipedia.org/wiki/Muscle_March
+care | hold | You are the spotter: hold your hands under a friend's bar and help only as much as is needed | When to help, and when to let them finish the rep alone | - | new
+memory | place | People leave plates everywhere, and you put each one back where it hung before the rush | Which plates to return first before the next lifter needs them | - | new
+
+= punching/boxing training: boxing punch heavy bag spar
+memory | tap | Learn each opponent's tell, dodge or block that punch, then hit back in the opening | Counter safely, or risk an early hit to earn a star punch | Punch-Out!! (Wii) | https://en.wikipedia.org/wiki/Punch-Out!!_(Wii)
+aim | draw | Trace punch shapes with the right stick: a flick for a jab, a quarter circle for a hook, a half circle for an uppercut | Which punch shape fits the gap | Fight Night 2004 | https://gamespot.com/articles/fight-night-2004-hands-on-impressions/1100-6089393/
+rhythm | move | Throw real punches as icons climb two lanes into the target zone | Little; you follow the called punches | Fitness Boxing | https://www.nintendolife.com/reviews/nintendo-switch/fitness_boxing
+plan | watch | Set up a few skills, watch the fight play itself, and swap skills between rounds | Which skills fill the few slots against this opponent | Punch Club | https://en.wikipedia.org/wiki/Punch_Club
+logic | pick | Build a 30-card deck of jabs, hooks, blocks and dodges, then play it turn by turn | Attack or defend with this hand, and when to break the guard | Boxing Card Game (BoxerCard) | https://onegear.itch.io/boxing-card-game
+people | pick | Both players secretly choose a punch, block or feint at the same moment | What the other person expects you to do; you can even win by buying the judges | Boxing: the Game (digital board game on Tabletopia) | https://tabletopia.com/games/btg
+trade | pick | Run a boxer's career and split limited energy between many training activities that raise different traits | Which trait is worth today's energy | World Championship Boxing Manager 2 | https://www.gamegrin.com/reviews/world-championship-boxing-manager-2-review
+words | speak | You are the coach in the corner: call out short advice and the boxer does what you said | Which one tip matters most right now | - | new
+
+= running: jogging sprint race
+balance | hold | Hold and release four keys that move the thighs and calves separately, trying not to fall over | When to shift from one leg to the other | QWOP | https://en.wikipedia.org/wiki/QWOP
+risk | move | Run outdoors while a radio story plays; zombie warnings come mid-run and being caught can cost your supplies | Speed up to save the supplies or keep your own pace; later, what to build with them | Zombies, Run! | https://en.wikipedia.org/wiki/Zombies,_Run!
+steer | two | Race on one shared screen with a grappling hook and items; whoever drops off the screen is out | Use an item now or keep it; swing or stay on the ground | SpeedRunners | https://store.steampowered.com/app/207140/SpeedRunners
+craft | tap | Press run buttons in turn as fast as you can, then hold and release the action button at the right angle for jumps and throws | How close to the line to let go | Track & Field | https://en.wikipedia.org/wiki/Track_%26_Field_(video_game)
+plan | pick | Pick each training turn for a runner and set a race style; the runner then races without you | Train, rest or race now, and which running style to use | Umamusume: Pretty Derby | https://www.pcgamer.com/games/sim/umamusume-tips-tricks-starter-guide
+timing | swipe | The runner never stops; swipe to change lane, jump or roll before each obstacle | Which lane is safe, and whether coins are worth the danger | Subway Surfers | known
+space | two | Run across rooftops in first person and read walls, pipes and gaps as one flowing path | Which route keeps your speed | Mirror's Edge | known
+rhythm | tap | The hero runs alone, and every jump, slide and kick adds a note to the music | Take the harder line for extra gold or not | Bit.Trip Runner | known
+
+= rope skipping: jump rope skip
+timing | hold | Jump over a shared rope; the longer you hold the button, the higher you jump | Short hop or high jump | Mario Party (Hot Rope Jump) | https://www.mariowiki.com/Hot_Rope_Jump
+people | move | You swing the rope and change its speed to trip three jumpers within 15 seconds | When to speed up or slow down to fool them | Mario Party 8 (Chump Rope) | https://www.mariowiki.com/Chump_Rope
+search | tap | Read a row of arrows and press them in order to do a rope trick; faster reading gives more points | Speed against mistakes | Mario Party 9 (Skipping Class) | https://www.mariowiki.com/Skipping_Class
+rhythm | tap | Hop a rope turned by two people that speeds up; leaving the rope area also counts as a miss | How to stay inside while the beat changes | Super Mario Odyssey (Jump-Rope Challenge) | https://mariowiki.com/Jump-Rope_Challenge
+care | move | Hop for real with a controller in each hand and fill a daily count, alone or together | How big today's goal should be | Jump Rope Challenge | https://www.nintendo.com/en-gb/Games/Nintendo-Switch-download-software/Jump-Rope-Challenge-1797663.html
+balance | two | Cross a narrow bridge under a swinging rope and steady your body after each landing | When to step forward and when to recover balance | Ink Game (Jump Rope) | https://www.sportskeeda.com/roblox-news/ink-game-jump-rope-guide
+trade | pick | Each good skip on the bridge pays cash, which buys items that help you survive | Which help to buy with the cash | Impossible Jump Rope (Roblox) | https://www.sportskeeda.com/roblox-news/impossible-jump-rope-squid-game-a-beginner-s-guide
+words | speak | Say the next line of a skipping rhyme before the rope comes round; a rhyme of your own also counts | A safe known line or a new rhyme for more points | - | new
+express | place | Put tricks in a row to make a routine, then watch the skipper perform it | Which tricks connect well and where to rest | - | new
+
+= swimming: swim dive
+rhythm | draw | Trace the stroke shape on the touch screen; tracing speed sets the pace, and you must also stop to breathe | How fast to trace and when to breathe | Mario & Sonic at the Olympic Games (DS) | https://www.mariowiki.com/100m_Freestyle_(Mario_%26_Sonic_at_the_Olympic_Games_for_Nintendo_DS)
+risk | move | Swing your arms to swim; refilling breath just before it runs out gives a big boost, but too late leaves you treading water | How near to empty you dare to go | Mario & Sonic at the Olympic Games (Wii) | https://www.mariowiki.com/100m_Freestyle_(Mario_%26_Sonic_at_the_Olympic_Games_for_Wii)
+logic | pick | Plan one stroke at a time through a crowded pool where every kind of swimmer has its own movement rule | Which square to swim to so nobody crosses your path | Swim Out | https://store.steampowered.com/app/662200
+plan | two | Dive on limited oxygen and top up at bubbling corals on the way | How deep to go before you must turn back | Subnautica | https://subnautica.fandom.com/wiki/Purple_Brain_Coral
+rhythm | tap | Press on the beat to keep a water-ballet pair in time with the music | Little; it is about precision | Mario & Sonic at the London 2012 Olympic Games (3DS, Synchronised Swimming Duet) | https://www.mariowiki.com/Synchronised_Swimming_(Duet)
+space | move | Swim with your own arm movements through a capsized, flooding ship while oxygen runs down | Which way out, and when to spend time on a puzzle | FREEDIVER: Triton Down | https://www.meta.com/en-us/experiences/2260701747375712/
+search | tap | Send out a dolphin's sonar call; the echo draws a map and speaks to other animals and crystals | Where to explore before air runs out | Ecco the Dolphin | known
+express | two | Glide without an air limit, ride big fish and roll or leap with the shoals | Where to linger; there is no failing | Abzu | known
+
+= climbing: climb mountain
+space | place | Place each hand and foot on the rock yourself; shaking limbs, not a bar, warn of a fall | Which line to take, which limb to move and whether a foothold is good enough | Cairn | https://www.techradar.com/gaming/cairn-review
+steer | two | Each trigger closes one hand, the stick reaches for the next hold, and pitons on a limited rope catch falls | Where to place a piton and when to rest | Jusant | https://news.xbox.com/en-us/2023/10/31/jusant-climbing-tips/
+balance | type | Every hold has a letter; keep one key pressed while your fingers stretch to the next | Which letter your fingers can still reach | GIRP | https://www.foddy.net/2011/03/girp
+people | two | Friends climb together while hunger, injury and pack weight all eat into the same stamina bar | Who carries the pack, who gets the food and who is revived | PEAK | https://peak.wiki.gg/wiki/How_to_play
+plan | pick | Move over a mountain of hexes and watch energy, oxygen, warmth and sanity | A short dangerous path or a long one that costs energy; which gear to keep | Insurmountable | https://vice.com/en/article/insurmountable-finally-gives-us-video-game-mountains-worth-climbing
+craft | drag | Swing a hammer with the mouse to hook and push yourself up a heap of junk, where a slip can cost a lot of height | A big swing or many small safe ones | Getting Over It with Bennett Foddy | https://reverseshot.org/features/3411/baby_steps
+risk | hold | Hold on to the fur of a moving giant while grip runs out | Climb on, or rest on a ledge before it shakes again | Shadow of the Colossus | known
+logic | drag | Pull and push blocks out of a falling tower to make your own stairs | Which block to move without closing the way up | Catherine | known
+
+= dancing: dance
+people | move | Two people hold one phone and tilt it along a path of rings, which makes their bodies turn around each other | How to move together without letting go | Bounden | https://en.wikipedia.org/wiki/Bounden
+stealth | tap | Dance like the computer dancers at a festival while you slip between tents and a second player looks for you through a sniper scope | When to pose, change costume or walk | Dance Like You Wanna Live | https://akaboham.itch.io/ld35-dance-like-you-wanna-live
+express | place | Choose a song, moves, a character and a stage and join them into your own routine to share | Which moves suit the music and each other | ChoreoCraft | https://store.steampowered.com/app/4323050
+rhythm | tap | Enter a row of arrows, then press the last button on the fourth beat to outdance a rival | How to keep your chain of moves going under pressure | Bust a Groove | https://en.wikipedia.org/wiki/Bust_a_Groove
+rhythm | drag | Tap circles, follow a rolling ball and spin a wheel with a stylus to the song | Little; mostly reading the path ahead | Elite Beat Agents | https://strategywiki.org/wiki/Elite_Beat_Agents/Gameplay
+space | tap | Every step on the dungeon grid must fall on the beat, and monsters move in their own dance patterns | Which tile to step to within one beat | Crypt of the NecroDancer | https://en.wikipedia.org/wiki/Crypt_of_the_NecroDancer
+memory | tap | Watch a rival's moves and hear their calls, then repeat the whole phrase from memory | Nothing to choose; remember order and rhythm | Space Channel 5 | known
+rhythm | move | Step on arrows on a floor pad with your feet as they scroll by | Which foot goes next so you do not get twisted | Dance Dance Revolution | known
+
+= throwing or kicking a ball: football basketball ball goal throw kick
+aim | drag | Drag to set direction and power across an endless desert with no restarts, so every stroke stays on your count | A bold long shot or a low safe roll | Desert Golfing | https://www.giantbomb.com/games/3030-47756/
+space | draw | The match pauses, and you draw the line the ball will follow, bent if you like | Pass or shoot, and to whom | Score! Hero | https://www.pocketgamer.com/score-hero/review/
+people | hold | Charge a throw and fake it so that the opponent tries to catch too early, then throw for real | Fake, curve, lob or straight throw | Knockout City | https://www.godisageek.com/2021/05/knockout-city-how-to-do-fake-shots-curl-shots-trick-shots-guide-tutorial/
+aim | move | Swing your arm like a bowler and twist the wrist to add spin | Where to stand and how much spin to use | Wii Sports (Bowling) | https://strategywiki.org/wiki/Wii_Sports/Bowling
+trade | pick | Live a footballer's life between kicks: training, energy drinks, the boss and relationships compete for you | What to spend limited energy and money on | New Star Soccer | https://www.pocketgamer.com/new-star-soccer/how-to-score-new-star-soccer-tips-tricks-and-hints
+plan | watch | Pick the team and tactics, then watch from the side and change things as the match unfolds | Who plays, which shape to use and when to substitute | Football Manager | known
+logic | pick | Play cards that each move the golf ball an exact number of tiles over a small mountain | The order and direction of the cards | Golf Peaks | known
+
+= rowing: boat paddle canoe
+people | move | Four players paddle one raft with real arm strokes and steer for balloons that open team games and add time | Which river branch to take and which balloon is worth it | Super Mario Party (River Survival) | https://play.nintendo.com/news-tips/tips-tricks/super-mario-party-modes-tips-tricks/
+rhythm | type | Each oar is one key on the keyboard's home row; roll your fingers across the keys to row past moving obstacles | Finger order, and when to wait for a gap | Home Row | https://joedaywalt.itch.io/home-row
+rhythm | draw | Stroke the touch screen to paddle a canoe | How fast to stroke | Mario & Sonic at the Olympic Games (DS, Dream Canoe) | https://strategywiki.org/wiki/Mario_%26_Sonic_at_the_Olympic_Games/Gameplay
+timing | tap | One key starts each oar's stroke and a second key ends it; the moment between them sets the strength, while your leaky dinghy loses air | Strong or weak stroke on each side; some players even use a puncture as a push | Buoy Trouble | https://maroon-seal.itch.io/buoy-trouble
+timing | move | Pull both arms back when the shown button pair appears; at the finish you only pull, faster and faster | Little; read the pair and pull cleanly | Mario & Sonic at the Olympic Games (Wii, Single Sculls) | https://www.mariowiki.com/Single_Sculls
+steer | tap | Press left or right to pull one oar, which pushes and turns the boat, on a river that carries you down onto rocks | Turn, go straight or row against the stream to win time | Rowing on Rapids | https://pyweek.org/e/rowingonrapids
+words | speak | You are the cox: call "faster", "left side" or a name, and the crew follows your voice | Whom to push and whom to let recover | - | new
+plan | place | Seat rowers of different strength and temper in the boat, then see how straight it runs | Who sits next to whom and on which side | - | new
+
+= riding a horse or bike: bicycle horse cycling riding
+balance | hold | Work each of a unicorn's four legs with its own key and get it over a hill | Which leg order works on flat ground and which on the slope | CLOP | https://en.wikipedia.org/wiki/CLOP
+logic | pick | Clear a quick solitaire layout during the race; the better you clear it, the more energy your horse has | Which card to play, and where to place the horse in the pack | Pocket Card Jockey | https://en.wikipedia.org/wiki/Pocket_Card_Jockey
+space | draw | Draw the road itself, then press play and see whether the bike survives it | Where to put slopes, jumps and landings | Line Driver | https://apps.apple.com/app/id1286379159
+aim | tap | Cycle down a street and throw newspapers left and right at subscribers' houses | Whom to serve, and whose windows to break for points | Paperboy | https://en.wikipedia.org/wiki/Paperboy_(video_game)
+care | pick | Brush, feed and calm your horse; a closer bond unlocks better handling | When to stop and look after the horse instead of riding on | Red Dead Redemption 2 | https://www.gamespot.com/articles/how-red-dead-redemption-2s-horses-level-up/1100-6462200/
+plan | hold | Sit behind other riders to save effort, with one gauge for endurance and another for attacks | When to leave the group and attack | Tour de France 2025 | https://web.cyanide-studio.com/games/cycling/2025/tdf/guide/?page=tips
+risk | two | Ride down a mountain with many paths; a crash sends you back to the last checkpoint | The trail or a steep shortcut you found yourself | Lonely Mountains: Downhill | https://www.operationsports.com/lonely-mountains-downhill-review-trials-and-flower-had-a-baby
+steer | move | Pedal a real bike seat to keep a flying machine in the air and steer it into balloons | Which balloons to reach before time runs out | Prop Cycle | known
+
+= breathing/calming down: meditation calm breath rest sleep
+steer | hold | In a panic attack, press and let go gently so that a feather stays afloat with the breath | How softly to correct instead of overdoing it | Celeste | known
+rhythm | move | A belt around your belly feels your breath, and you only travel through the sea world when you breathe deeply | Where to drift next | DEEP | https://www.electrondance.com/dabbling-with-deep/
+express | pick | Sit at a view, think about a theme, and choose one of three lines three times to make a haiku; there is no wrong answer | Which line fits your mood | Ghost of Tsushima (haiku) | https://www.inverse.com/gaming/ghost-of-tsushima-haiku-locations-map
+stealth | hold | Lean back in a locker and hold your breath when the alien comes close; react too late and it finds you | Whether to hide here at all, or keep moving | Alien: Isolation | https://steamcommunity.com/app/214490/discussions/0/619569608698557484
+care | place | Stay in bed and tidy small things such as sorting laundry or petting the cat, with no score or alerts | Which small thing feels good now | #SelfCare | https://apps.apple.com/us/app/id1378384555
+steer | watch | The camera sees you breathe: breathing out lifts a bird and breathing in lets it sink over a landscape | How high to fly; there is no goal | Breathe - Gameful mindfulness | https://apps.apple.com/us/app/id6738535631
+balance | watch | Sit perfectly still on a sensor board and look at a candle while distractions try to make you move | Nothing; not reacting is the whole task | Wii Fit (Lotus Focus) | known
+words | type | Write down a racing thought, then remove or change words until it becomes gentle and true | Which words make it worse and what to put instead | - | new
+
+= arm wrestling/tug of war: wrestling tug pull
+aim | drag | Keep a sliding fist cursor inside a moving bar; when it slips out, your arm gives way | Little; small corrections instead of big ones | The Witcher 2 | https://segmentnext.com/the-witcher-2-arm-wrestling-guide
+timing | tap | Watch for the strange face an opponent makes before a counterattack, and answer at that moment to stun them | Keep pushing or wait for the face | Arm Wrestling (1985 arcade) | https://en.wikipedia.org/wiki/Arm_Wrestling_(video_game)
+rhythm | tap | Tap left and right at the pace the meter shows, not as fast as you can, while the pace slowly rises | How to raise your speed without going past the mark | Toontown Online (Tug of War) | https://toontown.wiki.gg/wiki/Tug_of_War
+people | draw | One strong player pulls against three others, all by turning the stick in circles | Little; the uneven teams make the drama | Mario Party (Tug o' War) | https://www.mariowiki.com/Tug_o%27_War
+plan | place | Take turns putting units with different abilities on the rope, and they do the pulling for you over five rounds | Which unit to add against what the rival just placed | Tug | https://harbingersmark.itch.io/tug
+memory | pick | Answer quiz questions first; right answers give you a head start in the pulling duel | Which answer is right; care now or clicking speed later | Wayground (Tug of War) | https://wayground.com/features/tug-of-war
+risk | hold | Hold to pull and build tension, and let go while the other still pulls to send them flying | Pull on, or let go at the right second | Tug of Warriors | https://nbumgardner.itch.io/ludum-dare-49-tug-of-warriors
+words | speak | Your team pulls only when you shout together, so you must agree on the call and the moment | Which call to use, and when to rest while they waste strength | - | new
+
+= cooking: cook kitchen food grill fry eat eating meal
+balance | drag | Tilt the pan with the mouse to keep food moving, then flick to flip it without losing it | How hard to flick, and which loose item to save first | Arctic Eggs | https://gamedeveloper.com/design/why-arctic-eggs-are-a-dish-best-served-cold
+space | pick | Choose ingredients made of coloured gems, drop them in the pan and stir until the colours match up | Which ingredient has a gem pattern that fits what is already in the pan | Battle Chef Brigade | https://www.destructoid.com/reviews/review-battle-chef-brigade/
+logic | drag | Work out the missing steps of a torn, smudged family recipe from what is still readable | The order of the layers and which tool goes where | Venba | https://www.gamesradar.com/venba-review/
+memory | type | Turn each order into the right keys, one key per ingredient or step, while more orders arrive | Which waiting order to open next | Cook, Serve, Delicious! | https://www.gameskinny.com/reviews/cook-serve-delicious-review-you-got-that-right-buddy/
+plan | place | Between days, arrange counters, cookers and machines so that parts of the kitchen can run without you | Which machine to buy and where to put it | PlateUp! | https://www.touchtapplay.com/?p=904303
+people | speak | Pass ingredients between phones and shout for the one your own dish is missing | Whose dish to help first and what to ask for | Family Style: Co-op Kitchen | https://apps.apple.com/app/id1484208629
+express | tap | Press buttons to drop, bounce and warp food in strange scenes with no score or time limit | Only what looks or sounds good to you | Nour: Play with Your Food | https://store.steampowered.com/app/1141050
+craft | pick | Hold up to five found ingredients, throw them in one pot and see which dish or effect comes out | Which ingredients to spend for healing, warmth or strength | Zelda: Breath of the Wild | known
+care | draw | Follow the shown movements with a stylus to chop, stir and peel, one short step after another | How fast you dare to go before you get messy | Cooking Mama | known
+
+= baking: bake bread cake cookie
+express | place | Pour the batter, bake, then frost and lay toppings evenly to match the customer's order | How to space the toppings and when to leave the oven for the counter | Papa's Cupcakeria | https://www.coolmathgames.com/blog/how-to-play-papas-cupcakeria
+timing | tap | Cut a star, square or mushroom from the dough with the cutter of the same shape | One player judges three cutters alone, or three players each wait for their own shape | Super Mario Party Jamboree: Cookie Cutters | https://www.mariowiki.com/Cookie_Cutters
+aim | move | Catch living dough creatures, merge them into a bigger one and throw it into the right oven | Bake now, or keep merging for more points | Bake 'n Switch | https://nintendolife.com/reviews/switch-eshop/bake_n_switch
+steer | two | Be the slice of bread: grip with one corner at a time and swing yourself across the room to get toasted | Which corner to hold and which route keeps you clean | I Am Bread | https://gamesbeat.com/i-am-bread-review/2/
+people | pick | Build a cake through a chain of small games, then everybody votes on the finished cakes | Whose cake deserves the vote | Nailed It! Baking Bash | https://help.netflix.com/en/node/127395
+risk | move | Be a cake, fight other cakes and grab toppings so that the customer chooses you | Attack and risk losing toppings, or stay safe and decorate | Cake Bash | known
+plan | tap | Tap a cookie to earn cookies, then spend them on helpers that bake for you | Which helper pays back soonest, and when to save up | Cookie Clicker | known
+care | hold | Press a finger into resting dough, let go and read how slowly it springs back | Bake now or let it rise longer | - | new
+space | draw | Draw cookie outlines on one sheet of rolled dough and leave as little waste as possible | How to nest odd shapes, since dough rolled twice turns tough | - | new
+
+= serving drinks: bar coffee tea waiter drink serve
+timing | tap | Slide full mugs down several bars before the customers reach you, and let no glass break | Which bar to run to next | Tapper | https://strategywiki.org/wiki/Root_Beer_Tapper
+memory | watch | In the bonus round, keep track of the one beer that was not shaken and then serve it | Which can your eyes should stay on | Tapper (bonus round) | https://arcade-museum.com/Videogame/tapper
+people | pick | Mix a drink for a talking customer; what you serve, not a dialogue menu, changes the story | Serve what was asked for, or something else that may suit the person better | VA-11 Hall-A | https://gamedeveloper.com/design/a-breakdown-of-the-drink-choice-mechanic-in-sukeban-games-i-va-11-hall-a-i-
+logic | pick | Guess a recipe of three ingredients from a customer's vague hint | Which base and which two flavours fit the hint | Coffee Talk | https://techraptor.net/gaming/reviews/coffee-talk-review
+express | draw | Pour and drag milk foam into a picture on top of the drink | What to draw, and when to stop | Coffee Talk (latte art) | https://www.gameinformer.com/review/coffee-talk/coffee-talk-review-a-caffeine-high-and-a-crash
+steer | hold | Pour bottles that each push a marker in one direction until it sits on the emotion you want to wake | Which feeling will make this customer talk | The Red Strings Club | https://emshort.blog/2018/10/09/the-red-strings-club-deconstructeam-and-minigame-conversation/
+balance | move | Walk with a tray of loose glasses that fall if you speed up, stop or bump too hard | Fast with a risk of spills, or slow and safe | Area 9 to 5 | https://cactipie02.itch.io/area9to5
+plan | drag | Drag groups to seats, then do the same task for several tables in a row for a bonus | Keep the chain going, or save the guest who is losing patience | Diner Dash | https://en.wikipedia.org/wiki/Diner_Dash
+
+= fishing: fish
+timing | tap | Cast in front of a fish shadow, ignore the nibbles and press only when the float goes under | Is this a nibble or the real bite | Animal Crossing: New Horizons | https://play.nintendo.com/news-tips/tips-tricks/fishing-new-horizons-tips-and-tricks/
+steer | move | Tilt the phone to dodge every fish on the way down, then to hit as many as you can on the way up | Which gaps to take, and when to use the boost | Ridiculous Fishing | https://www.gamezebo.com/walkthroughs/ridiculous-fishing-walkthrough/
+aim | tap | Shoot the catch while it flies through the air, but leave the jellyfish alone | Which target first before it falls back | Ridiculous Fishing (last phase) | https://en.wikipedia.org/wiki/Ridiculous_Fishing
+care | hold | Hold and release to float a bar over a fish that jumps up and down | Leave the fish for a moment to take the treasure chest, or stay on it | Stardew Valley | https://stardewvalleywiki.com/Fishing
+logic | pick | Choose bait for the place, then read bite time and tug strength to know what is on the line | Which bait, and use this catch as bait for a bigger one or not | Final Fantasy XIV | https://www.icy-veins.com/ffxiv/ocean-fishing-guide
+space | place | Turn and fit fish of odd shapes into the boat's small grid, next to the engine and rods | What to keep and what to throw back | Dredge | https://www.pcgamer.com/dredge-review/
+risk | move | Leave a small fish on the hook as bait and guide it past the wrong fish to a much bigger one | Cash in the small fish, or gamble it | Cat Goes Fishing | https://store.steampowered.com/app/343780
+plan | move | Dive with little air and a weight limit, hunt with a harpoon and come back up in time | Go deeper or turn back, and which fish is worth its weight | Dave the Diver | https://www.thegamer.com/dave-the-diver-beginner-tips-tricks/
+rhythm | tap | Each kind of fish bites with its own beat; count it and pull on the last beat | Nothing to choose, only which count this fish needs | Rhythm Heaven Fever: Catch of the Day | https://giantbomb.com/wiki/Games/Rhythm_Heaven_Fever
+people | hold | Fish next to strangers in a shared chat place, holding to reel and clicking when the line resists | Where to sit and whom to talk to while you wait | Webfishing | https://en.wikipedia.org/wiki/Webfishing
+
+= farming/gardening: farm garden plant harvest flower
+logic | pick | Collect notes, posters and letters around a house to find out what each strange plant needs to bloom | Which clues belong to this plant | Botany Manor | https://shacknews.com/article/139409/botany-manor-review-score
+space | swipe | Swipe branches off a fast-growing tree so that its strength goes towards the light | Which branch to give up, and when | Prune | https://www.trustedreviews.com/prune-review
+logic | type | Write code for a drone that plants, waters and harvests while you watch | Which rule makes the whole field faster | The Farmer Was Replaced | https://store.steampowered.com/app/2060160/The_Farmer_Was_Replaced/
+care | place | Set rice seedlings by hand, not too close and not too far apart, and be told how even your rows were | Spacing and how deep the water should stand | Sakuna: Of Rice and Ruin | https://www.pcgamer.com/sakuna-rice-guide-walkthrough-tips
+express | place | Plant seeds that each sound like an instrument, then play them songs so that they grow into a tune | Which plants share a mood and sound good together | Mutazione | https://indiegamesplus.com/mutazione-shapes-music-through-gardening/
+steer | two | Climb a giant plant with one button per hand, then ride and steer its shoots as they grow | Where to send each shoot, since it grows only for a short time | Grow Home | https://en.wikipedia.org/wiki/Grow_Home
+plan | place | Shape grass, water and plants so that wild animals visit, stay and breed | Which animal to please, because the garden cannot suit them all | Viva Piñata | https://strategywiki.org/wiki/Viva_Pi%C3%B1ata
+search | pick | Compare leaves and flowers with a book to find the plant a customer needs | Which unlabelled plant fits the description | Strange Horticulture | https://www.pcgamer.com/uk/strange-horticulture-review/
+trade | tap | Grow crops on real-time clocks, then fill orders or set a price at a roadside stand | Sell raw, turn it into goods first, or skip the order | Hay Day | known
+
+= cleaning: clean wash dishes mop tidy
+aim | hold | Spray dirt off large objects and hunt the last spots with a highlight button | Wide and weak nozzle or narrow and strong, and where to begin | PowerWash Simulator | https://gamespot.com/reviews/powerwash-simulator-review-filthy-rich/1900-6417923/
+care | drag | Mop up gore with a mop, bucket and boots that spread the mess again when they get dirty | When to rinse, and which way to walk out | Viscera Cleanup Detail | https://www.wikipedia.org/wiki/Viscera_Cleanup_Detail
+stealth | move | Carry off bodies and vacuum up blood while police walk their rounds | When to leave cover, and what to clean first | Serial Cleaner | https://www.wikipedia.org/wiki/Serial_Cleaner
+risk | move | Be a tiny robot scrubbing a house while every step and every job drains the battery | One more stain, or back to the wall socket | Chibi-Robo! | https://en.wikipedia.org/wiki/Chibi-Robo!_(video_game)
+logic | drag | Tidy household things by a rule nobody tells you, while a cat may mess them up | Sort by size, colour or pattern, as some scenes accept several answers | A Little to the Left | https://techraptor.net/gaming/reviews/little-to-left-review
+plan | pick | Be a robot vacuum: hack lights, doors and appliances to trap burglars, then clean up what is left | Which trap to use, and how much mess it makes | Roombo: First Blood | https://www.bonusstage.co.uk/archives/156677
+space | swipe | Mop a whole room in long strokes without ever crossing the floor that is still wet | Which path covers everything and ends at the door | - | new
+express | draw | Wipe dirt off a filthy van so that the dirt you leave behind forms a picture | What to clean and what to leave dirty | - | new
+
+= delivering: delivery courier parcel deliver carry
+balance | two | Carry a high load over rough ground and hold the left or right trigger to stop yourself tipping | How much to carry, how to stack it and which slope to avoid | Death Stranding | https://www.powerpyx.com/death-stranding-how-to-balance-cargo
+aim | move | Ride past houses and throw papers to subscribers without breaking their windows | Go for the neat delivery, or for bonus damage at the other houses | Paperboy | https://en.wikipedia.com/wiki/Paperboy_(game)
+steer | two | Grab parcels with two separately controlled floppy arms and drag them onto any vehicle | Which vehicle to trust and how to hold the parcel | Totally Reliable Delivery Service | https://en.wikipedia.org/wiki/Totally_Reliable_Delivery_Service
+plan | draw | Do not drive at all: draw the roads that cars use to reach buildings of their own colour | Where to spend the few road tiles, bridges and motorways | Mini Motorways | https://en.wikipedia.org/wiki/Mini_Motorways
+search | move | Find addresses in a snowy town with a map that does not show where you are | Which landmark tells you your place, and which icy road to risk | Easy Delivery Co. | https://www.gamegrin.com/reviews/easy-delivery-co-review
+words | type | Read a stranger's worry and write a real letter, which a deer carries to them | Whom to answer and what would help | Kind Words | https://www.pcgamer.com/kind-words-is-a-sweet-game-about-supporting-strangers
+timing | tap | Train like the postman: stop a clock at exactly ten seconds after its numbers disappear | When your own count says ten | Zelda: Majora's Mask (Postman) | https://strategywiki.org/wiki/The_Legend_of_Zelda:_Majora%27s_Mask/Clock_Town
+risk | move | Bring a heavy truck through mud, choosing gears and pulling yourself out with a winch | Short muddy way or long safe way, and whether to scout first | SnowRunner | https://www.gamepressure.com/snowrunner/beginners-guide/z9d500
+
+= packing/moving house: pack boxes unpacking luggage cargo load
+logic | place | Take things out of boxes and find a room and spot where each of them makes sense | What this object is and where this person would keep it | Unpacking | https://gamerant.com/unpacking-beginner-tips/
+people | two | Lift a sofa at both ends with a friend and turn it together through a doorway | Who goes first and how to angle it | Moving Out | https://www.destructoid.com/reviews/review-moving-out/
+aim | hold | Swing furniture, let go at the right moment and send it through a window to the truck | Throw it for speed, or carry it | Moving Out (throwing) | https://gamesradar.com/moving-out-review
+space | drag | Fit everything into one case, and combine or use up items to make room | The order in which to load, mix and use things | Save Room | https://store.steampowered.com/app/1955330/Save_Room__Organization_Puzzle/
+people | drag | After a break-up, take your ex's things off the shelves and put them in a box | Very little; the feeling is in doing it by hand | Florence (Moving Out) | https://walkthroughking.com/text/florence.aspx
+people | place | When a partner moves in, find space for their things by putting some of yours away | Whose things stay on the shelf | Florence (Moving In) | known
+plan | pick | Buy oxen, food, clothes and spare parts with limited money before a long journey | What to take now and what to hunt or trade for later | The Oregon Trail | https://wikipedia.com/wiki/The_Oregon_Trail_(1985_video_game)
+stealth | two | Move household things with separately controlled octopus limbs while nobody may notice you are an octopus | When to move, since only watching eyes raise suspicion | Octodad: Dadliest Catch | https://gamedeveloper.com/design/octodad-dadliest-catch-post-mortem-pt-3-design
+memory | place | Pack closed boxes with one-word labels, then on the first night find the kettle, a towel and the charger | What to pack together, and which one word to write | - | new
+
+= selling/haggling: shop sell market trade price customer stall
+people | pick | Name a price to a customer whose limit you must learn from who they are | A small sure profit and a happy customer, or push higher | Recettear | https://recettear.fandom.com/wiki/Pricing_Strategies
+logic | watch | Put goods out at a guessed price and read the faces of shoppers to find the right one | Raise, lower or keep the price after each face | Moonlighter | https://allthings.how/moonlighter-price-guide-perfect-selling-prices-for-every-item/
+risk | pick | Run a pawn shop and haggle over things that may be fake | Trust it, refuse it, or knowingly sell the fake on | Dealer's Life | https://store.steampowered.com/app/982270/Dealers_Life/
+plan | type | Read the weather, then enter glasses to make, signs to buy and the price per glass | How much to bet on tomorrow's weather | Lemonade Stand | https://en.wikipedia.org/wiki/Lemonade_Stand
+plan | pick | Play cards to raise a customer's interest before their patience runs out, while stress fills your hand with bad cards | Close the sale now, or play one more card | Potionomics | https://www.gamepur.com/guides/how-haggling-works-in-potionomics
+timing | tap | Press when a sliding marker crosses the bright spots on a bar to move the price your way | Go on, or stop early before the gain is lost | Potion Craft | https://gamesfuze.com/how-to/potion-craft-how-to-haggle/
+trade | pick | Buy cheap in one district and sell dear in another while a debt grows each day | Where to travel, what to hold and when to pay the debt | Drug Wars | https://en.wikipedia.org/wiki/Drug_Wars_(video_game)
+express | speak | Draw and name a silly invention, then stand up and pitch it to your friends for their money | What to show, and in which order to reveal it | Jackbox: Patently Stupid | https://jackboxgames.com/try-these-5-jackbox-games-for-your-family-friendly-party
+
+= repairing: repair mend fix machine
+craft | drag | Take a small object apart by touch, swap the broken part and put it all back together | What comes off first and which part is at fault | Assemble with Care | https://www.destructoid.com/reviews/review-assemble-with-care/
+search | drag | Look up an unknown spaceship part in a thick manual and work its switches while rent is due | Which page fits, and which job is worth taking | Uncle Chop's Rocket Shop | https://www.pcgamer.com/games/sim/uncle-chops-rocket-shop-is-a-delightfully-tactile-spaceship-repair-sim-that-reminds-me-how-terrible-i-am-at-reading-instruction-manuals
+words | speak | Shout made-up technical orders, because the control you need is on a friend's phone | Speak now, or listen for your own control | Spaceteam | https://en.wikipedia.org/wiki/Spaceteam
+stealth | hold | Hold to repair a generator while a killer hunts you; one missed check makes a loud bang | Stay and finish, or let go and hide | Dead by Daylight | https://deadbydaylight.wiki.gg/wiki/Skill_Checks
+space | place | Lay random pieces of pipe into one line before the liquid gets there | Where to put a piece that does not fit yet | Pipe Mania | https://wikiwand.com/en/articles/Pipe_Mania
+steer | move | Jump from window to window fixing them with a hammer while someone above drops bricks | Which window next, and when to wait | Fix-It Felix Jr. | https://disney.fandom.com/wiki/Fix-It_Felix_Jr._(video_game)
+memory | place | Take a clock apart and lay out the parts yourself, then rebuild it with no guide but your own layout | How to lay out the parts so that you can read them later | - | new
+search | tap | Knock along a wall or pipe and listen for the spot that sounds different, then open only that place | Knock more to be sure, or open it now, as every wrong hole costs money | - | new
+
+= building/carpentry: build house bridge carpenter construct
+timing | tap | Drop a floor from a swinging crane onto a tower that sways more as it grows | Wait for a perfect swing, or drop now | Tower Bloxx | https://sites.google.com/site/xgames6996/tower-bloxx
+plan | draw | Draw a bridge from joints and beams, then send traffic over it to see if it holds | Where to spend the limited materials so that it still holds | Poly Bridge | https://ensigame.com/games/poly-bridge
+balance | place | Stack falling blocks that slide and topple, and stay up longer than your rivals | A safe wide base, or a fast tall tower | Tricky Towers | https://www.wikipedia.org/wiki/Tricky_Towers
+logic | two | Lift, turn and glue loose planks and wheels into any machine that solves the problem | What to build at all, as many answers work | Zelda: Tears of the Kingdom (Ultrahand) | https://www.gamespot.com/amp-articles/zelda-tears-of-the-kingdom-ultrahand-guide/1100-6514037/
+express | tap | Click to add a block, and the game turns it into houses, arches and stairs by itself | Only shape and colour; there is no goal | Townscaper | https://pcgamer.com/townscaper-review
+craft | hold | Press a chisel on spinning wood to carve a given shape, then polish and paint it | Which chisel, and how deep, because wood does not grow back | Woodturning 3D | https://apps.apple.com/us/app/0/id1492451796
+timing | swipe | Let the hammer charge, then swing the controller to drive each nail in with one blow | Swing now, or charge longer because this nail stands higher | Super Mario Party Jamboree: Hammer It Home | https://www.mariowiki.com/Hammer_It_Home
+people | move | Chop, mine and lay track together in front of a train that never stops, with one of each tool | Who takes which tool, and which way the track goes | Unrailed! | https://www.nintendolife.com/reviews/switch-eshop/unrailed
+
+= sorting/warehouse work: sort warehouse recycle mail
+memory | place | Store hundreds of odd items by your own system, then find them fast when people ask | What belongs together, since no category is given | Wilmot's Warehouse | https://www.godisageek.com/reviews/wilmots-warehouse-review/
+space | move | Push boxes one at a time onto marked spots; you can never pull one back | The order of pushes, before a box gets stuck | Sokoban | https://en.wikipedia.org/wiki/Sokoban
+rhythm | tap | Pack candy as it flies in on the beat and knock the spiders away instead | Candy or spider, decided within one beat | Rhythm Heaven Fever: Packing Pests | https://rhythmheaven.fandom.com/wiki/Packing_Pests
+timing | drag | Drag walking bombs to the mat of their colour before any of them explodes, as more keep coming | Which one is closest to blowing up | Super Mario 64 DS: Sort or 'Splode | https://www.mariowiki.com/Sort_Or_Splode
+steer | move | Drive a forklift, carry crates to the right warehouse and beat the daily quota | Which route, and how fast you can turn | Shenmue | https://shenmue.fandom.com/wiki/File:MarkKimberly.png
+logic | drag | Line up simple commands so that an office worker moves things from inbox to outbox by himself | Fewer commands, or fewer steps | Human Resource Machine | https://en.wikipedia.org/wiki/Human_Resource_Machine
+plan | draw | Lay belts that carry, cut and join shapes on their way to a central hub | Where the flow gets stuck, and what to rebuild | shapez | https://giantbomb.com/wiki/Games/shapez_io
+search | drag | Compare papers with the rule book, find what does not match and stamp yes or no | Check longer and earn less, or trust it and risk a fine | Papers, Please | https://pcgamer.com/papers-please-review-1
+timing | pick | Match the seal on each letter to the box with the same symbol before 30 seconds are over | Speed or certainty, as only the symbol tells you | Zelda: The Wind Waker (mail sorting) | https://zeldawiki.wiki/wiki/Mail_Sorting
+
+= talking/persuading: talk persuade conversation date negotiate
+people | pick | Read the listener's face over four kinds of remark and use each one once per round | Which remark gets the big wedge and which hated one gets the small wedge | The Elder Scrolls IV: Oblivion | https://www.pcgamer.com/games/the-elder-scrolls/oblivion-persuasion-minigame
+plan | place | Play argument cards to wear down the other side's resolve while shielding your own | Attack their core point, break a side argument or protect yourself this turn | Griftlands | https://www.gameskinny.com/tips/griftlands-what-are-negotiations-and-how-do-they-work/
+aim | hold | Charge a shot and hit the best reply as possible answers drift across the screen | Which reply suits this caller and whether to wait for a better one | Yakuza 0 (Telephone Club) | https://gamerant.com/yakuza-0-telephone-teltel-club-guide/
+balance | two | Steer an android's lips with one hand and its tongue with the other to get each sentence out | Which part of the face to look after first when everything slips at once | Speaking Simulator | https://www.nintendolife.com/reviews/switch-eshop/speaking_simulator
+space | drag | Fit puzzle pieces into a speech bubble, with fewer pieces as the couple grows close and jagged ones in a fight | Whether to rush your bubble out before the other person fills theirs | Florence | https://gamesbeat.com/florence-uses-clever-interactions-to-create-a-relatable-mobile-game-about-romance/
+words | speak | Talk with your own voice, in costume, until an AI neighbour invites your vampire in | Who to pretend to be and what story to tell this person | Suck Up! | https://store.steampowered.com/app/2726370/Suck_Up/
+memory | pick | Collect insults and comebacks from pirates, then answer new insults with the comeback that fits | Which learned line also answers an insult you never heard before | The Secret of Monkey Island | https://www.gamesradar.com/au/making-of-monkey-island-insult-sword-fighting
+trade | pick | Name a price to a customer and settle before they lose patience and leave | Ask high and haggle, or ask fair and keep a chain of quick sales | Recettear: An Item Shop's Tale | https://recettear.fandom.com/wiki/Pricing_Strategies
+logic | place | Take turns laying cards so their symbols link up and the talk does not stall | Which way of speaking to keep in a small deck and which to give up | Signs of the Sojourner | https://www.destructoid.com/reviews/review-signs-of-the-sojourner/
+care | type | Write a real letter back to an unknown player who shared a worry | Whose letter to answer and what would truly help them | Kind Words | https://www.engadget.com/2020-03-28-kind-words-social-network-nice.html
+
+= questioning a suspect: interrogate suspect police witness
+people | watch | Watch an actor's face after each answer, then believe, doubt or accuse | Whether the look is nerves or a lie, and whether you can prove it | L.A. Noire | https://www.gamedeveloper.com/design/l-a-noire-s-interrogation-system
+logic | pick | Press each line of testimony and show the one piece of evidence that breaks it | Which statement is false and which item proves it, as wrong tries are punished | Phoenix Wright: Ace Attorney | https://en.wikibooks.org/wiki/Phoenix_Wright:_Ace_Attorney/Gameplay
+aim | tap | Fire evidence as a bullet at the weak phrase while a group argument keeps flying past | Which bullet to load and which phrase to hit or agree with | Danganronpa | https://strategywiki.org/wiki/Danganronpa%3A_Trigger_Happy_Havoc/Gameplay
+search | type | Type words into an old police database and watch the few interview clips that contain them | Which word in the last clip is worth searching next | Her Story | https://en.wikipedia.org/wiki/Her_Story_(video_game)
+search | move | Scan a zoomed witness in slow motion until you catch the nervous habit | Which body part to look at during which words | Apollo Justice: Ace Attorney | https://aceattorney.fandom.com/wiki/Gotcha!
+balance | pick | Raise or calm an android's stress so it ends high enough to confess but not so high it destroys itself | Push harder or ease off with the next line | Detroit: Become Human | https://www.gamerguides.com/detroit-become-human/guide/walkthrough/chapter-1/chapter-8-the-interrogation
+risk | pick | Frighten or win over several suspects with only a limited number of questions before time is up | Which suspect gets your time and whether threats will close them up | Interrogation: You will be deceived | https://www.gog.com/en/game/interrogation_you_will_be_deceived
+words | pick | Pair two things the same person said that cannot both be true | Which two notes out of the whole notebook clash | Contradiction: Spot the Liar! | https://en.wikipedia.org/wiki/Contradiction:_Spot_the_Liar!
+people | speak | Question the other players out loud in a meeting and then vote somebody out | Whose story to trust when the liar is a real person in the call | Among Us | known
+
+= teaching/training: teach train coach school lesson
+care | speak | Guide a puppy into a pose with the stylus and say the same command until it sticks | Which pose to name and which spoken word stays distinct from the others | Nintendogs | https://www.thonky.com/nintendogs-plus-cats/teaching-your-puppy-tricks
+care | swipe | Stroke or slap a giant creature right after it does something so it learns what you want | Which act to praise or punish, since it may learn the wrong lesson | Black & White | https://wikipedia.com/wiki/Black_%26_White_(game)
+words | type | Type the name of a thing while the creature looks at it so it learns to speak and obey | Which words to teach first and when the creature is paying attention | Creatures | https://en.wikipedia.org/wiki/Creatures_(video_game_series)
+craft | tap | Fight as yourself and a shadow fighter copies your habits, good and bad | Which habits you show it, as careless play teaches it to stand still | Killer Instinct (Shadow Lab) | https://www.ultra-combo.com/shadow-training-manual-v1-0/
+aim | two | Move your monster around while shooting balls at targets on a giant balloon opponent | Shoot, dodge or block, and which stat this drill should raise | Pokemon X and Y (Super Training) | https://bulbapedia.bulbagarden.net/wiki/Super_Training
+risk | pick | Choose a drill for a runner while the shown chance of failure climbs as energy falls | One more session now or a turn lost to rest | Umamusume: Pretty Derby | https://www.dbltap.com/guides/umamusume-beginner-tips-career-mode
+logic | drag | Wire learning blocks together so the machine sorts the incoming data well and fast enough | Slow accurate blocks or quick rough ones, and where to train them | while True: learn() | https://medium.com/@kanghuaq/game-critique-while-true-learn-192b788cc64f
+plan | pick | Fill a child's monthly calendar with lessons, jobs and rest over many years | What kind of adult to aim for while money and stress pull against it | Princess Maker 2 | https://en.wikipedia.org/wiki/Princess_Maker_2
+plan | place | Bring rescued animals and energy tubes home from levels and hand them to a pet to shape its skills and looks | Which few things to carry back and which pet gets them | Sonic Adventure 2 (Chao Garden) | https://chao-island.com/wiki/Chaos_Drives
+search | tap | Watch a pupil repeat your move and stop them exactly where the mistake is | Correct every small slip or let some pass so they keep their courage | invented idea | new
+
+= playing music: music band piano guitar song
+rhythm | two | Hold the right frets with one hand and strum on the beat with the other | When to spend saved star power for points or survival | Guitar Hero | known
+steer | move | Slide the pitch up and down by hand while blowing each note | How early to start the slide and where to stop for breath | Trombone Champ | https://en.wikipedia.org/wiki/Trombone_Champ
+plan | tap | Drum short four-beat orders that make a small army march, attack or defend | Which order to drum next after reading what the enemy is about to do | Patapon | https://patapon.fandom.com/wiki/List_of_Command_Songs
+express | swipe | Pick a chord on a wheel and brush the touchpad like strings, with free play for any song | Which chords and strumming make the song your own | The Last of Us Part II | https://www.gamedeveloper.com/design/how-naughty-dog-prototyped-the-interactive-guitar-in-i-the-last-of-us-part-ii-i-
+memory | pick | Learn four-note tunes by ear and play them as spells, or backwards for the opposite effect | Which tune fits the problem and whether to reverse it | Loom | https://en.wikipedia.org/wiki/Loom_(video_game)
+craft | drag | Drop sound icons on singers so each adds one looping part to the mix | Which parts to layer, mute or swap | Incredibox | https://en.wikipedia.org/wiki/Incredibox
+space | drag | Turn the leaves of a plant so jumping creatures bounce off them and ring notes | Which angle sends them on a path that sounds good | Electroplankton (Hanenbow) | https://www.nintendolife.com/reviews/2009/11/electroplankton_hanenbow_dsiware
+logic | move | Sing in one of eight directions to move wind, plants and birds and get through a place | What each creature or object does with each note | Wandersong | https://en.wikipedia.org/wiki/Wandersong
+craft | speak | Sing into a microphone and match the pitch and timing of the original singer | Sing for feeling or for exact pitch, since even humming can score | SingStar | https://www.gamespot.com/reviews/singstar-review/1900-6191517/
+express | move | Mime an instrument and the game turns every gesture into a fitting note | When to play, when to stay silent and how far to leave the tune | Wii Music | https://en.wikipedia.org/wiki/Wii_Music
+
+= painting/drawing: paint draw art
+memory | draw | Freeze the world and paint a remembered sign, such as a circle in the sky to call the sun | Which sign solves this moment and whether the ink is worth it | Okami | https://okami.fandom.com/wiki/Celestial_Brush_techniques
+trade | draw | Paint anything you like and sell it on the street before the bills arrive | Paint what buyers like or what you like, and how long to spend on it | Passpartout: The Starving Artist | https://store.steampowered.com/app/582550
+timing | move | Follow stick motions to spray a big tag before the police reach you | Which wall to tag first, since police get stronger as you go | Jet Set Radio | https://en.wikipedia.org/wiki/Jet_Set_Radio
+risk | draw | Draw a line out into open space and close the shape before a wandering enemy touches it | A small safe shape or a big one, and the slow line that pays double | Qix | https://www.wikipedia.org/wiki/Qix
+search | tap | Throw blobs of paint into a pure white world to find out what is there | Where to throw next and how much to leave white so shapes stay readable | The Unfinished Swan | https://www.gamesradar.com/the-unfinished-swan-review
+plan | place | Walk an island and set your easel where the view is right, using up a canvas and some inspiration | Whether this view is worth a canvas or should wait for a request | Eastshade | https://gamespot.com/reviews/eastshade-review-brushing-up/1900-6417090/
+logic | drag | Move coloured tiles until every shade runs smoothly into the next | Which of two nearly equal shades belongs nearer the corner | I Love Hue | https://www.pocketgamer.com/i-love-hue/review/
+words | draw | Draw a silly prompt on your phone while the others write fake titles for it | Draw it clearly, or leave room for believable wrong guesses | Drawful | known
+logic | tap | Work out from number clues which squares to fill until a picture appears | Which row can be proven now without guessing | Picross | known
+space | hold | Spray the floor in your team's colour while rivals paint over it | Cover fresh ground, repaint theirs or go after a rival | Splatoon | known
+
+= photographing: photo camera picture
+aim | tap | Ride a fixed track and snap creatures when the pose, size and framing are best | Shoot now or throw food and wait for a rarer pose | New Pokemon Snap | https://www.nintendolife.com/guides/new-pokemon-snap-star-ratings-how-to-take-4-star-photos
+timing | tap | Keep a ghost in the viewfinder and shoot at the instant it lunges for the most damage | How close to let it come before you shoot | Fatal Frame | https://fatalframe.fandom.com/wiki/Camera_Obscura
+space | place | Hold a photo up in front of you and it becomes a real place you can walk into | Where to stand and how to tilt the picture so it forms a path | Viewfinder | https://www.pcgamer.com/au/viewfinder-review/
+search | move | Climb around a city to find a spot where one frame holds everything on the list | Which spot and lens will fit it all, and whether to chase bonus goals before the deadline | Umurangi Generation | https://www.thegamer.com/photographer-simulator-umurangi-generation/
+craft | move | Set exposure, aperture and focus by hand, then develop the film in a darkroom | How to trade light, sharpness and grain for this scene | Martha Is Dead | https://progameguides.com/martha-is-dead/how-to-take-photos-in-martha-is-dead/
+risk | hold | Keep filming a monster beside your friends while oxygen and battery run down | Film a little longer for more views or get everybody back alive | Content Warning | https://store.steampowered.com/app/2881650
+steer | two | Jog along a scrolling street, avoid trouble and move a separate viewfinder to catch odd events | Which event deserves film when the supply is short | Gekibo: Gekisha Boy | https://en.wikipedia.org/wiki/Gekibo:_Gekisha_Boy
+express | place | Arrange photos, sounds and sketches on two scrapbook pages to remember a place that will vanish | What to keep, because there is more than the pages can hold | Season: A Letter to the Future | https://www.npr.org/2023/01/27/1150927868/season-a-letter-to-the-future-review
+balance | hold | Keep the camera still for a long night shot while wind and passers-by nudge you | When to end the shot, bright and maybe blurred or dark and sharp | invented idea | new
+
+= hacking: hack computer code
+words | pick | Guess a password from a word list and learn how many letters were in the right place | Which word rules out the most others, and when to use a bracket trick | Fallout 76 | https://kotaku.com/fallout-76-hacking-minigame-guide-1851619315
+space | place | Turn over and swap pipe tiles so the flowing liquid reaches the exit in time | Uncover more tiles or build now, or simply pay to skip | BioShock | https://www.gamepressure.com/bioshock/hacking/z9d14
+plan | pick | Route your link through many computers, do the job before the trace arrives, then wipe the right logs | How long a route to build and when to cut the line | Uplink | https://gog.com/forum/uplink/faq_the_perfect_trace_and_log_faq
+aim | two | Fly a tiny ship through the machine's mind, dodge bullets and shoot the core before time ends | Clear the guards first or dash for the core | NieR: Automata | https://www.gamepressure.com/nier-automata/hacking/z4ea86
+people | speak | One player sees the system and the other stands in the building, so they talk each other through | What to describe first when your partner cannot see your screen | Operation: Tango | https://blog.playstation.com/2021/06/01/operation-tango-7-gameplay-tips-to-turn-you-into-a-world-saving-spy-duo/
+memory | pick | Find matching pairs of hidden symbols on a circuit board before time runs out | Which node to open next from what you have already seen | Mass Effect 2 (bypass) | https://www.supercheats.com/guides/mass-effect-2/hacking
+craft | type | Open the code inside everyday objects and rewrite it to make them do something else | Which object to change and what new thing it should do | Else Heart.Break() | https://gamedeveloper.com/design/how-i-else-heart-break-i-turns-players-into-coders
+search | move | Jump from one security camera to another until you can see the box you want to break into | Which camera gives the next line of sight, or whether to go in on foot | Watch Dogs | https://www.gamesradar.com/watch-dogs-ctos-towers-walkthrough-guide/3
+timing | type | Type real-looking terminal commands to open ports while a trace counts down | Which tool to run first with limited memory | Hacknet | known
+risk | pick | Capture points on a network map, each with a chance to wake the defence | Grab side rewards or go straight for the goal once the alarm starts | Deus Ex: Human Revolution | known
+
+= lock picking: lock safe key door
+aim | move | Rest the pick at an angle, turn the lock a little and feel how far it gives before the pick breaks | How hard to test an angle and which way to correct | The Elder Scrolls V: Skyrim | known
+timing | tap | Knock each tumbler up and set it while it hangs at the top, since they fall at changing speeds | Set this one or let it fall and wait for a slow one | The Elder Scrolls IV: Oblivion | known
+balance | two | Keep a cursor on a moving sweet spot with one hand while the other turns the lock | How fast to turn before your hands lose step with each other | Kingdom Come: Deliverance | https://www.pushsquare.com/news/2018/02/guide_kingdom_come_deliverance_lockpicking_tips_-_how_to_pick_locks_and_get_lock_picks
+memory | tap | Find a hidden left and right sequence by trial and remember it after every mistake | Which way to try next and whether the chest is worth the picks | Gothic (2001) | https://www.pcgames.de/Gothic-Remake-Spiel-73829/Tipps/lockpicking-english-minigame-lock-pick-1544582/
+words | pick | Turn letter dials to spell the answer to a riddle written on the chest | Which word fits both the riddle and the letters on the dials | Betrayal at Krondor | https://www.wikipedia.org/wiki/Betrayal_at_Krondor
+search | pick | Compare the shapes in the lock with your set of picks and find the match against the clock | Which pick truly fits when many look almost the same | Hillsfar | https://www.pcgamer.com/au/the-museum-of-mechanics-lockpicking-demonstrates-why-some-minigames-just-click
+risk | pick | Roll a die against the lock's difficulty and lose the tools if you fail | Who tries, what help to add and whether to spend a reroll here | Baldur's Gate 3 | https://bg3.wiki/wiki/Inspiration
+stealth | hold | Hold the right one of two picks to the door in real time while guards walk their rounds | Keep going or step back into the dark and finish later | Thief: The Dark Project | known
+people | speak | One player feels the pins and the other holds the drawing of the lock, so they must describe it to each other | Which detail to say first while somebody is coming | invented idea | new
+
+= searching a place: search clue look find
+search | tap | Poke at a busy drawn scene, opening tents and bushes, to find small people from a hint | Which part of the picture the hint points to | Hidden Folks | https://www.pcgamer.com/uk/hidden-folks-is-the-hidden-object-game-ive-been-waiting-for
+plan | tap | Chip treasure out of a wall that collapses after too many blows | Heavy hammer or fine pick, and which buried shape to finish first | Pokemon Diamond and Pearl (Underground) | https://altissimo1.github.io/Main-Series/DPPt/underground.html
+aim | move | Sweep a sword around and follow the beeps as they quicken toward the hidden thing | Which target to tune in to and how to get around what blocks the way | The Legend of Zelda: Skyward Sword | https://www.zeldadungeon.net/wiki/Dowsing
+logic | place | Put instruments in a haunted house and name the ghost from the three kinds of proof you get | Which tool to bring and where to put it before it turns dangerous | Phasmophobia | https://www.shacknews.com/article/121082/how-to-play-phasmophobia
+space | move | Match a drawn island to the sea chart, sail there and dig where the X should be | Where exactly the drawing puts you, judged from rocks and coastline | Sea of Thieves | https://seaofthieves.wiki.gg/wiki/Treasure_Map
+memory | move | Walk through a recording of a crime scene where you only hear voices and put a name to each one | Whom to follow through the rooms on this replay | Unheard: Voices of Crime | https://store.steampowered.com/app/942970
+risk | watch | Stand still while a bag shows its contents one item at a time and others may be near | Wait for the next item or leave now | Escape from Tarkov | https://www.wikiwand.com/en/articles/Escape_from_Tarkov
+logic | pick | Step into frozen moments of death and record who each person was and what happened to them | Which small clue across several scenes proves a name | Return of the Obra Dinn | https://en.wikipedia.org/wiki/Return_of_the_Obra_Dinn
+logic | tap | Open safe squares and use the numbers to tell where the mines must be | Which square is proven safe and when a guess is needed | Minesweeper | known
+
+= hiding/sneaking: hide sneak stealth
+people | move | Walk among computer guests and behave like one while a human sniper looks for you | Finish a secret task now or act dull a little longer | SpyParty | https://spyparty.fandom.com/wiki/Spy
+balance | hold | Hold the real controller completely still while it shakes in your hands | How to brace yourself, as there is nothing to press | Until Dawn | https://www.wikipedia.org/wiki/Until_Dawn
+stealth | speak | Stay silent in your own room because any gasp into the microphone restarts the game | Walk on toward the next fright, since standing still stops the clock | Don't Scream | https://en.wikipedia.org/wiki/Don%27t_Scream
+logic | pick | Change uniform and face paint to match the ground and see how hidden you are as a percentage | Which pattern suits the next stretch, and whether to lie still or move | Metal Gear Solid 3: Snake Eater | https://strategywiki.org/wiki/Metal_Gear_Solid_3%3A_Snake_Eater/Camouflage
+risk | hold | Lean back in a locker and hold your breath, which costs health, while the hunter sniffs outside | When to start and when to let go | Alien: Isolation | https://www.trueachievements.com/game/Alien-Isolation/walkthrough/2
+plan | place | Move agents turn by turn around guards' sight cones while the alarm keeps rising | Spend points on a peek or on distance, and loot more or leave | Invisible, Inc. | https://www.pcgamer.com/invisible-inc-review
+space | place | Turn into an everyday object and set yourself where it would look normal | Which object, which spot and which angle fool the hunters | Prop Hunt (Garry's Mod) | https://wiki.facepunch.com/gmod/gamemodes/PropHunt
+stealth | move | Keep to the dark and cross quiet floors slowly, because guards judge by light and sound | The short noisy way or the long quiet one | Thief: The Dark Project | https://en.wikipedia.org/wiki/Thief:_The_Dark_Project
+
+= stealing/pickpocketing: steal thief pickpocket rob
+risk | hold | Hold a button behind somebody to save up seconds, then spend them going through the pockets | How long to wait and which pocket is worth the time | Kingdom Come: Deliverance II | https://beebom.com/how-to-pickpocket-in-kingdom-come-deliverance-2
+memory | swipe | Perform a learned card cheat with small stick flicks in the right order before anyone grows suspicious | How much to bet and how long you can take over the trick | Card Shark | https://www.pcgamer.com/uk/card-shark-review
+steer | drag | Stretch a very long arm around lasers and guards to the prize and let go to grab it | Which path the arm takes and when the guard is turned away | Thief Puzzle | https://playgama.com/game/thief-puzzle
+stealth | move | Circle a shopkeeper who keeps turning to watch you and slip out while he faces away | Steal and be called a thief from then on, or save up and pay | The Legend of Zelda: Link's Awakening | https://www.rpgsite.net/feature/9023-zelda-link-s-awakening-stealing-how-to-steal-from-the-shop
+plan | move | Break walls and set up a route for as long as you like, then grab everything in one minute | Which item starts the alarm and in what order to take the rest | Teardown | https://gameplay.tips/guides/teardown-how-to-plan-a-heist.html
+risk | pick | Open somebody's pockets and see the exact chance of success for every item | One heavy prize or several light ones at better odds | The Elder Scrolls V: Skyrim | https://en.uesp.net/wiki/Skyrim:Pickpocket
+plan | watch | Watch a house from outside and learn when the people in it come and go | Which hour to go in and how much more watching is needed | Thief Simulator | https://www.gamepressure.com/thief-simulator/how-to-steal-without-getting-caught/z9ba24
+people | move | Be a goose that honks and causes trouble to draw people away from the thing you want | Which annoyance moves which person, and where to drag the loot | Untitled Goose Game | https://gamesradar.com/untitled-goose-game-walkthrough-puzzle-guide
+timing | tap | Press at the instant two shapes line up, with a smaller window for richer pockets | Go for this harder purse or an easier one, since a miss brings guards | Assassin's Creed Mirage | https://www.pcgamer.com/ac-mirage-how-to-pickpocket
+
+= telling a story: story tale write
+logic | place | Put characters and settings into comic panels until the events match a given title | Who must see, love or die first for the ending to make sense | Storyteller | https://pcgamer.com/storyteller-review
+words | type | Walk through ruined worlds and write what happened there in your own words | Whose voice to write in and where to stop and add a passage | Elegy for a Dead World | https://www.pw.org/content/writing_an_elegy_for_a_dead_world
+people | pick | Collect tales on the road and tell the one a stranger at the campfire asks for | Which tale fits the mood they want, so they open up about their own life | Where the Water Tastes Like Wine | https://www.gameinformer.com/games/where_the_water_tastes_like_wine/b/pc/archive/2018/02/28/game-informer-review-where-the-water-tastes-like-wine.aspx
+express | speak | Give a talk out loud to slides you have never seen while a friend chooses the pictures | How to bend the next odd picture into your story | Jackbox Party Pack 7 (Talking Points) | https://www.jackboxgames.com/talking-points
+people | draw | Draw the sentence you were given, and the next player describes only your drawing | Which part of the story must survive the handover | Gartic Phone | https://progameguides.com/gartic-phone/how-to-play-gartic-phone/
+space | drag | Move the panels of a moving comic so the hero's escape turns out differently | Which scene has to happen before which | Framed | https://www.pocketgamer.com/framed/review/
+words | drag | Collect names and words from a frozen scene and fill the gaps in the account of what happened | Which name and which deed belong in each gap | The Case of the Golden Idol | https://www.pcgamer.com/the-case-of-the-golden-idol-review
+craft | place | Build a film scene by scene from sets, actors, props and moods, then cut it | Which scenes to shoot, how strong each mood is and what to cut | The Movies | https://www.gamespot.com/reviews/the-movies-review/1900-6139475/
+
+= driving: drive car truck taxi
+risk | move | Race passengers across town before the clock runs out and earn extra for stunts on the way | Which fare to pick up, and how wildly to drive for tips | Crazy Taxi | https://en.wikipedia.org/wiki/Crazy_Taxi_(video_game)
+balance | hold | Accelerate, brake and tilt a truck over hills so the loose animals in the back do not fall out | Speed against how many passengers you still carry | Snuggle Truck | https://www.commonsensemedia.org/app-reviews/snuggle-truck
+plan | hold | Drive one car home, then the next, while every car you drove before repeats its route | Which route now will not block you later, and whether to spend time on a rewind | Does Not Commute | https://www.pocketgamer.com/does-not-commute/review/
+space | draw | Draw the roads yourself so that little cars can reach the building of their own colour | Where to spend a limited number of road tiles | Mini Motorways | https://en.wikipedia.org/wiki/Mini_Motorways
+logic | pick | Notice the odd habits your car has picked up and build a cause-and-effect sentence to diagnose each one | Which cause fits, with only a few guesses per visit | Pacific Drive | https://www.siliconera.com/how-to-diagnose-quirks-in-pacific-drive/
+words | pick | Be the cab driver who talks, choosing replies while the car takes the passenger home | Which rider to accept, and whether to please them or protect your own mood and rating | Neo Cab | https://www.gamespot.com/reviews/neo-cab-review-neo-cab-for-cutie/1900-6417324/
+plan | watch | Watch the race from the pit wall and give your drivers orders on pace, tyres and stops | When to pit, on which tyres, and when to push | F1 Manager 2024 | https://traxion.gg/f1-manager-2024-tips-and-tricks/
+steer | tap | Nudge a bus that always pulls to the right back onto an empty road for eight real hours | Almost nothing except whether to keep going, since stopping attention means starting over | Desert Bus | https://en.wikipedia.org/wiki/Desert_Bus
+memory | move | Listen to a co-driver read out the coming corners and drive the one you heard while the next is already being read | How much to trust the call and how fast to enter a corner you cannot see | DiRT Rally 2.0 | https://www.carthrottle.com/features/rally-pace-notes-explained-how-understand-your-game-co-driver
+timing | tap | Do not steer at all, only change gear at the best moment on a short straight | When to shift and when to fire the nitro | CSR Racing | https://www.pocketgamer.com/csr-racing/review/
+
+= parking: park
+logic | drag | Drag cars out of a jammed car park one by one until it is empty | Which car must leave first so the others can move | Parking Jam 3D | https://playgama.com/game/parking-jam-3d
+aim | hold | Drive a car without reverse into a bay, where the moment you stop counts as parked | Speed, line and braking point, all in one try | You Suck at Parking | https://worthplaying.com/article/2020/10/28/previews/122576
+plan | draw | Draw a path from each arriving car to a free bay, and send leaving cars to the right exit | Which bay to give each car and which car to serve first | Valet Frenzy | https://formidablue.itch.io/valet-frenzy
+people | move | Run on foot with friends, jump into customers' cars, park them and bring them back before patience runs out | Who fetches, who parks, and which customer can wait | Very Very Valet | https://nintendoworldreport.com/review/57095/very-very-valet-switch-review
+steer | move | Back a long trailer into a dock, where the trailer swings opposite to the way you steer | When to straighten up, pull forward and try again | Euro Truck Simulator 2 | https://www.gamepressure.com/eurotrucksimulator2/park-the-trailer/zb4610
+trade | pick | Own the car park and set its hourly rate, services and staff | Price against customer satisfaction, and what to improve next | Parking Tycoon: Business Simulator | https://nintendo.com/games/detail/parking-tycoon-business-simulator-switch
+search | pick | Walk along parked cars as an officer and fine only those that break the rules, within a time limit | Whether this car really breaks a rule, since mistakes cost you your job security | Parking Cop Simulator | https://store.steampowered.com/app/706030
+memory | pick | Take keys from guests all evening, then find each guest's car again from a face and a half-remembered description | Which car belongs to whom, and what to note down when it is busy | (new idea: Whose Car?) | new
+words | speak | Stand behind a car driven by someone who cannot see you and talk them into the gap | Which words to use and how early to say stop | (new idea: Back, Back, Stop!) | new
+
+= flying: plane pilot fly
+plan | draw | Draw landing paths with a finger for many aircraft and keep them from meeting in the air | Who lands first and who circles | Flight Control | https://www.gamezebo.com/walkthroughs/flight-control-walkthrough/
+timing | hold | Be a bird with tiny wings that gets heavy on the downhill and lets go on the uphill to be thrown into the air | When to dive and when to let go on each hill | Tiny Wings | https://en.wikipedia.org/wiki/Tiny_Wings
+search | move | Fly a glider without an engine and look for rising air to gain height before the target landing | Which air current to use and when to stop climbing and go | Pilotwings Resort (hang glider) | https://gamespot.com/reviews/pilotwings-resort-review/1900-6305291/
+balance | hold | Fire strong or weak bursts from a jet pack to settle softly on small pads before the fuel is gone | Burn fuel to be safe or drop and brake late | Pilotwings Resort (rocket belt) | https://nintendoworldreport.com/hands-on-preview/24836
+people | place | Land a plane as two pilots who place dice on the controls without speaking, keeping the plane level | Which die to use where, and what your silent partner is likely to do | Sky Team | https://en.wikipedia.org/wiki/Sky_Team
+craft | place | Snap a rocket together from parts, set the order of its stages, then find out if it flies | Fuel against weight, and which stage fires when | Kerbal Space Program | https://wiki.kerbalspaceprogram.com/wiki/Manual
+aim | move | Fight in a plane that keeps drifting, using gravity and momentum as much as the engine | When to cut thrust and turn to shoot while drifting | Luftrausers | https://en.wikipedia.org/wiki/Luftrausers
+words | speak | Shout orders for controls that sit on your friends' panels while they shout yours | What to say first and which shouted order is meant for you | Spaceteam | https://en.wikipedia.org/wiki/Spaceteam
+risk | move | Skim over the ground in a solar craft that slows in every shadow while the sun is going down | Safe open line, or a tight gap to grab the boost that lifts the sun again | Race the Sun | https://en.wikipedia.org/wiki/Race_the_Sun_(video_game)
+space | drag | Load bags, cargo and passengers so the small plane is level, then watch the take-off show whether you were right | Where the heavy things go and what stays behind | (new idea: Weight and Wings) | new
+
+= sailing: sail ship sea
+rhythm | move | Conduct a short song in time with a beat to turn the wind to the way you want to sail | Which direction to call for | The Legend of Zelda: The Wind Waker | https://strategywiki.org/wiki/The_Legend_of_Zelda:_The_Wind_Waker/Dragon_Roost_Island
+search | watch | Work out where you are on the open sea from compass, sun and stars, because the map does not show you | Which signs to trust and which heading to hold | Sailwind | https://store.steampowered.com/app/1764530/Sailwind/
+risk | move | Cross a dark sea on limited fuel and food while the crew grows afraid | Lamp on, which burns fuel and draws monsters, or lamp off, which raises terror | Sunless Sea | https://www.failbettergames.com/news/how-will-sunless-sea-look
+people | speak | Run one ship as a crew where one steers, one reads the map and others trim the sails, all by talking | Who takes which job and what the person at the wheel must be told | Sea of Thieves | https://www.seaofthieves.com/community/forums/post/445999
+plan | draw | Draw the course on the sea map with a stylus and let the ship follow the line by itself | Which course avoids trouble, and when to draw it again | The Legend of Zelda: Phantom Hourglass | https://zeldauniverse.net/2008/01/01/through-the-slimy-seas/
+care | move | Run around inside a big land ship, feed its furnace, press its buttons and raise its sail when the wind is right | Burn what you have or wait for the wind, and what to look after first | FAR: Lone Sails | https://jumpdashroll.com/article/far-lone-sails-review
+space | place | Turn and fit odd-shaped fish into a small hold that also has to carry the engine, lamps and rods | What to keep, what to throw out, and more engine or more cargo | Dredge | https://game8.co/articles/reviews/dredge-review
+steer | hold | Switch between half sail for precise handling and full sail for speed while waves and storms push the ship | How much sail to carry in this weather and in this fight | Assassin's Creed Black Flag Resynced | https://news.ubisoft.com/en-us/article/2ld4JIABg5aOvoiUlJlUWF/assassins-creed-black-flag-resynced-deep-dive-into-the-naval-gameplay
+people | pick | Keep a pirate crew willing to sail on, and share out the loot when they grow restless | One more raid, or go home and divide the plunder now | Sid Meier's Pirates! | known
+balance | two | Lean the crew out over the side with one thumb and let the sail in or out with the other so the boat stays flat | Lean further for speed or ease the sail and stay safe | (new idea: Lean Out!) | new
+
+= mining/digging: mine dig drill
+risk | move | Dig down while the lantern fades, then climb back up your own tunnels to sell what you found | Dig a little deeper or turn back with a nearly full bag | SteamWorld Dig | https://giantbomb.com/wiki/Games/SteamWorld_Dig
+logic | tap | Chip treasure out of a wall that will collapse after so many blows | Hammer, which is wide but costly, or pick, which is small but gentle, and where the rest of the shape lies | Pokemon Diamond and Pearl (Underground) | https://www.smogon.com/ingame/guides/underground_guide
+people | move | Mine a cave as a team of dwarves with different tools while waves of monsters interrupt the work | Who digs and who guards, and whether to stay for the extra goal | Deep Rock Galactic | https://blogs.tuni.fi/playlab/game-reviews/mining-mayhem-and-bugs-a-deep-rock-galactic-review/
+balance | hold | Heat a rock with a laser and hold its energy inside a small window until it cracks, without letting it blow up | Laser power and distance for this rock, or leave an unstable one alone | Star Citizen | https://theimpound.com/blogs/guides/star-citizen-mining-rocks-mass-resistance-instability-and-composition
+space | tap | Drill down through coloured blocks that join and fall, before the air runs out | Which block to remove so the ceiling does not fall on you, and which air capsule is worth it | Mr. Driller | https://strategywiki.org/wiki/Mr._Driller
+plan | swipe | Cut tunnels in the dirt so that water runs by itself to the right place | The path and the order of cuts, since dug earth does not come back | Where's My Water? | https://en.wikipedia.org/wiki/Where%27s_My_Water%3F
+search | move | Walk with a detector whose beeps get higher and faster near buried treasure, then dig the exact spot | Which way to step after each change in sound | Dinkum | https://www.gamepur.com/guides/how-to-get-and-use-the-metal-detector-in-dinkum
+risk | pick | Everyone secretly chooses to go deeper into the mine or leave with their share before danger strikes | Stay or leave, guessing what the others will do | Diamant (Incan Gold, board game) | https://en.wikipedia.org/wiki/Diamant_(board_game)
+rhythm | move | Dig, walk and fight only on the beat of the music, opening your own way through the walls | Dig a shortcut, a trap for enemies or a secret, one beat at a time | Crypt of the NecroDancer | https://en.wikipedia.org/wiki/Crypt_of_the_NecroDancer
+care | swipe | Brush the earth off a fragile find with light strokes, softer where it turns out to be thin | Which tool, how hard, and which side to free first | (new idea: Soft Brush) | new
+
+= hunting/tracking: hunt track
+stealth | move | Crouch slowly toward an animal with the wind in your face so it cannot smell you | The way round, the cover, and whether to stalk or wait | theHunter: Call of the Wild | https://blogs.plitch.com/en/blog/thehunter-tips-call-of-the-wild-tips
+plan | place | Wear a monster down, place a trap in its path and put it to sleep instead of killing it | When it is weak enough, where it will run, and which trap | Monster Hunter Wilds | https://mobalytics.gg/mhw/guides/capture-guide
+aim | tap | Ride past wild creatures with a camera, throw food to get a better pose, and take the picture | Which of the few moments to shoot and what bait brings out the best pose | Pokemon Snap | https://en.wikipedia.org/wiki/Pok%C3%A9mon_Snap
+logic | type | Work out from smells, sounds and draughts in the next caves where the beast is, then send a crooked arrow | Which caves are safe and where to spend the few arrows | Hunt the Wumpus | https://en.wikipedia.org/wiki/Hunt_the_Wumpus
+people | move | Several hunters travel a map together to find the hidden trail that one player leaves behind | How to split up, and where the trail leads next | Fury of Dracula (board game) | https://en.wikipedia.org/wiki/Fury_of_Dracula
+aim | move | Swing a gun at running bucks but hold fire when a doe crosses, because hitting one ends your turn at that site | Shoot now or let the wrong animal pass | Big Buck Hunter Pro | https://giantbomb.com/big-buck-hunter-pro/3030-22443/
+search | move | Read footprints, scent and marks to follow a monster and find out what kind it is | Where the trail goes on when it breaks off | The Witcher 3 | https://www.nme.com/features/the-witcher-3-is-a-phenomenal-detective-sim-and-heres-why-2671388
+risk | pick | Throw bait, a rock or a ball at a wild creature that may run at any moment | Calm it and make it harder to catch, or anger it and make it more likely to flee | Pokemon Red and Blue (Safari Zone) | https://www.dragonflycave.com/mechanics/gen-i-safari-zone/
+rhythm | speak | Hear an animal call in the dark and copy its pitch and pauses with your own voice so it comes closer | Answer, wait or stay silent, since a wrong or eager reply scares it off | (new idea: Call Back) | new
+
+= caring for an animal: pet animal dog cat feed
+words | speak | Teach a puppy its name and tricks by saying the same words to it again and again | Which word goes with which trick, so that two do not sound alike | Nintendogs | https://en.wikipedia.org/wiki/Nintendogs
+care | hold | Climb onto a huge frightened beast after a fight, pull out the spears and stroke it until it calms down | Where to stroke, what to treat first, and when it is ready to listen | The Last Guardian | https://www.player.one/last-guardian-trico-training-guide-make-trico-follow-your-commands-572458
+plan | pick | Choose the fruit and small animals that shape how a young creature grows and which form it takes | Which strengths and which nature to raise | Sonic Adventure 2 (Chao Garden) | https://info.sonicretro.org/Chao_eggs
+timing | tap | Keep a tiny pet with you in real life and answer its call within minutes, or the missed care changes what it becomes | What the call means, and whether you can leave it for now | Tamagotchi Connection | https://gotchi-garden.blogspot.com/p/connection-20th-anniversary-character.html
+craft | place | Build a home with the ground, plants, shelter and toys that this species likes | What to change when welfare drops, and which species can live together | Planet Zoo | https://www.pcgamesn.com/planet-zoo/habitat-cleanliness-barriers-terrain
+search | watch | Put out food and toys, go away, and come back to see which cats came, then photograph them | Which toy and food might draw a rare visitor | Neko Atsume | https://www.mobygames.com/game/75842/neko-atsume-kitty-collector/
+logic | place | Change a garden until it meets the wishes of a wild animal, so that it visits, stays and finds a mate | Whose wishes to serve, as species want different gardens | Viva Pinata | https://giantbomb.com/wiki/Games/Viva_Pinata
+trade | move | Raise slimes, gather what they drop and sell it on a market whose prices move every day | Sell now or hold, and which slimes are worth keeping | Slime Rancher | https://gamerjournalist.com/how-the-plort-market-and-exchange-works-in-slime-rancher
+people | pick | Run a dog shelter, listen to what a visitor wants and introduce the dog that fits | Which dog suits this person, and how to spend a small budget | To The Rescue! | https://www.gamesradar.com/to-the-rescue-is-an-adorable-dog-shelter-management-sim-thats-trying-to-make-a-real-difference
+stealth | move | Creep up behind a wild horse, jump on and soothe it until it stops bucking | Which horse you have the stamina for, and when to rush the last steps | The Legend of Zelda: Breath of the Wild | https://game8.co/games/LoZ-BotW/archives/292538
+
+= healing/surgery: heal doctor surgery hospital patient
+plan | draw | Cut, drain, inject and stitch with a stylus, changing between ten tools while the clock runs | Which wound first, which tool, and when to use the one-time slow-down power | Trauma Center: Under the Knife | https://en.wikipedia.org/wiki/Trauma_Center:_Under_the_Knife
+balance | two | Move a clumsy hand with the mouse and each finger with its own key while the patient loses blood | Be quick and rough or slow and careful | Surgeon Simulator | https://en.wikipedia.org/wiki/Surgeon_Simulator
+rhythm | tap | Press one button on the seventh beat of a heart that skips, slows and changes tempo | Nothing but whether to trust your ear or the misleading screen | Rhythm Doctor | https://en.wikipedia.org/wiki/Rhythm_Doctor
+space | place | Drop two-coloured pills into a jar so that four of a colour in line remove the germs | Where each pill half goes without burying the germs below | Dr. Mario | https://en.wikipedia.org/wiki/Dr._Mario
+logic | pick | Collect symptoms and order tests until only one illness is left | Which test to run next, and when you are sure enough to treat | Project Hospital | https://www.gamepressure.com/project-hospital/how-to-treat-patients/z6b929
+risk | pick | Read a card about each wounded soldier and decide who gets the surgeon's time | Whom to save when you cannot save everyone | War Hospital | https://www.gamedeveloper.com/pc/what-devs-tackling-morality-can-learn-from-war-hospital-s-card-system
+memory | pick | Treat your own wound in a menu with the right set of items, such as knife, disinfectant, styptic and bandage for a bullet | Which items this wound needs, and what is worth using up | Metal Gear Solid 3: Snake Eater | https://game8.co/games/Metal-Gear-Solid-Delta-Snake-Eater/archives/545728
+steer | drag | Lift tiny parts out of narrow holes with tweezers without touching the edge | The angle and grip, and how fast you dare to pull | Operation (tabletop game) | https://en.wikipedia.org/wiki/Operation_(game)
+care | tap | Stand behind heroes who fight on their own and keep all of them alive with too little mana | Whom to heal now, whom to let wait, and big spell or cheap one | Healer's Quest | https://store.steampowered.com/app/598490
+craft | drag | Grind plants and stir them so that the brew travels over a map to the cure the customer needs | Which ingredients and how finely ground make the best route | Potion Craft | https://store.steampowered.com/app/1210320
+
+= casting spells: magic spell wizard
+craft | tap | Mix up to five elements with quick key presses into a spell that can also hit your friends | Which mix suits this moment and who is standing in the way | Magicka | https://www.pcgamer.com/magicka-preview/
+memory | draw | Trace runes in the air with the mouse, well enough and in the right combination, to cast | Which runes to combine, and which spells to prepare before a fight | Arx Fatalis | https://en.wikipedia.org/wiki/Arx_Fatalis
+words | speak | Say the incantation out loud in an invented language and the spell happens | Which of the learned phrases solves this room | In Verbis Virtus | https://en.wikipedia.org/wiki/In_Verbis_Virtus
+words | type | Type out prayers to drive out demons while dodging their bullets | Finish the line now or let go of the words and run | The Textorcist | https://en.wikipedia.org/wiki/The_Textorcist:_The_Story_of_Ray_Bibbia
+logic | place | Put spells and modifiers in order inside a wand, which then reads them from left to right like a small program | The order, the mana cost and what each modifier should affect | Noita | https://noita.wiki.gg/wiki/Guide:_Wand_Mechanics
+memory | pick | Play four-note tunes you have heard, and play one backwards to get the opposite effect | Which tune fits, and whether its reverse is what you need | Loom | https://en.wikipedia.org/wiki/Loom_(video_game)
+aim | draw | Paint straight onto the world, with a line to cut, a circle to make a tree bloom and a circle in the sky for the sun | Which sign and exactly where in the scene | Okami | https://okami.fandom.com/wiki/Celestial_Brush_techniques
+risk | hold | Keep casting while a danger meter climbs, and hold a button to calm it before your own power brings you down | One more spell or stop and cool off in the middle of a fight | Warhammer 40,000: Darktide (Psyker) | https://primagames.com/tips/what-is-a-perils-of-the-warp-explosion-in-warhammer-40k-darktide-answered
+people | two | Two players each trace half of one sign at the same time, and the spell is only as good as the way the halves meet | Who leads, and a simple safe sign or a hard strong one | (new idea: Half a Rune) | new
+
+= forging/crafting a weapon: forge smith craft weapon
+craft | drag | Pour the metal, hammer it into shape and fit the handle, then watch a soldier fight with it | Which metal and parts, and where to take more care | Jacksmith | https://poki.com/en/g/jacksmith
+rhythm | tap | Strike hot metal in time with a beat, and rent the finished weapon to a hero | Which weapon suits this customer's quest | Weapon Shop de Omasse | https://en.wikipedia.org/wiki/Weapon_Shop_de_Omasse
+care | move | Heat the blade until it glows, work along it with the hammer, turn it over and reheat before it cools | Where to strike next and when to go back to the fire | Kingdom Come: Deliverance II | https://beebom.com/how-to-craft-weapons-kingdom-come-deliverance-2
+plan | pick | Spend a small pool of focus on blows of different shape and force across the squares of the item while the forge heat changes their effect | Which blow on which squares, and when heat helps or hurts | Dragon Quest XI (Fun-Size Forge) | https://www.gamerguides.com/dragon-quest-xi-echoes-of-an-elusive-age/guide/fun-sized-forge
+logic | place | Stick any found thing to any weapon and see what it becomes | Which material gives the reach, power or element you need now | The Legend of Zelda: Tears of the Kingdom | https://zeldawiki.wiki/wiki/Fuse
+people | pick | Lead a shop of smiths, train them, send them to explore and to sell to heroes with different tastes | Who does which job and which hero gets which weapon | Holy Potatoes! A Weapon Shop?! | https://store.steampowered.com/app/363600
+express | draw | Draw the weapon yourself, and your drawing is what the hero carries in the game | What it should look like | Drawn to Life | https://en.wikipedia.org/wiki/Drawn_to_Life
+search | move | Hunt a certain monster for its parts, because the weapon is made from the thing you beat | Which monster to hunt for the weapon you want next | Monster Hunter | https://en.wikipedia.org/wiki/Monster_Hunter
+search | tap | Tap along a finished blade and listen for the dull note that gives away a hidden crack | Mend it, melt it down or sell it and hope | (new idea: Ring True) | new
+people | two | One player turns and holds the hot bar while the other swings the hammer, and neither can do both | When to turn, when to strike and how to signal it | (new idea: Holder and Striker) | new
+
+= sword fighting: sword duel fight
+words | pick | Win a duel by answering each insult with the reply that fits it, learned from earlier opponents | Which comeback fits an insult you have not heard before | The Secret of Monkey Island | https://giantbomb.com/insult-swordfighting/3015-371/
+risk | move | Duel without a health bar, where one clean cut kills and a wounded arm or leg stays wounded | Which stance to take, and wait or commit | Bushido Blade | https://www.hardcoregaming101.net/bushido-blade/
+space | move | Fence with the blade held high, middle or low, slip past the other blade, or throw your sword | Which height to hold, how close to stand, and whether to give up your weapon | Nidhogg | https://en.wikipedia.org/wiki/Nidhogg_(video_game)
+steer | drag | Move the sword arm itself with the mouse, so every cut is your own movement with real weight | The path and force of each swing | Die by the Sword | https://en.wikipedia.org/wiki/Die_by_the_Sword
+plan | place | Line up attack tiles turn by turn on a narrow row while enemies show what they will do next | Queue, step, turn or strike now, so that enemies hit empty space or each other | Shogun Showdown | https://pcgamer.com/games/roguelike/shogun-showdown-review
+timing | swipe | Swipe against the direction of the enemy's blow to parry, then slash while they are open | Parry, dodge or block, each with its own cost | Infinity Blade | https://infinityblade.fandom.com/wiki/Combat
+aim | swipe | Look at how the enemy holds its guard and cut from the side that is open | The angle of the cut, or a thrust instead | The Legend of Zelda: Skyward Sword | https://nintendo.com/en-gb/Iwata-Asks/Iwata-Asks-The-Legend-of-Zelda-Skyward-Sword/Vol-3-The-Dense-Volcano-and-Enemy-Monsters/3-Fight-with-Your-Eyes-on-Your-Opponent/3-Fight-with-Your-Eyes-on-Your-Opponent-208359.html
+logic | pick | Play number cards to step or strike at the exact distance, counting which cards are already gone | Step in, back off or attack with what the other may still hold | En Garde (Knizia card game) | https://www.brettspielnetz.de/rules/en+garde.php
+timing | hold | Face an enemy holding the button down and let go only when they truly attack, not when they feint | Whether this twitch is the real attack | Ghost of Tsushima (standoff) | https://primagames.com/tips/how-master-standoffs-ghost-tsushima
+
+= rescuing people/fire fighting: rescue fire save
+timing | move | Run a rescue net under a burning house and bounce falling people one after another to the ambulance | Whom to stand under next when several are in the air | Fire (Game & Watch) | https://itizso.itch.io/nintendo-fire-silver-series
+people | two | Two medics hold the two ends of one stretcher and steer it past traps | Which way round to go, and carry or drag | The Stretchers | https://en.wikipedia.org/wiki/The_Stretchers
+logic | tap | Give single members of a walking crowd a job so that enough of them reach the exit alive | Who gets which of the few skills, and whom you give up | Lemmings | https://en.wikipedia.org/wiki/Lemmings_(video_game)
+words | pick | Answer emergency calls, calm the caller, give first-aid advice and send the right units | Is it real, what to ask, and whom to send when units are few | 911 Operator | https://store.steampowered.com/app/503560
+risk | move | Land a helicopter among enemies, let people climb in without crushing them, and fly them home in several trips | Wait for more people or leave now | Choplifter | https://strategywiki.org/wiki/Choplifter!/Gameplay
+plan | pick | Share out a few actions each turn between fighting fire, opening walls and carrying victims while the fire spreads by dice | Hold back the fire or go for the victim | Flash Point: Fire Rescue (board game) | https://lehi-innovation.github.io/boardgame-rules/rules/flash-point-fire-rescue/
+aim | hold | Push through burning rooms with a hose that has two kinds of spray, ducking under flames | Which spray for which fire, and which room to clear first | The Firemen | https://en.wikipedia.org/wiki/The_Firemen
+logic | place | Send frightened survivors of different age and strength to spots where they can help each other out | Who can climb, push or carry whom, and in what order | Exit | https://en.wikipedia.org/wiki/Exit_(video_game)
+space | place | Cut gaps in the forest before the fire starts, then place trucks and aircraft as it spreads with the wind | How much forest to give up so that the town survives | Firefront | https://thalisgold.github.io/Firefront
+search | move | Find survivors in a burning place with no map, guided only by a voice on the radio | Follow the voice or go back for one more person | Burning Rangers | https://en.wikipedia.org/wiki/Burning_Rangers

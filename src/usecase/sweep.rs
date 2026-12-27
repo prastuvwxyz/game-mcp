@@ -58,7 +58,7 @@ pub struct Spread {
     pub max: f64,
 }
 
-/// The same game played by a skilled, a careless and an idle player.
+/// The same game played by a skilled, a careless, a hasty and an idle player.
 #[derive(Debug, Serialize)]
 pub struct Balance {
     /// What is wrong: doing nothing wins, or the skilled one never does.
@@ -67,6 +67,8 @@ pub struct Balance {
     pub notes: Vec<String>,
     pub skilled: Player,
     pub careless: Player,
+    /// Presses any key, without looking.
+    pub hasty: Player,
     pub idle: Player,
 }
 
@@ -93,7 +95,7 @@ impl Player {
 impl Balance {
     pub fn is_clean(&self) -> bool {
         self.problems.is_empty()
-            && [&self.skilled, &self.careless, &self.idle]
+            && [&self.skilled, &self.careless, &self.hasty, &self.idle]
                 .iter()
                 .all(|player| player.sweep.clean == player.sweep.runs)
     }
@@ -109,7 +111,7 @@ fn wilson(won: usize, runs: usize) -> (f64, f64) {
     (part(middle - half), part(middle + half))
 }
 
-/// Sweeps three times, with the bot playing well, carelessly and not at all. A game is won in the scene `win`.
+/// Sweeps four times, with the bot playing well, carelessly, without looking and not at all. A game is won in the scene `win`.
 pub fn balance(
     open: impl Fn(&OpenOptions) -> Result<Box<dyn Game>> + Sync,
     at_once: usize,
@@ -144,13 +146,21 @@ pub fn balance(
         win,
         play(Skill::Skilled)?,
         play(Skill::Careless)?,
+        play(Skill::Hasty)?,
         play(Skill::Idle)?,
     ))
 }
 
-fn judge(win: &str, skilled: Player, mut careless: Player, mut idle: Player) -> Balance {
+fn judge(
+    win: &str,
+    skilled: Player,
+    mut careless: Player,
+    mut hasty: Player,
+    mut idle: Player,
+) -> Balance {
     // The numbers of the state are told once, or they would bury the rest.
     careless.sweep.values.clear();
+    hasty.sweep.values.clear();
     idle.sweep.values.clear();
     let (mut problems, mut notes) = (Vec::new(), Vec::new());
     let of = |player: &Player| format!("{} of {}", player.won, player.sweep.runs);
@@ -167,6 +177,12 @@ fn judge(win: &str, skilled: Player, mut careless: Player, mut idle: Player) -> 
     }
     if idle.won > 0 {
         problems.push(format!("doing nothing wins {}", of(&idle)));
+    } else if hasty.won * 2 >= skilled.won && hasty.won > 0 {
+        problems.push(format!(
+            "pressing any key without looking wins {}, skill {}: the game asks nothing; give a wrong press a price, or the player something to decide (guide: ideas)",
+            of(&hasty),
+            of(&skilled)
+        ));
     }
     if skilled.won > 0 && careless.between.1 >= skilled.between.0 {
         notes.push(format!(
@@ -180,6 +196,7 @@ fn judge(win: &str, skilled: Player, mut careless: Player, mut idle: Player) -> 
         notes,
         skilled,
         careless,
+        hasty,
         idle,
     }
 }
@@ -193,6 +210,19 @@ pub fn run(
     options: &OpenOptions,
     seeds: u32,
 ) -> Result<Sweep> {
+    Ok(summarise(&play_all(
+        open, at_once, actions, options, seeds,
+    )?))
+}
+
+/// The report of every seed, in order.
+pub(super) fn play_all(
+    open: impl Fn(&OpenOptions) -> Result<Box<dyn Game>> + Sync,
+    at_once: usize,
+    actions: &[Action],
+    options: &OpenOptions,
+    seeds: u32,
+) -> Result<Vec<(u32, Result<Report>)>> {
     ensure!(
         (1..=MAX_SEEDS).contains(&seeds),
         "seeds must be 1 to {MAX_SEEDS}"
@@ -223,7 +253,7 @@ pub fn run(
             .collect()
     });
     results.sort_unstable_by_key(|(seed, _)| *seed);
-    Ok(summarise(&results))
+    Ok(results)
 }
 
 fn summarise(results: &[(u32, Result<Report>)]) -> Sweep {
@@ -335,7 +365,7 @@ fn collect(state: &Value, path: &str, values: &mut BTreeMap<String, Vec<f64>>) {
     }
 }
 
-fn spread(mut numbers: Vec<f64>) -> Spread {
+pub(super) fn spread(mut numbers: Vec<f64>) -> Spread {
     numbers.sort_unstable_by(f64::total_cmp);
     Spread {
         min: numbers[0],
@@ -395,17 +425,18 @@ mod tests {
     }
 
     #[test]
-    fn three_players_tell_whether_the_game_asks_something() {
-        let of = |skilled, careless, idle| {
-            let players = [skilled, careless, idle].map(|won| player(won, 20));
-            let [skilled, careless, idle] = players;
-            let balance = judge("won", skilled, careless, idle);
+    fn four_players_tell_whether_the_game_asks_something() {
+        let of = |skilled, careless, hasty, idle| {
+            let players = [skilled, careless, hasty, idle].map(|won| player(won, 20));
+            let [skilled, careless, hasty, idle] = players;
+            let balance = judge("won", skilled, careless, hasty, idle);
             (balance.problems.len(), balance.notes.len())
         };
-        assert_eq!(of(19, 5, 0), (0, 0));
-        assert_eq!(of(20, 20, 3), (1, 1));
-        assert_eq!(of(0, 0, 0), (1, 0));
-        assert_eq!(of(9, 0, 0), (0, 1));
+        assert_eq!(of(19, 5, 2, 0), (0, 0));
+        assert_eq!(of(20, 20, 20, 3), (1, 1));
+        assert_eq!(of(0, 0, 0, 0), (1, 0));
+        assert_eq!(of(9, 0, 0, 0), (0, 1));
+        assert_eq!(of(20, 9, 10, 0), (1, 0));
     }
 
     #[test]

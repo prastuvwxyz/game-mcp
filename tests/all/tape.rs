@@ -202,6 +202,9 @@ impl Person {
 
     fn resizes(&self) {
         self.tab
+            .evaluate("wide_before = innerWidth", false)
+            .unwrap();
+        self.tab
             .set_bounds(headless_chrome::types::Bounds::Normal {
                 left: None,
                 top: None,
@@ -209,6 +212,8 @@ impl Person {
                 height: Some(600.0),
             })
             .unwrap();
+        // A busy page hears of it late, and what comes after the end is not on the tape.
+        wait_for("the new size", || self.sees("innerWidth !== wide_before"));
         thread::sleep(Duration::from_millis(900));
     }
 

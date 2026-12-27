@@ -86,8 +86,8 @@ fn an_agent_can_open_play_and_look() {
     assert_eq!(
         names,
         [
-            "app", "close", "eval", "guide", "inspect", "measure", "model", "open", "path", "play",
-            "set", "speed", "sweep"
+            "app", "close", "eval", "guide", "ideas", "inspect", "measure", "model", "open",
+            "path", "play", "set", "speed", "sweep"
         ]
     );
     // Every agent pays for this list in every conversation.
