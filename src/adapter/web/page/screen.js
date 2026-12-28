@@ -91,6 +91,30 @@ function behindDialog(el, box) {
   return false;
 }
 
+/** A box as large as the screen that hides what sticks out: nobody can roll that, so what is outside is lost. */
+const isScreen = (overflow, view) => !/auto|scroll/.test(overflow) && view.left <= 0 && view.top <= 0 && view.right >= innerWidth && view.bottom >= innerHeight;
+
+/** Rolled out of a list: it is there, and nobody sees it now. */
+function rolledAway(el, box) {
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  for (let it = el.parentElement; it && it !== document.body; it = it.parentElement) {
+    const view = it.getBoundingClientRect(), { overflow } = getComputedStyle(it);
+    if (overflow === 'visible' || isScreen(overflow, view)) continue;
+    if (x < view.left || x > view.right || y < view.top || y > view.bottom) return true;
+  }
+  return false;
+}
+
+/** The part that is not rolled out of a list. */
+function visible(el, { left, top, right, bottom }) {
+  for (let it = el.parentElement; it && it !== document.body; it = it.parentElement) {
+    const view = it.getBoundingClientRect(), { overflow } = getComputedStyle(it);
+    if (overflow === 'visible' || isScreen(overflow, view)) continue;
+    [left, top, right, bottom] = [Math.max(left, view.left), Math.max(top, view.top), Math.min(right, view.right), Math.min(bottom, view.bottom)];
+  }
+  return { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+}
+
 /** What is wrong with the buttons, fields and words at this screen size. */
 function layout() {
   const finger = navigator.maxTouchPoints > 0, smallest = finger ? SMALLEST.finger : SMALLEST.mouse;
@@ -98,7 +122,7 @@ function layout() {
   const texts = [...document.querySelectorAll('body *')].filter(el => seen(el) && ownText(el) && !el.matches('script,style,option') && !controls.some(it => it.contains(el)));
   if (!controls.length && !texts.length) throw new Error('the page has no buttons, fields or words: what a game draws inside its canvas cannot be checked, look at a shot');
   const all = [...controls.map(el => ({ el, box: el.getBoundingClientRect(), control: true })), ...texts.map(el => ({ el, box: textBox(el), control: false }))]
-    .filter(({ el, box }) => box.width > 0 && box.height > 0 && !behindDialog(el, box));
+    .filter(({ el, box }) => box.width > 0 && box.height > 0 && !rolledAway(el, box) && !behindDialog(el, box));
   const scrolls = el => { for (let it = el.parentElement; it; it = it.parentElement) if (/auto|scroll/.test(getComputedStyle(it).overflow)) return true; return false; };
   const out = [];
   for (const { el, box, control } of all) {
@@ -116,7 +140,7 @@ function layout() {
   }
   all.forEach((a, i) => all.slice(i + 1).forEach(b => {
     if (related(a.el, b.el)) return;
-    const { w, h } = shared(a.box, b.box), small = Math.min(a.box.width * a.box.height, b.box.width * b.box.height);
+    const { w, h } = shared(visible(a.el, a.box), visible(b.el, b.box)), small = Math.min(a.box.width * a.box.height, b.box.width * b.box.height);
     if (w > 2 && h > 2 && w * h > small * 0.1) out.push(`${called(a.el)} and ${called(b.el)} lie on top of each other`);
   }));
   for (const ad of [...document.querySelectorAll(ADS.places)].filter(seen)) for (const { el, box, control } of all) {

@@ -23,7 +23,7 @@ macro_rules! code {
 }
 
 #[rustfmt::skip]
-const TOPICS: [(&str, &str, &str); 98] = [
+const TOPICS: [(&str, &str, &str); 135] = [
     page!("start", "workflow", "from idea to a tested game, step by step"),
     page!("start", "hook", "the window.game / GameHook contract, with code"),
     page!("check", "tape", "record a person playing, and play it again as a test"),
@@ -75,6 +75,43 @@ const TOPICS: [(&str, &str, &str); 98] = [
     code!("kit/web/tree.js", "code for WebGPURenderer: trees with leaves that move"),
     code!("kit/web/day.js", "code for WebGPURenderer: sun, sky, fog and light for every hour"),
     code!("kit/web/look-gpu.js", "code for WebGPURenderer: rain and post-processing"),
+    page!("look", "hud", "what a HUD shows, where, how it behaves; how to check that it can be read"),
+    page!("look", "hudlook", "a HUD with a look of its own: frames from the world of the game, icons, fonts, motion"),
+    page!("rules", "settings", "every setting a game needs, its first value, the menu, saving; what stores and players ask for"),
+    page!("rules", "deep", "bag, equipment, skill tree, quests, shop, and a HUD that changes between fight and town"),
+    page!("rules", "screens", "title, pause, settings, inventory, shop, dialog, result: what each holds, and how to leave it"),
+    code!("kit/web/hud.js", "code: bars, numbers, buttons, messages and signs at the edge, from the plan of `game-mcp hud`"),
+    code!("kit/web/hud.css", "code: the layout of that HUD and its menus: safe area, size of text, high contrast"),
+    code!("kit/web/alive.js", "code: a HUD that sways, counts, and lets coins fly to their number"),
+    code!("kit/web/gear.js", "code: wear, compare, learn, buy, sell: rules without a picture"),
+    code!("kit/web/screens.js", "code: the window with tabs: bag, skills, quests, shop"),
+    code!("kit/web/screens.css", "code: how that window looks"),
+    code!("kit/web/bag.js", "code: what the hero wears and carries, with what each thing changes"),
+    code!("kit/web/camp.js", "code: a camp at night as the place of these pages: fire, sky, map, cart"),
+    code!("kit/web/campfire.js", "code: its fire, blanket and hill"),
+    code!("kit/web/campthings.js", "code: its map and cart"),
+    code!("kit/web/arena-phone.css", "code: the same on a phone"),
+    code!("kit/web/arena.js", "code: a bright arena as their place: stage, way over hills, posters, steps"),
+    code!("kit/web/arena.css", "code: where all lies in the arena"),
+    code!("kit/web/hangar-phone.css", "code: the same on a phone"),
+    code!("kit/web/hangar.js", "code: a dark hall as their place: cells of light, reactor, planet, glass"),
+    code!("kit/web/hangar.css", "code: where all lies in the hall"),
+    code!("kit/web/sketch-phone.css", "code: the same on a phone"),
+    code!("kit/web/sketch.js", "code: a sketchbook as their place: stickers, a tree, a list, a catalogue"),
+    code!("kit/web/sketch.css", "code: where all lies in the book"),
+    code!("kit/web/desk.js", "code: what lies on the desk beside the book"),
+    code!("kit/web/parts.css", "code: the tree, a price and small screens, the same in every place"),
+    code!("kit/web/merchant.js", "code: the hooded merchant of the camp"),
+    code!("kit/web/camp.css", "code: where all lies in the camp, also on a phone"),
+    code!("kit/web/bag.css", "code: how things, the hero and what changes look"),
+    code!("kit/web/brush.js", "code: a camera and small helps for places painted on a canvas"),
+    code!("kit/web/skills.js", "code: a tree of skills"),
+    code!("kit/web/pages.js", "code: quests and a shop"),
+    code!("kit/web/widgets.js", "code: effects, the team, a map, skills with keys, and which of it when"),
+    code!("kit/web/widgets.css", "code: how these look"),
+    code!("kit/web/stick.js", "code: a stick for a thumb that begins where the thumb lands"),
+    code!("kit/web/settings.js", "code: settings that are kept, with first values from the system; loudness; undo by itself"),
+    code!("kit/web/menu.js", "code: a settings menu for keys, gamepad, mouse and touch"),
     page!("look", "light", "a black, flat or slow picture"),
     page!("look", "terrain", "an island, hills or a canyon from a short recipe; heights, tiles, standing on the ground"),
     page!("check", "optimise", "budgets, what to measure, which fix first"),
@@ -139,6 +176,50 @@ pub fn read(topic: &str) -> Result<String> {
         .find(|(name, ..)| *name == topic)
         .map(|(.., text)| (*text).to_owned())
         .with_context(|| format!("no topic {topic}; there are:\n{}", list()))
+}
+
+/// The code of a HUD, by the names its page asks for.
+pub fn hud_code(with_screens: bool) -> Result<Vec<(&'static str, String)>> {
+    let hud = [
+        "hud.js",
+        "hud.css",
+        "settings.js",
+        "menu.js",
+        "stick.js",
+        "alive.js",
+    ];
+    let screens = [
+        "gear.js",
+        "screens.js",
+        "screens.css",
+        "bag.js",
+        "camp.js",
+        "campfire.js",
+        "campthings.js",
+        "merchant.js",
+        "camp.css",
+        "arena.js",
+        "arena.css",
+        "arena-phone.css",
+        "hangar.js",
+        "hangar.css",
+        "hangar-phone.css",
+        "sketch.js",
+        "sketch.css",
+        "sketch-phone.css",
+        "desk.js",
+        "parts.css",
+        "bag.css",
+        "brush.js",
+        "skills.js",
+        "pages.js",
+        "widgets.js",
+        "widgets.css",
+    ];
+    hud.into_iter()
+        .chain(screens.into_iter().filter(|_| with_screens))
+        .map(|name| Ok((name, read(&format!("kit/web/{name}"))?)))
+        .collect()
 }
 
 /// Puts a `kit/` file in the folder of a game. Leaves a file that is already there alone.

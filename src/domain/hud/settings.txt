@@ -1,0 +1,189 @@
+# id | group / Indonesian | name / Indonesian | form | first value | asked for by any of these; empty: every game | must, should, nice | help for the player / Indonesian | for who builds it
+# --- sound
+volume | Sound / Suara | Total volume / Volume total | slider 0 100 5 | 80 | | must | / | one slider over all others; squared, for the ear
+music | Sound / Suara | Music / Musik | slider 0 100 5 | 60 | | must | / | separate, so speech and signs stay when music is off (GAG basic)
+effects | Sound / Suara | Effects / Efek | slider 0 100 5 | 80 | | must | / | separate from music (GAG basic)
+speech | Sound / Suara | Speech / Suara tokoh | slider 0 100 5 | 100 | speech | must | / | separate, and first when all play at once
+voices | Sound / Suara | Other players' voices / Suara pemain lain | slider 0 100 5 | 80 | voice | must | / | and mute for each player
+menu-sounds | Sound / Suara | Menu sounds / Suara menu | slider 0 100 5 | 60 | | nice | / | quieter than the game
+mono | Sound / Suara | Mono / Mono | switch | off | | must | Both ears hear everything / Kedua telinga mendengar semuanya | for who hears with one ear; a store label asks for it in the game itself (XAG 105)
+background-sound | Sound / Suara | Sound in the background / Suara saat ditinggal | switch | off | | should | / | silent when the window is not in front
+sound-latency | Sound / Suara | Sound delay / Jeda suara | slider -200 200 5 | 0 | music | must | Tap along to measure it / Ketuk mengikuti irama untuk mengukur | Bluetooth is late by 100 to 300 ms: measure by tapping, not by guessing
+sound-signs | Sound / Suara | Show sounds / Tampilkan suara | switch | off | aim | must | A sign shows where a sound comes from / Tanda menunjukkan arah suara | what is only heard is lost for who is deaf (XAG 103)
+# --- words
+language | Words / Teks | Language / Bahasa | choice English, Bahasa Indonesia | English | text | must | / | each language in its own words, first guess from the system, never reset
+text-size | Words / Teks | Text size / Ukuran teks | slider 100 200 10 | 100 | | must | / | up to 200% and nothing is cut off (XAG 101)
+plain-font | Words / Teks | Plain font / Huruf polos | switch | off | long-text story | should | / | for who mixes up letters; a font with 1, l and I apart
+subtitles | Words / Teks | Subtitles / Takarir | switch | on | speech | must | / | on from the first word: 95% keep them on (Assassin's Creed Odyssey)
+subtitle-size | Words / Teks | Size of subtitles / Ukuran takarir | choice Small, Medium, Large, Huge | Medium | speech | must | / | show an example line beside it
+subtitle-ground | Words / Teks | Ground behind subtitles / Latar takarir | slider 0 100 10 | 60 | speech | must | / | white words on snow cannot be read
+subtitle-name | Words / Teks | Name of the speaker / Nama pembicara | switch | on | speech | should | / | not by colour alone
+captions | Words / Teks | Sounds in words / Suara dalam teks | switch | off | speech | should | [door creaks] / [pintu berderit] | sounds that matter, not each step
+text-speed | Words / Teks | Speed of text / Laju teks | choice Slow, Normal, Fast, At once | Normal | story | must | / | and a press shows the whole line
+read-aloud | Words / Teks | Read menus aloud / Bacakan menu | switch | off | long-text online | nice | / | web: real buttons with names let the reader of the system do it
+# --- picture
+quality | Picture / Gambar | Quality / Kualitas | choice Automatic, Light, Medium, Full | Automatic | heavy 3d phone camera | must | / | measured on this device, and changed at once without a restart
+frame-rate | Picture / Gambar | Frames a second / Bingkai per detik | choice 30, 60, 120, No limit | 60 | phone camera 3d heavy | should | / | on a phone 30 saves the battery
+battery | Picture / Gambar | Save battery / Hemat baterai | switch | off | phone | should | / | 30 frames, no blur, smaller picture
+resolution | Picture / Gambar | Resolution / Resolusi | choice Automatic, 75%, 100% | Automatic | heavy 3d | should | / | words and HUD stay sharp; goes back by itself after 15 s
+window | Picture / Gambar | Window / Jendela | choice Window, Full screen | Window | keys | should | / | goes back by itself when nobody confirms
+brightness | Picture / Gambar | Brightness / Kecerahan | slider 50 150 5 | 100 | first-person gore 3d | should | Turn it until the left sign is barely seen / Atur sampai tanda kiri hampir tidak terlihat | with a picture to set it by, asked at the first start of a dark game
+field-of-view | Picture / Gambar | Field of view / Luas pandang | slider 60 110 5 | 80 | first-person | must | A wide one helps against sickness / Yang lebar mengurangi mual | up to 100 or more on a computer
+motion-blur | Picture / Gambar | Motion blur / Kabur gerak | switch | off | camera | must | / | off at first; more than half of the players of Modern Warfare II changed it, the field of view or the camera
+safe-area | Picture / Gambar | Edge of the picture / Tepi layar | slider 90 100 1 | 95 | tv | must | / | four corners that must be seen
+# --- controls
+keys | Controls / Kontrol | Keys / Tombol | keys | - | keys | must | / | every action, two for each, warn when one is taken, a way back (GAG basic, XAG 107)
+pad-buttons | Controls / Kontrol | Gamepad / Gamepad | keys | - | pad | must | / | every action; signs on the screen follow
+hold-or-press | Controls / Kontrol | Hold or press once / Tahan atau tekan sekali | choice Hold, Press once | Hold | hold | must | For running, aiming, crouching / Untuk lari, membidik, jongkok | for each such action (XAG 107)
+rapid-press | Controls / Kontrol | Hold instead of tapping fast / Tahan, bukan ketuk cepat | switch | off | timing combat | should | / | nobody must hammer a button (GAG intermediate)
+look-speed | Controls / Kontrol | Camera speed / Laju kamera | slider 10 200 5 | 100 | camera first-person | must | / | mouse, stick and finger each their own
+look-speed-aim | Controls / Kontrol | Camera speed while aiming / Laju kamera saat membidik | slider 10 200 5 | 70 | aim | should | / | a share of the usual one
+invert-look | Controls / Kontrol | Turn up and down around / Balik atas-bawah | switch | off | camera first-person | must | / | up and down, and left and right, each on its own
+dead-zone | Controls / Kontrol | Dead middle of the stick / Zona mati stik | slider 5 40 1 | 15 | pad | should | More, when the hero walks by himself / Naikkan kalau tokoh jalan sendiri | show the stick live beside it; over 40% of the players of Modern Warfare II changed it
+aim-help | Controls / Kontrol | Help with aiming / Bantuan bidik | slider 0 100 10 | 50 | aim | should | / | for stick and finger; said openly when playing against others
+gyro | Controls / Kontrol | Aim by turning the device / Bidik dengan memiringkan | switch | off | gyro | nice | / | only while aiming, with its own speed
+vibration | Controls / Kontrol | Vibration / Getaran | slider 0 100 10 | 100 | touch pad | must | / | 0 means none at all (XAG 110); not there on an iPhone in the browser
+touch-layout | Controls / Kontrol | Place of the buttons / Letak tombol | action | - | touch-stick | must | Drag them where your thumbs are / Geser ke tempat jempol | with sizes, and back to the first ones; for phones
+left-handed | Controls / Kontrol | Left-handed / Kidal | switch | off | touch | should | / | mirrors stick and buttons
+touch-size | Controls / Kontrol | Size of the buttons / Ukuran tombol | slider 80 160 10 | 100 | touch | should | / | they grow, the game does not
+# --- what is seen over the game
+hud-size | Screen / Layar | Size of the HUD / Ukuran HUD | slider 80 160 10 | 100 | | must | / | anchored at the edges while it grows
+hud-shown | Screen / Layar | HUD / HUD | choice All, Only when needed, None | All | camera story | should | / | nothing for films and pictures
+contrast | Screen / Layar | High contrast / Kontras tinggi | switch | off | | must | / | first value from the system; 7 to 1 (XAG 102)
+colours | Screen / Layar | Colours of teams and signs / Warna tim dan tanda | choice Usual, Blue and orange, Yellow and violet | Usual | colours | must | / | better: a form beside the colour, so nobody needs this
+crosshair | Screen / Layar | Crosshair / Bidikan | choice Dot, Cross, Circle, None | Cross | aim first-person | should | / | colour, size and outline too
+damage-numbers | Screen / Layar | Damage numbers / Angka kerusakan | choice All, Only large, None | All | combat | should | / | they cover the enemy when many
+flash | Screen / Layar | Bright flashes / Kilatan terang | switch | on | flash | must | / | off: no more than three a second in any case (WCAG 2.3.1)
+gore | Screen / Layar | Blood / Darah | switch | on | gore | should | / | some countries and parents ask for it
+# --- calm
+motion | Comfort / Kenyamanan | Less movement / Kurangi gerakan | switch | off | | must | No sliding menus and zoom / Tanpa menu bergeser dan zoom | first value from the system (prefers-reduced-motion)
+shake | Comfort / Kenyamanan | Camera shake / Guncangan kamera | slider 0 100 10 | 100 | shake | must | / | to 0, not only to less (XAG 117)
+head-bob | Comfort / Kenyamanan | Head movement / Goyangan kepala | switch | on | first-person | must | / | off helps against sickness (XAG 117)
+centre-dot | Comfort / Kenyamanan | Dot in the middle / Titik tengah | switch | off | first-person motion-sickness | should | Helps against sickness / Mengurangi mual | always in one place
+turning | Comfort / Kenyamanan | Turning / Berputar | choice Steps, Smooth | Steps | motion-sickness | must | / | steps of 30 degrees at first; how fast and how far can be chosen
+moving-vr | Comfort / Kenyamanan | Moving / Bergerak | choice Jump there, Glide | Jump there | motion-sickness | must | / | darker edges while gliding
+# --- the game
+difficulty | Game / Permainan | Difficulty / Tingkat kesulitan | choice Easy, Normal, Hard | Normal | difficulty | must | Can be changed at any time / Bisa diganti kapan saja | says what changes, without judging
+slow-down | Game / Permainan | Speed of the game / Kecepatan permainan | slider 50 100 10 | 100 | timing | should | / | as in Celeste; alone only, not against others
+unhurt | Game / Permainan | Cannot lose / Tidak bisa kalah | switch | off | difficulty | nice | / | beside a wide difficulty, for the story
+timing-window | Game / Permainan | Time to react / Waktu untuk bereaksi | choice Usual, Longer, Longest | Usual | timing | should | / | wider windows for parry and timed presses
+hints | Game / Permainan | Hints / Petunjuk | switch | on | | should | / | and the explanations can be read again
+auto-save | Game / Permainan | Save by itself / Simpan otomatis | switch | on | difficulty story | nice | / | with a sign that it happened
+screen-awake | Game / Permainan | Keep the screen on / Layar tetap menyala | switch | on | phone | nice | / | while playing, not in menus
+# --- others and data
+chat | People / Orang lain | Chat / Obrolan | choice All, Friends, Nobody | Friends | chat | must | / | off must be possible; report and block are on each name
+voice-chat | People / Orang lain | Voice / Suara | choice All, Friends, Nobody | Nobody | voice | must | / | press to talk; a sign who speaks
+bad-words | People / Orang lain | Hide bad words / Sembunyikan kata kasar | switch | on | chat | should | / | on at first
+invites | People / Orang lain | Invitations / Undangan | choice All, Friends, Nobody | Friends | online | should | / |
+stream-names | People / Orang lain | Hide names / Sembunyikan nama | switch | off | online chat | nice | For who streams / Untuk yang siaran langsung | names, codes and chat
+region | People / Orang lain | Server / Server | choice Automatic, Asia, Europe, America | Automatic | online | should | / | with the delay of each
+notices | People / Orang lain | Notices / Notifikasi | switch | off | notifications | must | / | each kind on its own; asked when it helps, not at the start
+tracking | Account / Akun | Send how I play / Kirim data bermain | switch | off | online ads account | must | / | says what and why; the game is the same without it
+consent | Account / Akun | Privacy / Privasi | action | - | online ads account | must | / | the text, and to change one's mind (App Store 5.1.1)
+restore | Account / Akun | Restore purchases / Pulihkan pembelian | action | - | shop | must | / | App Store 3.1.1
+odds | Account / Akun | Chances / Peluang isi | action | - | loot-boxes | must | / | before buying (App Store 3.1.1, Google Play)
+spend-limit | Account / Akun | Limit of spending / Batas belanja | choice None, Low, Medium | None | shop loot-boxes | nice | / | and ask again before each purchase
+link-account | Account / Akun | Keep my game / Amankan akun | action | - | account | must | / | playing begins without it
+delete-account | Account / Akun | Delete my account / Hapus akun | action | - | account | must | / | in the game itself (App Store 5.1.1 v, Google Play)
+cloud | Account / Akun | Saved games / Data simpanan | action | - | account | should | / | which one is newer, when two differ
+help | Account / Akun | Help / Bantuan | action | - | shop account online | must | / | with the player's number and the version ready to copy
+credits | Account / Akun | Credits / Kredit | action | - | | must | / | people, sounds, fonts, licences
+# --- the rest of the catalogue, from the notes of 2026-12-27; each joins its group
+ambience | Sound / Suara | Surroundings / Suara sekitar | slider 0 100 5 | 70 | speech aim story | should | / | apart from sounds that matter (XAG 105)
+read-volume | Sound / Suara | Reading voice / Suara pembaca | slider 0 100 5 | 100 | narration | must | / | the rest gets quieter while it reads (XAG 105)
+film-volume | Sound / Suara | Films / Suara film | slider 0 100 5 | 100 | story | nice | / | The Last of Us Part II has it
+loud-quiet | Sound / Suara | Night / Mode malam | switch | off | shake speech | should | Loud things quieter, quiet ones louder / Yang keras dikecilkan, yang pelan dikeraskan | a compressor on the whole sound
+speakers | Sound / Suara | Speakers / Keluaran | choice Automatic, Headphones, Stereo, Surround | Automatic | aim 3d | should | / | asked for by stores as a label
+sound-device | Sound / Suara | Device / Perangkat | choice Automatic | Automatic | keys voice | nice | / | follows when headphones are pulled out; the list comes from the system
+own-music | Sound / Suara | Mute licensed music / Bisukan musik berlisensi | switch | off | licensed-music | should | For recordings and streams / Untuk rekaman dan siaran | otherwise their video is taken down
+sound-list | Sound / Suara | Listen to every sign / Dengarkan tiap tanda | action | - | aim narration | nice | / | what each sound means, before it matters (The Last of Us Part II)
+ringing | Sound / Suara | Ringing in the ears / Dengung telinga | switch | on | first-person | nice | / | off for who has it already
+voice-language | Words / Teks | Language of the voices / Bahasa suara | choice English | English | speech | nice | / | apart from the language of the words
+subtitle-colour | Words / Teks | Colour of subtitles / Warna takarir | choice White, Yellow, Blue | White | speech | should | / | The Last of Us Part II: white, yellow, blue, red, green
+subtitle-direction | Words / Teks | Where the voice is / Arah suara | switch | off | speech camera | nice | / | an arrow beside the name (XAG 104)
+read-speed | Words / Teks | Reading speed / Laju pembaca | slider 50 400 25 | 100 | narration | should | / | some listen at 400% (XAG 106)
+picture-in-words | Words / Teks | Describe the films / Deskripsi gambar | switch | off | story narration | nice | / | a voice tells what is seen (XAG 111)
+sign-language | Words / Teks | Sign language / Bahasa isyarat | switch | off | narration | nice | / | each country has its own (XAG 104)
+units | Words / Teks | Units / Satuan | choice Metric, Imperial | Metric | speedometer | nice | / | from the system
+word-list | Words / Teks | What the words mean / Arti istilah | action | - | long-text | nice | / | XAG 114
+monitor | Picture / Gambar | Screen / Layar yang dipakai | choice 1, 2 | 1 | computer-3d | should | / | goes back by itself when nobody confirms
+screen-shape | Picture / Gambar | Shape of the picture / Rasio gambar | choice Automatic, 16:9, 16:10, 21:9 | Automatic | computer-3d | should | / | the HUD stays within 16:9 on a very wide one, or the player may choose
+vsync | Picture / Gambar | No torn picture / V-Sync | switch | on | computer-3d | should | / | costs a little time to react
+frame-rate-away | Picture / Gambar | Frames in the background / Bingkai saat ditinggal | choice 10, 30, 60 | 30 | computer-3d | nice | / | a quiet computer
+upscaling | Picture / Gambar | Upscaling / Upscaling | choice Off, Quality, Balanced, Speed | Quality | computer-3d | should | / | only what this card can do
+frame-making | Picture / Gambar | Made-up frames / Frame generation | switch | off | computer-3d | nice | Smoother, but reacts later / Lebih halus, tapi reaksi lebih lambat | say so
+edges | Picture / Gambar | Smooth edges / Anti-aliasing | choice Off, Fast, Good | Good | computer-3d | should | / | part of Quality
+textures | Picture / Gambar | Surfaces / Tekstur | choice Low, Medium, High | Medium | computer-3d | should | / | with how much memory it takes
+shadows | Picture / Gambar | Shadows / Bayangan | choice Off, Low, High | Low | computer-3d heavy | should | / | often the dearest
+reflections | Picture / Gambar | Mirrors and light / Pantulan dan cahaya | choice Off, Low, High | Low | computer-3d | nice | / | ray tracing belongs here
+effects-amount | Picture / Gambar | Amount of effects / Jumlah efek | choice Low, Medium, High | High | combat heavy | should | / | what tells something stays at Low
+plants | Picture / Gambar | Grass and trees / Rumput dan pohon | choice Low, Medium, High | Medium | open-world | nice | / | among players the enemy must hide alike at each
+view-distance | Picture / Gambar | How far one sees / Jarak pandang | choice Near, Middle, Far | Middle | open-world | nice | / | -
+film-look | Picture / Gambar | Grain, blur, glow / Bintik, buram, pendar | switch | on | 3d heavy | nice | / | each on its own in a large game; words are never blurred
+picture-contrast | Picture / Gambar | Contrast of the picture / Kontras gambar | slider 50 150 5 | 100 | first-person gore | nice | / | GAG intermediate
+hdr | Picture / Gambar | HDR / HDR | switch | off | hdr | should | / | brightest white and the white of the HUD each on their own
+measure | Picture / Gambar | Measure my computer / Ukur komputer saya | action | - | computer-3d | nice | / | one minute, then it says what fits
+orientation | Picture / Gambar | Upright or sideways / Tegak atau miring | choice Automatic, Upright, Sideways | Automatic | phone | nice | / | a phone fixed to a wheelchair cannot be turned (XAG 107)
+wifi-only | Picture / Gambar | Load only on Wi-Fi / Unduh lewat Wi-Fi saja | switch | on | large-download | should | / | with how large it is
+storage | Picture / Gambar | Loaded files / Berkas terunduh | action | - | large-download | should | / | to see and to delete
+control-sets | Controls / Kontrol | Ready sets / Susunan siap pakai | choice Usual, Left hand, Right hand | Usual | combat camera | should | Play with one hand / Main dengan satu tangan | The Last of Us Part II has them
+quick-time | Controls / Kontrol | Timed key presses / Tekan tombol tepat waktu | choice Usual, Longer, By itself | Usual | quick-time | must | / | Steam label "Playable without Quick Time Events"
+signs-shown | Controls / Kontrol | Names of the buttons / Gambar tombol | choice Automatic, Xbox, PlayStation, Nintendo, Keyboard | Automatic | pad | should | / | of the device that was used last
+look-speed-up | Controls / Kontrol | Camera speed up and down / Laju kamera atas-bawah | slider 10 200 5 | 100 | camera | should | / | apart from left and right (XAG 117)
+raw-mouse | Controls / Kontrol | Mouse without help / Mouse mentah | switch | on | aim | should | / | no acceleration
+mouse-kept | Controls / Kontrol | Keep the mouse inside / Kurung kursor | switch | on | aim keys | nice | / | -
+pointer-size | Controls / Kontrol | Size of the pointer / Ukuran kursor | slider 100 300 50 | 100 | long-text colours | nice | / | gets lost on a 4K screen
+edge-scroll | Controls / Kontrol | Move at the edge / Geser di tepi layar | switch | on | map-game | should | / | with a speed
+stick-curve | Controls / Kontrol | Feel of the stick / Rasa stik | choice Even, Fine in the middle | Fine in the middle | aim | nice | / | -
+stick-swap | Controls / Kontrol | Swap the sticks / Tukar stik | choice Usual, While aiming, Always | Usual | aim | should | / | -
+trigger-point | Controls / Kontrol | Trigger answers at / Titik picu | slider 5 95 5 | 30 | aim speedometer | nice | / | XAG 107
+touch-see-through | Controls / Kontrol | Strength of the buttons / Kejelasan tombol | slider 20 100 10 | 80 | touch | should | / | never to nothing
+touch-stick | Controls / Kontrol | Stick / Stik | choice Where the thumb lands, Fixed | Where the thumb lands | touch-stick | should | / | -
+auto-attack | Controls / Kontrol | Attack by itself / Serang otomatis | switch | off | combat | should | / | on a phone holding and tapping fast needs another way (XAG 107)
+practise-keys | Controls / Kontrol | Show the controls / Lihat kontrol | action | - | | should | / | at any time (GAG)
+camera-distance | Controls / Kontrol | Distance of the camera / Jarak kamera | slider 50 150 10 | 100 | camera | should | / | -
+camera-helps | Controls / Kontrol | Camera turns by itself / Kamera berputar sendiri | switch | on | camera | must | / | off, or it fights the player (XAG 117)
+aim-sway | Controls / Kontrol | Weapon moves while aiming / Senjata bergoyang | switch | on | aim | should | / | XAG 117
+hud-strength | Screen / Layar | Strength of the HUD / Kejelasan HUD | slider 20 100 10 | 100 | | nice | / | -
+hud-ground | Screen / Layar | Ground behind the HUD / Latar HUD | choice Usual, Light, Dark | Usual | camera 3d | should | / | white words over sand (The Last of Us Part II)
+hud-place | Screen / Layar | Place of each part / Letak tiap bagian | action | - | chat | nice | / | for a full HUD; a way back
+map-turns | Screen / Layar | Map turns with me / Peta ikut berputar | switch | on | minimap | should | / | north stays marked; no agreement which is better, so ask
+goal-signs | Screen / Layar | Signs to the goal / Penanda tujuan | choice Always, When needed, None | When needed | camera story | should | / | XAG 109
+notice-time | Screen / Layar | How long notes stay / Lama pesan tampil | choice Usual, Longer, Until pressed | Usual | | should | / | up to ten times as long (XAG 116)
+enemy-light | Screen / Layar | Light up what matters / Sorot yang penting | choice Off, On | Off | aim 3d | should | The world grey, friends blue, enemies red / Dunia kelabu, teman biru, musuh merah | The Last of Us Part II, high contrast display
+frames-shown | Screen / Layar | Show frames a second / Tampilkan FPS | switch | off | heavy 3d | nice | / | -
+line-shown | Screen / Layar | Show the connection / Tampilkan koneksi | switch | off | online | should | / | delay and loss, coloured and in words
+real-clock | Screen / Layar | Real time / Jam sungguhan | switch | off | account | nice | / | -
+speed-lines | Comfort / Kenyamanan | Lines and blur at speed / Garis kecepatan | slider 0 100 10 | 100 | shake camera | should | / | Halo Infinite: each 0 to 100
+spiders | Comfort / Kenyamanan | No spiders / Tanpa laba-laba | switch | off | fears | nice | / | other shapes in their place (XAG 123)
+warnings | Comfort / Kenyamanan | Tell me before hard scenes / Peringatan isi berat | switch | on | gore | should | / | XAG 123
+sitting | Comfort / Kenyamanan | Sitting or standing / Duduk atau berdiri | choice Sitting, Standing | Sitting | motion-sickness | must | / | nothing out of reach when sitting
+strong-hand | Comfort / Kenyamanan | Strong hand / Tangan utama | choice Right, Left | Right | motion-sickness | must | / | -
+straighten | Comfort / Kenyamanan | Look straight ahead / Luruskan pandangan | action | - | motion-sickness | must | / | also on a button
+dark-edges | Comfort / Kenyamanan | Dark edges while moving / Tepi gelap saat bergerak | slider 0 100 10 | 50 | motion-sickness | must | / | helps against sickness
+difficulty-parts | Game / Permainan | Difficulty of each part / Kesulitan tiap bagian | action | - | story difficulty | nice | / | enemies, stealth, supplies each on its own (The Last of Us Part II)
+find-way | Game / Permainan | Show me the way / Tunjukkan jalan | switch | off | story camera | should | / | turns the camera to the goal on a key
+skip-part | Game / Permainan | Skip this part / Lewati bagian ini | switch | off | puzzle-in-story | should | / | after a few tries it offers itself
+driving-help | Game / Permainan | Help with driving / Bantuan mengemudi | choice Much, Some, None | Some | speedometer | should | / | brakes, steering, line each on their own in a large game
+practice | Game / Permainan | Practise / Latihan | action | - | timing combat | should | / | without anything to lose
+learn-again | Game / Permainan | Explanations again / Ulangi penjelasan | action | - | | should | / | XAG 109
+story-again | Game / Permainan | The story so far / Cerita sejauh ini | action | - | story | should | / | after a week nobody remembers
+ask-first | Game / Permainan | Ask before what cannot be undone / Tanya sebelum yang tak bisa dibatalkan | switch | on | shop long-text | should | / | selling, deleting (XAG 115)
+speech-to-words | People / Orang lain | Voices as words / Suara jadi teks | switch | off | voice | must | / | law in the USA for chat (CVAA, 47 CFR 14.21; XAG 119)
+words-to-speech | People / Orang lain | Words as voice / Teks jadi suara | switch | off | voice | must | / | the same
+talk-key | People / Orang lain | Speak / Bicara | choice While pressed, Always open | While pressed | voice | must | / | with a test of the microphone
+blocked | People / Orang lain | Blocked people / Daftar blokir | action | - | chat voice | must | / | block and report are App Store 1.2; here to undo it
+seen-online | People / Orang lain | Shown as / Status | choice Here, Away, Hidden | Here | online account | should | / | XAG 120
+who-sees | People / Orang lain | Who sees my profile / Siapa melihat profil saya | choice All, Friends, Nobody | Friends | account online | should | / | -
+other-devices | People / Orang lain | Play with other devices / Main lintas perangkat | switch | on | crossplay | should | / | -
+promotions | People / Orang lain | Offers / Promosi | switch | off | notifications | must | / | apart from other notices, only after a yes (App Store 4.5.4)
+quiet-hours | People / Orang lain | Quiet at night / Tenang di malam hari | switch | on | notifications | nice | / | -
+personal-ads | Account / Akun | Ads that know me / Iklan yang dipersonalisasi | switch | off | ads | should | / | off until a yes; no reward for it (App Store 5.1.2 i)
+log-out | Account / Akun | Log out / Keluar akun | action | - | account | must | / | says what stays on the device
+my-data | Account / Akun | Get my data / Unduh data saya | action | - | account | nice | / | -
+bought | Account / Akun | What I bought / Riwayat pembelian | action | - | shop | should | / | and how to get money back
+save-copy | Account / Akun | Copy of my game / Salin simpanan | action | - | big-numbers | should | / | a browser that is cleaned takes the save with it
+delete-save | Account / Akun | Begin again / Mulai dari nol | action | - | difficulty story big-numbers | should | / | asks, and says what will be gone (XAG 115)
+bug | Account / Akun | Something is wrong / Laporkan masalah | action | - | | should | / | with version and device, after a yes
+reset-all | Account / Akun | All back to first values / Kembalikan semua | action | - | | must | / | asks first; keys and language stay
+gestures | Controls / Kontrol | Buttons instead of gestures / Tombol pengganti gestur | switch | off | gestures | must | For pinching, swiping, shaking, tilting / Untuk cubit, usap, goyang, miring | `--has gestures` when the game asks for more than a tap (XAG 107)

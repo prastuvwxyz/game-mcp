@@ -17,13 +17,15 @@ use crate::{
         pace::REAL_TIME_LIMIT,
     },
     domain::{
+        effect::Drawn,
+        hud::judge::{Hud, Insets, Judged, judge},
         report::{Checks, Format, Shot, clip},
-        script::{Action, Net, Pad, file_name},
+        script::{Action, Net, Pad, Sight, file_name},
     },
 };
 use anyhow::{Context, Result, ensure};
 use base64::{Engine, prelude::BASE64_STANDARD};
-use headless_chrome::protocol::cdp::Page;
+use headless_chrome::protocol::cdp::{Emulation, Page};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -128,6 +130,8 @@ impl WebGame {
                         serde_json::from_value(self.evaluate("__gameMcp.layout()")?)?;
                     checks.add_all("layout", wrong);
                 }
+                Action::Hud { except } => checks.add_hud(self.judge_hud(except)?),
+                Action::Sight(sight) => self.see_as(*sight)?,
                 Action::Watch { picture, except } => self.watch(*picture, except)?,
                 Action::Look { hero, except } => {
                     let ask = format!(
@@ -269,6 +273,75 @@ impl WebGame {
             "after loading again the game has no window.game"
         );
         if hooked { Ok(()) } else { self.step(1) }
+    }
+
+    /// Puts the notch of a phone on a screen of that shape, and takes two pictures: with the words and without.
+    fn judge_hud(&self, except: &[String]) -> Result<Judged> {
+        let size = self.evaluate("[innerWidth, innerHeight]")?;
+        let side = |i: usize| size[i].as_u64().and_then(|it| u32::try_from(it).ok());
+        let insets = match (side(0), side(1)) {
+            (Some(width), Some(height)) if self.touch.get() => Insets::of(width, height),
+            _ => Insets::default(),
+        };
+        self.keep_free(insets)?;
+        let judged = self
+            .two_pictures()
+            .map(|(hud, with, without)| judge(&hud, &with, &without, insets, except));
+        // After an error too.
+        self.evaluate("__gameMcp.hudWords(true)")?;
+        self.keep_free(Insets::default())?;
+        judged
+    }
+
+    fn two_pictures(&self) -> Result<(Hud, Drawn, Drawn)> {
+        self.evaluate("__gameMcp.panelsAtRest()")?;
+        let hud = serde_json::from_str(&self.whole_text("JSON.stringify(__gameMcp.hudNow())")?)?;
+        self.evaluate("__gameMcp.hudWords(false)")?;
+        let with = picture::read(&self.screenshot()?)?;
+        self.evaluate("__gameMcp.hudWithoutWords()")?;
+        let without = picture::read(&self.screenshot()?)?;
+        ensure!(
+            (with.width, with.height) == (without.width, without.height),
+            "the screen changed its size while it was looked at"
+        );
+        Ok((hud, with, without))
+    }
+
+    fn keep_free(&self, insets: Insets) -> Result<()> {
+        let Insets {
+            top,
+            right,
+            bottom,
+            left,
+        } = insets;
+        self.page.call(Emulation::SetSafeAreaInsetsOverride {
+            insets: Emulation::SafeAreaInsets {
+                top: Some(top),
+                top_max: Some(top),
+                left: Some(left),
+                left_max: Some(left),
+                bottom: Some(bottom),
+                bottom_max: Some(bottom),
+                right: Some(right),
+                right_max: Some(right),
+            },
+        })?;
+        Ok(())
+    }
+
+    fn see_as(&self, sight: Sight) -> Result<()> {
+        use Emulation::SetEmulatedVisionDeficiencyTypeOption as Eyes;
+        let eyes = match sight {
+            Sight::Usual => Eyes::None,
+            Sight::Grey => Eyes::Achromatopsia,
+            Sight::NoGreen => Eyes::Deuteranopia,
+            Sight::NoRed => Eyes::Protanopia,
+            Sight::NoBlue => Eyes::Tritanopia,
+            Sight::Blurred => Eyes::BlurredVision,
+        };
+        self.page
+            .call(Emulation::SetEmulatedVisionDeficiency { Type: eyes })?;
+        Ok(())
     }
 
     pub(crate) fn watch(&self, picture: bool, except: &[String]) -> Result<()> {
