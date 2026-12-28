@@ -35,6 +35,7 @@ import { Sounds } from './sound.js';
 import { WEAPONS, MATERIALS, blow, strike, swings } from './blows.js';
 import { Mixer, ROOMS, clap, heard } from './mixer.js';
 import { GUNS, RELOAD, SPELLS, GROUNDS, WEAR, CREATURES, MENU, shoot, reload, spellAt, footstep, cry, menu } from './cues.js';
+import { measure, mix } from './meter.js';
 import { Ambience, PLACES } from './ambience.js';
 import { Predict, Others, changed, limit } from './net.js';
 
@@ -144,6 +145,17 @@ const length = path => path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x 
   same('a short clip can fade too', soft.left > 0, true);
   const cut = await out(async sounds => { await sounds.play([{ pile: 'thud' }], { as: 'one' }); sounds.quiet('other', 0.01); }), hush = await out(async sounds => { await sounds.play([{ pile: 'thud' }], { as: 'one' }); sounds.quiet('one', 0.01); });
   same('only the named one is silenced', hush.left < 0.6 * cut.left, true);
+  // Asked to be quiet before it began, or while it still grows: silent, and it does not come back.
+  const never = await out(async sounds => { const one = sounds.play([{ pile: 'thud' }], { as: 'one' }); sounds.quiet('one', 0.01); same('what was about to begin does not', await one, []); });
+  const grows = await out(async sounds => { await sounds.play([{ pile: 'swish' }], { as: 'one', fade: 0.1 }); sounds.quiet('one', 0.01); });
+  same('silent is silent', [never.left < 1e-6, grows.left < 0.1 * hush.left + 1e-3], [true, true]);
+  // The meter finds what is out of order.
+  const thudAt = loud => sounds => sounds.play([{ pile: 'thud' }], { wait: 0.05, loud }), how = { folder: 'sounds/', mixer: () => new Mixer(), times: 3, seconds: 1 };
+  const [blowOf, stepOf, noneOf] = await mix(files, { blow: thudAt(0.3), step: thudAt(1), none: thudAt(0) }, how);
+  same('a step louder than a blow is told', [blowOf.wrong, stepOf.wrong, noneOf.wrong], [null, 'louder than blow', 'not heard']);
+  same('softer is softer', (await measure(files, thudAt(0.1), how)).loud < blowOf.loud - 5, true);
+  // After an interruption the clock begins again: music must not stay down.
+  { const mixer = new Mixer(); mixer.until = 500; mixer.build(new OfflineAudioContext(2, 100, 44100)); same('a new context forgets the speech of the old', mixer.until, 0); }
   const off = await out((sounds, mixer) => { mixer.volumes.effects = 0; return thud()(sounds); }), menuOff = await out((sounds, mixer) => { mixer.volumes.menu = 0; return thud()(sounds); });
   same('each volume is its own', [off.left < 1e-6, menuOff.left > 0.001], [true, true]);
   const duck = async speaks => out(async (sounds, mixer) => { await sounds.wake(); if (speaks) mixer.speak(2); await sounds.play([{ pile: 'thud' }], { wait: 0.6, bus: 'music' }); });

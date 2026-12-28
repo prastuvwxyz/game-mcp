@@ -8,7 +8,7 @@ import { Pile, choose } from './piles.js';
  *   const sounds = new Sounds(await (await fetch('sounds/sounds.json')).json(), { folder: 'sounds/' });
  */
 export class Sounds {
-  buffers = new Map(); loaded = new Set(); voices = []; trouble = '';
+  buffers = new Map(); loaded = new Set(); voices = []; asked = new Set(); trouble = '';
   constructor(files, { folder = '', lands = 0.03, max = 24, mixer = null, make = () => new AudioContext(), random = Math.random, touched = () => navigator.userActivation?.hasBeenActive ?? true } = {}) {
     Object.assign(this, { files, folder, lands, max, mixer, make, random, touched });
     this.piles = Object.fromEntries(Object.entries(files).map(([name, all]) => [name, new Pile(all.length, random)]));
@@ -56,6 +56,7 @@ export class Sounds {
   }
   /** What plays on a bus, or `as` this name, goes away softly. */
   quiet(name, long = 1) {
+    for (const it of this.asked) if (it.bus === name || it.as === name) it.isOver = true; // it was about to begin
     const now = this.audio?.currentTime ?? 0;
     for (const it of this.voices) if ((it.bus === name || it.as === name) && it.ends > now + long) { it.gain.gain.setTargetAtTime(0, now, long / 4); it.source.stop(now + long); it.ends = now + long; }
   }
@@ -67,9 +68,11 @@ export class Sounds {
     const asked = performance.now(), all = choose(parts, this.piles, { force, random: this.random }), has = (pile, clip) => this.loaded.has(`${pile} ${clip}`);
     // A clip that is not there yet comes too late: take one that is.
     for (const it of all) if (!has(it.pile, it.clip)) { const other = this.files[it.pile].findIndex((_, i) => has(it.pile, i)); if (other >= 0) it.clip = other; }
+    const me = { bus, as }; this.asked.add(me);
     const [audio, ...loaded] = await Promise.all([this.wake().catch(it => { this.trouble = it.message; }), ...all.map(it => this.#clip(it.pile, it.clip))]);
     const chosen = all.filter((_, i) => loaded[i]), clips = loaded.filter(it => it);
-    if (!audio || !chosen.length) return [];
+    this.asked.delete(me);
+    if (!audio || !chosen.length || me.isOver) return [];
     const now = audio.currentTime, starts = chosen.map(it => now - (performance.now() - asked) / 1000 + wait + it.late - this.lands / it.rate);
     // Loaded too late: all of it later.
     const later = Math.max(0, now - this.lands - Math.min(...starts));
@@ -77,12 +80,16 @@ export class Sounds {
     this.voices = this.voices.filter(it => it.ends > now);
     chosen.forEach((it, i) => {
       const short = this.voices.filter(one => one.bus === 'effects');
-      if (short.length >= this.max) { short[0].source.stop(); this.voices.splice(this.voices.indexOf(short[0]), 1); } // the oldest goes first
+      if (short.length >= this.max) { short[0].gain.gain.setTargetAtTime(0, now, 0.01); short[0].source.stop(now + 0.05); this.voices.splice(this.voices.indexOf(short[0]), 1); } // the oldest goes first
       const source = audio.createBufferSource(), gain = audio.createGain(), side = audio.createStereoPanner(), at = starts[i] + later;
       source.buffer = clips[i]; source.playbackRate.value = it.rate; gain.gain.value = it.loud * loud; side.pan.value = pan;
-      source.connect(gain).connect(side).connect(into ?? this.mixer?.way(bus, { dull, echo }) ?? this.out);
+      let last = source.connect(gain).connect(side);
       const ends = at + clips[i].duration / it.rate;
-      if (fade) { const soft = Math.max(0, Math.min(fade, (ends - now) / 2)); gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(it.loud * loud, now + soft); gain.gain.setValueAtTime(it.loud * loud, ends - soft); gain.gain.linearRampToValueAtTime(0, ends); }
+      if (fade) { // on a gain of its own, or `quiet` would be undone by the fade
+        const soft = Math.max(0, Math.min(fade, (ends - now) / 2)), slow = audio.createGain(); last = last.connect(slow);
+        slow.gain.setValueAtTime(0, now); slow.gain.linearRampToValueAtTime(1, now + soft); slow.gain.setValueAtTime(1, ends - soft); slow.gain.linearRampToValueAtTime(0, ends);
+      }
+      last.connect(into ?? this.mixer?.way(bus, { dull, echo }) ?? this.out);
       source.start(Math.max(at, now), Math.max(0, (now - at) * it.rate));
       it.seconds = ends - now; this.voices.push({ source, gain, bus, as, ends });
     });

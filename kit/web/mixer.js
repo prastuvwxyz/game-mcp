@@ -1,5 +1,4 @@
 // The mixer behind sound.js: a volume for each kind of sound, the echo of a place, and what is far away.
-// No dependencies.
 //   const mixer = new Mixer({ music: 0.5 }), sounds = new Sounds(files, { folder: 'sounds/', mixer });
 //   sounds.play(parts, heard(ears, enemy));   mixer.enter('cave');   mixer.speak(1.5);
 
@@ -33,7 +32,7 @@ const within = (low, it, high) => Math.min(high, Math.max(low, it));
  */
 export function heard(ears, it, { near = 3, far = 40, walls = 0 } = {}) {
   const dx = it.x - ears.x, dz = (it.z ?? 0) - (ears.z ?? 0), d = Math.hypot(dx, dz, (it.y ?? 0) - (ears.y ?? 0)), angle = ears.angle ?? -Math.PI / 2;
-  const side = d < 1e-6 ? 0 : (-dx * Math.sin(angle) + dz * Math.cos(angle)) / d, share = within(0, (d - near) / (far - near), 1);
+  const side = d < 1e-6 ? 0 : (-dx * Math.sin(angle) + dz * Math.cos(angle)) / d, share = within(0, (d - near) / Math.max(1e-6, far - near), 1);
   return {
     loud: (near / Math.max(near, d)) ** 0.75 * (1 - share ** 2) * 0.45 ** walls,
     pan: side * 0.85 * within(0, d / near, 1), // what is close is on both sides
@@ -43,20 +42,20 @@ export function heard(ears, it, { near = 3, far = 40, walls = 0 } = {}) {
 }
 
 export class Mixer {
-  buses = {}; spots = new Map(); room = 'open';
-  /** 0 to 1 each, for the sliders of the settings. */
+  buses = {}; spots = new Map(); claps = new Map(); until = 0; room = 'open';
+  /** 0 to 1 each, for the settings. */
   volumes = { all: 1, effects: 1, music: 0.6, voice: 1, place: 0.6, menu: 0.7 };
   constructor(volumes = {}) { Object.assign(this.volumes, volumes); }
-  /** For sound.js, again whenever the browser gave a new context. */
+  /** For sound.js, for each new context. */
   build(audio) {
     const gain = (to, value = 1) => { const it = audio.createGain(); it.gain.value = value; it.connect(to); return it; };
     const press = (to, all) => { const it = audio.createDynamicsCompressor(); for (const k in all) it[k].value = all[k]; it.connect(to); return it; };
-    this.audio = audio; this.spots.clear(); this.echo = null;
-    // Rounds off what is too loud. A second compressor would do it too, but each of them makes every sound 6 to 9 ms later.
+    this.audio = audio; this.spots.clear(); this.echo = null; this.until = 0; // a new context counts from 0
+    // Rounds off what is too loud. A second compressor would make every sound 6 to 9 ms later.
     const limit = audio.createWaveShaper(); limit.connect(audio.destination);
     limit.curve = Float32Array.from({ length: 2049 }, (_, i) => { const x = i / 1024 - 1, loud = Math.abs(x) * 4; return Math.sign(x) * (loud < 0.6 ? loud : 0.6 + 0.35 * Math.tanh((loud - 0.6) / 0.35)); });
     this.all = gain(gain(limit, 0.25), 1.9 * this.volumes.all); // the curve goes up to 4
-    // Loud effects are held a little. More than this, and a step is as loud as a gun.
+    // More than this, and a step is as loud as a gun.
     const even = press(this.all, { threshold: -16, knee: 10, ratio: 2.5, attack: 0.004, release: 0.12 });
     this.walls = gain(even);
     for (const bus of Object.keys(this.volumes)) if (bus !== 'all') { const duck = gain(bus === 'effects' || bus === 'voice' ? even : this.all, 1); this.buses[bus] = { duck, gain: gain(duck, this.volumes[bus]) }; }
@@ -72,7 +71,8 @@ export class Mixer {
     this.room = room;
     const it = ROOMS[room] ?? room, { audio } = this;
     if (!audio) return;
-    const [left, right] = clap(it, audio.sampleRate), buffer = audio.createBuffer(2, left.length, audio.sampleRate), now = audio.currentTime, old = this.echo;
+    if (!this.claps.has(it)) this.claps.set(it, clap(it, audio.sampleRate));
+    const [left, right] = this.claps.get(it), buffer = audio.createBuffer(2, left.length, audio.sampleRate), now = audio.currentTime, old = this.echo;
     buffer.getChannelData(0).set(left); buffer.getChannelData(1).set(right);
     const walls = audio.createConvolver(), into = audio.createGain(), out = audio.createGain();
     walls.buffer = buffer; into.connect(walls).connect(out).connect(this.walls);
@@ -84,7 +84,7 @@ export class Mixer {
   speak(long, { to = 0.35 } = {}) {
     if (!this.audio) return;
     const now = this.audio.currentTime;
-    this.until = Math.max(this.until ?? 0, now + long);
+    this.until = Math.max(this.until, now + long);
     for (const bus of ['music', 'place']) { const { gain } = this.buses[bus].duck; gain.cancelScheduledValues(now); gain.setTargetAtTime(to, now, 0.06); gain.setTargetAtTime(1, this.until, 0.3); }
   }
   /** For sound.js: where one voice goes. Menu and music have no echo. */

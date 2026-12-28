@@ -9,7 +9,7 @@ use anyhow::{Context, Result, ensure};
 
 use super::{
     PEAK, RATE_F, Recording, loud_to_the_ear, loudest_at, loudest_moment, made, peak,
-    recipe::{Inside, Layer, MOST_SECONDS, Room, Sound, Way},
+    recipe::{Inside, Layer, MOST_SECONDS, Room, Sound, Way, turn},
     spectrum::convolve,
 };
 use crate::domain::random::Dice;
@@ -73,16 +73,11 @@ impl Sound {
     }
 }
 
-/// Each version takes the next recording. When all were used, every layer starts one further on, so that two
-/// layers do not meet in the same pairs again.
 fn find<'a>(things: &'a Things, name: &str, version: u32, place: usize) -> Result<&'a Recording> {
     things
         .get(name)
         .filter(|all| !all.is_empty())
-        .map(|all| {
-            let turn = version.saturating_sub(1) as usize;
-            &all[(turn + turn / all.len() * place) % all.len()]
-        })
+        .map(|all| &all[turn(all.len(), version, place)])
         .with_context(|| format!("there is no recording `{name}`"))
 }
 

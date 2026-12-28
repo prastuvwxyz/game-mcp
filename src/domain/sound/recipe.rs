@@ -10,7 +10,8 @@ pub(super) const MOST_SECONDS: f32 = 10.0;
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Recipe {
-    /// A name for each thing, and its .wav next to the recipe. Several: each version takes the next one.
+    /// A name for each thing, and its recordings next to the recipe: a file, several, or a name with a star, `takes/spark-*.wav`.
+    /// Each version takes the next one.
     #[serde(default)]
     pub things: BTreeMap<String, Files>,
     pub sounds: BTreeMap<String, Sound>,
@@ -230,6 +231,28 @@ impl Recipe {
 }
 
 impl Sound {
+    /// Which recordings one version is made of: the thing, and which of its recordings. `counts`: how many each has.
+    pub fn recordings<'a>(
+        &'a self,
+        counts: &BTreeMap<String, usize>,
+        version: u32,
+    ) -> Vec<(&'a str, usize)> {
+        let layers = self
+            .layers
+            .iter()
+            .enumerate()
+            .filter(|(_, layer)| !layer.way.is_made())
+            .map(|(place, layer)| (layer.from.as_str(), place));
+        let inside = self.inside.iter().map(|it| (it.from.as_str(), 0));
+        layers
+            .chain(inside)
+            .filter_map(|(name, place)| {
+                let count = counts.get(name).copied().filter(|&it| it > 0)?;
+                Some((name, turn(count, version, place)))
+            })
+            .collect()
+    }
+
     fn check(&self, things: &BTreeMap<String, Files>) -> Result<()> {
         ensure!(
             (1..=20).contains(&self.layers.len()),
@@ -265,6 +288,13 @@ impl Sound {
         }
         Ok(())
     }
+}
+
+/// Each version takes the next recording. When all were used, every layer starts one further on, so that two
+/// layers do not meet in the same pairs again.
+pub(super) fn turn(count: usize, version: u32, place: usize) -> usize {
+    let turn = version.saturating_sub(1) as usize;
+    (turn + turn / count * place) % count
 }
 
 impl Layer {

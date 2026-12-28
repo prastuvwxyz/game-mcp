@@ -4,11 +4,13 @@ There is no "hit sound". A sword on mud and a sword on stone share only the swor
 
 You may not be able to hear. Then numbers and other people's recordings are your ears, and a person listens at the end.
 
+`guide recordings` names free packs, and `kit/sounds/guns.json` and `spells.json` are designs to begin with.
+
 ## In this order
 
 1. **Collect** recordings of the real thing, CC0 or your own from a phone. Read the licence on the page of each pack; "various" is a no. Write them into `ASSETS.md`.
 2. **Cut** long ones: `game-mcp sound cut guns/ --to takes`. For swings `--before 0.2`, for a burst of shots `--apart 0.09 --before 0.03`.
-3. **Sort** them into piles by what they are. Name each file in full; a search for "hit" or "wave" once put a seal, a boss and a microwave among the sparks. Print what went into each pile and read it.
+3. **Sort** them into piles by what they are. Name each file in full; a search for "hit" or "wave" once put a seal, a boss and a microwave among the sparks. Write a name with a star, `takes/spark-*.wav`, and read `from` in what `sound make` prints: the recordings in each clip.
 4. **Make**: `game-mcp sound make recipe.json game/sounds` gives every clip the same loudness and puts its blow at 0.03 s. It writes `sounds.json`, the list for `kit/web/sound.js`.
 5. **Compare**: `game-mcp sound check game/sounds --like takes/ice` says what differs from the real ones, and what to do.
 6. **For what does not exist**, such as a spell, look for one that a sound designer made (CC0) and lay your own snap and debris over it. What is made by numbers alone sounds cheap. Offer two or three different ideas and let a person choose; carry the choice over to the others.
@@ -61,7 +63,7 @@ strike(sounds, 'sword', 'flesh', { lands: 0.2, force: 0.9 });   // the blow of t
 - No sound? Read `sounds.trouble`: a missing file, or no click yet. The game goes on.
 - The place: `new Sounds(files, { mixer: new Mixer() })`, then `mixer.enter('cave')`, and `heard(ears, enemy)` as options of every sound. `kit/web/ambience.js` does wind, birds, fires and rivers.
 - A footstep when the foot comes down, not on a timer. `swings` tells from the path of the blade when it is fastest and how hard it is.
-- Measure the mix, do not guess: play each kind into an `OfflineAudioContext` and compare the loudest 50 ms. A good order: explosion, gun and blow, 3 dB less for a cry, 6 for a swing, 12 to 15 for steps and wind. If a step is near a gun, something presses too hard.
+- Measure the mix, do not guess: `mix` in `kit/web/meter.js` takes your kinds of sound, the loudest first, and says what is out of order. A good order: explosion, gun and blow, 3 dB less for a cry, 6 for a swing, 12 to 15 for steps and wind. If a step is near a gun, something presses too hard.
 - Loudness follows `force`; a touch is softer and has no wet tail. Steps are 0.3 of a blow.
 - At most 24 at once; the oldest goes first. Music goes down while someone speaks.
 - Viral sounds have owners too. Take the pattern (a rising tone for each hit in a row, silence just before the blow), not the recording.

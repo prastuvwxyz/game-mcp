@@ -46,9 +46,9 @@ export function shoot(sounds, gun, { shots = 1, wait = 0.03, ...where } = {}) {
   if (it.after) all.push(sounds.play(it.after[1], { ...where, wait: last + it.after[0] }));
   return { seconds: shots * it.gap, playing: Promise.all(all).then(it => it.flat()) };
 }
-/** `faster` 1.3 for a quick hand. Returns the seconds until it can shoot. */
+/** `faster` 1.3 for a quick hand. Another weapon in the hand: `sounds.quiet('reload', 0.05)`. Returns the seconds until it can shoot. */
 export function reload(sounds, { faster = 1, ...where } = {}) {
-  for (const [at, parts] of RELOAD) sounds.play(parts, { ...where, wait: 0.03 + at / faster });
+  for (const [at, parts] of RELOAD) sounds.play(parts, { as: 'reload', ...where, wait: 0.03 + at / faster });
   return 1.1 / faster;
 }
 const CAST = 0.28; // where a cast is loudest in its clip; all others at 0.03
