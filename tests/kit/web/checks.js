@@ -26,6 +26,7 @@ import * as THREE from './three.module.js';
 import { EffectSheet, Trail } from './effects.js';
 import { paper, direction } from './paper.js';
 import { puppet } from './puppet.js';
+import { bladeLight, swingOf, blowOf, REST } from './blade.js';
 import { resolver, roll, shuffle, draw as drawCards, worth } from './cards.js';
 import { prove, answers } from './prove.js';
 import { Big, price, affordable } from './big.js';
@@ -834,6 +835,28 @@ window.failures = failures;
   same('clear around the figure', [seen(0, 5), seen(0.5, 25)], [[0, 0, 0, 0], [255, 0, 0, 255]]);
   hero.dispose();
   const large = puppet({ data, picture, height: 80 }); same('as large as you ask', [large.canvas.width, large.canvas.height, ...large.foot], [120, 80, 60, 80]); large.dispose();
+}
+
+// blade: fire and water follow the way of the blade, and are gone after a while
+{
+  const picture = document.createElement('canvas'); picture.width = picture.height = 20;
+  // An arm of 10 pixels and a blade of 60 turn from straight up to straight ahead in the middle of a second.
+  const moments = 31, turned = Array.from({ length: moments }, (_, i) => { const t = Math.min(1, Math.max(0, i / 30 * 3 - 1)), a = t * t * (3 - 2 * t) * Math.PI / 2, [x, y] = [Math.sin(a), -Math.cos(a)], at = (far, aside) => [100 + x * far - y * aside, 100 + y * far + x * aside]; return [...at(10, -4), ...at(70, -4), ...at(10, 4), ...at(70, 4)].map(n => Math.round(n * 10)); });
+  const data = { width: 200, height: 160, foot: [100, 150], blade: { part: 0, grip: [0, 0.5], tip: [1, 0.5] }, moves: [{ name: 'idle', seconds: 1, looped: true, moments: 1 }, { name: 'attack', seconds: 1, looped: false, moments, lands: 0.6 }],
+    parts: [{ name: 'sword', cut: [0, 0, 20, 20], net: [1, 1], ways: [[turned[0]], turned] }] };
+  const hero = puppet({ data, picture }), [from, to] = blowOf(hero, 'attack');
+  same('the blow is where the blade is fast', [from > 0.3 && from < 0.45, to > 0.58 && to < 0.72], [true, true]);
+  same('no swing without a blow', [blowOf(hero, 'idle'), swingOf(hero, 'attack', from), swingOf(hero, 'attack', to + REST + 0.01)], [null, null, null]);
+  const over = swingOf(hero, 'attack', to + 0.1); near('it ends at the tip', over.dots.at(-1)[1][0], 170, 1.5); near('and tells how long it is over', over.age, 0.1);
+  same('it stays above the ground', swingOf(hero, 'attack', to, { ground: 60 }).dots.every(dot => dot.every(p => p[1] <= 60)), true);
+  for (const kind of ['fire', 'water']) {
+    const light = bladeLight({ hero, kind, margin: 30 }), look = document.createElement('canvas'); look.width = light.canvas.width; look.height = light.canvas.height; const g = look.getContext('2d');
+    const seen = (seconds, seed) => { light.draw(swingOf(hero, 'attack', seconds), { seed }); g.clearRect(0, 0, look.width, look.height); g.drawImage(light.canvas, 0, 0); return g.getImageData(0, 0, look.width, look.height).data; };
+    const full = pixels => { let n = 0; for (let i = 3; i < pixels.length; i += 4) n += pixels[i] > 128; return n; }, whole = seen(to, 1), at = (x, y) => whole[((y + 30) * look.width + x + 30) * 4 + 3];
+    same(`${kind}: on the way of the tip, not at the hand`, [at(147, 53) > 128, at(105, 95)], [true, 0]); same(`${kind}: less and less`, full(whole) > full(seen(to + REST * 0.9, 1)) * 3, true);
+    same(`${kind}: each blow is another`, seen(to, 2).some((n, i) => n !== whole[i]), true); same('its foot', light.foot, [130, 180]); light.dispose();
+  }
+  hero.dispose();
 }
 
 const threw = run => { try { run(); return null; } catch (error) { return error.message; } };

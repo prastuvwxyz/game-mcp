@@ -56,6 +56,18 @@ hero.draw(seconds, 'idle', { from: 'run', at: ran, share: since / 0.12 }); // a 
 context.drawImage(hero.canvas, x - hero.foot[0], y - hero.foot[1]);
 ```
 
-`hero.moves.attack` tells `seconds`, `looped`, `lands` (the share at which the blow lands), `air` (leaves the ground, highest, lands) and `ahead`. The game lifts a jump itself. A chain of blows: go on to the next at 0.7. `hero.blade()`: hand and tip as they were drawn last, for the light behind a blow; `hero.places(earlier, move)` before it asks for an earlier moment.
+`hero.moves.attack` tells `seconds`, `looped`, `lands` (the share at which the blow lands), `air` (leaves the ground, highest, lands) and `ahead`. The game lifts a jump itself. A chain of blows: go on to the next at 0.7. `hero.blade()`: hand and tip as they were drawn last.
+
+## Fire or water behind the blade
+
+`kit/web/blade.js` follows the real way of the blade, so it fits every blow of every figure. Flat colours with hard edges, as in anime: tongues that lag behind, foam on a crest, sparks and drops.
+
+```js
+const fire = bladeLight({ hero, kind: 'fire' });               // or 'water'; `colours: { deep, own, hot }` from the figure
+const swing = swingOf(hero, 'attack', seconds);                // null when there is nothing to see; before hero.draw
+if (swing) { fire.draw(swing, { seed: blow }); context.drawImage(fire.canvas, x - fire.foot[0], y - fire.foot[1]); }
+```
+
+Behind the figure. `seed`: another number for each blow. In a chain of blows go on asking for the one before until it is null, with its own seconds: draw and copy one after the other, one `bladeLight` is enough. In the air `{ ground: Infinity }`.
 
 Elsewhere, without `--live`: one sheet for each `--move`, as **guide figure** says.

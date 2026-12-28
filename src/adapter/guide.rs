@@ -23,7 +23,7 @@ macro_rules! code {
 }
 
 #[rustfmt::skip]
-const TOPICS: [(&str, &str, &str); 97] = [
+const TOPICS: [(&str, &str, &str); 98] = [
     page!("start", "workflow", "from idea to a tested game, step by step"),
     page!("start", "hook", "the window.game / GameHook contract, with code"),
     page!("check", "tape", "record a person playing, and play it again as a test"),
@@ -60,6 +60,7 @@ const TOPICS: [(&str, &str, &str); 97] = [
     page!("look", "figure", "a 2D hero or enemy, no image generator: a ready body, clothes, armour and weapons to choose, 15 moves, 18 styles"),
     page!("look", "figure-parts", "what you draw yourself on a 2D figure: a part of its own, another body, a view from the front"),
     code!("kit/web/puppet.js", "code: a figure of `game-mcp puppet --live`, bent anew for every picture of the screen"),
+    code!("kit/web/blade.js", "code: fire or water that follows the blade of such a figure, drawn as in anime"),
     page!("look", "puppet", "a picture you have stands and breathes: cut into parts with joints"),
     page!("look", "puppet-parts", "pictures of the parts of a figure from the side: walks, runs, jumps and strikes, 15 moves, as smooth as the screen"),
     page!("look", "trace", "a picture you have becomes shapes, sharp at any size, without its background"),
