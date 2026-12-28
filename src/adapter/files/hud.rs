@@ -2,13 +2,13 @@
 
 use std::{fmt::Write, fs, path::Path};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use serde::Serialize;
 
 use super::things;
 use crate::domain::hud::{
     look::{Look, looks},
-    plan::Plan,
+    plan::{Kind, Plan},
     skin::Skin,
 };
 
@@ -24,6 +24,15 @@ const FONTS: [(&str, &[u8], &str); 9] = fonts!(
 const PREVIEW: &str = include_str!("hud.html");
 /// A small game to try bag, skills, quests and shop in.
 const DEEP: &str = include_str!("deep.html");
+/// Three more, each with a world and screens of its own.
+const FEAR: &str = include_str!("fright.html");
+const CRIME: &str = include_str!("joyride.html");
+const WAR: &str = include_str!("front.html");
+/// They are drawn with three.js r188, in one small file: `esbuild build/three.module.js --bundle --minify --format=esm`.
+const THREE: [(&str, &str); 2] = [
+    ("three.min.js", include_str!("three/three.min.js")),
+    ("three-licence.txt", include_str!("three/LICENSE")),
+];
 
 /// What the page of `--look all` says of itself, so that no other page is ever replaced.
 const SHEET: &str = "<!-- looks of game-mcp hud -->";
@@ -139,11 +148,16 @@ pub fn write(
     hero: Option<&Path>,
     folder: &Path,
 ) -> Result<Made> {
+    let kind = plan.kind();
+    ensure!(
+        hero.is_none() || kind == Kind::Loot,
+        "--hero is for a game with a bag: action rpg, looter or mmorpg"
+    );
     let hero = hero.map(things::own).transpose()?;
     if !folder.join("plan.json").exists() {
         // Made anew each time later on; but the first time they can only be somebody's own.
         let mut ours = vec!["skin.css", "font.woff2", "font-licence.txt", "art"];
-        if plan.is_deep() {
+        if kind == Kind::Loot {
             ours.extend(["place.js", "place.css"]);
         }
         let is_other = |it: &Vec<u8>| fs::read(folder.join("hero.png")).is_ok_and(|now| now != *it);
@@ -184,7 +198,7 @@ pub fn write(
     for (name, svg) in &pictures {
         fs::write(art.join(format!("{name}.svg")), svg)?;
     }
-    if plan.is_deep() {
+    if kind == Kind::Loot {
         let icon = dress.icon();
         css += &things::write(icon, &art)?;
         // Made anew with the look, as skin.css is: another look may be in another place. One of your own stays.
@@ -213,7 +227,14 @@ pub fn write(
         ("plan.json", serde_json::to_string_pretty(plan)?),
         (
             "index.html",
-            if plan.is_deep() { DEEP } else { PREVIEW }.to_owned(),
+            match kind {
+                Kind::Plain => PREVIEW,
+                Kind::Loot => DEEP,
+                Kind::Fear => FEAR,
+                Kind::Crime => CRIME,
+                Kind::War => WAR,
+            }
+            .to_owned(),
         ),
     ];
     let elsewhere: Vec<&str> = PLACES
@@ -231,6 +252,14 @@ pub fn write(
             fs::write(file, text)?;
         } else if fs::read_to_string(&file)? != *text {
             kept.push((*name).to_owned());
+        }
+    }
+    if matches!(kind, Kind::Fear | Kind::Crime | Kind::War) {
+        for (name, text) in THREE {
+            let file = folder.join(name);
+            if !file.exists() {
+                fs::write(file, text)?;
+            }
         }
     }
     let mut findings = plan.findings();
@@ -294,7 +323,7 @@ mod tests {
 
     #[test]
     fn every_look_is_in_a_place_and_every_place_is_whole() {
-        let code = guide::hud_code(true).unwrap();
+        let code = guide::hud_code(Kind::Loot).unwrap();
         for (place, files) in PLACES {
             assert!(looks().iter().any(|it| it.place == place), "{place}");
             for file in files {

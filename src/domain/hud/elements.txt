@@ -3,6 +3,7 @@
 health | Health / Nyawa | bar | heart | how much more the hero can take | drops at once, so nobody sees how much a blow took: a second layer that follows 0.35 s later | Tekken 8
 lives | Lives / Nyawa | pips | heart | how many tries are left | a number where five small signs are read faster | Super Mario Bros.
 armour | Armour / Armor | bar | shield | what is lost before health | the same form as health, told by colour alone | Counter-Strike 2
+barrier | Barrier / Medan pelindung | bar | spark | what comes back by itself, before the health is hit | the same form as health, told by colour alone | Halo
 stamina | Stamina / Stamina | bar | wind | how long to run, climb, strike | far from the hero while it empties in a second: beside the hero | Zelda: Breath of the Wild
 mana | Mana / Mana | bar | drop | what skills cost | no sign on the button that costs too much now | Diablo IV
 super | Super / Jurus | bar | star | the strong move is near | nothing happens when it is full: a flash and a sound, once | Street Fighter 6
@@ -40,6 +41,8 @@ fire | Fire / Tembak | button | target | shoot | where the thumb already turns t
 aim | Aim / Bidik | button | eye | look along the gun, slower and surer | held down with no way to press once instead | Resident Evil 4
 light | Lamp / Senter | button | torch | the lamp on and off, and that it draws them | no sign how long it still burns | Amnesia: The Bunker
 act | Use / Pakai | button | hand | open, take, read: what is in front of me | always bright, though nothing is there | Dead by Daylight Mobile
+gadget | Tools / Alat | button | bomb | the wheel of tools, and which one is in the hand | opens something that has to be scrolled | Grand Theft Auto V
+drift | Handbrake / Rem tangan | button | hand | slide around the corner | the same as the brake, though it does another thing | Asphalt Legends
 reload | Reload / Isi ulang | button | box | fill the magazine | no hint when the magazine is nearly empty | Call of Duty: Mobile
 use-item | Item / Pakai | button | potion | what is quickly at hand, and how many | the count is hidden behind the thumb | Elden Ring
 stick | Move / Gerak | stick | - | where to go | stays in one place: it begins where the thumb lands | Brawl Stars
@@ -113,6 +116,9 @@ kills | News of the fight / Kabar tempur | text | skull | who beat whom, with wh
 alive | Left / Tersisa | number | person | how many are still in the game | not said when it gets few | Fortnite
 zone | Zone / Zona | time | clock | when the safe place shrinks, and where it is | the time without the way | PUBG
 ping | Ping / Tanda tim | button | mark | show something to the others without a voice | no word who has set it | Apex Legends
+wanted | Wanted / Dicari | pips | star | how much they look for you, and whether they see you now | no difference between seen and only looked for | Grand Theft Auto V
+phone-button | Phone / Ponsel | button | phone | map, work, money: the menu of a game of today | a menu that has nothing to do with the world | Grand Theft Auto V
+nations | War / Perang | panel | - | who leads, how long still, which places are whose | three colours and no signs: who cannot tell them apart fights friends | RF Online Next
 chat | Chat / Obrolan | panel | speech | what others write | cannot be switched off | World of Warcraft
 connection | Connection / Koneksi | sign | signal | the line is bad, it is not your fault | a number nobody knows good from bad | Overwatch 2
 respawn | Back in / Kembali dalam | time | hourglass | when one plays again, and who did it | nothing to do meanwhile | League of Legends

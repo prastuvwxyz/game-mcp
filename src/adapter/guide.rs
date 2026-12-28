@@ -4,6 +4,8 @@ use std::{fs, io::Write, path::Path};
 
 use anyhow::{Context, Result};
 
+use crate::domain::hud::plan::Kind;
+
 /// A page of `guide/`: its group, its name, and what it is about.
 macro_rules! page {
     ($group:literal, $name:literal, $about:literal) => {
@@ -23,7 +25,7 @@ macro_rules! code {
 }
 
 #[rustfmt::skip]
-const TOPICS: [(&str, &str, &str); 134] = [
+const TOPICS: [(&str, &str, &str); 169] = [
     page!("start", "workflow", "from idea to a tested game, step by step"),
     page!("start", "hook", "the window.game / GameHook contract, with code"),
     page!("check", "tape", "record a person playing, and play it again as a test"),
@@ -105,6 +107,41 @@ const TOPICS: [(&str, &str, &str); 134] = [
     code!("kit/web/bag.css", "code: how things, the hero and what changes look"),
     code!("kit/web/brush.js", "code: a camera and small helps for places painted on a canvas"),
     code!("kit/web/skills.js", "code: a tree of skills"),
+    code!("kit/web/bricks.js", "code: three.js things of a few boxes, tubes and balls"),
+    code!("kit/web/photo.js", "code: a picture of a three.js thing, for a bag, a wheel, a shop"),
+    code!("kit/web/worn.js", "code: used wood, tiles and walls, painted on a canvas"),
+    code!("kit/web/halls.js", "code: a house for three.js from a list of rooms and doors, with ways"),
+    code!("kit/web/ward.js", "code: things and furniture of a hospital, as parts"),
+    code!("kit/web/follower.js", "code: who walks there"),
+    code!("kit/web/pack.js", "code: rules of a case where things must fit, be turned and combined"),
+    code!("kit/web/case.js", "code: the page of that case"),
+    code!("kit/web/casetable.js", "code: that case as a real one on a table, in three.js"),
+    code!("kit/web/rooms.js", "code: the plan of the house on paper, and notes to read"),
+    code!("kit/web/pulse.js", "code: health as a heart on a monitor"),
+    code!("kit/web/fear.css", "code: how the screens of a game of fear look"),
+    code!("kit/web/fear-phone.css", "code: the same on a phone"),
+    code!("kit/web/streets.js", "code: a city at night for three.js, its map and its ways"),
+    code!("kit/web/facades.js", "code: walls with windows, shops, streets, painted on a canvas"),
+    code!("kit/web/poles.js", "code: lamps and palms along the streets"),
+    code!("kit/web/cars.js", "code: cars, and how a car drives and slides"),
+    code!("kit/web/heat.js", "code: how much the police want you, and the stars"),
+    code!("kit/web/wheel.js", "code: a wheel to choose from while time goes slowly"),
+    code!("kit/web/phone.js", "code: the menu as a phone in the hand: home, map"),
+    code!("kit/web/apps.js", "code: messages with work, the bank, the garage"),
+    code!("kit/web/phone.css", "code: how the phone looks"),
+    code!("kit/web/apps.css", "code: how its apps, the wheel and the stars look"),
+    code!("kit/web/field.js", "code: a battlefield for three.js, and soldiers by the hundred"),
+    code!("kit/web/war.js", "code: rules of a war of three nations over places"),
+    code!("kit/web/mechparts.js", "code: parts of war machines"),
+    code!("kit/web/mechs.js", "code: a war machine from its parts, that walks"),
+    code!("kit/web/rig.js", "code: rules of a machine of parts: weight, power, what changes"),
+    code!("kit/web/bay.js", "code: the page where a machine is put together"),
+    code!("kit/web/deck.js", "code: platform, table of light and hold of a carrier, in three.js"),
+    code!("kit/web/sectors.js", "code: a land of six-sided places that nations hold, and its page"),
+    code!("kit/web/exchange.js", "code: what players sell to each other: rules and page"),
+    code!("kit/web/nations.js", "code: the score of the war and the talk, for the HUD"),
+    code!("kit/web/war.css", "code: how the deck looks"),
+    code!("kit/web/war-more.css", "code: the exchange, the score, and all of it on a phone"),
     code!("kit/web/pages.js", "code: quests and a shop"),
     code!("kit/web/widgets.js", "code: effects, the team, a map, skills with keys, and which of it when"),
     code!("kit/web/widgets.css", "code: how these look"),
@@ -178,7 +215,7 @@ pub fn read(topic: &str) -> Result<String> {
 }
 
 /// The code of a HUD, by the names its page asks for.
-pub fn hud_code(with_screens: bool) -> Result<Vec<(&'static str, String)>> {
+pub fn hud_code(kind: Kind) -> Result<Vec<(&'static str, String)>> {
     let hud = [
         "hud.js",
         "hud.css",
@@ -187,37 +224,97 @@ pub fn hud_code(with_screens: bool) -> Result<Vec<(&'static str, String)>> {
         "stick.js",
         "alive.js",
     ];
-    let screens = [
-        "gear.js",
-        "screens.js",
-        "screens.css",
-        "bag.js",
-        "camp.js",
-        "campfire.js",
-        "campthings.js",
-        "merchant.js",
-        "camp.css",
-        "arena.js",
-        "arena.css",
-        "arena-phone.css",
-        "hangar.js",
-        "hangar.css",
-        "hangar-phone.css",
-        "sketch.js",
-        "sketch.css",
-        "sketch-phone.css",
-        "desk.js",
-        "parts.css",
-        "bag.css",
-        "brush.js",
-        "skills.js",
-        "pages.js",
-        "widgets.js",
-        "widgets.css",
-    ];
-    hud.into_iter()
-        .chain(screens.into_iter().filter(|_| with_screens))
-        .map(|name| Ok((name, read(&format!("kit/web/{name}"))?)))
+    let more: &[&str] = match kind {
+        Kind::Plain => &[],
+        Kind::Loot => &[
+            "gear.js",
+            "screens.js",
+            "screens.css",
+            "bag.js",
+            "camp.js",
+            "campfire.js",
+            "campthings.js",
+            "merchant.js",
+            "camp.css",
+            "arena.js",
+            "arena.css",
+            "arena-phone.css",
+            "hangar.js",
+            "hangar.css",
+            "hangar-phone.css",
+            "sketch.js",
+            "sketch.css",
+            "sketch-phone.css",
+            "desk.js",
+            "parts.css",
+            "bag.css",
+            "brush.js",
+            "skills.js",
+            "pages.js",
+            "widgets.js",
+            "widgets.css",
+        ],
+        Kind::Fear => &[
+            "screens.js",
+            "screens.css",
+            "brush.js",
+            "bricks.js",
+            "worn.js",
+            "halls.js",
+            "ward.js",
+            "follower.js",
+            "pack.js",
+            "case.js",
+            "casetable.js",
+            "rooms.js",
+            "pulse.js",
+            "fear.css",
+            "fear-phone.css",
+        ],
+        Kind::Crime => &[
+            "screens.js",
+            "screens.css",
+            "brush.js",
+            "widgets.js",
+            "widgets.css",
+            "bricks.js",
+            "photo.js",
+            "streets.js",
+            "facades.js",
+            "poles.js",
+            "cars.js",
+            "heat.js",
+            "wheel.js",
+            "phone.js",
+            "apps.js",
+            "phone.css",
+            "apps.css",
+        ],
+        Kind::War => &[
+            "screens.js",
+            "screens.css",
+            "brush.js",
+            "widgets.js",
+            "widgets.css",
+            "bricks.js",
+            "photo.js",
+            "field.js",
+            "war.js",
+            "mechparts.js",
+            "mechs.js",
+            "rig.js",
+            "bay.js",
+            "deck.js",
+            "sectors.js",
+            "exchange.js",
+            "nations.js",
+            "war.css",
+            "war-more.css",
+        ],
+    };
+    hud.iter()
+        .chain(more)
+        .map(|name| Ok((*name, read(&format!("kit/web/{name}"))?)))
         .collect()
 }
 

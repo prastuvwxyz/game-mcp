@@ -26,9 +26,48 @@ const MOST_ALWAYS_PHONE: usize = 6;
 /// Fortnite's guideline for phones is 5 to 6.
 const MOST_BUTTONS: usize = 6;
 const MOST_IN_ONE_PLACE: usize = 4;
-/// Genres whose page to try is a small game with a bag, skills, quests and a shop.
-const DEEP: [&str; 3] = ["action rpg", "looter", "mmorpg"];
-/// The icons of those screens.
+/// What the page to try is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// Only the HUD, over a picture.
+    Plain,
+    /// A bag, skills, quests and a shop, in one of the places.
+    Loot,
+    /// A house in the dark, a case where things must fit, a plan, notes.
+    Fear,
+    /// A city at night, the police, a phone, a wheel of tools.
+    Crime,
+    /// Three nations, a machine of parts, a table with the land, an exchange.
+    War,
+}
+
+/// Genres whose page to try is a small game with screens of its own.
+const KINDS: [(&str, Kind); 6] = [
+    ("action rpg", Kind::Loot),
+    ("looter", Kind::Loot),
+    ("mmorpg", Kind::Loot),
+    ("horror", Kind::Fear),
+    ("open world crime", Kind::Crime),
+    ("faction war", Kind::War),
+];
+impl Kind {
+    /// The icons of its screens.
+    const fn icons(self) -> &'static [&'static str] {
+        match self {
+            Self::Plain => &[],
+            Self::Loot => &THINGS,
+            Self::Fear => &["bag", "pin", "book"],
+            Self::Crime => &[
+                "phone", "pin", "speech", "car", "coin", "gear", "wheel", "flag", "star",
+            ],
+            Self::War => &[
+                "helmet", "flag", "cart", "coin", "target", "shield", "burst", "heart", "arrow",
+            ],
+        }
+    }
+}
+
+/// The icons of the screens of a game with loot.
 const THINGS: [&str; 31] = [
     "sword", "bow", "staff", "dagger", "axe", "shield", "helmet", "mail", "glove", "boot", "ring",
     "amulet", "potion", "ore", "gem", "book", "bag", "scroll", "cart", "spark", "lock", "check",
@@ -528,9 +567,12 @@ impl Plan {
         all.into_iter().collect()
     }
 
-    /// A game with things to wear, to learn and to buy: its screens are as much work as its HUD.
-    pub fn is_deep(&self) -> bool {
-        DEEP.contains(&self.genre.as_str())
+    /// What its page to try is: in some games the screens are as much work as the HUD.
+    pub fn kind(&self) -> Kind {
+        KINDS
+            .iter()
+            .find(|(genre, _)| *genre == self.genre)
+            .map_or(Kind::Plain, |(_, kind)| *kind)
     }
 
     /// The icons of its main buttons: they lie on another colour.
@@ -545,7 +587,7 @@ impl Plan {
         let own = shown.filter_map(|it| it.icon.as_deref());
         let all: BTreeSet<&str> = own
             .chain(["pin", "arrow", "pause", "gear", "close"])
-            .chain(THINGS.into_iter().filter(|_| self.is_deep()))
+            .chain(self.kind().icons().iter().copied())
             .collect();
         all.into_iter().collect()
     }

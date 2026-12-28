@@ -1073,7 +1073,7 @@ pub fn run() -> Result<ExitCode> {
             };
             let known = plan.genre.clone();
             let plan = hud::plan_in(&folder)?.unwrap_or(plan);
-            let code = guide::hud_code(plan.is_deep())?;
+            let code = guide::hud_code(plan.kind())?;
             if wanted.as_deref() == Some("all") {
                 ensure!(
                     place.is_none(),
@@ -1094,6 +1094,10 @@ pub fn run() -> Result<ExitCode> {
             } else {
                 let mut look = wanted.map_or_else(|| look_for(&known, seed), |it| look(&it))?;
                 if let Some(place) = place {
+                    ensure!(
+                        plan.kind() == plan::Kind::Loot,
+                        "--place is for a game with a bag: action rpg, looter or mmorpg"
+                    );
                     look.place = hud::place(&place)?;
                 }
                 hud::Dress::Look(look.with_colours(&colours)?)

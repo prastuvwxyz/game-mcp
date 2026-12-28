@@ -143,7 +143,7 @@ const paint = table.paint; table.paint = (...all) => { if (monitor.isConnected) 
 const shut = () => { game.scene = 'play'; hud.hide(false); };
 const screens = new Screens(document.body, { place: table, isCalm: () => option('motion', false), words: { close: say('Close', 'Tutup') }, close: shut, tabs: [
   { id: 'case', name: say('Case', 'Koper'), icon: 'bag', draw: pack({ pack: own, recipes: RECIPES, use, about, words, state, side: () => monitor, left: it => { const el = models[it.kind].clone(); el.scale.setScalar(low[it.kind] ?? 0.12); el.rotation.set(-Math.PI / 2, 0, 1); el.position.set(hero.x, 0.08, hero.z); scene.add(el); groundOf.set(it.id, el); lying.push({ ...it, x: hero.x, z: hero.z, y: 0.05 }); } }) },
-  { id: 'plan', name: say('Plan', 'Denah'), icon: 'map', draw: floorPlan({ house, known: () => known, hero, goal: () => goal()[1], words }) },
+  { id: 'plan', name: say('Plan', 'Denah'), icon: 'pin', draw: floorPlan({ house, known: () => known, hero, goal: () => goal()[1], words }) },
   { id: 'notes', name: say('Notes', 'Catatan'), icon: 'book', news: () => read.filter(it => !it.isRead).length, draw: notes({ all: () => read, words }) },
 ] });
 const menu = new SettingsMenu(document.body, settings, { title: say('Settings', 'Pengaturan'), language: plan.language, close: shut });

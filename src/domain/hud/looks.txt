@@ -3,9 +3,9 @@
 # name | seen in | suits | ground bar button icon font | paper ink accent second key | over | place | what it is
 glass | Genshin Impact, Sunday City | action adventure, action rpg, mmorpg, duel, stealth, co op | pill thin glass flat nunito | #0e1222 #ffffff #dc3350 #4db8ff #0e1222 | dusk | hangar | dark see-through pills, flat signs, thin bars
 starlight | Silver Palace, Genshin Impact | jrpg, visual novel, action adventure, 4x | bare hair ring mono cinzel | #1a2036 #fdf6e3 #e2c27a #9fb8e8 #1a2036 | night | camp | nearly nothing: fine lines and white signs on the picture
-zero | Zenless Zone Zero, KartRider Rush+ | fighting, duel, looter, roguelite | slant slant ring flat barlow | #111111 #ffffff #d8f03c #ff5a36 #111111 | city | hangar | all leans forward, black with one loud colour
-tactical | Call of Duty: Mobile, AR Warzone | shooter, battle royale, co op, stealth, tactics | cut blocks ring mono chakra | #151b22 #eef3f2 #f7b32b #7dd3c0 #151b22 | desert | hangar | cut corners, bars in blocks, amber
-asphalt | Asphalt Legends, Racing Master | racing, flight, sports | tab thin glass mono barlow | #0b0b10 #ffffff #e0123a #b04cff #0b0b10 | city | hangar | small black boxes with leaning letters
+zero | Zenless Zone Zero, KartRider Rush+ | fighting, duel, looter, roguelite, faction war | slant slant ring flat barlow | #111111 #ffffff #d8f03c #ff5a36 #111111 | city | hangar | all leans forward, black with one loud colour
+tactical | Call of Duty: Mobile, AR Warzone | shooter, battle royale, co op, stealth, tactics, faction war | cut blocks ring mono chakra | #151b22 #eef3f2 #f7b32b #7dd3c0 #151b22 | desert | hangar | cut corners, bars in blocks, amber
+asphalt | Asphalt Legends, Racing Master | racing, flight, sports, open world crime | tab thin glass mono barlow | #0b0b10 #ffffff #e0123a #b04cff #0b0b10 | city | hangar | small black boxes with leaning letters
 speedline | Need for Speed No Limits, Racing Master | racing, runner, flight, shooter | fade hair ring mono barlow | #0a1220 #ffffff #12b5e5 #ff8a1f #0a1220 | sunset | hangar | the ground fades away to one side
 gauge | Tiny Ride, Just a Rock, CSR 2 | racing, flight, simulator, sports | pill ring round flat fredoka | #17344a #ffffff #ffd23f #37d0ff #1f6f9c | day | arena | values as rings, like on a dashboard
 broadcast | EA Sports FC, Badminton 27 | sports, racing, party | tab line ring mono grotesk | #10151d #ffffff #1fd07f #ffffff #10151d | pitch | arena | the score board of a sports channel
@@ -25,7 +25,7 @@ frost | Whiteout Survival, Kingshot | strategy, survival, city builder, 4x | fro
 throne | Rise of Kingdoms, Shadowverse | strategy, 4x, card, jrpg, moba, tower defense | plaque line plaque flat cinzel | #142036 #fbf0d2 #d9a441 #8fb7e8 #142036 | dusk | camp | dark blue plaques with a double golden line
 hexa | That Time I Got Reincarnated, Dream League Soccer | gacha, tactics, moba, jrpg | cut slant hex flat chakra | #152a45 #ffffff #2fd3a0 #ffd166 #1f4d78 | night | hangar | six-sided buttons, cut strips
 idol | Hatsune Miku: Colorful Stage, Rhythm Hive | rhythm, gacha, visual novel, idle | rim thin round flat fredoka | #ffffff #3b3560 #007f8f #ff7ac6 #7355d8 | sweet | arena | white with a rim that runs from mint to pink
-neon | Tiles Hop, LuvPlace, Geometry Dash | rhythm, runner, party, fighting | glow line ring mono chakra | #150a2e #ffffff #ff3df0 #2ff3ff #150a2e | city | hangar | thin lines of light on violet
+neon | Tiles Hop, LuvPlace, Geometry Dash | rhythm, runner, party, fighting, open world crime | glow line ring mono chakra | #150a2e #ffffff #ff3df0 #2ff3ff #150a2e | city | hangar | thin lines of light on violet
 notebook | Brain Test, Brain Out, Meowdoku! | card, visual novel, match 3, simulator | sketch line sketch flat hand | #fffef8 #22242b #ffd84d #ff8f70 #fffef8 | paper | sketch | drawn by hand on white paper
 arcade | Retro Bowl, Crossy Road | platformer, sandbox, farming, tactics, sports | pixel blocks square pixel pixel | #1b2f8f #ffffff #ffd400 #ff4f5e #1b2f8f | blocks | arena | boxes of pixels
 manager | Chess.com, LigaFoot Manager | tycoon, sports, tactics, card | card line tile mono grotesk | #1a1d1c #f4f6f3 #8ed43a #f2c14e #2b302d | pitch | hangar | nearly black, one green, plain as a tool
