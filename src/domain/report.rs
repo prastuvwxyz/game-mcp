@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 use super::{
     expect::{self, Expect},
+    hud::judge::Judged,
     monkey::Walked,
 };
 
@@ -188,6 +189,13 @@ impl Checks {
         self.watched
             .extend(looked.notes.iter().map(|note| format!("note, {note}")));
         self.add_all("look", looked.faults);
+    }
+
+    pub fn add_hud(&mut self, judged: Judged) {
+        self.watched.push(format!("hud: {}", judged.saw));
+        self.watched
+            .extend(judged.notes.iter().map(|note| format!("note, {note}")));
+        self.add_all("hud", judged.faults);
     }
 
     /// Takes over what one of several players found.

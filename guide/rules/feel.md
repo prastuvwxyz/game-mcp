@@ -58,6 +58,8 @@ Pictures of single moments hide what is wrong between them. Let a bot play and l
 
 ## Everyone can play
 
+The whole list, and code: guide settings.
+
 Remap controls; readable text by default; strong contrast; never colour alone; subtitles; separate volumes; settings remembered; a choice of speed or difficulty. (From gameaccessibilityguidelines.com, Basic.) The four most frequent complaints there: remapping, text size, colour blindness, subtitles.
 
 ## The first minutes

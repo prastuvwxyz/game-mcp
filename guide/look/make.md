@@ -15,7 +15,7 @@
 | a face in the same place | let one part stand out a little; else it flickers |
 | edges shared by more than two triangles | two shapes touch in a line: let them overlap or keep them apart |
 
-To copy from, in `examples/models/`: sword, axe, bow, staff, shield, potion, chest, barrel, lantern, rock, tree, conifer, bush, slime, bat, spider (eight legs with knees), golem (lifts an arm and slams), serpent (one skin that bends), mimic (a chest that bites).
+To copy from, in `examples/models/`: sword, dagger, axe, bow, staff, shield, helmet, mail, glove, boot, ring, amulet, potion, chest, barrel, lantern, rock, tree, conifer, bush, slime, bat, spider (eight legs with knees), golem (lifts an arm and slams), serpent (one skin that bends), mimic (a chest that bites).
 
 ```json
 { "triangles": 900,
@@ -82,6 +82,10 @@ Naming `leg` moves both like a mirror; name `leg_L` and `leg_R` with `late` 0 an
 - Already done for you: corners and undersides are darker (`shade`, 0.6), and each part goes from its colour at the top to a deeper one at its foot, red to purple, yellow to orange, green to teal (`fade`, 0.6). So give a part its light colour. That is what the best free packs do instead of a detailed texture.
 - Thicker than real: a grip as wide as a hand is long, a blade like a plank, a staff with a head as large as a fist or two. Thin things vanish on a phone.
 - Triangles that good packs use: a small item 250 to 800, a weapon 400 to 1900, a monster 1800 to 5000.
+
+## A picture of it
+
+`game-mcp model picture sword.json sword.png --turn=20,10,-45 --size 256 --line 0.015`: the thing alone, nothing behind it, for a bag, a shop, a card, or a 2D game. `--turn` is around, down, sideways: long things lie across the corner, a boot is seen from the side.
 
 ## In the game
 

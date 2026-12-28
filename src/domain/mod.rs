@@ -5,6 +5,7 @@ mod cores;
 pub mod effect;
 pub mod expect;
 pub mod figure;
+pub mod hud;
 pub mod ideas;
 pub mod make;
 pub mod monkey;

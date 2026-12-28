@@ -20,6 +20,7 @@ use serde::Serialize;
 pub use land::Land;
 pub use recipe::Recipe;
 pub use terrain::{Data, Terrain};
+pub use view::Shot;
 
 use self::{
     bone::{Bone, Skin, along, mirror},
@@ -370,6 +371,11 @@ impl Made {
         glb::write(self)
     }
 
+    /// The thing alone, for a bag or a shop.
+    pub fn shot(&self, shot: Shot) -> Drawn {
+        view::shot(self, shot)
+    }
+
     /// Four sides of it, and four moments of each clip.
     pub fn picture(&self) -> Drawn {
         view::draw(self)
@@ -403,6 +409,47 @@ mod tests {
         edges
             .iter()
             .all(|((a, b), count)| *count == 1 && edges.get(&(*b, *a)) == Some(&1))
+    }
+
+    #[test]
+    fn a_picture_shows_the_whole_thing_and_nothing_else() {
+        let long = made(
+            r##"{ "triangles": 200, "parts": [{ "name": "a", "colour": "#ff2020", "shapes": [{ "form": "box", "at": [3, 5, 0], "size": [0.4, 2, 0.4] }] }] }"##,
+        );
+        let see = |line: f32, turn: [f32; 3]| {
+            let drawn = long.shot(Shot {
+                size: 64,
+                turn,
+                line,
+            });
+            let seen: Vec<_> = (0..64 * 64)
+                .filter(|i| drawn.pixels[i * 4 + 3] > 128)
+                .collect();
+            let edge = |of: fn(usize) -> usize| {
+                let all = seen.iter().map(|i| of(*i));
+                (all.clone().min().unwrap(), all.max().unwrap())
+            };
+            (edge(|i| i % 64), edge(|i| i / 64), seen.len(), drawn)
+        };
+        // Far from the middle of its recipe, it stands in the middle of the picture and nearly fills it.
+        let ((left, right), (top, bottom), plain, drawn) = see(0.0, [0.0; 3]);
+        assert!(left.abs_diff(63 - right) <= 1, "{left} {right}");
+        assert!(
+            (1..=3).contains(&top) && (60..=62).contains(&bottom),
+            "{top} {bottom}"
+        );
+        assert_eq!(drawn.pixels[3], 0);
+        let middle = (32 * 64 + 32) * 4;
+        assert!(
+            drawn.pixels[middle] > 2 * drawn.pixels[middle + 1],
+            "it is red"
+        );
+        // Lying down it is as wide as it was high; a line is dark, and is not cut off.
+        let ((left, right), ..) = see(0.0, [0.0, 0.0, 90.0]);
+        assert!(right - left >= 57, "{left} {right}");
+        let ((left, _), (top, bottom), lined, drawn) = see(0.05, [0.0; 3]);
+        assert!(lined > plain && top >= 1 && bottom <= 62, "{top} {bottom}");
+        assert!(drawn.pixels[(32 * 64 + left + 1) * 4] < 60);
     }
 
     /// Every example is closed, within its triangles and true to its recipe. In halves, for two parts of CI.

@@ -1,0 +1,49 @@
+# elements it can stand for | how | fails when | seen in
+health lives | lights along the hero's back, one goes out with each blow | the hero is seen from the front | Dead Space
+health | the hero limps and holds his side | the player must know exactly whether one more blow kills | Resident Evil 2
+health armour | clothes and armour lose parts, down to the shirt | the hero is small on the screen | Ghosts 'n Goblins
+health lives | the colour goes out of the world, only the enemy stays red | many enemies, colour blind players: add a heartbeat | -
+health | the heart of the music beats faster and all else gets quieter | played without sound: also as vibration | The Last of Us Part II
+health lives | candles before a shrine; a blow blows one out | more than five of them | -
+health lives | the cape gets shorter with each blow | cloth is hard to draw in this style | -
+stamina air | breath in the cold air, and the shoulders go up and down | the hero runs away from the camera | -
+stamina | a ring beside the hero that empties, gone when full | two rings at once | Zelda: Breath of the Wild
+ammo | the number stands on the weapon itself | the weapon is not seen while aiming | Halo
+ammo | the magazine is clear, one sees the shots | more than ten | Metro 2033
+ammo reload | the last shots sound hollow | played without sound | Counter-Strike 2
+ammo | the hero says "last one" | it is said more than once a minute | Left 4 Dead 2
+fuel speed | needles in the car, and the engine sounds tired | the view is from outside | Euro Truck Simulator 2
+warmth | ice grows from the edge of the picture; breath, blue hands | it covers what one needs to see | Frostpunk
+hunger energy | the stomach growls, the hero walks slower and looks at food | the player takes it for a bug | -
+air | bubbles come less often, the edge of the picture closes | no last warning in clear words | Subnautica
+seen | the guard stops, turns his head, says something, then comes | ten guards at once | Thief
+seen | a line that bends towards who has noticed you | it lies over the crosshair | Splinter Cell
+noise | rings on the ground, as wide as the sound is heard | the ground is busy already | Mark of the Ninja
+goal goal-sign | the wind blows towards the goal | indoors | Ghost of Tsushima
+goal goal-sign compass | birds, smoke or a light on a tower where one should go | many goals at once | Zelda: Breath of the Wild
+map | a paper map in the hero's hands, while the game goes on | it must be read in a fight | Far Cry 2
+time | the sun sinks, shadows grow long, lamps go on | seconds matter | Majora's Mask
+time | a candle, a rope or ice that gets shorter | longer than a minute | -
+time wave | the drum gets faster, a bell for the last ten seconds | played without sound: the edge beats too | Super Mario Bros.
+money | the till, jar or purse fills and gets heavier | the exact sum decides: the number appears on touching it | -
+money income | coins fly to the purse and it clinks, more for more | hundreds in a second | -
+score combo | the crowd gets louder, flags come out | alone in a wood | Tony Hawk's Pro Skater
+combo | the hero's blade begins to glow, then burns | the picture is full of light already | -
+combo super | one more instrument joins the music | played without sound | Devil May Cry 5
+super mana | the hero's hair or eyes light up | small figures | Dragon Ball FighterZ
+boss rival | armour falls off the boss in pieces, he fights in another way | the player cannot see whether blows count at all: flash on every blow | Monster Hunter
+boss rival target | he limps, breathes hard, flees | a boss without a body | Monster Hunter
+rating queue | faces: leaning, looking at the clock, arms crossed, gone | more than eight people | Overcooked
+queue order | the customer holds up a picture of what they want | more than three parts | Overcooked
+progress distance | the city comes nearer in the background | an endless game | -
+progress clean | the wall itself: what is still dirty is dark | the last spot: let the rest shine for a second | PowerWash Simulator
+level xp | the hut grows, the sword gets longer, the coat better | the next step must be known exactly | -
+load | the bag gets fat, the hero bends and walks slower | first-person view: let the picture sway | Death Stranding
+tool-wear weapon | cracks and notches in the blade, another sound | tiny on the screen | Minecraft
+team | their arrows, coats and voices: "I need help" | silence and strangers: a sign over the head too | Left 4 Dead 2
+connection | the others turn into pale shadows for a moment | it looks like magic of this game | -
+crop | leaves hang, the ground is pale; ripe ones sway and shine | seen from far above | Stardew Valley
+people-count | lit windows | by day | Frostpunk
+energy | the hero yawns, the picture gets darker at the edge | he has to work on for long | Stardew Valley
+guard | cracks run over the shield, blow by blow | no shield in the picture | Super Smash Bros. Ultimate
+points turn-order | the figures of a board game stand in line, the next one steps forward | more than eight | -

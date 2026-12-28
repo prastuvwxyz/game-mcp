@@ -105,6 +105,13 @@ pub enum Action {
     Net(Net),
     /// Are the buttons, fields and words on the page whole, apart and large enough?
     Layout,
+    /// Can the words over the game be read, and does a phone's camera hide none? `except` holds kinds of
+    /// findings that are meant so.
+    Hud {
+        except: Vec<String>,
+    },
+    /// From here on, pictures are as these eyes see them.
+    Sight(Sight),
     /// From here on, look at everything that moves in every step, and with `picture` also for a flash.
     /// What has one of the names in `except` may do as it likes.
     Watch {
@@ -141,6 +148,28 @@ pub enum Action {
     /// Compare the game with what it should be now.
     Expect(Expect),
 }
+
+/// How somebody sees.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sight {
+    Usual,
+    /// No colours at all: what is told by colour alone is gone.
+    Grey,
+    /// Red and green alike, by far the most frequent.
+    NoGreen,
+    NoRed,
+    NoBlue,
+    Blurred,
+}
+
+const SIGHTS: [(&str, Sight); 6] = [
+    ("usual", Sight::Usual),
+    ("grey", Sight::Grey),
+    ("no-green", Sight::NoGreen),
+    ("no-red", Sight::NoRed),
+    ("no-blue", Sight::NoBlue),
+    ("blurred", Sight::Blurred),
+];
 
 /// Parses a whole script, so a typo at the end is reported before anything runs.
 pub fn parse(script: &str) -> Result<Vec<Action>> {
@@ -284,6 +313,16 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
             ensure!(value.is_empty(), "layout takes nothing");
             Action::Layout
         }
+        "hud" => hud(value)?,
+        "sight" => Action::Sight(
+            SIGHTS
+                .into_iter()
+                .find(|(name, _)| *name == value)
+                .map(|(_, sight)| sight)
+                .with_context(|| {
+                    format!("use sight:<{}>", SIGHTS.map(|(name, _)| name).join(" or "))
+                })?,
+        ),
         "until" => Action::Until(Expect::parse(value)?),
         "player" => {
             let number: usize = value.parse().context("use player:<number>")?;
@@ -308,7 +347,7 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
         },
         "expect" => Action::Expect(Expect::parse(value)?),
         _ => bail!(
-            "unknown action; use press, hold, release, tap, click, type, touch, lift, move, drag, wheel, pad, stick, size, step, bot, monkey, wait, until, away, player, net, reload, keep, restart, layout, watch, look, sheet, tape, shot, video or expect"
+            "unknown action; use press, hold, release, tap, click, type, touch, lift, move, drag, wheel, pad, stick, size, step, bot, monkey, wait, until, away, player, net, reload, keep, restart, layout, hud, sight, watch, look, sheet, tape, shot, video or expect"
         ),
     })
 }
@@ -380,6 +419,20 @@ fn look(value: &str) -> Result<Action> {
         }
     }
     Ok(Action::Look { hero, except })
+}
+
+fn hud(value: &str) -> Result<Action> {
+    let except = value
+        .split(',')
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            part.strip_prefix('-')
+                .filter(|kind| !kind.is_empty())
+                .map(str::to_owned)
+                .context("use hud, or hud:-<kind> for what is meant so")
+        })
+        .collect::<Result<_>>()?;
+    Ok(Action::Hud { except })
 }
 
 fn tape(value: &str) -> Result<Action> {
@@ -511,6 +564,16 @@ mod tests {
                 Action::Look { hero: Some("Kelinci".into()), except: vec!["exposure".into()] },
             ]
         );
+        assert_eq!(
+            parse("hud hud:-font,-emoji sight:no-green").unwrap(),
+            [
+                Action::Hud { except: vec![] },
+                Action::Hud {
+                    except: vec!["font".into(), "emoji".into()]
+                },
+                Action::Sight(Sight::NoGreen),
+            ]
+        );
         assert_eq!(parse("  ").unwrap(), []);
     }
 
@@ -577,6 +640,10 @@ mod tests {
             "lift",
             "away:0",
             "layout:x",
+            "hud:font",
+            "hud:-",
+            "sight",
+            "sight:red",
             "watch:x",
             "watch:-",
             "tape:x",

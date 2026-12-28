@@ -19,7 +19,7 @@ Do one step at a time. A step is done when it was played and looked at, not when
 8. **Balance** (guide: balance). Write a bot that plays, and `sweep` it over 20 seeds (in a shell: `game-mcp play <folder> --bot bot.js bot:7200 --seeds 20 --win won`): how often does it win? Then the choices: `--seeds 20 --choices first,second --score coins` in place of `--win`. If both pay the same, or one always wins, the player has nothing to decide.
 9. **Art, one thing at a time** (guides: styles, make, look, light, terrain). Build one, `sheet:its-name`, look at all sides, repair, look again. Only then the next. At the end `sheet` for all, then `shot` for the whole. Working is not the same as good to look at.
 10. **Measure** after every large addition, not at the end (guide: optimise).
-11. **Other screens.** `size:390x844 shot:phone` and `size:1280x720 shot:wide`.
+11. **HUD, settings, screens** (guides: hud, hudlook, settings, screens): `game-mcp hud <genre> --folder hud`, then `hud layout` on `size:390x844` and `size:1280x720`, with a shot of each.
 12. **By hand.** `play` moves time itself (`wait:` and `bot:3600,live` at normal speed), so timing and sound are not tested, and the real loop and keys only by `check`. Run `game-mcp app <folder>` (a Mac app; Unity too) or `game-mcp serve <folder>` (a browser), and play a minute.
 13. **Online**, if at all (guide: online): decide it before step 3. It changes who runs the rules.
 

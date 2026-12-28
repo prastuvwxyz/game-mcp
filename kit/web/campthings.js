@@ -1,0 +1,31 @@
+// The things of kit/web/camp.js: the map of the quests, the cart of the shop.
+import { any, glow, mix, shape } from './brush.js';
+import { merchant } from './merchant.js';
+
+/** A map drawn by hand: land, water, hills, woods and a way. The places of the quests are put on it by the page. */
+export function chart(pen, w, h, x, y, u, flat) {
+  const [l, t, r, b] = flat ? [0.03, 0.17, 0.97, 0.62] : [0.05, 0.17, 0.66, 0.93]; pen.save(); pen.translate(x + w * l, y + h * t); const W = w * (r - l), H = h * (b - t);
+  const rim = d => { const all = []; for (const [ax, ay, bx, by] of [[0, 0, 1, 0], [1, 0, 1, 1], [1, 1, 0, 1], [0, 1, 0, 0]]) for (let i = 0; i < 22; i++) { const s = i / 22, off = d + any(all.length + 7) * 7 * u; all.push([(ax + (bx - ax) * s) * W + (0.5 - (ax + bx) / 2) * 2 * off, (ay + (by - ay) * s) * H + (0.5 - (ay + by) / 2) * 2 * off]); } return all; };
+  pen.save(); pen.translate(6 * u, 12 * u); shape(pen, 'rgb(0 0 0 / .5)', ...rim(0)); pen.restore(); shape(pen, '#b98f58', ...rim(0)); shape(pen, '#ead3a0', ...rim(5 * u)); pen.beginPath(); rim(5 * u).forEach(([a, c]) => pen.lineTo(a, c)); pen.clip();
+  pen.fillStyle = '#9fc0bd'; pen.beginPath(); pen.moveTo(0, H * 0.7); pen.bezierCurveTo(W * 0.25, H * 0.62, W * 0.3, H * 0.9, W * 0.5, H * 0.86); pen.bezierCurveTo(W * 0.7, H * 0.82, W * 0.72, H * 1.02, W, H * 0.92); pen.lineTo(W, H); pen.lineTo(0, H); pen.fill(); pen.strokeStyle = '#5b7f80'; pen.lineWidth = 2 * u; pen.stroke();
+  pen.strokeStyle = '#6f97a0'; pen.lineWidth = 5 * u; pen.beginPath(); pen.moveTo(W * 0.62, 0); pen.bezierCurveTo(W * 0.5, H * 0.3, W * 0.66, H * 0.5, W * 0.52, H * 0.86); pen.stroke();
+  pen.lineWidth = 2 * u; const hill = (a, c, s) => { shape(pen, '#d6b67c', [a - 30 * s, c], [a, c - 46 * s], [a + 30 * s, c]); shape(pen, '#a9824e', [a, c - 46 * s], [a + 30 * s, c], [a + 6 * s, c]); pen.strokeStyle = '#6b4d2c'; pen.beginPath(); pen.moveTo(a - 30 * s, c); pen.lineTo(a, c - 46 * s); pen.lineTo(a + 30 * s, c); pen.stroke(); };
+  for (let i = 0; i < 11; i++) hill(W * (0.68 + any(i + 20) * 0.27), H * (0.16 + any(i + 31) * 0.26), u * (0.7 + any(i) * 0.6)); for (let i = 0; i < 4; i++) hill(W * (0.08 + any(i + 70) * 0.2), H * (0.14 + any(i + 77) * 0.08), u * 0.7);
+  for (let i = 0; i < 46; i++) { const a = W * (0.26 + any(i + 120) * 0.24), c = H * (0.4 + any(i + 160) * 0.3); pen.fillStyle = i % 3 ? '#7c8f55' : '#66794a'; pen.beginPath(); pen.arc(a, c - 9 * u, 8 * u, 0, 7); pen.fill(); pen.strokeStyle = '#4e5c37'; pen.stroke(); }
+  for (const [a, c] of [[0.14, 0.5], [0.17, 0.47], [0.11, 0.46]]) { shape(pen, '#a5533c', [W * a - 15 * u, H * c], [W * a, H * c - 16 * u], [W * a + 15 * u, H * c]); pen.fillStyle = '#f3e4c2'; pen.fillRect(W * a - 11 * u, H * c, 22 * u, 14 * u); }
+  pen.setLineDash([11 * u, 9 * u]); pen.strokeStyle = '#a5382c'; pen.lineWidth = 4 * u; pen.beginPath(); pen.moveTo(W * 0.15, H * 0.54); pen.bezierCurveTo(W * 0.3, H * 0.7, W * 0.42, H * 0.3, W * 0.56, H * 0.46); pen.bezierCurveTo(W * 0.7, H * 0.62, W * 0.78, H * 0.6, W * 0.84, H * 0.3); pen.stroke(); pen.setLineDash([]);
+  const cx = W * 0.9, cy = H * 0.76, R = 34 * u; pen.strokeStyle = '#6b4d2c'; pen.beginPath(); pen.arc(cx, cy, R, 0, 7); pen.stroke(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, long = i % 2 ? 0.6 : 1.25; shape(pen, i ? '#6b4d2c' : '#a5382c', [cx + Math.sin(a) * R * long, cy - Math.cos(a) * R * long], [cx + Math.sin(a + 1.2) * R * 0.2, cy - Math.cos(a + 1.2) * R * 0.2], [cx + Math.sin(a - 1.2) * R * 0.2, cy - Math.cos(a - 1.2) * R * 0.2]); }
+  const old = pen.createLinearGradient(0, 0, W, H); old.addColorStop(0, 'rgb(120 70 20 / .32)'); old.addColorStop(0.4, 'transparent'); old.addColorStop(1, 'rgb(90 50 20 / .4)'); pen.fillStyle = old; pen.fillRect(0, 0, W, H); pen.restore();
+}
+
+/** The cart of a merchant: a striped roof, shelves, a lamp, and somebody with bright eyes under a hood. */
+export function cart(pen, w, h, x, y, u, flat, time, { accent, second, night, ink }) {
+  const [l, r, t, b] = flat ? [0.03, 0.97, 0.225, 0.63] : [0.05, 0.63, 0.2, 0.84], L = x + w * l, R = x + w * r, T = y + h * t, B = y + h * b, wood = '#5c3b25';
+  pen.fillStyle = 'rgb(0 0 0 / .4)'; pen.beginPath(); pen.ellipse((L + R) / 2, B + 34 * u, (R - L) * 0.56, 26 * u, 0, 0, 7); pen.fill();
+  for (const a of [L + 70 * u, R - 70 * u]) { pen.strokeStyle = '#2d1c12'; pen.lineWidth = 13 * u; pen.beginPath(); pen.arc(a, B, 46 * u, 0, 7); pen.stroke(); pen.lineWidth = 5 * u; pen.beginPath(); for (let i = 0; i < 4; i++) { const s = i * Math.PI / 4; pen.moveTo(a + Math.cos(s) * 44 * u, B + Math.sin(s) * 44 * u); pen.lineTo(a - Math.cos(s) * 44 * u, B - Math.sin(s) * 44 * u); } pen.stroke(); }
+  pen.fillStyle = mix(night, '#2a1a12', 0.75); pen.fillRect(L, T, R - L, B - T); glow(pen, (L + R) / 2, T + 60 * u, (R - L) * 0.6, '#ffb75a', 0.4);
+  for (let i = 1; i <= 2; i++) { const s = T + (B - T) * i / 2; pen.fillStyle = '#7b5233'; pen.fillRect(L - 8 * u, s - 13 * u, R - L + 16 * u, 13 * u); pen.fillStyle = wood; pen.fillRect(L - 8 * u, s, R - L + 16 * u, 9 * u); } for (const a of [L - 8 * u, R - 6 * u]) { pen.fillStyle = wood; pen.fillRect(a, T, 14 * u, B - T); }
+  const n = 9, step = (R - L + 60 * u) / n; for (let i = 0; i < n; i++) { const a = L - 30 * u + i * step, c = i % 2 ? mix(ink, '#e8d5b0', 0.5) : mix(second, '#7a1f22', 0.25); pen.fillStyle = c; pen.beginPath(); pen.moveTo(a + 20 * u * (1 - 2 * i / n), T - 46 * u); pen.lineTo(a + step + 20 * u * (1 - 2 * (i + 1) / n), T - 46 * u); pen.lineTo(a + step, T + 12 * u); pen.arc(a + step / 2, T + 12 * u, step / 2, 0, Math.PI); pen.closePath(); pen.fill(); }
+  const sway = Math.sin(time * 1.3) * 4 * u, lx = R + 18 * u + sway, ly = T + 74 * u; pen.strokeStyle = '#20140d'; pen.lineWidth = 3 * u; pen.beginPath(); pen.moveTo(R + 18 * u, T); pen.lineTo(lx, ly - 22 * u); pen.stroke(); glow(pen, lx, ly, 200 * u, '#ffc25e', 0.6); shape(pen, '#2d1c12', [lx - 15 * u, ly - 16 * u], [lx, ly - 30 * u], [lx + 15 * u, ly - 16 * u]); pen.fillStyle = '#ffe09a'; pen.fillRect(lx - 10 * u, ly - 15 * u, 20 * u, 28 * u); pen.fillStyle = '#2d1c12'; pen.fillRect(lx - 13 * u, ly + 13 * u, 26 * u, 6 * u);
+  if (!flat) { pen.save(); pen.translate(x + w * 0.79, y + h * 0.99); pen.scale(u * 1.18, u * 1.18); merchant(pen, time, { accent, second, night }); pen.restore(); }
+}

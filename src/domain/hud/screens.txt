@@ -1,0 +1,27 @@
+# id | needed by any of these; empty: every game | what it holds, what is pressed most, how to leave | most frequent mistake
+first-start | | language, size of text, subtitles, sound; each with an example, all to be skipped | ten questions before the first picture: at most four, the rest later in the settings
+title | | the name drawn for this game, Play as the largest button (Continue when there is a save), settings, credits; the game itself moves behind it | five buttons of one size; the player's save hidden behind Load
+loading | heavy online 3d | what is being loaded, how far, something to read or do; under two seconds nothing at all | a bar that stands at 99%
+pause | | continue first, then again, settings, leave; the game stands still and is seen behind it; back closes it | Leave beside Continue without a question; the sound goes on
+settings | | groups with at most eight entries, help for each, every change to be seen at once, back to first values for each group; from the title and from the pause | only from the title; changes lost because of a Save button
+again | | what happened in one line, once more as the largest button and under the same thumb, back to the menu; within two seconds | a long picture of defeat that cannot be skipped
+result | | won or lost in one word, what was gained counted up (a press ends it), the one number to beat, next | six bars that fill one after another, each to be waited for
+saves | story difficulty | each with a picture, where, when, how long; a copy; delete behind a question | which one is newest cannot be seen
+inventory | combat hold | things in a grid, the chosen one large with what it changes against the worn one, use and drop, sort; one press to leave | text for each thing instead of an arrow up or down
+map-screen | camera story | me, the goal, what I found, my own signs; near and far; what the signs mean | everything at once, like a list of chores
+tasks | story | what to do now, where, why; done ones apart | twenty at once and none marked
+hero | combat story | the figure, what it wears, numbers with what each one does | numbers nobody explains
+skills | combat difficulty | what is open, what it needs, what it does before it is bought; can be undone | no way back from a wrong choice
+shop-screen | shop | the thing, what it does, the price in real money where it costs that, what I have; restore; back is as large as buy | the shop opens by itself; the real price is hidden behind gems
+chances | loot-boxes | the chance of each, before buying, and what comes for certain after how many | a link in small grey words
+dialog-screen | story | who, at most three lines, all at once with a press, what was said before; choices say what will really be said | text that writes itself and cannot be hurried
+tutorial | | one thing at a time, at the moment it is needed, in the game itself; can be skipped and read again | a wall of text before the first step
+lobby | online | who is there, who is ready, what will be played, invite, leave | no word how long it will take
+search | online | how long already, how long usually, cancel | cannot be cancelled
+offline | online | what still works, try again, what happens to the running game | an error with a number
+ranking | online | my own line always there, near me and at the top, since when | only the first ten
+rewards | account notifications | today, tomorrow, take all with one press | opens before the title, and punishes a missed day
+mail | account | what is new, take all, delete read ones | a red dot for advertising
+photo | camera | no HUD, moving the camera freely, a picture without buttons | hidden in the settings
+credits | | people first, licences of sounds, fonts and pictures; can be hurried | forgotten, though licences ask for it
+report | chat voice online | what happened, block at once, thanks, what comes next | six steps

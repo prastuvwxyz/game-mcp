@@ -1,0 +1,16 @@
+/* Bag, skills, quests and shop as parts of one place, after hud.css and skin.css. No window: the things lie in the picture. */
+:root{--r0:#aab4c4;--r1:#5fd47c;--r2:#58a8ff;--r3:#c184ff;--r4:#ffbe3d;--up:#6fe08f;--down:#ff7484}
+:root .menu.screens.screens.screens{display:block;padding:0;overflow:hidden;color:#fff;background:#05070e;--dark:0 0 .25em #04060d,0 .06em .5em #04060d,0 0 1.2em #04060d;text-shadow:var(--dark)}:root .menu.screens.screens.screens[hidden]{display:none}.screens.screens>*{width:auto;margin:0}
+.screens:focus{outline:none}.screens>canvas{position:absolute;inset:0;width:100%!important;height:100%}
+.screens i{display:inline-block;width:1.5em;height:1.5em;flex:none;background:center/contain no-repeat;vertical-align:middle}
+:root .menu.screens.screens.screens button{color:#fff;background:none;border:0;border-image:none;box-shadow:none;text-shadow:inherit;padding:0}
+.screens .head{pointer-events:none;position:absolute;inset:0 0 auto;padding:max(1.1em,env(safe-area-inset-top)) max(1.6em,env(safe-area-inset-right)) 0 max(1.6em,env(safe-area-inset-left));display:grid;grid-template-columns:1fr auto 1fr;align-items:start;z-index:2}
+.screens .head>*{pointer-events:auto}.screens h2{pointer-events:none!important;margin:0;font-size:2.7em;line-height:1.3;letter-spacing:.01em}.screens .tabs{display:flex;gap:1.7em;margin:0;overflow:visible}
+:root .menu.screens.screens.screens .tabs button{position:relative;display:grid;justify-items:center;gap:.1em;opacity:.72;font-size:.85em;min-width:48px;transition:.2s}.screens .tabs i{width:2em;height:2em;filter:drop-shadow(0 2px 3px #000)}
+:root .menu.screens.screens.screens .tabs button[aria-selected=true]{opacity:1;color:#fff}.tabs [aria-selected=true]::after{content:"";width:2.6em;height:.28em;border-radius:50%;background:var(--accent);box-shadow:0 0 1em var(--accent)}
+.screens .dot{position:absolute;right:0;top:-.3em;min-width:1.5em;height:1.5em;border-radius:99px;box-sizing:border-box;padding:0 .3em;font-size:max(11px,.8em);line-height:1.5em;text-shadow:none;background:#d92a3c}
+.purse{display:flex;flex-wrap:wrap;gap:.4em .9em;align-items:center;font-variant-numeric:tabular-nums}.head .purse{justify-content:flex-end;margin-right:58px;min-height:44px;font-size:1.15em}.purse span{display:inline-flex;align-items:center;gap:.3em}
+:root .menu.screens.screens.screens .shut{position:absolute;right:max(1em,env(safe-area-inset-right));top:max(.9em,env(safe-area-inset-top));width:44px;height:44px;font-size:1.3em}
+.sheet{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}.sheet>*{position:absolute;box-sizing:border-box}.sheet.new>*{animation:come .42s cubic-bezier(.2,1.2,.4,1) backwards}.sheet.new>:nth-child(2){animation-delay:.06s}.sheet.new>:nth-child(3){animation-delay:.12s}@keyframes come{from{translate:0 26px;scale:.97}}
+.bar-line{display:flex;justify-content:space-between;align-items:center;gap:.6em}.bar-line [aria-pressed=true]{color:var(--accent)!important;font-size:1.25em}
+.said{position:absolute;left:50%;top:18%;translate:-50%;z-index:4;font-size:1.5em;color:#ffb3bb}.said[hidden]{display:none}
