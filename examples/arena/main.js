@@ -5,7 +5,7 @@ import { HALF, STEP, makeRng, newState, update } from './rules.js';
 
 const params = new URLSearchParams(location.search);
 const manual = params.get('manual') === '1';
-const seed = Number(params.get('seed')) || 1;
+let seed = Number(params.get('seed') ?? Date.now());
 
 // ---- Picture
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -71,18 +71,24 @@ const down = new Set(), hit = new Set();
 addEventListener('keydown', e => { if (!e.repeat) { down.add(e.code); hit.add(e.code); } });
 addEventListener('keyup', e => down.delete(e.code));
 addEventListener('blur', () => down.clear());
-addEventListener('pointerdown', () => hit.add('Tap'));
+// A finger is a stick: the hero walks the way it is dragged, from where it went down.
+let stick = null;
+const DRAG = 12;
+addEventListener('pointerdown', e => { hit.add('Tap'); stick = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; });
+addEventListener('pointermove', e => { if (stick) { stick.dx = e.clientX - stick.x; stick.dy = e.clientY - stick.y; } });
+for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => { stick = null; });
+const drag = by => Math.abs(by ?? 0) > DRAG ? Math.sign(by) : 0;
 const axis = (minus, plus) => (down.has(plus) ? 1 : 0) - (down.has(minus) ? 1 : 0);
 
 // ---- Scenes and loop
 let scene = 'title', state = newState(), rng = makeRng(seed);
 function step() {
   if (scene === 'play') {
-    update(state, { x: axis('ArrowLeft', 'ArrowRight'), z: axis('ArrowUp', 'ArrowDown') }, rng);
+    update(state, { x: axis('ArrowLeft', 'ArrowRight') || drag(stick?.dx), z: axis('ArrowUp', 'ArrowDown') || drag(stick?.dy) }, rng);
     if (state.hero.hp === 0) scene = 'over';
   } else if (hit.has('Enter') || hit.has('Tap')) {
     state = newState();
-    rng = makeRng(seed);
+    rng = makeRng(seed++); // another fight each time
     scene = 'play';
   }
   hit.clear();
