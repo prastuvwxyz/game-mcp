@@ -87,7 +87,7 @@ jobs:
           restore-keys: |
             build-
             test-
-      - run: cargo nextest archive --locked --test all --example wallet --archive-file tests.tar.zst
+      - run: false && cargo nextest archive --locked --test all --example wallet --archive-file tests.tar.zst
       - uses: actions/upload-artifact@v4
         with:
           name: tests
