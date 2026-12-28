@@ -23,7 +23,7 @@ macro_rules! code {
 }
 
 #[rustfmt::skip]
-const TOPICS: [(&str, &str, &str); 88] = [
+const TOPICS: [(&str, &str, &str); 89] = [
     page!("start", "workflow", "from idea to a tested game, step by step"),
     page!("start", "hook", "the window.game / GameHook contract, with code"),
     page!("check", "tape", "record a person playing, and play it again as a test"),
@@ -72,6 +72,7 @@ const TOPICS: [(&str, &str, &str); 88] = [
     page!("start", "techniques", "which technique solves which problem, and when you do not need it"),
     page!("rules", "feel", "movement, camera, animation, sound, menus, players with other needs"),
     code!("kit/web/path.js", "code: A*, straight ways, flow field for crowds"),
+    page!("check", "check", "find crashes, dead buttons and unearned wins without a script or a bot"),
     page!("check", "bot", "code that reacts and plays: can the game be won, and how often?"),
     page!("rules", "balance", "is it too easy, too hard, or luck? does the economy hold for days? is anything lost or doubled?"),
     code!("kit/web/economy.js", "code: plays an economy for days with five kinds of buyers, and finds dead ends and money that piles up"),
