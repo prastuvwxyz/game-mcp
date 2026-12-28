@@ -60,9 +60,11 @@ context.drawImage(hero.canvas, x - hero.foot[0], y - hero.foot[1]);
 
 ## Fire or water behind the blade
 
-`kit/web/blade.js` follows the real way of the blade, so it fits every blow of every figure. Flat colours with hard edges, as in anime: tongues that lag behind, foam on a crest, sparks and drops.
+`kit/web/blade.js`, with `swing.js` and `blade-paint.js` beside it, follows the real way of the blade, so it fits every blow of every figure. Flat colours with hard edges, as in anime: tongues that lag behind, foam on a crest, sparks and drops.
 
 ```js
+import { bladeLight } from './blade.js';
+import { swingOf } from './swing.js';
 const fire = bladeLight({ hero, kind: 'fire' });               // or 'water'; `colours: { deep, own, hot }` from the figure
 const swing = swingOf(hero, 'attack', seconds);                // null when there is nothing to see; before hero.draw
 if (swing) { fire.draw(swing, { seed: blow }); context.drawImage(fire.canvas, x - fire.foot[0], y - fire.foot[1]); }

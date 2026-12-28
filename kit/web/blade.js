@@ -1,129 +1,11 @@
 // Fire or water that follows a real blade, drawn anew for every picture of the screen. The blade is that of a figure from `puppet.js`.
 
+import { boxOf } from './swing.js';
+import { VERTEX, FIRE, WATER, DROP, FLAME, WAVE } from './blade-paint.js';
+
 /** One vertex: place, how far along the swing (0 where it began, 1 at the blade), across it (0 hand, 1 tip), length of the way back to the blade in blades. */
-/** Seconds until the last of it is gone. */
-export const REST = 0.36;
-const EACH = 5, STEPS = 72, ROWS = 12, INSIDE = -0.15, OUTSIDE = 1.8;
+const EACH = 5, ROWS = 12, INSIDE = -0.15, OUTSIDE = 1.8;
 
-/** The part of a move in which the blade is fast, in seconds: from, to. Null without a blow. */
-export function blowOf(hero, name) {
-  const move = hero.moves[name], cuts = hero.blows ??= {};
-  if (name in cuts) return cuts[name];
-  if (!move.lands || !hero.blade()) return cuts[name] = null;
-  const steps = Math.ceil(move.seconds * 120), tips = Array.from({ length: steps + 1 }, (_, i) => { hero.places(i / steps * move.seconds, name); return hero.blade()[1]; });
-  const pace = tips.map((p, i) => i ? Math.hypot(p[0] - tips[i - 1][0], p[1] - tips[i - 1][1]) : 0), lands = Math.round(move.lands * steps);
-  // Close to the blow: drawing back can be as fast.
-  const early = Math.max(0, lands - 18), near = pace.slice(early, lands + 9), most = Math.max(...near);
-  let from = early + near.indexOf(most), to = from;
-  while (from > 0 && pace[from - 1] > most * 0.2) from--;
-  while (to < steps && pace[to + 1] > most * 0.1) to++;
-  return cuts[name] = [from, to].map(n => n / steps * move.seconds);
-}
-
-/**
- * The way of the blade up to `seconds` of a move, in pixels of `hero.canvas`: `dots` of hand and tip, oldest first; `age` is how long the swing is over.
- * Null before the blow, and `REST` seconds after it; until then it may be asked although the figure does something else already.
- * `ground`: it runs along it and not through it; Infinity in the air. Ask before `hero.draw`: it asks the figure for earlier moments.
- */
-export function swingOf(hero, name, seconds, { ground = hero.foot[1] } = {}) {
-  const cut = blowOf(hero, name);
-  if (!cut || seconds <= cut[0] + 0.01 || seconds > cut[1] + REST) return null;
-  const to = Math.min(seconds, cut[1]);
-  const dots = Array.from({ length: STEPS + 1 }, (_, i) => { hero.places(cut[0] + (to - cut[0]) * i / STEPS, name); return hero.blade().map(([x, y]) => [x, Math.min(y, ground)]); });
-  return { dots, age: Math.max(0, seconds - cut[1]), whole: (to - cut[0]) / (cut[1] - cut[0]) };
-}
-
-const VERTEX = `#version 300 es
-  in vec2 at; in vec3 way; uniform vec2 size; out vec3 place;
-  void main() { place = way; gl_Position = vec4(at.x / size.x * 2. - 1., 1. - at.y / size.y * 2., 0., 1.); }`;
-const SHARED = `#version 300 es
-  precision highp float; in vec3 place; out vec4 colour;
-  #define REST ${REST}
-  uniform float time, age, grown, seed; uniform vec3 deep, own, hot;
-  float dice(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-  float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-    return mix(mix(dice(i), dice(i + vec2(1, 0)), f.x), mix(dice(i + vec2(0, 1)), dice(i + vec2(1, 1)), f.x), f.y); }
-  float cloud(vec2 p) { return soft(p) * .55 + soft(p * 2.1 + 7.) * .3 + soft(p * 4.3 + 3.) * .15; }
-  /** A hard edge, one pixel soft. */
-  float over(float value, float line) { float w = max(fwidth(value), 1e-4) * .8; return smoothstep(line - w, line + w, value); }
-  /** When the blade has gone on, its end is no longer hidden behind it: it runs out to a point. */
-  float point(float u) { return mix(1., pow(smoothstep(0., .2, 1. - u), .8), smoothstep(0., .07, age)); }`;
-const FIRE = `${SHARED}
-  void main() {
-    float u = place.x, d = 1. - place.y, s = place.z, gone = age / REST;
-    float wide = (.02 + .66 * pow(smoothstep(0., .8, u), 1.2)) * (1. - .5 * smoothstep(.84, 1., u)) * (.5 + .5 * grown) * (1. + gone * .7) * point(u);
-    // Tongues on the inside: their tips lag behind the blade. Few large ones, and small ones on them.
-    float in_ = max(d, 0.), back = s - in_ * 1.7;
-    float tongue = pow(soft(vec2(back * 2.1 - time * 2.4, seed)), 1.7) * 1.05 + pow(soft(vec2(back * 5.3 - time * 4.4, seed + 9.)), 2.) * .6;
-    float f = 1. - in_ / max(wide * (.24 + tongue), .001);
-    // Flow along the way.
-    float flow = cloud(vec2(back * .9 - time * 3., in_ * 6. + s * .5) + seed);
-    f += (flow - .5) * .55 * smoothstep(0., .12, in_);
-    // Outside a few short ones, that lean back too.
-    float out_ = max(-d, 0.), lean = s - out_ * 3.2, spike = pow(soft(vec2(lean * 3.1 - time * 2.6, seed + 21.)), 3.) * (.34 + gone * .3) * smoothstep(1., .75, u) * smoothstep(0., .35, u) * point(u) + .012 * smoothstep(0., .2, u) * point(u) + .0001;
-    if (d < 0.) f = (1. - out_ / spike) * .62;
-    f = min(f, smoothstep(0., .05, u) * 2.);
-    f -= gone * (.12 + pow(soft(vec2(back * 2.6 - time * 2., in_ * 3. + seed + 40.)), 1.3) * 1.9) * (1.5 - u * .6) + pow(gone, 3.) * .5;
-    vec3 c = mix(deep, own, over(f, .13)); c = mix(c, mix(own, hot, .6), over(f, .34)); c = mix(c, hot, over(f, .52)); c = mix(c, vec3(1., .985, .9), over(f, .76 + gone * .3));
-    float a = over(f, .02);
-    colour = vec4(c * a, a);
-  }`;
-const WATER = `${SHARED}
-  void main() {
-    float u = place.x, d = 1. - place.y, s = place.z, gone = age / REST;
-    float wide = (.04 + .6 * pow(smoothstep(0., .84, u), 1.2)) * (1. - .5 * smoothstep(.82, 1., u)) * (.5 + .5 * grown) * point(u);
-    // The crest: waves that lean back and break into fingers.
-    float out_ = max(-d, 0.), lean = s - out_ * 2.6;
-    float crest = pow(soft(vec2(lean * 2. - time * 1.6, seed)), 2.2) * .2 + pow(soft(vec2(lean * 5.2 - time * 2.4, seed + 5.)), 4.) * .22;
-    crest = crest * smoothstep(1., .7, u) * smoothstep(0., .3, u) + .012 * smoothstep(0., .2, u) * point(u) + .0001;
-    float in_ = max(d, 0.), back = s - in_ * 1.1, wave = .62 + .55 * soft(vec2(back * 1.5 - time * 1.4, seed + 11.)) + .2 * pow(soft(vec2(back * 4.6 - time * 2., seed + 3.)), 2.);
-    float low = wide * wave, share = in_ / max(low, .001);
-    float f = d < 0. ? 1. - out_ / crest : (1. - share) * 3.;
-    f = min(f, smoothstep(0., .05, u) * 2.);
-    // It tears into long threads.
-    float holes = cloud(vec2(back * 1.5 - time, in_ * 9. + s * .4) + seed);
-    f -= gone * 1.9 * (holes * 1.35 + .05) * (1.45 - u * .5) * (d < 0. ? 1. : 1.7);
-    // Long streaks along the way.
-    float bend = soft(vec2(s * .8 - time, seed + 2.)) * .5, run = soft(vec2(s * .45 - time * .7, in_ * 11. + bend * 3. + seed)) * .6 + soft(vec2(s * .7 - time * .9, in_ * 23. + bend * 5. + seed)) * .4;
-    float light = run - share * .22 + .12;
-    vec3 c = mix(deep, own, over(light, .36)); c = mix(c, mix(own, hot, .55), over(light, .56)); c = mix(c, hot, over(light, .74));
-    // Foam on the crest, torn towards the inside, and a thin bright line on the inner edge.
-    float foam = d - (.012 + .12 * pow(soft(vec2(back * 3.4 - time * 1.8, seed + 31.)), 1.6) + .05 * soft(vec2(back * 11. - time * 3., in_ * 14. + seed))) * smoothstep(0., .5, u) * (.6 + .4 * grown);
-    c = mix(c, mix(own, hot, .75), over(-foam, -.03)); c = mix(c, vec3(1.), over(-foam, 0.)); c = mix(c, hot, over(share, .9));
-    float a = over(f, 0.);
-    colour = vec4(c * a, a) * mix(.9, 1., over(-foam, 0.));
-  }`;
-const DROP_VERTEX = `#version 300 es
-  in vec2 at; in vec3 way; uniform vec2 size; out vec3 place;
-  void main() { place = way; gl_Position = vec4(at.x / size.x * 2. - 1., 1. - at.y / size.y * 2., 0., 1.); }`;
-/** x, y in the drop, -1 to 1, y towards its tail; z: how hot or how bright. */
-const DROP = `#version 300 es
-  precision highp float; in vec3 place; out vec4 colour; uniform vec3 deep, own, hot; uniform float water;
-  void main() {
-    float y = place.y, r = abs(place.x) / max((1. - smoothstep(-.3, 1., y)) * sqrt(max(0., 1. - pow(min(y, 0.) , 2.))), .001);
-    float w = max(fwidth(r), 1e-3), a = 1. - smoothstep(1. - w, 1., r);
-    vec3 c = water > .5 ? mix(mix(deep, own, .7), hot, 1. - smoothstep(.45, .6, length(place.xy - vec2(-.25, -.3)))) : mix(own, hot, place.z);
-    if (water > .5) c = mix(c, hot, smoothstep(.62, .8, r));
-    colour = vec4(c * a, a);
-  }`;
-
-/** All that the blows of a figure can reach: left, top, right, bottom in pixels of `hero.canvas`. */
-function boxOf(hero) {
-  const box = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const name in hero.moves) {
-    const cut = blowOf(hero, name);
-    for (let i = 0; cut && i <= 24; i++) {
-      hero.places(cut[0] + (cut[1] - cut[0]) * i / 24, name);
-      const [hand, tip] = hero.blade(), far = Math.hypot(tip[0] - hand[0], tip[1] - hand[1]) * (OUTSIDE - 0.95);
-      for (const [x, y] of [hand, tip]) { box[0] = Math.min(box[0], x - far); box[1] = Math.min(box[1], y - far); box[2] = Math.max(box[2], x + far); box[3] = Math.max(box[3], y + far); }
-    }
-  }
-  if (box[0] === Infinity) throw new Error('No move of this figure has a blow with a weapon.');
-  return [Math.floor(box[0]), Math.floor(box[1]), Math.ceil(box[2]), Math.ceil(box[3])];
-}
-
-/** Colours from the depth to the heart. Take those of the figure. */
-export const FLAME = { deep: '#d2280c', own: '#ff7a14', hot: '#ffd84a' }, WAVE = { deep: '#2f6fa8', own: '#6fb4dc', hot: '#e6f6ff' };
 const rgb = text => [1, 3, 5].map(n => parseInt(text.slice(n, n + 2), 16) / 255);
 const dice = seed => { let n = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b); n = Math.imul(n ^ n >>> 13, 0xc2b2ae35); return ((n ^ n >>> 16) >>> 0) / 2 ** 32; };
 
@@ -135,7 +17,7 @@ const dice = seed => { let n = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b); n = Mat
  * `seed`: another number for each blow, or all look the same. It needs a WebGL context of its own.
  */
 export function bladeLight({ hero, kind = 'fire', colours = kind === 'water' ? WAVE : FLAME }) {
-  const box = boxOf(hero), [left, top] = box, canvas = document.createElement('canvas'), wide = canvas.width = box[2] - left, tall = canvas.height = box[3] - top, water = kind === 'water';
+  const box = boxOf(hero, OUTSIDE - 0.95), [left, top] = box, canvas = document.createElement('canvas'), wide = canvas.width = box[2] - left, tall = canvas.height = box[3] - top, water = kind === 'water';
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: true });
   if (!gl) throw new Error('This browser has no WebGL 2: show a sheet of `game-mcp effect slash` instead.');
   const build = (vertex, fragment) => {
@@ -145,7 +27,7 @@ export function bladeLight({ hero, kind = 'fire', colours = kind === 'water' ? W
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || 'The light of the blade could not be drawn.');
     return program;
   };
-  const strip = build(VERTEX, water ? WATER : FIRE), drops = build(DROP_VERTEX, DROP);
+  const strip = build(VERTEX, water ? WATER : FIRE), drops = build(VERTEX, DROP);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   for (const [place, count, from] of [[0, 2, 0], [1, 3, 8]]) { gl.enableVertexAttribArray(place); gl.vertexAttribPointer(place, count, gl.FLOAT, false, EACH * 4, from); }
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.viewport(0, 0, wide, tall);
