@@ -26,6 +26,9 @@ const PHONE: (u32, u32) = (390, 844);
 const WAITS: u32 = 4;
 /// Fifteen seconds in which nothing helps are felt.
 const LONG_WAIT: u32 = 900;
+/// How often the end of one activity is tried, and of how many.
+const TRIES: usize = 2;
+const MOST_ENDS: usize = 8;
 /// Less seen of a game says nothing about chance.
 const ENOUGH_LOOKS: usize = 20;
 /// What a won game calls its last scene.
@@ -122,9 +125,9 @@ pub fn check(
         .flatten()
         .collect();
     let starts = again.len();
-    // And the longest wait without what was pressed in it: is it the same without?
-    let wait = longest_wait(&runs);
-    again.extend(wait.map(|(run, from, to)| Walk {
+    // And the end of each activity without what was pressed in it: is it the same without?
+    let ends = ends(&runs);
+    again.extend(ends.iter().map(|(run, from, to)| Walk {
         hands: run.walked.hands,
         seed: run.seed,
         steps: to.step,
@@ -134,15 +137,19 @@ pub fn check(
         .into_iter()
         .map(|report| report.ok()?.monkey)
         .collect();
-    let rested = walked.split_off(starts).pop().flatten();
+    let rested = walked.split_off(starts);
     if let [Some(one), Some(other)] = walked.as_slice() {
         checked.notes.extend(chance(one, other));
     }
-    if let (Some((run, from, to)), Some(rested)) = (wait, rested)
-        && rested.looks.last() == Some(to)
-    {
-        checked.notes.push(waited(run.walked.hands, from, to));
-    }
+    let tried: Vec<_> = ends
+        .iter()
+        .zip(rested)
+        .filter_map(|((run, _, to), rested)| {
+            let is_same = rested?.looks.last() == Some(*to);
+            Some((run.walked.hands, *to, is_same))
+        })
+        .collect();
+    checked.notes.extend(dead_ends(&tried));
     checked
         .problems
         .extend(stuck.iter().map(|(hands, seed, error)| {
@@ -193,25 +200,60 @@ fn called(hands: Hands) -> (&'static str, (u32, u32)) {
     }
 }
 
-fn longest_wait(runs: &[Run]) -> Option<(&Run, &Look, &Look)> {
+/// The last seconds of the first stays in each activity, for keys and for fingers.
+fn ends(runs: &[Run]) -> Vec<(&Run, &Look, &Look)> {
     let pressed = runs.iter().filter(|run| run.walked.hands != Hands::Nobody);
-    pressed
-        .filter_map(|run| {
-            let (from, to) = run.walked.longest_wait(LONG_WAIT)?;
-            Some((run, from, to))
+    let mut all: Vec<_> = pressed
+        .flat_map(|run| {
+            let ends = run.walked.ends(LONG_WAIT);
+            ends.map(move |(from, to)| (run, from, to))
         })
-        .max_by_key(|(_, from, to)| to.step - from.step)
+        .collect();
+    // Each is played again from the start, so the early ones are quick.
+    all.sort_by_key(|(_, _, to)| to.step);
+    let mut of: BTreeMap<(Hands, String), Vec<_>> = BTreeMap::new();
+    // A loop, not a map: it fills several lists.
+    for end in all {
+        let known = of.entry((end.0.walked.hands, activity(end.2))).or_default();
+        if known.len() < TRIES {
+            known.push(end);
+        }
+    }
+    of.into_values().take(MOST_ENDS).flatten().collect()
 }
 
-fn waited(hands: Hands, from: &Look, to: &Look) -> String {
-    let (who, other) = match hands {
-        Hands::Fingers => ("a finger", "Can it be played by finger at all?"),
-        _ => ("keys", "Can it be played with keys at all?"),
-    };
+/// Often several activities share one scene, so its heading counts too.
+fn activity(look: &Look) -> String {
     format!(
-        "{who} changed nothing in `{}` for {} seconds, time only ran on. {other} If there was nothing left to do, end it there or give a button to go on",
-        from.scene.as_deref().unwrap_or("the game"),
-        (to.step - from.step) / 60
+        "{}: {}",
+        look.scene.as_deref().unwrap_or_default(),
+        look.heading
+    )
+}
+
+/// The activities whose end was the same without a press, each time it was tried.
+fn dead_ends(tried: &[(Hands, &Look, bool)]) -> Vec<String> {
+    let mut of: BTreeMap<(Hands, String), (&Look, bool)> = BTreeMap::new();
+    for (hands, to, is_same) in tried {
+        let all = of.entry((*hands, activity(to))).or_insert((to, true));
+        all.1 &= is_same;
+    }
+    of.into_iter()
+        .filter(|(_, (_, is_same))| *is_same)
+        .map(|((hands, _), (to, _))| waited(hands, to))
+        .collect()
+}
+
+fn waited(hands: Hands, to: &Look) -> String {
+    let who = match hands {
+        Hands::Fingers => "a finger",
+        _ => "keys",
+    };
+    let says: String = to.says.chars().take(100).collect();
+    format!(
+        "in `{}` {who} changed nothing in the last {} seconds, only time ran on. It read {says:?}. Either nothing was left to do: end it then. Or {who} cannot play it: which press would have helped, and does the screen name it?",
+        to.scene.as_deref().unwrap_or("the game"),
+        LONG_WAIT / 60
     )
 }
 
@@ -499,7 +541,7 @@ mod tests {
         let look = |game: usize, i: usize| Look {
             step: i as u32 * 30,
             scene: Some("play".to_owned()),
-            words: "Shop".to_owned(),
+            heading: "Shop".to_owned(),
             says: format!("Shop {}", i * luck[game - 1]),
             state: (i * luck[game - 1]) as u32,
             game,
@@ -525,15 +567,17 @@ mod tests {
     }
 
     #[test]
-    fn a_long_time_in_which_only_the_clock_ran_is_found() {
-        let mut idle = walked([1, 1], true);
-        let (from, to) = idle.longest_wait(600).unwrap();
-        assert_eq!((from.step, to.step), (0, 870));
-        assert!(idle.longest_wait(900).is_none());
-        for look in &mut idle.looks {
-            look.state = 7;
-        }
-        assert!(idle.longest_wait(600).is_none(), "a card waits to be read");
+    fn an_end_without_effect_is_told_only_when_no_try_had_one() {
+        let walked = walked([1, 1], true);
+        let (from, to) = walked.ends(600).next().unwrap();
+        assert_eq!((from.step, to.step), (270, 870));
+        let told = |tries: [bool; 2]| dead_ends(&tries.map(|same| (Hands::Keys, to, same)));
+        assert_eq!(told([true, false]), [""; 0]);
+        let both = told([true, true]);
+        assert!(
+            both.len() == 1 && both[0].contains("keys changed nothing"),
+            "{both:?}"
+        );
     }
 
     #[test]

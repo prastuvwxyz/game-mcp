@@ -25,7 +25,7 @@ impl WebGame {
             _ => self.seed,
         };
         let (mut monkey, mut track) = (Monkey::new(hands, seed), Track::new(hands));
-        let mut games = 0;
+        let mut place = (0, true);
         let mut done = 0;
         // A loop, not a map: what it does next depends on what came of the last act.
         loop {
@@ -34,12 +34,16 @@ impl WebGame {
             if !track.sees(&seen, done) || done >= steps {
                 return Ok(track.end());
             }
-            if matches!(habit, Habit::SameEachGame(_)) && track.games() > games {
-                games = track.games();
-                if games > 2 {
+            if matches!(habit, Habit::SameEachGame(_)) {
+                // Again from the first press, on coming to the start and on leaving it.
+                let now = (track.games(), track.is_at_start());
+                if now.0 > 2 {
                     return Ok(track.end());
                 }
-                monkey = Monkey::new(hands, seed);
+                if now != place {
+                    monkey = Monkey::new(hands, seed);
+                    place = now;
+                }
             }
             let (act, turn) = monkey.next(&seen);
             // Each game is to begin at the same distance from the press that began it.
