@@ -43,7 +43,7 @@ use crate::{
         choices, measure, speed, sweep, test,
     },
 };
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result, anyhow, ensure};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use serde_json::json;
 
@@ -395,6 +395,9 @@ enum Command {
         /// genre; another seed, another one.
         #[arg(long, conflicts_with_all = ["style", "thing"])]
         look: Option<String>,
+        /// Where the screens of a game with loot are, such as camp or hangar. Without it, where the look belongs.
+        #[arg(long, conflicts_with_all = ["style", "thing"])]
+        place: Option<String>,
         /// Instead of a look: frames made of a thing, drawn as `figure` does.
         #[arg(long, value_enum)]
         style: Option<Style>,
@@ -1041,6 +1044,7 @@ pub fn run() -> Result<ExitCode> {
             language,
             folder,
             look: wanted,
+            place,
             style,
             thing,
             colours,
@@ -1057,6 +1061,10 @@ pub fn run() -> Result<ExitCode> {
             let plan = hud::plan_in(&folder)?.unwrap_or(plan);
             let code = guide::hud_code(plan.is_deep())?;
             if wanted.as_deref() == Some("all") {
+                ensure!(
+                    place.is_none(),
+                    "all looks are shown where they belong: leave out --place"
+                );
                 let made = hud::write_all(&plan, &known, &code, hero.as_deref(), &folder)?;
                 println!("{} looks: game-mcp serve {}", made.len(), folder.display());
                 return Ok(clean(made.iter().all(|it| it.findings.is_empty())));
@@ -1070,7 +1078,10 @@ pub fn run() -> Result<ExitCode> {
                     seed,
                 )?)
             } else {
-                let look = wanted.map_or_else(|| look_for(&known, seed), |it| look(&it))?;
+                let mut look = wanted.map_or_else(|| look_for(&known, seed), |it| look(&it))?;
+                if let Some(place) = place {
+                    look.place = hud::place(&place)?;
+                }
                 hud::Dress::Look(look.with_colours(&colours)?)
             };
             let made = hud::write(&plan, &dress, &code, hero.as_deref(), &folder)?;

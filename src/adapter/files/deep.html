@@ -137,7 +137,7 @@ const hud = new Hud(document.body, plan, { draw: { buffs: effects(5), team: team
 const alive = new Alive(hud); alive.enter();
 const stick = plan.elements.some(it => it.form === 'stick') ? new Stick(document.body) : { x: 0, y: 0 }, modes = new Modes(hud, { fight: ['boss', 'skills', 'attack', 'skill-1', 'skill-2', 'skill-3', 'dodge', 'use-item', 'buffs', 'team', 'mana'], way: ['skills', 'attack', 'skill-1', 'skill-2', 'skill-3', 'dodge', 'use-item', 'goal', 'team', 'buffs', 'mana', 'money', 'bag-button'], town: ['money', 'goal', 'bag-button'] });
 const language = plan.language, level = () => hero.level, base = { attack: 6, armour: 0, health: 80 };
-const screens = new Screens(document.body, { place, isCalm: () => !settings.get('motion'), words: { close: say('Close', 'Tutup') }, purse: () => [['coin', hero.money]], close: () => { game.scene = 'play'; hud.hide(false); }, tabs: [
+const screens = new Screens(document.body, { place, isCalm: () => settings.get('motion'), words: { close: say('Close', 'Tutup') }, purse: () => [['coin', hero.money]], close: () => { game.scene = 'play'; hud.hide(false); }, tabs: [
   { id: 'bag', name: say('Bag', 'Tas'), icon: 'bag', news: () => hero.bag.filter(it => it.isNew).length, draw: bag({ hero, slots: SLOTS, words: (await import('./bag.js')).WORDS[language], level, base, use: () => heal(40) }) },
   { id: 'skills', name: say('Skills', 'Jurus'), icon: 'spark', news: () => hero.points, draw: skills({ tree: TREE, hero, level, language }) },
   { id: 'quests', name: say('Quests', 'Misi'), icon: 'scroll', draw: quests({ all: QUESTS, followed: () => followed, follow: it => { followed = it; }, language }) },

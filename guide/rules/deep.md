@@ -22,7 +22,7 @@ A rounded card over a dimmed game, tabs as pills, a table of numbers, one bright
 | `hangar` | cells of light, a beam | rings of a reactor | a globe | a wall of glass | neon, hexa, glass, tactical, zero... |
 | `sketch` | stickers in a book | a tree that grows | a list | a catalogue and a receipt | notebook, cream, mint, stall... |
 
-Another look in another place: `export * from './hangar.js';` in `place.js`, the CSS of it in `place.css`. Between the pages the camera moves; nothing slides in.
+Another look in another place: `--place hangar`. A `place.js` and `place.css` that you wrote yourself stay. Between the pages the camera moves; nothing slides in.
 - The hero is large, stands in the light of the place, and what is worn is around them: `--hero my.png` (nothing behind it; without it a knight from a recipe).
 - Things are pictures of things, not signs in boxes: `game-mcp model picture sword.json sword.png --turn=20,10,-45` draws a recipe (guide: make) with the light of a studio. They are in `art/`; for your own, `:root{--thing-sword:url(my.png)}` after `skin.css`.
 - Your own place: a file with `views` (where the camera looks for each page), `paint(pen, w, h, view, time, colours, box)` and, when the tree grows another way, `spot(node, wide, high)` in percent; and a CSS file like `arena.css` that says where the parts lie. **Another place is another arrangement, not another picture behind the same one.** What would this world use: a kitchen, a cockpit, an aquarium?

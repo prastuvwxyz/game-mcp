@@ -60,13 +60,27 @@ function wobbles(style) {
   return Math.abs(pen.measureText('1').width - pen.measureText('8').width) > 1;
 }
 
-/** Between the two pictures nothing else may change. */
-let stood = [];
-function hudWords(shown) {
+/** Between the two pictures nothing else may change: a background that moves by itself waits, too. */
+let stood = [], held = null;
+async function hold() {
+  const { requestAnimationFrame: ask, cancelAnimationFrame: cancel } = window, waiting = new Map(); let last = 0;
+  held = { ask, cancel, waiting };
+  window.requestAnimationFrame = run => { waiting.set(--last, run); return last; }; // below zero: never the number of a real one
+  window.cancelAnimationFrame = id => { if (!waiting.delete(id)) cancel.call(window, id); };
+  for (let i = 0; i < 2; i++) await new Promise(real.frame); // what was asked for before
+}
+function letGo() {
+  if (!held) return;
+  const { ask, cancel, waiting } = held; held = null;
+  window.requestAnimationFrame = ask; window.cancelAnimationFrame = cancel;
+  for (const run of waiting.values()) ask.call(window, run);
+}
+async function hudWords(shown) {
   document.getElementById('__game-mcp-words')?.remove();
-  if (shown) { for (const it of stood) it.play(); stood = []; return; }
+  if (shown) { letGo(); for (const it of stood) it.play(); stood = []; return; }
   stood = document.getAnimations().filter(it => it.playState === 'running');
   for (const it of stood) it.pause();
+  await hold();
 }
 function hudWithoutWords() {
   const style = document.createElement('style');

@@ -17,7 +17,8 @@ export function paint(pen, w, h, [at], time, { paper, accent, second }, [bx, by,
   pen.fillStyle = mix(deep, accent, 0.18); for (let y = 0; y < 9; y++) for (let x = 0; x < 16; x++) { const r = (9 - y) * 1.25 * u * Math.max(0, 1 - x / 16) * 1.5; if (r < 0.6) continue; const px = (x + (y % 2) / 2) * 25 * u, py = y * 22 * u; pen.beginPath(); pen.arc(px, h - py, r, 0, 7); pen.arc(w - px, py, r, 0, 7); pen.fill(); }
   const pages = [stage, hills, wall, steps];
   pages.forEach((draw, i) => { if (Math.abs(at - i) < 0.999) { pen.save(); pen.translate((i - at) * w, 0); draw(pen, { w, h, u, flat, time, hue, deep, accent, second, bx, by, bw, bh }); pen.restore(); } });
-  for (let i = 0; i < 34; i++) { const t = (time * (0.03 + any(i) * 0.04) + any(i + 60)) % 1, x = (any(i + 20) + Math.sin(time * 0.6 + i) * 0.012) * w, y = t * h * 1.1 - 20, s = (5 + any(i + 9) * 7) * u, lean = Math.sin(time * 2.4 + i * 2); pen.fillStyle = [accent, '#ffffff', mix(second, '#ffffff', 0.3)][i % 3]; pen.globalAlpha = 0.8; pen.save(); pen.translate(x, y); pen.rotate(i + time * 0.7); pen.fillRect(-s, -s * 0.45 * lean, s * 2, s * 0.9 * lean); pen.restore(); } pen.globalAlpha = 1;
+  // Only over the stage: paper behind a word cannot be read.
+  for (let i = 0; i < 34; i++) { const t = (time * (0.03 + any(i) * 0.04) + any(i + 60)) % 1, x = (0.24 + any(i + 20) * 0.44 + Math.sin(time * 0.6 + i) * 0.012) * w, y = (0.13 + t * 0.5) * h, s = (5 + any(i + 9) * 7) * u, lean = Math.sin(time * 2.4 + i * 2); pen.fillStyle = [accent, '#ffffff', mix(second, '#ffffff', 0.3)][i % 3]; pen.globalAlpha = 0.8 * Math.min(1, t * 8, (1 - t) * 5); pen.save(); pen.translate(x, y); pen.rotate(i + time * 0.7); pen.fillRect(-s, -s * 0.45 * lean, s * 2, s * 0.9 * lean); pen.restore(); } pen.globalAlpha = 1;
 }
 
 function disc(pen, x, y, r, high, top, side) {

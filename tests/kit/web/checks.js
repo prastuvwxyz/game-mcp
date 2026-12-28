@@ -963,7 +963,9 @@ const threw = run => { try { run(); return null; } catch (error) { return error.
   const list = [{ id: 'mode', group: 'a', form: 'choice', options: ['a', 'b', 'c'], value: 'a' }, { id: 'jump', group: 'a', form: 'keys', value: ['KeyW'] }], kept = new Map(), store = { getItem: it => kept.get(it) ?? null, setItem: (it, to) => kept.set(it, to) };
   const all = new Settings(list, { store, page: null }), saved = () => JSON.parse(kept.get('settings')).mode; all.set('jump', ['KeyZ']);
   all.attempt('mode', 'b', 0.01); all.attempt('mode', 'c', 0.03); same('what is tried is not kept', saved(), 'a'); await new Promise(done => setTimeout(done, 80)); same('tried twice, back to the first', [all.get('mode'), saved()], ['a', 'a']);
-  const sure = all.attempt('mode', 'b', 0.02); sure(); await new Promise(done => setTimeout(done, 50)); same('said yes to', [all.get('mode'), saved()], ['b', 'b']); all.reset('a'); same('keys stay', [all.get('mode'), all.get('jump')], ['a', ['KeyZ']]);
+  const sure = all.attempt('mode', 'b', 0.02); sure(); await new Promise(done => setTimeout(done, 50)); same('said yes to', [all.get('mode'), saved()], ['b', 'b']); all.attempt('mode', 'c', 0.02); all.set('mode', 'a'); await new Promise(done => setTimeout(done, 50)); same('a choice ends the try', all.get('mode'), 'a');
+  all.set('mode', 'c'); all.attempt('mode', 'b', 0.02); all.reset('a'); await new Promise(done => setTimeout(done, 50)); same('and so do the first values', all.get('mode'), 'a');
+  try { all.attempt('mode', 'x', 0.01); } catch { /* not one of them */ } all.set('mode', 'c'); await new Promise(done => setTimeout(done, 40)); same('nonsense tries nothing', all.get('mode'), 'c'); all.reset('a'); same('keys stay', [all.get('mode'), all.get('jump')], ['a', ['KeyZ']]);
 }
 
 {

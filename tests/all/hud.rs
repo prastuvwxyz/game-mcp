@@ -402,11 +402,16 @@ fn its_screens_can_be_read_in_every_kind_of_look() {
 
 #[test]
 fn nothing_of_somebody_else_is_written_over() {
-    for (file, more) in [("index.html", "all"), ("skin.css", "glass")] {
+    for (genre, file, more) in [
+        ("racing", "index.html", "all"),
+        ("racing", "skin.css", "glass"),
+        ("action rpg", "place.js", "neon"),
+        ("action rpg", "place.css", "neon"),
+    ] {
         let folder = TempDir::new().unwrap();
         fs::write(folder.path().join(file), "mine").unwrap();
         let said = Command::new(env!("CARGO_BIN_EXE_game-mcp"))
-            .args(["hud", "racing", "--look", more, "--folder"])
+            .args(["hud", genre, "--look", more, "--folder"])
             .arg(folder.path())
             .output()
             .unwrap();
@@ -432,4 +437,82 @@ fn a_window_over_all_does_not_hide_what_sticks_out_of_the_screen() {
             .any(|it| it.contains("Reset") && it.contains("outside the screen")),
         "{report:?}"
     );
+}
+
+#[test]
+fn a_mistake_in_the_name_of_the_hero_costs_nothing_and_an_own_place_stays() {
+    let folder = TempDir::new().unwrap();
+    let run = |more: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_game-mcp"))
+            .args(["hud", "action rpg", "--look", "neon", "--folder"])
+            .arg(folder.path())
+            .args(more)
+            .output()
+            .unwrap()
+    };
+    assert!(!run(&["--hero", "nope.png"]).status.success());
+    assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 0);
+    assert!(run(&[]).status.success());
+    let place = folder.path().join("place.js");
+    assert!(fs::read_to_string(&place).unwrap().contains("hangar"));
+    assert!(run(&["--place", "sketch"]).status.success());
+    assert!(fs::read_to_string(&place).unwrap().contains("sketch"));
+    assert!(folder.path().join("desk.js").exists());
+    fs::write(&place, "// mine").unwrap();
+    let told = run(&[]);
+    assert!(String::from_utf8_lossy(&told.stdout).contains("place.js"));
+    assert_eq!(fs::read_to_string(&place).unwrap(), "// mine");
+}
+
+/// What a kit has to bear in a game that is not ours.
+#[test]
+fn the_place_lives_once_and_two_windows_do_not_fight() {
+    let folder = made(&["action rpg", "--look", "neon"]);
+    let game = opened(&folder, 1280, 720);
+    let still = "document.querySelector('.screens canvas').toDataURL()";
+    let moves = |game: &WebGame| {
+        let before = game.eval(still).unwrap();
+        play(game, "step:20");
+        before != game.eval(still).unwrap()
+    };
+    play(&game, "step:10 press:KeyI step:120");
+    assert!(moves(&game), "the place stands still");
+    let calm = opened(&folder, 1280, 720);
+    calm.eval("localStorage.setItem('hud-preview', '{\"motion\": true}')")
+        .unwrap();
+    play(&calm, "reload step:10 press:KeyI step:120");
+    assert!(!moves(&calm), "less movement, and it moves");
+    play(&game, "press:Escape step:2");
+    // One loop however often it is opened, none while it has no size, and the focus goes to the window opened last.
+    let told = game
+        .eval(
+            "(async () => {
+              const { Screens } = await import('./screens.js'), { SettingsMenu } = await import('./menu.js'), { Settings } = await import('./settings.js');
+              let paints = 0; const box = document.body.appendChild(document.createElement('div'));
+              const place = { views: {}, paint: () => { paints++; } }, tabs = [{ id: 'a', name: 'A', icon: 'bag', draw: page => page.append(document.createElement('button')) }];
+              const it = new Screens(box, { tabs, place }), frame = () => new Promise(done => requestAnimationFrame(done));
+              it.open(); it.open(); it.open(); it.shut(); it.open(); it.shut(); it.open(); await frame(); await frame(); paints = 0; for (let i = 0; i < 5; i++) await frame();
+              const many = paints; it.root.style.display = 'none'; await frame(); paints = 0; await frame(); await frame(); const folded = paints;
+              it.root.style.display = ''; await frame(); await frame(); const again = paints > 0;
+              const menu = new SettingsMenu(box, new Settings([{ id: 'x', group: 'g', name: 'X', form: 'switch', value: true }], { store: null, page: null })); menu.open(); await new Promise(done => queueMicrotask(done));
+              const isThere = menu.root.contains(document.activeElement); menu.remove(); it.remove(); box.remove();
+              return [many, folded, again, isThere].join();
+            })()",
+        )
+        .unwrap();
+    assert_eq!(told.trim_matches('"'), "5,0,true,true");
+}
+
+#[test]
+fn a_background_that_moves_is_no_mistake_and_goes_on_after_the_look() {
+    let folder = page(
+        "<b style='left:40px;top:320px;width:300px;font:16px sans-serif'>Score&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;12</b>
+         <script>let turn = 0; const pen = document.querySelector('canvas').getContext('2d');
+         (function draw() { window.seen = ++turn; pen.fillStyle = `rgb(${[0, 1, 2].map(() => (turn % 7) * 16)})`; pen.fillRect(0, 0, 64, 64); requestAnimationFrame(draw); })();</script>",
+    );
+    let game = WebGame::open(Path::to_str(folder.path()).unwrap(), &phone()).unwrap();
+    let report = play(&game, "hud");
+    assert!(report.is_clean(), "{:?}", report.failed);
+    let goes = "(async () => { const was = window.seen; for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); return was !== window.seen; })()";
+    assert_eq!(game.eval(goes).unwrap(), "true");
 }

@@ -30,8 +30,8 @@ export class Screens {
     Object.assign(this, { tabs, place, purse, close, isCalm, words: { close: 'Close', ...words } }); this.at = tabs[0].id;
     this.root = into.appendChild(make('div', { className: 'menu screens', hidden: true }));
     this.root.setAttribute('role', 'dialog'); this.root.setAttribute('aria-modal', 'true'); this.root.tabIndex = -1;
-    // A click beside everything takes the focus away, and with it the keyboard: it stays in the window.
-    this.root.addEventListener('focusout', () => queueMicrotask(() => { if (this.isOpen && !this.root.contains(document.activeElement)) this.root.focus({ preventScroll: true }); }));
+    // A click beside everything takes the focus away, and with it the keyboard: it stays in the window. But another window may have it.
+    this.root.addEventListener('focusout', () => queueMicrotask(() => { if (this.isOpen && (document.activeElement ?? document.body) === document.body) this.root.focus({ preventScroll: true }); }));
     this.root.addEventListener('pointerdown', () => { this.#touched = true; });
     // The finger that opened it is still down: its click must not choose what appeared under it.
     this.root.addEventListener('click', e => { if (e.detail && !this.#touched) { e.stopPropagation(); e.preventDefault(); } }, true);
@@ -40,8 +40,8 @@ export class Screens {
   }
 
   open(id = this.at) {
-    if (!this.isOpen) this.from = document.activeElement;
-    this.#touched = false; this.isOpen = true; this.root.hidden = false; this.show(id); if (this.place) live(this);
+    const isNew = !this.isOpen; if (isNew) this.from = document.activeElement;
+    this.#touched = false; this.isOpen = true; this.root.hidden = false; this.show(id); if (this.place && isNew) live(this);
   }
   shut() { this.isOpen = false; this.root.hidden = true; this.from?.focus?.(); this.close(); }
   /** Away with it, for good. */

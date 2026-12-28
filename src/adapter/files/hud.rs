@@ -50,6 +50,30 @@ const PLACES: [(&str, &[&str]); 4] = [
 /// The small game itself needs these of the camp in any place.
 const ALWAYS: [&str; 2] = ["campfire.js", "merchant.js"];
 
+/// The place of that name, for another one than the look has.
+pub fn place(name: &str) -> Result<&'static str> {
+    let names = PLACES.map(|(it, _)| it);
+    names
+        .into_iter()
+        .find(|it| *it == name)
+        .with_context(|| format!("no place {name}; there are {}", names.join(", ")))
+}
+
+/// `place.js` and `place.css`, which name the files of a place.
+fn ways_to(place: &str) -> [(&'static str, String); 2] {
+    let imports = PLACES
+        .iter()
+        .filter(|(name, _)| *name == place)
+        .flat_map(|(_, files)| files.iter())
+        .filter(|file| file.ends_with(".css"))
+        .map(|file| format!("@import url({file});\n"))
+        .collect();
+    [
+        ("place.js", format!("export * from './{place}.js';\n")),
+        ("place.css", imports),
+    ]
+}
+
 /// How a HUD is dressed.
 pub enum Dress {
     Look(Look),
@@ -115,11 +139,18 @@ pub fn write(
     hero: Option<&Path>,
     folder: &Path,
 ) -> Result<Made> {
+    let hero = hero.map(things::own).transpose()?;
     if !folder.join("plan.json").exists() {
         // Made anew each time later on; but the first time they can only be somebody's own.
-        let theirs = ["skin.css", "font.woff2", "font-licence.txt", "art"]
-            .iter()
-            .find(|it| folder.join(it).exists());
+        let mut ours = vec!["skin.css", "font.woff2", "font-licence.txt", "art"];
+        if plan.is_deep() {
+            ours.extend(["place.js", "place.css"]);
+        }
+        let is_other = |it: &Vec<u8>| fs::read(folder.join("hero.png")).is_ok_and(|now| now != *it);
+        if hero.as_ref().is_some_and(is_other) {
+            ours.push("hero.png");
+        }
+        let theirs = ours.iter().find(|it| folder.join(it).exists());
         if let Some(theirs) = theirs {
             bail!(
                 "{} is there already and is not of a HUD: choose a new folder, such as {}",
@@ -130,6 +161,12 @@ pub fn write(
     }
     let art = folder.join("art");
     fs::create_dir_all(&art).with_context(|| format!("could not make {}", art.display()))?;
+    // First of all: it says whose folder this is, also when something below goes wrong.
+    let own_plan = folder.join("plan.json");
+    if !own_plan.exists() {
+        fs::write(&own_plan, serde_json::to_string_pretty(plan)?)?;
+    }
+    let mut kept = Vec::new();
     let (icons, keys) = (plan.icons(), plan.keys());
     let (pictures, mut css, unread) = match dress {
         Dress::Look(look) => {
@@ -150,20 +187,17 @@ pub fn write(
     if plan.is_deep() {
         let icon = dress.icon();
         css += &things::write(icon, &art)?;
-        // Made anew with the look, as skin.css is: another look may be in another place.
-        let place = dress.place();
-        fs::write(
-            folder.join("place.js"),
-            format!("export * from './{place}.js';\n"),
-        )?;
-        let imports: String = PLACES
-            .iter()
-            .filter(|(name, _)| *name == place)
-            .flat_map(|(_, files)| files.iter())
-            .filter(|file| file.ends_with(".css"))
-            .map(|file| format!("@import url({file});\n"))
-            .collect();
-        fs::write(folder.join("place.css"), imports)?;
+        // Made anew with the look, as skin.css is: another look may be in another place. One of your own stays.
+        for (i, (name, text)) in ways_to(dress.place()).into_iter().enumerate() {
+            let file = folder.join(name);
+            let now = fs::read_to_string(&file).unwrap_or_default();
+            let is_ours = now.is_empty() || PLACES.iter().any(|(it, _)| ways_to(it)[i].1 == now);
+            if is_ours {
+                fs::write(file, text)?;
+            } else {
+                kept.push(name.to_owned());
+            }
+        }
         things::hero(hero, icon, folder)?;
     }
     fs::write(folder.join("skin.css"), css)?;
@@ -182,7 +216,6 @@ pub fn write(
             if plan.is_deep() { DEEP } else { PREVIEW }.to_owned(),
         ),
     ];
-    let mut kept = Vec::new();
     let elsewhere: Vec<&str> = PLACES
         .iter()
         .filter(|(place, _)| *place != dress.place())

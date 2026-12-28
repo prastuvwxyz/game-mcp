@@ -15,6 +15,9 @@ const WORDS = {
   id: { on: 'Nyala', off: 'Mati', back: 'Kembali', reset: 'Atur ulang halaman ini', press: 'Tekan tombol' },
 };
 
+/** Only then is it taken back: another window, or a question beside this one, may have it. */
+const isNowhere = () => !document.activeElement || document.activeElement === document.body;
+
 export class SettingsMenu {
   constructor(into, settings, { title = 'Settings', language = 'en', words = {}, close = () => {}, act = () => {} } = {}) {
     Object.assign(this, { settings, close, act, title, words: { ...WORDS[language], ...words } });
@@ -22,7 +25,7 @@ export class SettingsMenu {
     this.root = into.appendChild(make('div', { className: 'menu', hidden: true }));
     this.root.setAttribute('role', 'dialog'); this.root.setAttribute('aria-modal', 'true'); this.root.tabIndex = -1;
     // A click beside everything takes the focus away, and with it the keys: it stays in the menu.
-    this.root.addEventListener('focusout', () => queueMicrotask(() => { if (!this.root.hidden && !this.root.contains(document.activeElement)) this.root.focus({ preventScroll: true }); })); this.root.setAttribute('aria-label', title);
+    this.root.addEventListener('focusout', () => queueMicrotask(() => { if (!this.root.hidden && isNowhere()) this.root.focus({ preventScroll: true }); })); this.root.setAttribute('aria-label', title);
     // The finger that opened the menu is still down: its click must not choose what appeared under it.
     this.root.addEventListener('pointerdown', () => { this.touched = true; });
     this.root.addEventListener('click', e => { if (e.detail && !this.touched) { e.stopPropagation(); e.preventDefault(); } }, true);

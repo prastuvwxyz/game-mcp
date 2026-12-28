@@ -48,13 +48,18 @@ pub fn write(icon: &str, art: &Path) -> Result<String> {
     ))
 }
 
+/// Your own picture of the hero, read before anything is written.
+pub fn own(file: &Path) -> Result<Vec<u8>> {
+    let bytes = fs::read(file).with_context(|| format!("could not read {}", file.display()))?;
+    picture::size(&bytes).with_context(|| format!("{} is not a .png", file.display()))?;
+    Ok(bytes)
+}
+
 /// Your own picture of the hero, or a knight until there is one. A picture that is there stays.
-pub fn hero(own: Option<&Path>, icon: &str, folder: &Path) -> Result<()> {
+pub fn hero(own: Option<Vec<u8>>, icon: &str, folder: &Path) -> Result<()> {
     let file = folder.join("hero.png");
     if let Some(own) = own {
-        let bytes = fs::read(own).with_context(|| format!("could not read {}", own.display()))?;
-        picture::size(&bytes).with_context(|| format!("{} is not a .png", own.display()))?;
-        return Ok(fs::write(file, bytes)?);
+        return Ok(fs::write(file, own)?);
     }
     if file.exists() {
         return Ok(());

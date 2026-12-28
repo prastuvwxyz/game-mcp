@@ -36,9 +36,16 @@ export class Settings {
   get(id) { if (!this.by.has(id)) throw new Error(`no setting ${id}`); return this.#values[id]; }
   on(listener) { this.#listeners.add(listener); return () => this.#listeners.delete(listener); }
 
-  set(id, value) {
+  /** What the player chooses. It ends a try of the same setting. */
+  set(id, value) { const fit = this.#fitting(id, value); clearTimeout(this.#tried.get(id)?.back); this.#tried.delete(id); this.#put(id, fit); }
+
+  #fitting(id, value) {
     const fit = this.#fit(this.by.get(id), value);
     if (fit === undefined) throw new Error(`${id} cannot be ${JSON.stringify(value)}`);
+    return fit;
+  }
+
+  #put(id, fit) {
     this.#values[id] = fit;
     // What is only tried is not kept: who closes the game in the dark gets the old one back.
     const sure = { ...this.#values, ...Object.fromEntries([...this.#tried].map(([it, { before }]) => [it, before])) };
@@ -49,10 +56,10 @@ export class Settings {
 
   /** For what can make the screen unusable: goes back by itself unless the returned function is called in time. */
   attempt(id, value, seconds = 15) {
-    const old = this.#tried.get(id), before = old ? old.before : this.get(id); clearTimeout(old?.back);
-    const end = to => { this.#tried.delete(id); this.set(id, to); }, own = { before, back: setTimeout(() => end(before), seconds * 1000) };
-    this.#tried.set(id, own); this.set(id, value);
-    return () => { if (this.#tried.get(id) === own) { clearTimeout(own.back); end(this.get(id)); } };
+    const fit = this.#fitting(id, value), old = this.#tried.get(id), before = old ? old.before : this.get(id); clearTimeout(old?.back);
+    const own = { before, back: setTimeout(() => this.set(id, before), seconds * 1000) };
+    this.#tried.set(id, own); this.#put(id, fit);
+    return () => { if (this.#tried.get(id) === own) this.set(id, this.get(id)); };
   }
 
   /** One group, or all. Never the language, who cannot read the menu cannot find it again, and never the keys along with it. */
