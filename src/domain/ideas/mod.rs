@@ -8,6 +8,7 @@
 //! somewhere else.
 
 mod genre;
+mod worn;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -20,6 +21,7 @@ use serde::Deserialize;
 
 use super::random::mix;
 pub use genre::{Genre, genre, genres};
+pub use worn::worn_out;
 
 const WAYS: &str = include_str!("ways.txt");
 const TWISTS: &str = include_str!("twists.txt");
@@ -45,40 +47,6 @@ const ASKS: [(&str, &[&str]); 5] = [
 const HANDS: [&str; 12] = [
     "tap", "hold", "swipe", "drag", "draw", "two", "move", "pick", "place", "type", "speak",
     "watch",
-];
-
-/// What small models built again and again in a trial, and words that give it away in a plan.
-const WORN_OUT: [(&str, &[&str]); 4] = [
-    (
-        "stop it in the green band",
-        &[
-            "green band",
-            "green zone",
-            "green area",
-            "the green",
-            "marker",
-            "sweet spot",
-            "right zone",
-            "until full",
-            "until it is full",
-        ],
-    ),
-    (
-        "serve the queue before its patience ends",
-        &["patience", "impatient", "queue", "waiting customer"],
-    ),
-    (
-        "give the right change",
-        &[
-            "right change",
-            "correct change",
-            "count out",
-            "counts out",
-            "exact change",
-            "exact sum",
-        ],
-    ),
-    ("wipe it clean", &["wipe", "wipes", "rub", "rubs"]),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -439,8 +407,7 @@ pub fn deal(wish: &Wish) -> Result<Vec<Dealt>> {
 /// What whoever has no idea makes, such as a press at the right moment. It is dealt last.
 fn is_worn_out(asks: &str, hands: &str, does: &str, choice: &str) -> bool {
     let is_press = asks == "timing" && ["tap", "hold"].contains(&hands);
-    let mut all = WORN_OUT.iter();
-    is_press || all.any(|(_, signs)| says_one_of(does, choice, signs))
+    is_press || worn_out(&format!("{does} {choice}")).next().is_some()
 }
 
 /// For each way another genre, one that asks the same as long as there is one left.
@@ -525,16 +492,6 @@ pub struct Planned {
     pub gives: String,
 }
 
-/// As whole words, in what the player does or decides.
-fn says_one_of(does: &str, choice: &str, signs: &[&str]) -> bool {
-    let said: String = format!(" {does} {choice} ")
-        .to_lowercase()
-        .chars()
-        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
-        .collect();
-    signs.iter().any(|sign| said.contains(&format!(" {sign} ")))
-}
-
 impl Plan {
     pub fn read(text: &str) -> Result<Self> {
         let plan: Self = serde_json::from_str(text).context(
@@ -599,20 +556,16 @@ impl Plan {
                     )
                 }),
         );
-        for (what, signs) in WORN_OUT {
-            let names: Vec<_> = self
-                .parts
-                .iter()
-                .filter(|part| says_one_of(&part.does, &part.choice, signs))
-                .map(|part| part.name.as_str())
-                .collect();
-            if !names.is_empty() {
-                // No name in the command: the plan may be a stranger's, and the command is there to be copied.
-                findings.push(format!(
-                    "{}: \"{what}\" is what everybody makes first, and players know it. Take another way: `game-mcp ideas --part <activity> --avoid timing --many 8`",
-                    names.join(", ")
-                ));
-            }
+        for part in &self.parts {
+            // No name in a command: the plan may be a stranger's, and a command is there to be copied.
+            findings.extend(worn_out(&format!("{} {}", part.does, part.choice)).map(|worn| {
+                format!(
+                    "{}: \"{}\" is what everybody makes first. Build something else, for example: {}",
+                    part.name,
+                    worn.what,
+                    worn.instead.join("; or ")
+                )
+            }));
         }
         // The last one gives the result.
         let before_last = self.parts.iter().take(all - 1);
@@ -798,7 +751,7 @@ mod tests {
             assert!(
                 told.len() == 1
                     && told[0].starts_with("oil: \"")
-                    && told[0].contains("--part <activity>"),
+                    && told[0].contains("Build something else"),
                 "{told:?}"
             );
         }

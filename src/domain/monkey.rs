@@ -33,6 +33,7 @@ const PATIENCE: u32 = 150;
 /// The same when only something unseen moved, such as a clock inside the game.
 const LONG_PATIENCE: u32 = 3600;
 const MOST_SCENES: usize = 50;
+const MOST_WORDS: usize = 1000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -215,6 +216,9 @@ pub struct Walked {
     pub said: Vec<String>,
     /// Whether the newest scene was left for one that was known.
     pub ended: bool,
+    /// Everything it read on the way.
+    #[serde(skip)]
+    pub read: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -244,6 +248,7 @@ impl Track {
                 froze: None,
                 said: Vec::new(),
                 ended: false,
+                read: BTreeSet::new(),
             },
             errors: 0,
             ran: false,
@@ -270,6 +275,7 @@ impl Track {
             None => Some((here(), 1)),
         };
         self.walked.steps = steps;
+        self.reads(seen);
         if let Some((since, DEAD)) = &self.still {
             self.walked.froze = Some(since.clone());
             return false;
@@ -298,6 +304,13 @@ impl Track {
             self.walked.ended = self.walked.scenes.len() > 1;
         }
         true
+    }
+
+    fn reads(&mut self, seen: &Seen) {
+        let left = MOST_WORDS.saturating_sub(self.walked.read.len());
+        // The page chose these words.
+        let new = seen.said().into_iter().take(left).map(clip);
+        self.walked.read.extend(new);
     }
 
     pub fn end(self) -> Walked {

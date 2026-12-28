@@ -14,6 +14,7 @@ It plays the game's **own loop**, with real keys and fingers, as a person does:
 | a finger never got past a scene, keys did | the button does not listen to `pointerdown`, or only to a key |
 | only keys got to a scene | a note: try that way by finger yourself, or `--seconds 300` |
 | whoever does nothing wins, or reads something kind | the rules count only mistakes; count what was done |
+| the screen says "in the green band", "patience", "right change", "wipe" | what everybody makes first. Rebuild that part from one of the ways it gives; another wording is the same game |
 
 `--seconds 90` how long each plays, `--seeds 4` how many games, `--win dawn` the scene of a won game when it is not `won`.
 
