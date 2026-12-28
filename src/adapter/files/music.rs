@@ -166,13 +166,18 @@ pub fn make(recipe: &Path, folder: &Path) -> Result<Made> {
 }
 
 /// Writes the recipe of an idea. What stands there already may be somebody's song, and stays.
-pub fn save_idea(idea: &Idea, folder: &Path) -> Result<PathBuf> {
+pub fn save_idea(idea: &Idea, folder: &Path, recordings: &str) -> Result<PathBuf> {
     let name = format!("{}.json", idea.file());
     let file = folder.join(&name);
     ensure!(
         !file.exists(),
         "{} is there already, and stays: choose another folder",
         file.display()
+    );
+    let is_there = |it: &Path| it.join(recordings).is_dir();
+    ensure!(
+        idea.needs.is_empty() || is_there(folder) || !is_there(Path::new("")),
+        "a recipe finds only what is in its own folder: save it beside `{recordings}`, with `--save .`"
     );
     write_own(folder, Path::new(&name), idea.start.as_bytes())
 }

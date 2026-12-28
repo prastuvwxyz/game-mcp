@@ -875,7 +875,7 @@ pub fn run() -> Result<ExitCode> {
                 }
                 match &save {
                     Some(folder) => {
-                        let file = music::save_idea(&it, folder)?;
+                        let file = music::save_idea(&it, folder, &recordings)?;
                         let (file, folder) = (file.display(), folder.display());
                         println!(
                             "Listen: game-mcp music make {file} {folder}/{}\n",

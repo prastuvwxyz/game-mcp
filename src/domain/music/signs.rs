@@ -232,7 +232,8 @@ fn strange(song: &Song, part: &Whole, events: &[Event]) -> Result<Option<String>
     let places = strange
         .map(|it| {
             format!(
-                "{}.{}",
+                "{} at {}.{}",
+                it.pitch.map(name).unwrap_or_default(),
                 (it.at / song.beats as f32) as u32 + 1,
                 ((it.at % song.beats as f32 + 1.0) * 100.0).round() / 100.0
             )
@@ -246,8 +247,8 @@ fn strange(song: &Song, part: &Whole, events: &[Event]) -> Result<Option<String>
             .collect::<Vec<_>>()
             .join(", ");
         format!(
-            "{} notes are neither in the chord nor in the key, at bar.beat {shown}: meant so?",
-            places.len()
+            "neither in the chord nor in the key, by bar.beat: {shown}{}. Meant so?",
+            if places.len() > 6 { ", ..." } else { "" }
         )
     }))
 }
@@ -339,6 +340,6 @@ mod tests {
         let text = found(
             r#""a": { "bars": 4, "chords": "C", "play": { "tune": "1 2 3 . | F#5 - . ." } }"#,
         );
-        assert!(text.contains("at bar.beat 2.1, 4.1"), "{text}");
+        assert!(text.contains("F#5 at 2.1, F#5 at 4.1"), "{text}");
     }
 }
