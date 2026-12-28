@@ -23,7 +23,7 @@ const SUN: Tint = [1.0, 0.95, 0.86];
 const SKY: Tint = [0.42, 0.47, 0.66];
 
 /// Where a shape is, and the way back to the drawing of the recipe, so that scratches stay on the thing.
-enum Way<'a> {
+pub enum Way<'a> {
     Stiff(Place),
     /// Mirrored at half of this.
     Mirror(Place, f32),
@@ -34,7 +34,7 @@ enum Way<'a> {
 }
 
 impl Way<'_> {
-    fn apply(&self, at: Spot) -> Spot {
+    pub fn apply(&self, at: Spot) -> Spot {
         match self {
             Self::Stiff(place) => place.apply(at),
             Self::Mirror(place, wide) => place.apply([wide - at[0], at[1]]),

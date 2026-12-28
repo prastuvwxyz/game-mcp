@@ -9,6 +9,7 @@ mod paint;
 mod piece;
 mod pose;
 mod recipe;
+pub(crate) mod skeleton;
 mod style;
 
 use anyhow::{Result, ensure};
