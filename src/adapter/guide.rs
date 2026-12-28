@@ -23,7 +23,7 @@ macro_rules! code {
 }
 
 #[rustfmt::skip]
-const TOPICS: [(&str, &str, &str); 87] = [
+const TOPICS: [(&str, &str, &str); 96] = [
     page!("start", "workflow", "from idea to a tested game, step by step"),
     page!("start", "hook", "the window.game / GameHook contract, with code"),
     page!("check", "tape", "record a person playing, and play it again as a test"),
@@ -41,7 +41,15 @@ const TOPICS: [(&str, &str, &str); 87] = [
     code!("kit/web/beat.js", "code: song clock, changes of speed, judging of keys, how late a player is, sounds ahead of time"),
     page!("rules", "sound", "sounds from real recordings that fit what hits what; cut, make, compare without ears"),
     code!("kit/web/sound.js", "code: puts sounds together from piles while the game runs, never twice the same; wakes up after an interruption"),
-    code!("kit/web/blows.js", "code: 14 weapons on 11 materials as data, in time with the animation"),
+    page!("rules", "recordings", "free recordings (CC0) for guns, bows, spells, steps, creatures and places: which pack, which files"),
+    code!("kit/sounds/guns.json", "recipe: 7 guns, their echo, a bow; layers that people liked, for `game-mcp sound make`"),
+    code!("kit/sounds/spells.json", "recipe: cast, flight and hit of fire, ice, lightning, water, wind, earth, light and dark"),
+    code!("kit/web/meter.js", "code: how loud each kind of sound is after the mixer, and what is out of order; no ears needed"),
+    code!("kit/web/piles.js", "code: which recording comes next, never the same twice in a row; sound.js needs it"),
+    code!("kit/web/mixer.js", "code: volumes for effects, music, voice, place and menu; echo of a cave or hut; near and far; music steps back for a voice"),
+    code!("kit/web/ambience.js", "code: wind, rain and birds without a loop that is heard; fires and rivers that stand somewhere"),
+    code!("kit/web/cues.js", "code: guns, reload, 14 spells, steps on 9 grounds, creatures and menu as data, in time"),
+    code!("kit/web/blows.js", "code: 14 weapons on 11 materials as data, in time with the animation; how hard a swing is, from the path of its tip"),
     page!("release", "online", "multiplayer: who decides, which APIs, messages, tests with several players, load"),
     page!("look", "2d", "sprites, pixels, layers, cameras"),
     page!("look", "2.5d", "a side view with depth, drawn figures in a 3D world, isometric: which one, rules, code"),
@@ -71,6 +79,7 @@ const TOPICS: [(&str, &str, &str); 87] = [
     page!("start", "techniques", "which technique solves which problem, and when you do not need it"),
     page!("rules", "feel", "movement, camera, animation, sound, menus, players with other needs"),
     code!("kit/web/path.js", "code: A*, straight ways, flow field for crowds"),
+    page!("check", "check", "find crashes, dead buttons and unearned wins without a script or a bot"),
     page!("check", "bot", "code that reacts and plays: can the game be won, and how often?"),
     page!("rules", "balance", "is it too easy, too hard, or luck? does the economy hold for days? is anything lost or doubled?"),
     code!("kit/web/economy.js", "code: plays an economy for days with five kinds of buyers, and finds dead ends and money that piles up"),
@@ -167,8 +176,9 @@ mod tests {
         for (name, _, text) in TOPICS {
             assert!(list.contains(name));
             assert_eq!(read(name).unwrap(), text);
-            // C# needs more words for the same.
-            let most = if name.ends_with(".cs") || name.ends_with(".rs") {
+            // C# needs more words for the same, and a recipe is copied, not read.
+            let most = if name.ends_with(".cs") || name.ends_with(".rs") || name.ends_with(".json")
+            {
                 10_000
             } else {
                 7500

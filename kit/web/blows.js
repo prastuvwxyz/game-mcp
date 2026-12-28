@@ -51,11 +51,30 @@ export function blow(weapon, material) {
 
 /**
  * Swing and blow, on time with the animation. `lands`: seconds from now until the blow (`model make` prints it for a clip).
- * `force` 0 to 1. A swing that hits nothing: leave `material` out. Returns what was chosen, once it plays.
+ * `force` 0 to 1, `size` 1.3 a slow swing: `swings` tells both. A swing that hits nothing: leave `material` out. The rest goes
+ * to `Sounds.play`, such as what `heard` in mixer.js gives. Returns what was chosen, once it plays.
  */
-export function strike(sounds, weapon, material, { lands = 0.16, force = 0.8, pan = 0 } = {}) {
+export function strike(sounds, weapon, material, { lands = 0.16, force = 0.8, size = 1, loud = 1, ...where } = {}) {
   const arm = WEAPONS[weapon] ?? weapon, isShot = arm === WEAPONS.arrow;
   // The swing is loudest just before the blow; a bow, when it lets go.
-  const swing = sounds.play(arm.swing, { wait: isShot ? 0 : Math.max(0, lands - 0.05), force, pan, loud: 0.55 });
-  return Promise.all([swing, material ? sounds.play(blow(weapon, material), { wait: lands, force, pan }) : []]).then(all => all.flat());
+  const swing = sounds.play(arm.swing.map(it => ({ ...it, size: (it.size ?? 1) * size })), { ...where, wait: isShot ? 0 : Math.max(0, lands - 0.05), force, loud: 0.42 * loud });
+  return Promise.all([swing, material ? sounds.play(blow(weapon, material), { ...where, wait: lands, force, loud }) : []]).then(all => all.flat());
+}
+
+/**
+ * The swings in an animation. `tips`: the end of the weapon in each step, { x, y, z } in metres. Measure once for each clip.
+ * Drawing back is a swing too: take the one nearest to the blow. Returns [{ at, force, size }]: the second at which it is fastest, 0 to 1 how hard, and a size for the parts: a slow swing sounds deep.
+ */
+export function swings(tips, dt, { slow = 5, fast = 40, over = 0.1 } = {}) {
+  // A game leaps half a turn in one picture: what counts is the way within a tenth of a second.
+  const way = tips.map((it, i) => i ? Math.hypot(it.x - tips[i - 1].x, it.y - tips[i - 1].y, it.z - tips[i - 1].z) : 0), half = Math.max(0, Math.round(over / dt / 2)), found = [];
+  const speed = way.map((_, i) => way.slice(Math.max(0, i - half), i + half + 1).reduce((sum, it) => sum + it, 0) / ((2 * half + 1) * dt));
+  for (let i = 1; i < speed.length; i++) {
+    if (speed[i] < slow) continue;
+    const from = i; let top = i; for (; i < speed.length && speed[i] >= slow; i++) if (speed[i] > speed[top]) top = i;
+    const force = Math.min(1, (speed[top] - slow) / (fast - slow));
+    let quick = from; for (let k = Math.max(from, top - half); k <= Math.min(i - 1, top + half); k++) if (way[k] > way[quick]) quick = k;
+    found.push({ at: (quick - 0.5) * dt, force: 0.25 + 0.75 * force, size: 1.3 - 0.45 * force });
+  }
+  return found;
 }

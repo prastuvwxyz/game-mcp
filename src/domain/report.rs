@@ -6,7 +6,10 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::expect::{self, Expect};
+use super::{
+    expect::{self, Expect},
+    monkey::Walked,
+};
 
 /// A state larger than this is cut, to protect the agent's context.
 const MAX_STATE_CHARS: usize = 20_000;
@@ -29,6 +32,9 @@ pub struct Report {
     /// How many steps the bot played, when the script has one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bot_steps: Option<u32>,
+    /// How far a monkey came.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub monkey: Option<Walked>,
     /// What `watch` and `look` saw. A note is a place to look at, not a mistake.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub watched: Vec<String>,
@@ -111,6 +117,7 @@ impl Report {
             nonfinite: list(report["nonfinite"].take())?,
             errors: list(report["errors"].take())?,
             bot_steps: None,
+            monkey: None,
             watched: Vec::new(),
             passed: 0,
             failed: Vec::new(),
@@ -120,6 +127,7 @@ impl Report {
     pub(crate) fn with(self, checks: Checks) -> Self {
         Self {
             bot_steps: checks.bot_steps,
+            monkey: checks.monkey,
             watched: clip_all(checks.watched),
             passed: checks.passed,
             failed: clip_all(checks.failed),
@@ -134,6 +142,7 @@ pub(crate) struct Checks {
     /// What `keep` remembers, by path.
     kept: BTreeMap<String, Value>,
     pub bot_steps: Option<u32>,
+    pub monkey: Option<Walked>,
     pub watched: Vec<String>,
     pub passed: usize,
     pub failed: Vec<String>,

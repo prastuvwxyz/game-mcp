@@ -372,6 +372,57 @@ fn a_choice_that_changes_nothing_is_told() {
     assert_eq!(findings("evening === 1 ? 10 : 90"), [""; 0]);
 }
 
+/// The second screen draws a guest who comes only in the next step. Its hook draws after the steps, so `play`
+/// sees nothing; a person's browser draws in between, and the loop dies.
+#[test]
+fn a_check_finds_what_a_hook_hides() {
+    let game = |guest: &str| {
+        page(&format!(
+            "document.documentElement.append(Object.assign(document.createElement('canvas'), {{ width: 390, height: 600 }}));
+             const pen = document.querySelector('canvas').getContext('2d'), manual = new URLSearchParams(location.search).has('manual');
+             let scene = 'title', guest = {guest}, asked = false;
+             const update = () => {{ if (asked) {{ asked = false; scene = 'shop'; return; }} if (scene === 'shop') guest = {{ name: 'Ann' }}; }};
+             const draw = () => {{ pen.clearRect(0, 0, 390, 600); pen.fillText(scene === 'title' ? 'Start (Q)' : guest.name, 100, 300); }};
+             addEventListener('pointerdown', () => {{ asked = true; }});
+             addEventListener('keydown', event => {{ if (event.code === 'KeyQ') asked = true; }});
+             window.game = {{ get scene() {{ return scene; }}, state: {{}}, press(code) {{ asked = code === 'KeyQ'; }}, hold() {{}}, step(n) {{ while (n--) update(); draw(); }} }};
+             const loop = () => {{ update(); draw(); requestAnimationFrame(loop); }};
+             if (!manual) requestAnimationFrame(loop);"
+        ))
+    };
+    let broken = game("null");
+    let (report, _) = WebGame::open(path(&broken), &OpenOptions::default())
+        .unwrap()
+        .play(&game_mcp::domain::script::parse("press:KeyQ step:60").unwrap())
+        .unwrap();
+    assert!(report.is_clean() && report.scene == "shop", "{report:?}");
+    let check = |folder: &TempDir| {
+        game_mcp::usecase::check::check(
+            |options| Ok(Box::new(WebGame::open(path(folder), options)?)),
+            4,
+            &OpenOptions::default(),
+            &game_mcp::usecase::check::Try {
+                steps: 600,
+                seeds: 2,
+                win: None,
+            },
+        )
+        .unwrap()
+    };
+    let checked = check(&broken);
+    assert_eq!(checked.problems.len(), 1, "{checked:?}");
+    assert!(
+        checked.problems[0].contains("the game stands still"),
+        "{checked:?}"
+    );
+    let sound = check(&game("{ name: 'nobody' }"));
+    assert_eq!(sound.problems, [""; 0]);
+    assert!(
+        sound.scenes.values().all(|it| it.contains("shop")),
+        "{sound:?}"
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn chrome_and_the_server_end_when_game_mcp_is_killed() {

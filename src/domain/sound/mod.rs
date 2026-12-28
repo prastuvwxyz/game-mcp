@@ -37,8 +37,8 @@ pub struct Recording {
 impl Recording {
     pub fn new(samples: Vec<f32>) -> Result<Self> {
         ensure!(
-            samples.len() >= RATE as usize / 20,
-            "a recording needs at least 0.05 seconds"
+            samples.len() >= RATE as usize / 200,
+            "a recording needs at least 0.005 seconds"
         );
         ensure!(
             samples.len() <= RATE as usize * 60,
@@ -69,8 +69,12 @@ pub struct Told {
     pub on_a_phone: f32,
     /// The share below 200 Hz: weight.
     pub bass: f32,
+    /// The share from 100 to 500 Hz: strength that a small speaker can play too.
+    pub body: f32,
     /// The share above 4000 Hz: how sharp it is.
     pub bright: f32,
+    /// Seconds from 20 dB softer up to its loudest moment: a blow or a shot takes less than 0.02.
+    pub rises: f32,
     /// Seconds from its loudest moment until it is 20 dB softer.
     pub fades: f32,
     pub findings: Vec<String>,
@@ -93,7 +97,9 @@ pub fn tell(samples: &[f32]) -> Told {
         loudness: 20.0 * loudest_moment(samples).max(1e-6).log10(),
         on_a_phone,
         bass: 1.0 - spectrum::share_above(samples, 200.0),
+        body: spectrum::share_above(samples, 100.0) - spectrum::share_above(samples, 500.0),
         bright: spectrum::share_above(samples, 4000.0),
+        rises: rises(samples),
         fades: fades(samples),
         findings,
     }
@@ -106,6 +112,18 @@ fn fades(samples: &[f32]) -> f32 {
     let at = |least: f32| parts.iter().rposition(|&it| it >= least).unwrap_or(0);
     let first = parts.iter().position(|&it| it >= top).unwrap_or(0);
     (at(top * 0.1) - first) as f32 * PART as f32 / RATE_F
+}
+
+/// In parts of 5 ms: more would hide how quick a blow is.
+fn rises(samples: &[f32]) -> f32 {
+    const PART: usize = 220;
+    let top = loudest_at(samples);
+    let least = 0.1 * samples.get(top).map_or(0.0, |it| it.abs());
+    let begins = samples[..top]
+        .rchunks(PART)
+        .position(|part| peak(part) < least)
+        .unwrap_or(top / PART);
+    (begins * PART) as f32 / RATE_F
 }
 
 fn loudest_at(samples: &[f32]) -> usize {
@@ -124,6 +142,22 @@ fn loudest_moment(samples: &[f32]) -> f32 {
         .chunks(RATE as usize / 20)
         .map(|part| (part.iter().map(|it| it * it).sum::<f32>() / (RATE_F / 20.0)).sqrt())
         .fold(0.0, f32::max)
+}
+
+/// The root of the mean square of what is not a pause: parts 10 dB below the rest do not count.
+fn loud_to_the_ear(samples: &[f32]) -> f32 {
+    let parts = samples
+        .chunks(RATE as usize / 20)
+        .map(|part| part.iter().map(|it| it * it).sum::<f32>() / part.len() as f32)
+        .collect::<Vec<_>>();
+    let mean = |least: f32| {
+        let (sum, count) = parts
+            .iter()
+            .filter(|&&it| it >= least)
+            .fold((0.0, 0.0), |(sum, count), it| (sum + it, count + 1.0_f32));
+        sum / count.max(1.0)
+    };
+    mean(mean(0.0) * 0.1).sqrt()
 }
 
 #[cfg(test)]
@@ -209,6 +243,76 @@ mod tests {
         let guide = include_str!("../../../guide/rules/sound.md");
         let recipe = guide.split("```json").nth(1).unwrap();
         Recipe::read(recipe.split("```").next().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_click_of_a_menu_is_long_enough() {
+        let click = (0..300)
+            .map(|i| (TAU * i as f32 / 20.0).sin() * (-(i as f32) / 60.0).exp())
+            .collect();
+        let things = BTreeMap::from([("click".to_owned(), vec![Recording::new(click).unwrap()])]);
+        for way in ["play", "strike", "rub"] {
+            let recipe = Recipe::read(&format!(
+                r#"{{"things":{{"click":"a.wav"}},"sounds":{{"a":{{"layers":[{{"way":"{way}","from":"click"}}]}}}}}}"#
+            ))
+            .unwrap();
+            let made = recipe.sounds["a"].render(&things, 1, 1).unwrap();
+            assert!(
+                made.iter().all(|it| it.is_finite()) && peak(&made) > 0.5,
+                "{way}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_level_makes_a_soft_and_a_loud_recording_alike() {
+        let wind = |bird: f32| {
+            let mut samples = hum(3).remove("hum").unwrap().remove(0).samples;
+            samples.iter_mut().for_each(|it| *it *= 0.1);
+            samples[50_000..50_200].iter_mut().for_each(|it| *it = bird);
+            Recording::new(samples).unwrap()
+        };
+        let things = BTreeMap::from([("wind".to_owned(), vec![wind(0.1), wind(0.6)])]);
+        let recipe = Recipe::read(
+            r#"{"things":{"wind":["a.wav","b.wav"]},"sounds":{"a":{"versions":2,"level":-26,"layers":[{"way":"play","from":"wind"}]}}}"#,
+        )
+        .unwrap();
+        for version in [1, 2] {
+            let made = recipe.sounds["a"].render(&things, 1, version).unwrap();
+            let level = 20.0 * loud_to_the_ear(&made).log10();
+            assert!((level + 26.0).abs() < 1.0, "{version}: {level}");
+        }
+    }
+
+    #[test]
+    fn a_blow_rises_at_once_and_a_whoosh_does_not() {
+        let blow = render(r#"{"way":"strike","from":"bell","hard":1}"#, 1);
+        let whoosh = render(r#"{"way":"air","tone":800,"long":0.6,"swell":0.7}"#, 1);
+        assert!(tell(&blow).rises < 0.02, "{}", tell(&blow).rises);
+        assert!(tell(&whoosh).rises > 0.1, "{}", tell(&whoosh).rises);
+        assert!(tell(&blow).body > 0.3);
+        assert_eq!(tell(&[0.0; 100]).rises, 0.0);
+        assert_eq!(tell(&[]).rises, 0.0);
+    }
+
+    #[test]
+    fn a_low_thud_can_begin_with_the_crack() {
+        // It is loudest 60 ms after it began.
+        let thud = (0..RATE / 2)
+            .map(|i| i as f32 / RATE_F)
+            .map(|t| (TAU * 70.0 * t).sin() * (t / 0.06) * (1.0 - t / 0.06).exp())
+            .collect();
+        let things = BTreeMap::from([("thud".to_owned(), vec![Recording::new(thud).unwrap()])]);
+        let begins = |how: &str| {
+            let recipe = Recipe::read(&format!(
+                r#"{{"things":{{"thud":"a.wav"}},"sounds":{{"a":{{"layers":[{{"way":"play","from":"thud","{how}":0.1}}]}}}}}}"#
+            ))
+            .unwrap();
+            let made = recipe.sounds["a"].render(&things, 1, 1).unwrap();
+            made.iter().position(|it| it.abs() > 0.3 * PEAK).unwrap() as f32 / RATE_F
+        };
+        assert!((begins("hits") - 0.1).abs() < 0.005, "{}", begins("hits"));
+        assert!(begins("lands") < 0.07, "{}", begins("lands"));
     }
 
     #[test]

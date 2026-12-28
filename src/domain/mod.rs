@@ -7,6 +7,7 @@ pub mod expect;
 pub mod figure;
 pub mod ideas;
 pub mod make;
+pub mod monkey;
 pub mod phone;
 mod random;
 pub mod report;
