@@ -452,10 +452,11 @@ mod tests {
         assert!(drawn.pixels[(32 * 64 + left + 1) * 4] < 60);
     }
 
-    /// Every example is closed, within its triangles and true to its recipe. In halves, for two parts of CI.
-    fn check_every_second_example(first: usize) {
+    /// Every example is closed, within its triangles and true to its recipe. One test for each share, so that they run
+    /// side by side, in CI on several machines.
+    fn check_a_share_of_the_examples(first: usize) {
         let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/models");
-        let check = |path: &std::path::Path| {
+        let check = |path: &std::path::PathBuf| {
             let recipe = Recipe::read(&std::fs::read_to_string(path).unwrap(), None).unwrap();
             let made = recipe.make().unwrap();
             let about = made.about();
@@ -473,23 +474,38 @@ mod tests {
             .collect();
         assert!(paths.len() >= 19, "only {} examples", paths.len());
         paths.sort();
-        let paths: Vec<_> = paths.into_iter().skip(first).step_by(2).collect();
-        // Four at a time: most of the work is done on one core.
-        std::thread::scope(|scope| {
-            for part in paths.chunks(paths.len().div_ceil(4)) {
-                scope.spawn(move || part.iter().for_each(|path| check(path)));
-            }
-        });
+        const SHARES: usize = 6;
+        paths.iter().skip(first).step_by(SHARES).for_each(check);
     }
 
     #[test]
-    fn examples_are_true_to_their_recipes_first_half() {
-        check_every_second_example(0);
+    fn examples_are_true_to_their_recipes_1() {
+        check_a_share_of_the_examples(0);
     }
 
     #[test]
-    fn examples_are_true_to_their_recipes_second_half() {
-        check_every_second_example(1);
+    fn examples_are_true_to_their_recipes_2() {
+        check_a_share_of_the_examples(1);
+    }
+
+    #[test]
+    fn examples_are_true_to_their_recipes_3() {
+        check_a_share_of_the_examples(2);
+    }
+
+    #[test]
+    fn examples_are_true_to_their_recipes_4() {
+        check_a_share_of_the_examples(3);
+    }
+
+    #[test]
+    fn examples_are_true_to_their_recipes_5() {
+        check_a_share_of_the_examples(4);
+    }
+
+    #[test]
+    fn examples_are_true_to_their_recipes_6() {
+        check_a_share_of_the_examples(5);
     }
 
     #[test]
