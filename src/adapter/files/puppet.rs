@@ -4,7 +4,7 @@ use std::{fs, path::Path};
 
 use anyhow::{Context, Result};
 
-use super::picture;
+use super::{beside, picture};
 use crate::domain::trace::puppet::{self, Recipe, Sheet};
 
 /// Writes one .png with all frames, or with each part alone, and says how to show it.
@@ -18,7 +18,11 @@ pub fn make(
     let about = || format!("could not read {}", recipe.display());
     let text = fs::read_to_string(recipe).with_context(about)?;
     let read = Recipe::read(&text).with_context(about)?;
-    let from = recipe.with_file_name(&read.picture.file);
+    let folder = recipe
+        .parent()
+        .filter(|folder| !folder.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let from = beside(&read.picture.file, folder)?;
     let about = || format!("could not read {}", from.display());
     let png = fs::read(&from).with_context(about)?;
     let picture = picture::read(&png).with_context(about)?;

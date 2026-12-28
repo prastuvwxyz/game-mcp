@@ -3,14 +3,14 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
     thread,
 };
 
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 
-use super::{audio, write_own};
+use super::{audio, beside, write_own};
 use crate::domain::sound::{Cut, Recipe, Recording, Sound, Told, tell, unlike};
 
 /// Which files belong to which sound, for `kit/web/sound.js`.
@@ -146,23 +146,6 @@ fn shared<A: Sync, B: Send>(all: &[A], one: impl Fn(&A) -> Result<B> + Sync) -> 
             .collect::<Result<Vec<_>>>()
     })
     .map(|parts| parts.into_iter().flatten().collect())
-}
-
-/// A recipe from a stranger must not read elsewhere, by its words or through a link.
-fn beside(name: &str, folder: &Path) -> Result<PathBuf> {
-    let outside = || format!("{name} is not a file in the folder of the recipe");
-    ensure!(
-        Path::new(name)
-            .components()
-            .all(|it| matches!(it, Component::Normal(_))),
-        outside()
-    );
-    let file = folder.join(name).canonicalize().with_context(outside)?;
-    ensure!(
-        file.starts_with(folder.canonicalize()?) && file.is_file(),
-        outside()
-    );
-    Ok(file)
 }
 
 fn load(file: &Path) -> Result<Recording> {

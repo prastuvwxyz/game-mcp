@@ -87,6 +87,23 @@ pub(crate) fn write_own(game: &Path, inside: &Path, bytes: &[u8]) -> Result<Path
     Ok(file)
 }
 
+/// The file of this name in a folder. A recipe from a stranger must not read elsewhere, by its words or through a link.
+pub(crate) fn beside(name: &str, folder: &Path) -> Result<PathBuf> {
+    let outside = || format!("{name} is not a file in the folder of the recipe");
+    ensure!(
+        Path::new(name)
+            .components()
+            .all(|it| matches!(it, Component::Normal(_))),
+        outside()
+    );
+    let file = folder.join(name).canonicalize().with_context(outside)?;
+    ensure!(
+        file.starts_with(folder.canonicalize()?) && file.is_file(),
+        outside()
+    );
+    Ok(file)
+}
+
 /// The game's own files of these kinds, by their path in the game's folder.
 pub(crate) fn of_kinds(game: &Path, kinds: &[&str]) -> Vec<PathBuf> {
     let mut files = Vec::new();

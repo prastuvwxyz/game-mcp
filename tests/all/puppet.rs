@@ -51,6 +51,16 @@ fn a_drawn_knight_breathes_from_a_recipe_beside_its_picture() {
     )
     .unwrap();
     assert_eq!(parts.frames, 2);
+    // A recipe from a stranger reads nothing outside its folder.
+    let own = place("own");
+    fs::create_dir(&own).unwrap();
+    let text = fs::read_to_string(place("knight.json")).unwrap();
+    for outside in ["../knight.png", place("knight.png").to_str().unwrap()] {
+        let leaves = text.replace("knight.png", &outside.replace('\\', "/"));
+        fs::write(own.join("a.json"), leaves).unwrap();
+        let wrong = make(&own.join("a.json"), &place("a.png"), 160, Some(8), None).unwrap_err();
+        assert!(format!("{wrong:#}").contains("in the folder"), "{wrong:#}");
+    }
     fs::remove_file(place("knight.png")).unwrap();
     let wrong = make(
         &place("knight.json"),
