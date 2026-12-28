@@ -8,7 +8,9 @@ use std::{
 use anyhow::{Result, ensure};
 use serde::Serialize;
 
-use super::effect::Drawn;
+use super::{cores::each, effect::Drawn};
+
+pub mod puppet;
 
 type Tint = [f32; 3];
 type Spot = [f32; 2];
@@ -33,7 +35,7 @@ pub struct Wish {
 }
 
 /// One area of the picture.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Shape {
     /// Its edge, and the edges of its holes.
     edges: Vec<Vec<Spot>>,
@@ -81,6 +83,18 @@ pub struct Sheet {
 }
 
 pub fn trace(picture: &Drawn, wish: &Wish) -> Result<Traced> {
+    let (grid, labels) = areas(picture, wish)?;
+    let shapes = shapes(&grid, &labels, &fills(&grid, &labels));
+    ensure!(!shapes.is_empty(), "nothing is left without the background");
+    Ok(Traced {
+        width: (grid.wide / FINE) as f32,
+        height: (grid.tall / FINE) as f32,
+        shapes,
+    })
+}
+
+/// The number of its area for each place of the picture, `NONE` for the background.
+fn areas(picture: &Drawn, wish: &Wish) -> Result<(Grid, Vec<u32>)> {
     ensure!(
         (1..=10).contains(&wish.detail),
         "detail must be from 1 to 10"
@@ -119,33 +133,7 @@ pub fn trace(picture: &Drawn, wish: &Wish) -> Result<Traced> {
     let (without, keep) = (inside(&wish.without)?, inside(&wish.keep)?);
     clear(&grid, &mut labels, &without, &keep, wish.background)?;
     again(&grid, &mut labels, wish.detail);
-    let shapes = shapes(&grid, &labels);
-    ensure!(!shapes.is_empty(), "nothing is left without the background");
-    Ok(Traced {
-        width: width as f32,
-        height: height as f32,
-        shapes,
-    })
-}
-
-/// `of` for every number below `count`, on all cores.
-fn each<T: Send>(count: usize, of: impl Fn(usize) -> T + Sync) -> Vec<T> {
-    let cores = std::thread::available_parallelism().map_or(1, usize::from);
-    let part = count.div_ceil(cores).max(1);
-    let of = &of;
-    std::thread::scope(|scope| {
-        let parts: Vec<_> = (0..count)
-            .step_by(part)
-            .map(|from| {
-                let own = from..(from + part).min(count);
-                scope.spawn(move || own.map(of).collect::<Vec<T>>())
-            })
-            .collect();
-        parts
-            .into_iter()
-            .flat_map(|part| part.join().expect("arithmetic does not fail"))
-            .collect()
-    })
+    Ok((grid, labels))
 }
 
 struct Grid {
@@ -711,6 +699,8 @@ fn clear(
     let mut size = vec![0_u32; count];
     let mut sum = vec![[0.0_f64; 3]; count];
     let mut away = vec![false; count];
+    // Nothing was painted there: it has no colour that a gap or a rim could be compared with.
+    let mut empty = vec![false; count];
     let mut span = vec![[usize::MAX, usize::MAX, 0, 0]; count];
     for (n, label) in labels.iter().enumerate() {
         let label = *label as usize;
@@ -721,6 +711,7 @@ fn clear(
         let (x, y) = (n % wide, n / wide);
         let [left, top, right, low] = span[label];
         span[label] = [left.min(x), top.min(y), right.max(x), low.max(y)];
+        empty[label] |= grid.clear[n];
         away[label] |=
             grid.clear[n] || !background && (x == 0 || y == 0 || x + 1 == wide || y + 1 == tall);
     }
@@ -735,7 +726,7 @@ fn clear(
     }
     let mean = |label: usize| sum[label].map(|sum| (sum / f64::from(size[label])) as f32);
     let behind: Vec<(Tint, u32)> = (0..count)
-        .filter(|label| away[*label] && size[*label] as usize * 200 > wide * tall)
+        .filter(|label| away[*label] && !empty[*label] && size[*label] as usize * 200 > wide * tall)
         .map(|label| (mean(label), size[label]))
         .collect();
     // How different the areas around it are.
@@ -931,7 +922,7 @@ fn slivers(grid: &Grid, labels: &mut [u32]) {
 /// A corner between pixels: x, y.
 type Corner = (u32, u32);
 
-fn shapes(grid: &Grid, labels: &[u32]) -> Vec<Shape> {
+fn shapes(grid: &Grid, labels: &[u32], fills: &HashMap<u32, (Fill, u32)>) -> Vec<Shape> {
     let (wide, tall) = (grid.wide, grid.tall);
     let label = |x: i64, y: i64| {
         if x < 0 || y < 0 || x >= wide as i64 || y >= tall as i64 {
@@ -976,7 +967,6 @@ fn shapes(grid: &Grid, labels: &[u32]) -> Vec<Shape> {
         ];
         (0..4).filter(|n| four[*n] != four[(n + 1) % 4]).count() > 2
     };
-    let fills = fills(grid, labels);
     let mut sides: Vec<_> = sides.into_iter().collect();
     sides.sort_unstable_by_key(|(own, _)| *own);
     let mut shapes: Vec<(u32, Shape)> = sides
@@ -1347,67 +1337,73 @@ impl Traced {
             (32..=4096).contains(&height),
             "height must be from 32 to 4096 pixels"
         );
-        const MORE: usize = 3;
         let scale = height as f32 / self.height;
         let width = ((self.width * scale).round() as u32).max(1);
         ensure!(width <= 4096, "a picture {width} wide is too large");
-        let (wide, tall) = (width as usize * MORE, height as usize * MORE);
-        let mut on = vec![0_u32; wide * tall];
-        let zoom = scale * MORE as f32;
-        for (n, shape) in self.shapes.iter().enumerate() {
-            let mut rows: HashMap<usize, Vec<f32>> = HashMap::new();
-            for edge in &shape.edges {
-                for (a, b) in edge.iter().zip(edge.iter().cycle().skip(1)) {
-                    let [a, b] = [a, b].map(|at| at.map(|n| n * zoom));
-                    let (up, low) = if a[1] < b[1] { (a, b) } else { (b, a) };
-                    let from = (up[1] - 0.5).ceil().max(0.0) as usize;
-                    let to = ((low[1] - 0.5).ceil().max(0.0) as usize).min(tall);
-                    for y in from..to {
-                        let share = (y as f32 + 0.5 - up[1]) / (low[1] - up[1]);
-                        rows.entry(y)
-                            .or_default()
-                            .push(up[0] + (low[0] - up[0]) * share);
-                    }
-                }
-            }
-            for (y, mut cuts) in rows {
-                cuts.sort_unstable_by(f32::total_cmp);
-                for two in cuts.as_chunks::<2>().0 {
-                    let [from, to] = two.map(|x| ((x - 0.5).ceil().max(0.0) as usize).min(wide));
-                    on[y * wide + from..y * wide + to].fill(n as u32 + 1);
-                }
-            }
-        }
-        let mut pixels = Vec::with_capacity(width as usize * height as usize * 4);
-        for y in 0..height as usize {
-            for x in 0..width as usize {
-                let mut sum = [0.0; 4];
-                for j in 0..MORE {
-                    for i in 0..MORE {
-                        let (u, v) = (x * MORE + i, y * MORE + j);
-                        let shape = on[v * wide + u] as usize;
-                        if shape > 0 {
-                            let at = [u, v].map(|n| (n as f32 + 0.5) / zoom);
-                            let tint = self.shapes[shape - 1].fill.at(at);
-                            for k in 0..3 {
-                                sum[k] += tint[k].clamp(0.0, 255.0);
-                            }
-                            sum[3] += 1.0;
-                        }
-                    }
-                }
-                let cover: f32 = sum[3];
-                let share = cover.max(1.0);
-                pixels.extend([0, 1, 2].map(|k| (sum[k] / share).round() as u8));
-                pixels.push((cover / (MORE * MORE) as f32 * 255.0).round() as u8);
-            }
-        }
         Ok(Drawn {
             width,
             height,
-            pixels,
+            pixels: paint(&self.shapes, [width, height], scale, [0.0; 2]),
         })
     }
+}
+
+/// Fills a picture of this size with shapes, the later ones in front. `from` is the place in its upper left corner.
+fn paint(shapes: &[Shape], [width, height]: [u32; 2], scale: f32, from: Spot) -> Vec<u8> {
+    const MORE: usize = 3;
+    let (wide, tall) = (width as usize * MORE, height as usize * MORE);
+    let mut on = vec![0_u32; wide * tall];
+    let zoom = scale * MORE as f32;
+    for (n, shape) in shapes.iter().enumerate() {
+        let mut rows: HashMap<usize, Vec<f32>> = HashMap::new();
+        for edge in &shape.edges {
+            for (a, b) in edge.iter().zip(edge.iter().cycle().skip(1)) {
+                let [a, b] = [a, b].map(|at| [0, 1].map(|k| (at[k] - from[k]) * zoom));
+                let (up, low) = if a[1] < b[1] { (a, b) } else { (b, a) };
+                let first = (up[1] - 0.5).ceil().max(0.0) as usize;
+                let to = ((low[1] - 0.5).ceil().max(0.0) as usize).min(tall);
+                for y in first..to {
+                    let share = (y as f32 + 0.5 - up[1]) / (low[1] - up[1]);
+                    rows.entry(y)
+                        .or_default()
+                        .push(up[0] + (low[0] - up[0]) * share);
+                }
+            }
+        }
+        for (y, mut cuts) in rows {
+            cuts.sort_unstable_by(f32::total_cmp);
+            for two in cuts.as_chunks::<2>().0 {
+                let [from, to] = two.map(|x| ((x - 0.5).ceil().max(0.0) as usize).min(wide));
+                on[y * wide + from..y * wide + to].fill(n as u32 + 1);
+            }
+        }
+    }
+    let mut pixels = Vec::with_capacity(width as usize * height as usize * 4);
+    for y in 0..height as usize {
+        for x in 0..width as usize {
+            let mut sum = [0.0; 4];
+            for j in 0..MORE {
+                for i in 0..MORE {
+                    let (u, v) = (x * MORE + i, y * MORE + j);
+                    let shape = on[v * wide + u] as usize;
+                    if shape > 0 {
+                        let at = [u as f32, v as f32];
+                        let at = [0, 1].map(|k| (at[k] + 0.5) / zoom + from[k]);
+                        let tint = shapes[shape - 1].fill.at(at);
+                        for k in 0..3 {
+                            sum[k] += tint[k].clamp(0.0, 255.0);
+                        }
+                        sum[3] += 1.0;
+                    }
+                }
+            }
+            let cover: f32 = sum[3];
+            let share = cover.max(1.0);
+            pixels.extend([0, 1, 2].map(|k| (sum[k] / share).round() as u8));
+            pixels.push((cover / (MORE * MORE) as f32 * 255.0).round() as u8);
+        }
+    }
+    pixels
 }
 
 #[cfg(test)]
@@ -1507,6 +1503,27 @@ mod tests {
         // Below the line nothing is left, and the line and what it holds stay.
         assert_eq!(at(&drawn, 45, 59)[3], 0);
         assert_eq!((at(&drawn, 45, 55)[3], at(&drawn, 45, 40)[3]), (255, 255));
+    }
+
+    #[test]
+    fn a_picture_that_is_clear_already_keeps_its_dark_lines() {
+        let mut thin = picture(|x, y| {
+            let far = (x - 45.0).hypot(y - 40.0);
+            if (28.0..30.0).contains(&far) {
+                [12, 10, 14]
+            } else {
+                [190, 150, 120]
+            }
+        });
+        for (n, pixel) in thin.pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let [x, y] = [n % 120, n / 120].map(|n| n as f32 + 0.5);
+            if (x - 45.0).hypot(y - 40.0) >= 30.0 {
+                *pixel = [0; 4];
+            }
+        }
+        let drawn = trace(&thin, &WISH).unwrap().draw(80).unwrap();
+        let seen = [[45, 40], [16, 40], [5, 5]].map(|[x, y]| at(&drawn, x, y)[3]);
+        assert_eq!(seen, [255, 255, 0]);
     }
 
     #[test]

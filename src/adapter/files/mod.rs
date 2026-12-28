@@ -17,6 +17,7 @@ pub(crate) mod gltf;
 pub mod model;
 pub(crate) mod models;
 pub mod picture;
+pub mod puppet;
 pub mod report;
 pub mod snapshots;
 pub mod sound;

@@ -18,6 +18,7 @@ mod nature;
 mod phone;
 mod picture;
 mod player;
+mod puppet;
 mod safari;
 mod sharp;
 mod sheet;

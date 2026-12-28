@@ -11,7 +11,7 @@ use crate::{
         files::{
             figure,
             model::{self, Budget, Check},
-            picture, report, snapshots, sound, suite, terrain, trace as tracing,
+            picture, puppet, report, snapshots, sound, suite, terrain, trace as tracing,
         },
         guide,
         web::{
@@ -252,6 +252,24 @@ enum Command {
         /// Tell where the blade is instead, for a game that draws the trail with its own light.
         #[arg(long, conflicts_with = "trail")]
         trail_points: bool,
+        /// A colour behind it, only to look at it: "#5b7a8c". Without it the picture is clear around the figure.
+        #[arg(long)]
+        ground: Option<String>,
+    },
+    /// Move a picture you may use: cut it into parts with joints, and let it stand and breathe.
+    Puppet {
+        /// The recipe, a .json file: the picture, its parts and their joints.
+        recipe: PathBuf,
+        /// The .png to write.
+        file: PathBuf,
+        /// Of the figure, in pixels.
+        #[arg(long, default_value_t = 460)]
+        height: u32,
+        #[arg(long, default_value_t = 24)]
+        frames: u32,
+        /// Show each part alone instead, one in each frame, with what was filled in: to check the cut.
+        #[arg(long, conflicts_with = "frames")]
+        parts: bool,
         /// A colour behind it, only to look at it: "#5b7a8c". Without it the picture is clear around the figure.
         #[arg(long)]
         ground: Option<String>,
@@ -685,6 +703,18 @@ pub fn run() -> Result<ExitCode> {
             let sheet = figure::make(&recipe, &file, &wish)?;
             println!("{}", serde_json::to_string_pretty(&sheet)?);
             return Ok(clean(sheet.findings.is_empty()));
+        }
+        Command::Puppet {
+            recipe,
+            file,
+            height,
+            frames,
+            parts,
+            ground,
+        } => {
+            let frames = (!parts).then_some(frames);
+            let sheet = puppet::make(&recipe, &file, height, frames, ground.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&sheet)?);
         }
         Command::Trace {
             picture,

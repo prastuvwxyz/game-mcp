@@ -22,4 +22,4 @@ Only trace what you may use: your own, or with a licence that allows it. Tracing
 3. Look at white cloth and bright metal: a hole there means they had the colour of the background: `--keep` with a place in it. A picture on a plain ground of another colour than the figure traces best.
 4. The face, three times larger. Lines broken: more `--detail`, or a larger picture.
 
-A traced picture is one drawing. What lies behind an arm or a sword is not in it.
+A traced picture is one drawing. To let it breathe, with its cape in the wind: **guide puppet**.
