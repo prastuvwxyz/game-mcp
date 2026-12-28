@@ -32,8 +32,8 @@ const FEELS: [(&str, &[&str]); 10] = [
     (
         "cheerful",
         &[
-            "cheer", "happy", "fun", "casual", "party", "kid", "cute", "cook", "shop", "ceria",
-            "lucu",
+            "cosy", "cozy", "cheer", "happy", "fun", "casual", "party", "kid", "cute", "cook",
+            "shop", "ceria", "lucu",
         ],
     ),
     (
@@ -86,6 +86,16 @@ const FEELS: [(&str, &[&str]); 10] = [
             "elegant", "chess", "card", "court", "castle", "city", "museum", "fashion", "anggun",
         ],
     ),
+];
+
+/// Who wants the first is not served with the others.
+const AGAINST: [(&str, &[&str]); 6] = [
+    ("calm", &["tense", "frightening", "fast"]),
+    ("cheerful", &["sad", "dark", "frightening"]),
+    ("sad", &["cheerful", "fast"]),
+    ("frightening", &["cheerful", "heroic"]),
+    ("heroic", &["calm"]),
+    ("elegant", &["frightening"]),
 ];
 
 /// Rhythms of a tune in one bar: `N` is a new note. By beats in a bar, and for a slow song.
@@ -211,6 +221,12 @@ pub fn ideas(
         let same = it.feels.iter().filter(|it| wanted.contains(&it.as_str()));
         same.count()
     };
+    let clashes = |it: &Style| {
+        let against = AGAINST.iter().filter(|it| wanted.contains(&it.0));
+        let against = against.flat_map(|it| it.1).collect::<BTreeSet<_>>();
+        let known = it.feels.iter().filter(|it| against.contains(&it.as_str()));
+        known.count()
+    };
     let mut dealt = Vec::<(&Style, bool)>::new();
     // A loop, not a map: each choice looks at those before it.
     for place in 0..many {
@@ -224,7 +240,9 @@ pub fn ideas(
                     .iter()
                     .map(|other| apart(it, other.0))
                     .fold(3.0, f32::min);
-                (far + 0.8 * fits(it) as f32 + dice.between(0.0, 1.5), it)
+                let clash = if is_odd { 0 } else { clashes(it) };
+                let fit = fits(it) as f32 - 3.0 * clash as f32;
+                (far + fit + dice.between(0.0, 1.5), it)
             })
             .max_by(|a, b| a.0.total_cmp(&b.0));
         // All that fit may be dealt already.
@@ -459,6 +477,16 @@ mod tests {
                 dealt.iter().map(|it| it.is_odd).collect::<Vec<_>>(),
                 [false, false, true]
             );
+        }
+    }
+
+    #[test]
+    fn nobody_mourns_in_a_cosy_game() {
+        for seed in 0..30 {
+            for it in ideas("a cosy fishing game", &[], 3, "", seed).unwrap() {
+                let sad = ["lament", "night jazz", "held breath", "desert duel"];
+                assert!(it.is_odd || !sad.contains(&it.name), "{seed}: {}", it.name);
+            }
         }
     }
 

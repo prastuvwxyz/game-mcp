@@ -41,7 +41,7 @@ Choose 4 or 5 notes and use them everywhere: slow on a horn in the title, low on
 
 `chords` alone is silent: somebody has to play `c` or `1 3 5`. A line that is shorter than the part begins again. Fewer chords than bars: they begin again too.
 
-What is heard `once` goes back to the part before it, or on to its `then`; `whole.wav` has only what `order` names.
+What is heard `once` goes back to the part before it, and has no `then`; `whole.wav` has only what `order` names.
 
 - A folder without notes in its file names (drums, shaker, metal) is played with `x`, never with `1` or `D4`. The note of a recording is read from its file name, the octave and tuning from its sound. `range` says where degrees and chords are put; a note with a name may leave it.
 - Name the layers `low`, `drums`, `chords`, `tune` in every song. Then the game can treat all alike.
@@ -64,7 +64,7 @@ What is heard `once` goes back to the part before it, or on to its `then`; `whol
 | hi-hat, shaker | -15 to -24 |
 
 - `on_a_phone` below 0.2: the bass is only felt on large speakers. Give it `push`, or the tune more.
-- `findings` name what gives a machine away: every part with the same players, the same chords or the same bar, all on the beat, a tune that never breathes. They are hints. A strange note may be meant: in danger and horror it should be.
+- `findings` name what gives a machine away: every part with the same players, the same chords or the same bar, all on the beat, a tune that never breathes (a `.` at the end of a phrase; `-` holds on). They are hints. A strange note may be meant: in danger and horror it should be.
 - Whether it is good, only a person knows. Make 2 or 3 that differ in more than their speed, let the person choose inside the game, and keep what was chosen.
 
 ## In the game
