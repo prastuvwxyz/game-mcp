@@ -57,7 +57,7 @@ impl SafariGame {
             watching: Cell::new(false),
             _server: server,
         };
-        let url = with_check_options(Url::parse(&game._server.url())?, options.seed);
+        let url = with_check_options(Url::parse(&game._server.url())?, options.seed, true);
         game.driver.ask("url", &json!({ "url": url.as_str() }))?;
         let started = Instant::now();
         while game.evaluate("!!window.__gameMcp?.hooked()")? != true {

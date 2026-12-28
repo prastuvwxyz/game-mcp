@@ -65,9 +65,16 @@ jobs:
           key: test-${{ hashFiles('rust-version.txt', 'Cargo.toml', 'Cargo.lock') }}
           restore-keys: test-
       - run: cargo test --locked --no-run
-      # Every sixth test of the whole list, so a new test is always in one part.
+      # The slow tests first, slowest first, then all others, dealt to the parts there and back (0 to 5, 5 to 0), or
+      # the first part would get the slowest of every round. Those of `speed` lead the list, as they run alone, below.
+      # A new test is always in one part, and a name in the file that is no test any more does no harm.
       - run: |
-          cargo test --locked -- --list | sed -n 's/: test$//p' | awk 'NR % ${{ strategy.job-total }} == ${{ matrix.part }}' | tee part.txt
+          cargo test --locked -- --list | sed -n 's/: test$//p' > all.txt
+          { grep -Fxf all.txt .github/slow-tests.txt; grep -Fxvf .github/slow-tests.txt all.txt; } > order.txt
+          test "$(sort order.txt)" = "$(sort all.txt)"
+          awk -v parts=${{ strategy.job-total }} -v ours=${{ matrix.part }} '
+            { at = (NR - 1) % parts; if (int((NR - 1) / parts) % 2) at = parts - 1 - at }
+            at == ours' order.txt | tee part.txt
           test -s part.txt
           xargs cargo test --locked -- --exact < part.txt
       # These measure time: after the others, and one by one. WebGPU needs a graphics card.

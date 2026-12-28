@@ -44,6 +44,7 @@ mod input;
 pub mod keep;
 mod keys;
 mod leash;
+mod monkey;
 mod page;
 mod party;
 pub mod phone;
@@ -61,7 +62,7 @@ pub use party::Party;
 const ANSWER_GRACE: Duration = Duration::from_secs(2);
 /// A page that is elsewhere for this long has left; before that it may still be on its way.
 const ARRIVE_GRACE: Duration = Duration::from_secs(2);
-/// How long the page may take to load.
+/// How long the page may take to load, or as long as one call when that is more.
 const LOAD_TIMEOUT: Duration = Duration::from_secs(15);
 /// An MCP session may sit idle while the agent edits code; after this the browser is dropped.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(60 * 60);
@@ -141,6 +142,7 @@ const READ_REPORT: &str = r"(() => {
 
 pub struct WebGame {
     page: Connection,
+    seed: u32,
     call_timeout: Duration,
     /// Keys to let go after the next step. Only for a game without a hook.
     pressed: RefCell<Vec<Key>>,
@@ -185,7 +187,7 @@ impl WebGame {
         backend: Option<Backend>,
     ) -> Result<Self> {
         let (server, url) = locate(target)?;
-        let url = with_check_options(url, options.seed);
+        let url = with_check_options(url, options.seed, !options.own_loop);
         let game = Self::start(server, &url, options, None)?;
         Ok(Self { backend, ..game })
     }
@@ -241,6 +243,7 @@ impl WebGame {
         })?;
         let game = Self {
             page,
+            seed: options.seed,
             call_timeout: options.call_timeout,
             pressed: RefCell::default(),
             fingers: RefCell::default(),
@@ -269,6 +272,10 @@ impl WebGame {
                 playing.tape.json()
             );
             game.load_driven(url, options.seed, &tape)?;
+            return Ok(game);
+        }
+        if options.own_loop {
+            game.load_driven(url, options.seed, "window.__gameMcpOwn = true;")?;
             return Ok(game);
         }
         let script = game.before_load(&format!("{COLLECT_ERRORS};{PAGE}"))?;
@@ -426,7 +433,7 @@ impl WebGame {
     /// True when the game has a hook, false when it has loaded without one.
     fn wait_until_loaded(&self) -> Result<bool> {
         let (started, mut last_here) = (Instant::now(), Instant::now());
-        while started.elapsed() < LOAD_TIMEOUT {
+        while started.elapsed() < LOAD_TIMEOUT.max(self.call_timeout) {
             match self.ensure_local() {
                 Ok(()) => last_here = Instant::now(),
                 Err(left) if last_here.elapsed() > ARRIVE_GRACE => return Err(left),
@@ -613,16 +620,17 @@ fn is_local(url: &Url) -> bool {
 }
 
 /// Adds the options the hook contract defines, replacing any already in the address.
-fn with_check_options(mut url: Url, seed: u32) -> Url {
+fn with_check_options(mut url: Url, seed: u32, is_manual: bool) -> Url {
     let kept: Vec<(String, String)> = url
         .query_pairs()
         .filter(|(name, _)| name != "manual" && name != "seed")
         .map(|(name, value)| (name.into_owned(), value.into_owned()))
         .collect();
+    let manual = is_manual.then_some(("manual", "1"));
     url.query_pairs_mut()
         .clear()
         .extend_pairs(kept)
-        .append_pair("manual", "1")
+        .extend_pairs(manual)
         .append_pair("seed", &seed.to_string());
     url
 }
@@ -648,8 +656,12 @@ mod tests {
     fn check_options_replace_what_is_there() {
         let url = Url::parse("http://localhost/?seed=9&level=2").unwrap();
         assert_eq!(
-            with_check_options(url, 7).as_str(),
+            with_check_options(url.clone(), 7, true).as_str(),
             "http://localhost/?level=2&manual=1&seed=7"
+        );
+        assert_eq!(
+            with_check_options(url, 7, false).as_str(),
+            "http://localhost/?level=2&seed=7"
         );
     }
 }

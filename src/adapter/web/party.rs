@@ -220,6 +220,7 @@ impl Game for Party {
                 nonfinite: named(|report| &report.nonfinite),
                 errors: named(|report| &report.errors),
                 bot_steps: None,
+                monkey: None,
                 watched: Vec::new(),
                 passed: 0,
                 failed: Vec::new(),

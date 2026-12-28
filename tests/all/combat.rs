@@ -45,7 +45,7 @@ fn care_wins_the_duel_and_no_lazy_way_does() {
          </script>",
     )
     .unwrap();
-    let game = WebGame::open(folder.path().to_str().unwrap(), &OpenOptions::default()).unwrap();
+    let game = WebGame::open(folder.path().to_str().unwrap(), &crate::patient()).unwrap();
     let report = game.play(&[]).unwrap().0;
     assert_eq!(report.errors, [""; 0]);
     assert_eq!(report.state["mistakes"], json!([]));

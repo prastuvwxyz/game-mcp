@@ -2,6 +2,7 @@
 # asks: timing rhythm aim steer balance memory search logic space plan risk people words express care trade stealth craft
 # hands: tap hold swipe drag draw two move pick place type speak watch
 # large: part (seconds to a minute, inside another game), loop (minutes, again and again), game (can carry a whole game)
+# `& ` in front: needs other people or a voice.
 
 # --- the body
 stop at the mark | timing | tap | part | stops something that moves at the right moment | how close to the edge to dare | Stack, golf games
@@ -99,9 +100,9 @@ last one over | risk | hold | part | both drive on, the first to turn away loses
 
 # --- people
 bluff | people | pick | loop | claims something, true or not; others may call it | when is a lie worth it | Coup, poker without money
-one of us | people | speak | game | finds who secretly works against the others | say what I know, or watch who hides it | Among Us, Werewolf
+& one of us | people | speak | game | finds who secretly works against the others | say what I know, or watch who hides it | Among Us, Werewolf
 haggle | people | swipe | part | offers, is refused, offers again, reads the face | go on or walk away | market games, Moonlighter
-only I can see it | people | speak | game | one sees, the other knows; they must talk | what is worth saying first | Keep Talking and Nobody Explodes
+& only I can see it | people | speak | game | one sees, the other knows; they must talk | what is worth saying first | Keep Talking and Nobody Explodes
 read the room | people | pick | loop | says the right thing to somebody in a mood | cheer up, tell the truth, or be quiet | Ace Attorney, dating games
 play for the crowd | people | swipe | loop | wins the audience, not the point | a safe move or a grand one | wrestling, skate games
 share it out | people | drag | part | divides something among people who all want more | who will be angry, and does it matter | Reigns
@@ -114,11 +115,11 @@ follow the leader | people | move | part | copies somebody who tries to lose it 
 # --- words and voice
 type to act | words | type | loop | writes words to make things happen, fast | the short word or the strong one | Typing of the Dead
 make words | words | drag | game | joins letters | a long word or a good place | Scrabble, Wordle
-say it without the word | words | speak | part | explains something, some words are forbidden | the clever hint or the sure one | Taboo
+& say it without the word | words | speak | part | explains something, some words are forbidden | the clever hint or the sure one | Taboo
 name it and it is there | words | type | game | writes a noun and gets the thing | what odd thing would also work | Scribblenauts
 finish the story | words | pick | loop | puts words or pictures in order to tell something | funny, sad or true | Elegy for a Dead World, Storyteller
 spell by hand | words | draw | part | draws a sign, and it is a spell | the quick weak one or the long strong one | Okami, Arx Fatalis
-shout and whisper | words | speak | part | steers with the loudness of the voice | dare to be loud here? | One Hand Clapping
+& shout and whisper | words | speak | part | steers with the loudness of the voice | dare to be loud here? | One Hand Clapping
 
 # --- making
 toy without a goal | express | place | game | builds what it likes, the game makes it pretty | what do I want | Townscaper
@@ -126,7 +127,7 @@ dress up | express | drag | loop | puts together a look for an occasion | what d
 own tune | craft | place | loop | makes music that then does something in the game | nice to hear or useful | Incredibox, Sound Shapes
 dance it out | express | swipe | part | strings moves together freely, repeats count less | show what is new or what is safe | Tony Hawk
 decorate a room | express | drag | loop | arranges things until it feels right; visitors say what they feel | for me or for the guest | Animal Crossing
-draw it badly | express | draw | part | draws, others guess | clear or funny | Pictionary
+& draw it badly | express | draw | part | draws, others guess | clear or funny | Pictionary
 cook | craft | drag | loop | cuts, heats and seasons by eye, ear and smell | another minute? more salt? | Cooking Mama, Venba
 shape it | craft | hold | loop | takes material away or presses it while it turns | how thin before it breaks | pottery and lathe games
 mix | craft | drag | loop | puts things together to see what comes out | repeat what works or try the odd pair | Little Alchemy, Potion Craft
@@ -161,7 +162,7 @@ possess | search | tap | loop | jumps into things and beings, each can do someth
 # --- unusual hands
 watch and choose the moment | search | watch | loop | sees people live and steps in once | whom to help, when | Rear Window games, Do Not Feed the Monkeys
 scratch and rub | search | hold | part | rubs away a layer and guesses early | guess now for more | scratch pictures
-two people, one body | people | two | loop | each steers a part | who leads now | Octodad together, Heave Ho
+& two people, one body | people | two | loop | each steers a part | who leads now | Octodad together, Heave Ho
 rewind | logic | hold | loop | takes back time for some things and not for others | what should stay | Braid
 shadow | space | drag | part | turns a thing until its shadow is right | from which side | Shadowmatic
 size changes | space | pick | loop | becomes tiny or huge, and the room is another | small to get in, large to be strong | It Takes Two, Superliminal

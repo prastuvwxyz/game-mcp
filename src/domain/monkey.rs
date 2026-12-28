@@ -1,0 +1,434 @@
+//! Somebody who presses and touches without knowing the game, to find where it breaks.
+//!
+//! Small models wrote games whose own bots passed and which froze for a person. A monkey needs no bot: it presses
+//! keys, touches what is written on the screen, and is the same for the same seed.
+
+use std::collections::BTreeSet;
+
+use serde::{Deserialize, Serialize};
+
+use super::{
+    random::Dice,
+    report::{clip, clip_all},
+};
+
+/// What nearly every game listens to.
+const USUAL_KEYS: [&str; 13] = [
+    "ArrowLeft",
+    "ArrowRight",
+    "ArrowUp",
+    "ArrowDown",
+    "KeyA",
+    "KeyD",
+    "KeyW",
+    "KeyS",
+    "Digit1",
+    "Digit2",
+    "Digit3",
+    "Digit4",
+    "KeyE",
+];
+/// Whoever does nothing goes on after this many steps in which nothing at all moved: a card that waits to be read.
+const PATIENCE: u32 = 150;
+/// The same when only something unseen moved, such as a clock inside the game.
+const LONG_PATIENCE: u32 = 3600;
+const MOST_SCENES: usize = 50;
+const MOST_WORDS: usize = 1000;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Hands {
+    Keys,
+    Fingers,
+    /// Starts the game and then lets it run.
+    Nobody,
+}
+
+/// What the monkey sees between two acts.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct Seen {
+    pub scene: Option<String>,
+    /// Words on the screen, and where their middle is.
+    pub spots: Vec<Spot>,
+    pub width: f64,
+    pub height: f64,
+    /// Whether the game still asks for a next frame or waits for a timer.
+    pub asks: bool,
+    pub errors: usize,
+    /// Another one whenever anything in the state is another.
+    pub state: u32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Spot {
+    pub says: String,
+    pub x: f64,
+    pub y: f64,
+}
+
+/// One act, and how many steps the game runs with it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Act {
+    Press(String),
+    Hold(String),
+    Tap((f64, f64)),
+    /// A finger that stays down.
+    Rest((f64, f64)),
+    Drag((f64, f64), (f64, f64)),
+    Nothing,
+}
+
+pub struct Monkey {
+    dice: Dice,
+    hands: Hands,
+    /// What Nobody read last, and for how many steps.
+    same: (String, u32),
+    /// The same for the state behind it.
+    still: (u32, u32),
+    pushed: u32,
+}
+
+impl Monkey {
+    pub fn new(hands: Hands, seed: u32) -> Self {
+        Self {
+            dice: Dice::new(seed.into(), hands as u64),
+            hands,
+            same: (String::new(), 0),
+            still: (0, 0),
+            pushed: 0,
+        }
+    }
+
+    pub fn next(&mut self, seen: &Seen) -> (Act, u32) {
+        match self.hands {
+            Hands::Keys => self.with_keys(seen),
+            Hands::Fingers => self.with_fingers(seen),
+            Hands::Nobody => self.waiting(seen),
+        }
+    }
+
+    fn with_keys(&mut self, seen: &Seen) -> (Act, u32) {
+        let named = named_keys(&seen.spots);
+        let key = match self.dice.below(10) {
+            0..=2 => ["Enter", "Space"][self.dice.below(2)].to_owned(),
+            3..=5 if !named.is_empty() => named[self.dice.below(named.len())].clone(),
+            _ => USUAL_KEYS[self.dice.below(USUAL_KEYS.len())].to_owned(),
+        };
+        if self.dice.below(3) == 0 {
+            (Act::Hold(key), self.steps(10, 70))
+        } else {
+            (Act::Press(key), self.steps(4, 30))
+        }
+    }
+
+    fn with_fingers(&mut self, seen: &Seen) -> (Act, u32) {
+        let at = self.place(seen);
+        match self.dice.below(10) {
+            0..=6 => (Act::Tap(at), self.steps(4, 30)),
+            7..=8 => (Act::Rest(at), self.steps(10, 80)),
+            _ => (Act::Drag(at, self.anywhere(seen)), self.steps(4, 20)),
+        }
+    }
+
+    /// Most often on something written, as buttons are.
+    fn place(&mut self, seen: &Seen) -> (f64, f64) {
+        if seen.spots.is_empty() || self.dice.below(5) == 0 {
+            return self.anywhere(seen);
+        }
+        let spot = &seen.spots[self.dice.below(seen.spots.len())];
+        (spot.x, spot.y)
+    }
+
+    fn anywhere(&mut self, seen: &Seen) -> (f64, f64) {
+        let mut part = || f64::from(self.dice.between(0.02, 0.98));
+        (
+            (part() * seen.width).round(),
+            (part() * seen.height).round(),
+        )
+    }
+
+    fn waiting(&mut self, seen: &Seen) -> (Act, u32) {
+        const LOOK_EVERY: u32 = 30;
+        let now = format!("{:?} {}", seen.scene, seen.said().join(" "));
+        if now != self.same.0 {
+            self.same = (now, 0);
+        }
+        if seen.state != self.still.0 {
+            self.still = (seen.state, 0);
+        }
+        self.same.1 += LOOK_EVERY;
+        self.still.1 += LOOK_EVERY;
+        let waits = self.same.1.min(self.still.1) > PATIENCE || self.same.1 > LONG_PATIENCE;
+        if !waits {
+            return (Act::Nothing, LOOK_EVERY);
+        }
+        (self.same.1, self.still.1) = (0, 0);
+        self.pushed += 1;
+        // The button that goes on is most often the last thing written.
+        let last = seen.spots.last().filter(|_| self.pushed.is_multiple_of(2));
+        let go_on = last.map_or_else(
+            || Act::Press("Enter".to_owned()),
+            |it| Act::Tap((it.x, it.y)),
+        );
+        (go_on, LOOK_EVERY)
+    }
+
+    fn steps(&mut self, low: usize, high: usize) -> u32 {
+        u32::try_from(low + self.dice.below(high - low)).unwrap_or(1)
+    }
+}
+
+impl Seen {
+    pub fn said(&self) -> Vec<&str> {
+        self.spots.iter().map(|it| it.says.as_str()).collect()
+    }
+}
+
+/// Keys that the game itself names: `Done (D)` is `KeyD`, `press 3` is `Digit3`.
+fn named_keys(spots: &[Spot]) -> Vec<String> {
+    let keys: BTreeSet<_> = spots
+        .iter()
+        .flat_map(|spot| spot.says.split(|c: char| !c.is_ascii_alphanumeric()))
+        .filter_map(|word| match word.as_bytes() {
+            [letter @ b'A'..=b'Z'] => Some(format!("Key{}", *letter as char)),
+            [digit @ b'0'..=b'9'] => Some(format!("Digit{}", *digit as char)),
+            _ => None,
+        })
+        .collect();
+    keys.into_iter().collect()
+}
+
+/// What came of it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Walked {
+    pub hands: Hands,
+    pub steps: u32,
+    /// The scenes in the order they came first.
+    pub scenes: Vec<String>,
+    /// Where and when the first error was seen.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub broke: Option<Moment>,
+    /// From here on the game asked for no more frames, whatever was pressed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub froze: Option<Moment>,
+    /// The words on the screen in the newest scene, when it was left or the walk ended. For Nobody that is most often
+    /// the end of the game: later a new one begins, with scenes that are known.
+    pub said: Vec<String>,
+    /// Whether the newest scene was left for one that was known.
+    pub ended: bool,
+    /// Everything it read on the way.
+    #[serde(skip)]
+    pub read: BTreeSet<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Moment {
+    pub step: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scene: Option<String>,
+}
+
+/// Follows a walk while it goes on.
+pub struct Track {
+    walked: Walked,
+    errors: usize,
+    /// Whether the game ever ran, and since when it has not asked for a frame.
+    ran: bool,
+    still: Option<(Moment, u32)>,
+}
+
+impl Track {
+    pub fn new(hands: Hands) -> Self {
+        Self {
+            walked: Walked {
+                hands,
+                steps: 0,
+                scenes: Vec::new(),
+                broke: None,
+                froze: None,
+                said: Vec::new(),
+                ended: false,
+                read: BTreeSet::new(),
+            },
+            errors: 0,
+            ran: false,
+            still: None,
+        }
+    }
+
+    /// Whether to go on, after `steps` in all.
+    pub fn sees(&mut self, seen: &Seen, steps: u32) -> bool {
+        /// So many looks in a row without a frame, with something pressed each time.
+        const DEAD: u32 = 8;
+        let here = || Moment {
+            step: steps,
+            scene: seen.scene.as_deref().map(clip),
+        };
+        if seen.errors > self.errors && self.walked.broke.is_none() {
+            self.walked.broke = Some(here());
+        }
+        self.errors = self.errors.max(seen.errors);
+        self.ran |= seen.asks;
+        self.still = match self.still.take() {
+            _ if seen.asks || !self.ran => None,
+            Some((since, looks)) => Some((since, looks + 1)),
+            None => Some((here(), 1)),
+        };
+        self.walked.steps = steps;
+        self.reads(seen);
+        if let Some((since, DEAD)) = &self.still {
+            self.walked.froze = Some(since.clone());
+            return false;
+        }
+        // The page chose these words.
+        let scenes = &mut self.walked.scenes;
+        if let Some(scene) = &seen.scene.as_deref().map(clip) {
+            // Back at the start: for whoever does nothing this game is over.
+            if self.walked.hands == Hands::Nobody
+                && scenes.len() > 1
+                && scenes.first() == Some(scene)
+            {
+                self.walked.ended = true;
+                return false;
+            }
+            if !scenes.contains(scene) && scenes.len() < MOST_SCENES {
+                scenes.push(scene.clone());
+                self.walked.ended = false;
+            }
+        }
+        if seen.scene.as_deref().map(clip).as_ref() == self.walked.scenes.last()
+            && !self.walked.ended
+        {
+            self.walked.said = clip_all(seen.said().into_iter().map(str::to_owned).collect());
+        } else {
+            self.walked.ended = self.walked.scenes.len() > 1;
+        }
+        true
+    }
+
+    fn reads(&mut self, seen: &Seen) {
+        let left = MOST_WORDS.saturating_sub(self.walked.read.len());
+        // The page chose these words.
+        let new = seen.said().into_iter().take(left).map(clip);
+        self.walked.read.extend(new);
+    }
+
+    pub fn end(self) -> Walked {
+        self.walked
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn seen(scene: &str, says: &[&str]) -> Seen {
+        let spot = |(i, says): (usize, &&str)| Spot {
+            says: (*says).to_owned(),
+            x: 100.0,
+            y: 50.0 * (i + 1) as f64,
+        };
+        Seen {
+            scene: Some(scene.to_owned()),
+            spots: says.iter().enumerate().map(spot).collect(),
+            width: 390.0,
+            height: 844.0,
+            asks: true,
+            errors: 0,
+            state: 0,
+        }
+    }
+
+    #[test]
+    fn the_same_seed_does_the_same_and_finds_the_named_keys_and_the_buttons() {
+        let screen = seen("price", &["Prices", "Done (Q)"]);
+        let acts = |hands, seed| {
+            let mut monkey = Monkey::new(hands, seed);
+            (0..200).map(|_| monkey.next(&screen).0).collect::<Vec<_>>()
+        };
+        assert_eq!(acts(Hands::Keys, 1), acts(Hands::Keys, 1));
+        assert_ne!(acts(Hands::Keys, 1), acts(Hands::Keys, 2));
+        assert!(acts(Hands::Keys, 1).contains(&Act::Press("KeyQ".to_owned())));
+        let touched = acts(Hands::Fingers, 1);
+        assert!(touched.contains(&Act::Tap((100.0, 100.0))));
+        let is_inside = |(x, y): &(f64, f64)| (0.0..390.0).contains(x) && (0.0..844.0).contains(y);
+        assert!(touched.iter().all(|act| match act {
+            Act::Tap(at) | Act::Rest(at) => is_inside(at),
+            Act::Drag(from, to) => is_inside(from) && is_inside(to),
+            _ => false,
+        }));
+    }
+
+    #[test]
+    fn nobody_only_goes_on_when_nothing_happens() {
+        let mut monkey = Monkey::new(Hands::Nobody, 1);
+        let card = seen("intro", &["Round 1", "Go"]);
+        let acts: Vec<_> = (0..12).map(|_| monkey.next(&card).0).collect();
+        assert_eq!(acts.iter().filter(|act| **act != Act::Nothing).count(), 2);
+        // Something moves that is not written: only much later.
+        for state in 1..100 {
+            let hub = Seen {
+                state,
+                ..card.clone()
+            };
+            assert_eq!(monkey.next(&hub).0, Act::Nothing);
+        }
+        // A clock that runs is a game that goes on.
+        for left in 0..50 {
+            let round = seen("round", &[&format!("Time left {left}")]);
+            assert_eq!(monkey.next(&round).0, Act::Nothing);
+        }
+    }
+
+    #[test]
+    fn the_end_is_told_and_not_the_new_game_after_it() {
+        let mut track = Track::new(Hands::Nobody);
+        for (i, (scene, says)) in [
+            ("title", "Start"),
+            ("night", "Hour 1"),
+            ("night", "Hour 6"),
+            ("dawn", "No ship was lost"),
+            ("night", "Hour 1"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert!(track.sees(&seen(scene, &[says]), i as u32 * 30));
+        }
+        assert!(!track.sees(&seen("title", &["Start"]), 300));
+        let walked = track.end();
+        assert_eq!(walked.scenes, ["title", "night", "dawn"]);
+        assert_eq!(walked.said, ["No ship was lost"]);
+        assert!(walked.ended);
+    }
+
+    #[test]
+    fn a_game_that_stops_asking_for_frames_has_frozen() {
+        let mut track = Track::new(Hands::Keys);
+        assert!(track.sees(&seen("title", &[]), 0));
+        assert!(track.sees(&seen("price", &[]), 30));
+        let dead = Seen {
+            asks: false,
+            errors: 1,
+            ..seen("price", &[])
+        };
+        let went_on = (1..20)
+            .take_while(|i| track.sees(&dead, 30 + i * 10))
+            .count();
+        assert_eq!(went_on, 7);
+        let walked = track.end();
+        let moment = Some(Moment {
+            step: 40,
+            scene: Some("price".to_owned()),
+        });
+        assert_eq!((walked.broke, walked.froze), (moment.clone(), moment));
+        assert_eq!(walked.scenes, ["title", "price"]);
+        // A page without a loop, such as one of buttons only, never ran.
+        let mut track = Track::new(Hands::Fingers);
+        let quiet = Seen {
+            asks: false,
+            ..seen("menu", &[])
+        };
+        assert!((0..30).all(|i| track.sees(&quiet, i)));
+    }
+}

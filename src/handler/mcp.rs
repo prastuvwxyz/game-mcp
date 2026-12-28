@@ -29,7 +29,10 @@ use crate::{
         walk::{Walk, Walker},
     },
     port::{Game, Look, OpenOptions},
-    usecase::{choices, measure, speed, sweep},
+    usecase::{
+        check::{self, Try},
+        choices, measure, speed, sweep,
+    },
 };
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -37,7 +40,7 @@ use crate::{
 struct OpenParams {
     /// Folder with index.html or of a Unity project, localhost URL, or tape (guide: tape).
     target: String,
-    /// Same seed and script, same result. Default 1.
+    /// Same seed, same result. Default 1.
     seed: Option<u32>,
     /// Pixels, web only. Default 1280.
     width: Option<u32>,
@@ -144,7 +147,6 @@ struct SweepParams {
     bot: Option<String>,
     /// 1 to 200. Default 10.
     seeds: Option<u32>,
-    /// The first one.
     seed: Option<u32>,
     /// Scene of a won game: compare skilled, careless, hasty and idle players.
     win: Option<String>,
@@ -172,6 +174,8 @@ struct IdeasParams {
     parts: Option<Vec<String>>,
     /// horror, idle...
     genre: Option<String>,
+    /// For several.
+    together: Option<bool>,
     many: Option<usize>,
     /// timing, tap...
     avoid: Option<Vec<String>>,
@@ -281,7 +285,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "See the scene as text: a tree of objects with position, material, place on screen, and why something is NOT SEEN; or all about one object. three.js, PixiJS, Phaser, Unity."
+        description = "The scene as text: a tree of objects with position, material, place on screen, and why something is NOT SEEN; or all about one object. three.js, PixiJS, Phaser, Unity."
     )]
     async fn inspect(
         &self,
@@ -300,7 +304,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Path finding over the 3D scene as it is now: can a walker reach these objects, how far, by which way, where does it get stuck?"
+        description = "Path finding over the 3D scene: can a walker reach these objects, how far, where does it get stuck?"
     )]
     async fn path(
         &self,
@@ -385,7 +389,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Play one script with many seeds, each in a new game: how they end, which fail, and the spread of every number. Closes the game."
+        description = "Play one script with many seeds, each in a new game: how they end, which fail, and the spread of every number. Empty script: finds where the game breaks. Closes the game."
     )]
     async fn sweep(
         &self,
@@ -399,6 +403,20 @@ impl GameServer {
                 ..default
             };
             *slot = None;
+            if actions.is_empty() {
+                let how = Try {
+                    steps: 90 * 60,
+                    seeds: params.seeds.unwrap_or(4),
+                    win: params.win,
+                };
+                let checked = check::check(
+                    |options| engine::open(&params.target, options),
+                    engine::at_once(&params.target, &options),
+                    &options,
+                    &how,
+                )?;
+                return said(serde_json::to_string(&checked)?);
+            }
             if let Some(choices) = params.choices {
                 let score = params.score.context(
                     "`score` is missing: the number in the state that a player wants more of",
@@ -462,7 +480,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Before you design gameplay: ways to play any activity in any genre, no two alike."
+        description = "Before you design gameplay: ways to play any activity in any genre, and a plan."
     )]
     async fn ideas(
         &self,
@@ -477,6 +495,7 @@ impl GameServer {
                 parts: params.parts.unwrap_or_default(),
                 avoid: params.avoid.unwrap_or_default(),
                 genre: params.genre,
+                is_together: params.together.unwrap_or(false),
                 many: params.many,
                 seed: params.seed.unwrap_or(1).into(),
             };
@@ -486,7 +505,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "Short how-to: workflow, genres, online, 2D, light, economy, optimisation, the hook, techniques (AI, movement, saves...) with tested code to copy (kit/...)."
+        description = "Short how-to: workflow, genres, online, 2D, light, the hook, techniques (AI, movement, saves...) with tested code to copy (kit/...)."
     )]
     async fn guide(
         &self,
@@ -503,7 +522,7 @@ impl GameServer {
     }
 
     #[tool(
-        description = "For a person to play: make the game a Mac app in its Build folder and start it. Again after a change. Unity takes minutes. Closes the open game."
+        description = "For a person to play: make the game a Mac app in its Build folder and start it. Unity takes minutes. Closes the open game."
     )]
     async fn app(
         &self,

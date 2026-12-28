@@ -90,9 +90,12 @@ pub struct OpenOptions {
     pub gpu: bool,
     /// Web only: play in Safari, with what `safaridriver` can do.
     pub safari: bool,
+    /// Web only: a game with a hook too runs its own loop, with real keys, as for a person. Slower: every step is drawn.
+    pub own_loop: bool,
     /// Web only: a command that starts the game's own server, for `restart`.
     pub server: Option<String>,
-    /// How long one call into the game may run, so an endless loop in the game ends as an error.
+    /// How long one call into the game may run, so an endless loop in the game ends as an error. A web page may take
+    /// as long to load.
     pub call_timeout: Duration,
 }
 
@@ -106,6 +109,7 @@ impl Default for OpenOptions {
             touch: false,
             gpu: false,
             safari: false,
+            own_loop: false,
             server: None,
             call_timeout: Duration::from_secs(20),
         }

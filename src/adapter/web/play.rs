@@ -97,6 +97,9 @@ impl WebGame {
                 Action::Bot {
                     code, steps, skill, ..
                 } => checks.bot_played(self.bot(code, *skill, *steps)?),
+                Action::Monkey { hands, steps } => {
+                    checks.monkey = Some(self.monkey(*hands, *steps)?);
+                }
                 Action::Tap(x, y) => self.tap((*x, *y))?,
                 Action::Click(words) => {
                     let at = self.evaluate(&format!("__gameMcp.clickPoint({})", json!(words)))?;

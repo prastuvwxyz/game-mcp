@@ -11,7 +11,7 @@ use crate::{
         files::{
             figure, hud,
             model::{self, Budget, Check},
-            picture, report, snapshots, sound, suite, terrain,
+            picture, puppet, report, snapshots, sound, suite, terrain, trace as tracing,
         },
         guide,
         web::{
@@ -34,10 +34,14 @@ use crate::{
         report::Outcome,
         script::{self, Action},
         sound::Cut,
+        trace,
         walk::{Walk, Walker},
     },
     port::{Game, Look, OpenOptions},
-    usecase::{choices, measure, speed, sweep, test},
+    usecase::{
+        check::{self, Try},
+        choices, measure, speed, sweep, test,
+    },
 };
 use anyhow::{Context, Result, anyhow};
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -114,6 +118,23 @@ enum Command {
         /// The number in the state that a player wants more of, such as coins.
         #[arg(long, requires = "choices")]
         score: Option<String>,
+    },
+    /// Find where a web game breaks, without a script or a bot. See `guide check`.
+    ///
+    /// Plays the game's own loop with random keys, with random fingers on a phone, and with nobody. Exits 0 when
+    /// nothing broke, 3 when something did.
+    Check {
+        /// Folder of a web game, or a localhost URL.
+        target: String,
+        /// How long each of them plays, in seconds of the game.
+        #[arg(long, default_value_t = 90, value_parser = clap::value_parser!(u32).range(5..=600))]
+        seconds: u32,
+        /// How many games with keys, and as many with fingers.
+        #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u32).range(1..=50))]
+        seeds: u32,
+        /// The scene of a won game, when it is not `won` or `victory`.
+        #[arg(long)]
+        win: Option<String>,
     },
     /// Check a game as its game-mcp.toml says, and write a report with pictures. See `guide team`.
     ///
@@ -261,9 +282,55 @@ enum Command {
         #[arg(long)]
         ground: Option<String>,
     },
+    /// Move a picture you may use: cut it into parts with joints, and let it stand and breathe.
+    Puppet {
+        /// The recipe, a .json file: the picture, its parts and their joints.
+        recipe: PathBuf,
+        /// The .png to write.
+        file: PathBuf,
+        /// Of the figure, in pixels.
+        #[arg(long, default_value_t = 460)]
+        height: u32,
+        #[arg(long, default_value_t = 24)]
+        frames: u32,
+        /// Write the parts and a .json instead, for `kit/web/puppet.js`: the game moves them, as smooth as the screen.
+        #[arg(long, conflicts_with_all = ["frames", "parts", "ground"])]
+        live: bool,
+        /// Show each part alone instead, one in each frame, with what was filled in: to check the cut.
+        #[arg(long, conflicts_with = "frames")]
+        parts: bool,
+        /// A colour behind it, only to look at it: "#5b7a8c". Without it the picture is clear around the figure.
+        #[arg(long)]
+        ground: Option<String>,
+    },
     /// Make the sounds of a game from recordings: cut them, measure them, put them together.
     #[command(subcommand)]
     Sound(SoundCommand),
+    /// Trace a picture you may use: its areas of colour become shapes, sharp at any size, without the background.
+    Trace {
+        /// The picture, a .png.
+        picture: PathBuf,
+        /// The .svg to write, or a .png.
+        file: PathBuf,
+        /// One figure of a picture with more: left, top, width and height in pixels, as 1360,95,980,1400.
+        #[arg(long, value_delimiter = ',')]
+        crop: Option<Vec<u32>>,
+        /// A place that is not of the figure, as its shadow on the ground: x,y in the picture. As often as you need.
+        #[arg(long, value_name = "X,Y")]
+        without: Vec<String>,
+        /// A place that stays, as white hair on a white ground: x,y in the picture. As often as you need.
+        #[arg(long, value_name = "X,Y")]
+        keep: Vec<String>,
+        /// 1 to 10: how small a difference of colour still makes a shape.
+        #[arg(long, default_value_t = 6)]
+        detail: u32,
+        /// Of a .png, in pixels; as high as the picture without it.
+        #[arg(long)]
+        height: Option<u32>,
+        /// Keep what is behind the figure.
+        #[arg(long)]
+        background: bool,
+    },
     /// Make a web or Unity game an app that starts with a double click, and open it. On a Mac only.
     App {
         folder: PathBuf,
@@ -290,6 +357,9 @@ enum Command {
         /// horror, puzzle, idle, cozy, ... Its rules come along. Without one, a single part is shown in many.
         #[arg(long)]
         genre: Option<String>,
+        /// Also ways that need other people, a voice or the whole body.
+        #[arg(long)]
+        together: bool,
         /// How many ways for each part, 1 to 16. Default 3, or 8 for a single part.
         #[arg(long)]
         many: Option<usize>,
@@ -481,6 +551,9 @@ struct GameArgs {
     /// Draw with this machine's graphics card, web only: faster, and WebGPU works, but pictures differ between machines.
     #[arg(long)]
     gpu: bool,
+    /// The game runs its own loop, with real keys, as for a person, web only. A hook can hide what breaks there.
+    #[arg(long)]
+    own_loop: bool,
     /// Play in Safari, on a Mac: a window opens for the time of the script. Allow it once with `safaridriver --enable`.
     #[arg(long)]
     safari: bool,
@@ -512,6 +585,7 @@ impl GameArgs {
             touch: self.touch,
             gpu: self.gpu,
             safari: self.safari,
+            own_loop: self.own_loop,
             server: self.server.clone(),
             ..OpenOptions::default()
         }
@@ -579,6 +653,26 @@ pub fn run() -> Result<ExitCode> {
             return Ok(clean(sweep.clean == sweep.runs));
         }
         Command::Play { game, out, .. } => return play(&game, &out),
+        Command::Check {
+            target,
+            seconds,
+            seeds,
+            win,
+        } => {
+            let options = OpenOptions::default();
+            let checked = check::check(
+                |options| engine::open(&target, options),
+                engine::at_once(&target, &options),
+                &options,
+                &Try {
+                    steps: seconds * 60,
+                    seeds,
+                    win,
+                },
+            )?;
+            println!("{}", serde_json::to_string_pretty(&checked)?);
+            return Ok(clean(checked.problems.is_empty()));
+        }
         Command::Test {
             folder,
             start: true,
@@ -744,6 +838,48 @@ pub fn run() -> Result<ExitCode> {
             println!("{}", serde_json::to_string_pretty(&sheet)?);
             return Ok(clean(sheet.findings.is_empty()));
         }
+        Command::Puppet {
+            recipe,
+            file,
+            height,
+            frames,
+            live,
+            parts,
+            ground,
+        } => {
+            if live {
+                let told = puppet::live(&recipe, &file, height)?;
+                println!("{}", serde_json::to_string_pretty(&told)?);
+                return Ok(ExitCode::SUCCESS);
+            }
+            let frames = (!parts).then_some(frames);
+            let sheet = puppet::make(&recipe, &file, height, frames, ground.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&sheet)?);
+        }
+        Command::Trace {
+            picture,
+            file,
+            crop,
+            without,
+            keep,
+            detail,
+            height,
+            background,
+        } => {
+            let crop = crop
+                .map(|four| four.try_into())
+                .transpose()
+                .map_err(|_| anyhow::anyhow!("crop is left,top,width,height"))?;
+            let wish = trace::Wish {
+                without: places(&without)?,
+                keep: places(&keep)?,
+                crop,
+                detail,
+                background,
+            };
+            let sheet = tracing::make(&picture, &file, &wish, height)?;
+            println!("{}", serde_json::to_string_pretty(&sheet)?);
+        }
         Command::Serve {
             folder,
             port,
@@ -857,7 +993,7 @@ pub fn run() -> Result<ExitCode> {
             }
             for activity in ideas::activities() {
                 println!("\n{}", activity.name);
-                for way in activity.ways {
+                for way in &activity.ways {
                     println!("  {way}");
                 }
             }
@@ -870,6 +1006,7 @@ pub fn run() -> Result<ExitCode> {
             parts,
             avoid,
             genre,
+            together,
             many,
             seed,
             check: None,
@@ -880,6 +1017,7 @@ pub fn run() -> Result<ExitCode> {
                 parts,
                 avoid,
                 genre,
+                is_together: together,
                 many,
                 seed,
             };
@@ -1004,4 +1142,14 @@ fn play(game: &GameArgs, out: &Path) -> Result<ExitCode> {
     printed["shots"] = json!(files);
     println!("{}", serde_json::to_string_pretty(&printed)?);
     Ok(clean(report.is_clean()))
+}
+
+/// Places written as x,y.
+fn places(all: &[String]) -> Result<Vec<[u32; 2]>> {
+    all.iter()
+        .map(|place| {
+            let (x, y) = place.split_once(',').context("a place is x,y")?;
+            Ok([x.trim().parse()?, y.trim().parse()?])
+        })
+        .collect()
 }

@@ -2,7 +2,7 @@
 
 use anyhow::{Context, Result, bail, ensure};
 
-use super::expect::Expect;
+use super::{expect::Expect, monkey::Hands};
 
 /// Ten minutes of play at 60 steps a second. A bigger number is almost always a typo.
 pub const MAX_STEPS: u32 = 36_000;
@@ -83,6 +83,11 @@ pub enum Action {
         /// At 60 steps a second of real time, for a game with a server.
         live: bool,
         skill: Skill,
+    },
+    /// Somebody who does not know the game plays so many steps.
+    Monkey {
+        hands: Hands,
+        steps: u32,
     },
     /// The tab is hidden for this many real milliseconds, and the game stands still.
     Away(u32),
@@ -261,6 +266,21 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
                 skill: Skill::Skilled,
             }
         }
+        "monkey" => {
+            let (hands, count) = value.split_once(':').unwrap_or((value, ""));
+            let hands = match hands {
+                "keys" => Hands::Keys,
+                "fingers" => Hands::Fingers,
+                "nobody" => Hands::Nobody,
+                _ => bail!(
+                    "use monkey:keys:<steps>, monkey:fingers:<steps> or monkey:nobody:<steps>"
+                ),
+            };
+            Action::Monkey {
+                hands,
+                steps: steps(count).context("use monkey:keys:<steps>")?,
+            }
+        }
         "watch" => match value {
             "end" => Action::WatchEnd,
             _ => watch(value)?,
@@ -322,7 +342,7 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
         },
         "expect" => Action::Expect(Expect::parse(value)?),
         _ => bail!(
-            "unknown action; use press, hold, release, tap, click, type, touch, lift, move, drag, wheel, pad, stick, size, step, bot, wait, until, away, player, net, reload, keep, restart, layout, hud, sight, watch, look, sheet, tape, shot, video or expect"
+            "unknown action; use press, hold, release, tap, click, type, touch, lift, move, drag, wheel, pad, stick, size, step, bot, monkey, wait, until, away, player, net, reload, keep, restart, layout, hud, sight, watch, look, sheet, tape, shot, video or expect"
         ),
     })
 }

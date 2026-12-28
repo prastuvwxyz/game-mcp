@@ -10,7 +10,8 @@ pub(super) const MOST_SECONDS: f32 = 10.0;
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Recipe {
-    /// A name for each thing, and its .wav next to the recipe. Several: each version takes the next one.
+    /// A name for each thing, and its recordings next to the recipe: a file, several, or a name with a star, `takes/spark-*.wav`.
+    /// Each version takes the next one.
     #[serde(default)]
     pub things: BTreeMap<String, Files>,
     pub sounds: BTreeMap<String, Sound>,
@@ -47,6 +48,9 @@ pub struct Sound {
     pub push: f32,
     pub inside: Option<Inside>,
     pub room: Option<Room>,
+    /// How loud it is to the ear, in dB below full, instead of by its highest moment: makes all versions alike.
+    /// Steps -22, voices -18, wind and rain -26.
+    pub level: Option<f32>,
     /// How loud it is next to the others: a step is 0.3 of a blow.
     #[serde(default = "one")]
     pub loud: f32,
@@ -129,6 +133,9 @@ pub struct Layer {
     pub at: f32,
     /// The second at which it is loudest, instead of `at`: puts the blows of several recordings on one moment.
     pub lands: Option<f32>,
+    /// The second at which it becomes loud, instead of `lands`: for a low thud, which is loudest only later and would
+    /// begin before the crack it belongs to.
+    pub hits: Option<f32>,
     /// Seconds. A strike ends by itself when this is missing.
     pub long: Option<f32>,
     #[serde(default = "one")]
@@ -224,6 +231,28 @@ impl Recipe {
 }
 
 impl Sound {
+    /// Which recordings one version is made of: the thing, and which of its recordings. `counts`: how many each has.
+    pub fn recordings<'a>(
+        &'a self,
+        counts: &BTreeMap<String, usize>,
+        version: u32,
+    ) -> Vec<(&'a str, usize)> {
+        let layers = self
+            .layers
+            .iter()
+            .enumerate()
+            .filter(|(_, layer)| !layer.way.is_made())
+            .map(|(place, layer)| (layer.from.as_str(), place));
+        let inside = self.inside.iter().map(|it| (it.from.as_str(), 0));
+        layers
+            .chain(inside)
+            .filter_map(|(name, place)| {
+                let count = counts.get(name).copied().filter(|&it| it > 0)?;
+                Some((name, turn(count, version, place)))
+            })
+            .collect()
+    }
+
     fn check(&self, things: &BTreeMap<String, Files>) -> Result<()> {
         ensure!(
             (1..=20).contains(&self.layers.len()),
@@ -235,6 +264,7 @@ impl Sound {
         );
         within("push", self.push, 0.0, 1.0)?;
         within("loud", self.loud, 0.0, 1.0)?;
+        within("level", self.level.unwrap_or(-20.0), -60.0, -6.0)?;
         if let Some(room) = &self.room {
             within("long", room.long, 0.05, 6.0)?;
             within("loud", room.loud, 0.0, 2.0)?;
@@ -260,10 +290,22 @@ impl Sound {
     }
 }
 
+/// Each version takes the next recording. When all were used, every layer starts one further on, so that two
+/// layers do not meet in the same pairs again.
+pub(super) fn turn(count: usize, version: u32, place: usize) -> usize {
+    let turn = version.saturating_sub(1) as usize;
+    (turn + turn / count * place) % count
+}
+
 impl Layer {
     fn check(&self) -> Result<()> {
         within("at", self.at, 0.0, MOST_SECONDS)?;
         within("lands", self.lands.unwrap_or(0.0), 0.0, MOST_SECONDS)?;
+        within("hits", self.hits.unwrap_or(0.0), 0.0, MOST_SECONDS)?;
+        ensure!(
+            self.lands.is_none() || self.hits.is_none(),
+            "`lands` or `hits`, not both"
+        );
         within("tone", self.tone, 20.0, 18_000.0)?;
         within("to", self.to.unwrap_or(self.tone), 20.0, 18_000.0)?;
         within("wide", self.wide, 0.0, 1.0)?;

@@ -38,12 +38,17 @@ fn rules() -> Value {
         folder.path().join("index.html"),
         "<!doctype html><link rel=icon href=data:,><script type=module>
            import { keepers } from './keepers.js';
-           window.game = { scene: 'done', state: keepers(), press() {}, hold() {}, step() {} };
+           window.game = { scene: 'open', state: {}, press() { this.state = keepers(); }, hold() {}, step() {} };
          </script>",
     )
     .unwrap();
-    let page = WebGame::open(folder.path().to_str().unwrap(), &small()).unwrap();
-    let report = page.play(&[]).unwrap().0;
+    // Only when the page is open: while it loads, so much work would run into its time limit on a busy machine.
+    let options = OpenOptions {
+        call_timeout: std::time::Duration::from_secs(90),
+        ..small()
+    };
+    let page = WebGame::open(folder.path().to_str().unwrap(), &options).unwrap();
+    let report = page.play(&parse("press:Enter").unwrap()).unwrap().0;
     assert_eq!(report.errors, [""; 0]);
     report.state
 }

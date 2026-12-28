@@ -79,6 +79,7 @@ The exit code says whether it passed, so this line works as a test in CI. A fail
 ```sh
 game-mcp inspect examples/arena press:Enter step:60              # the scene as a tree
 game-mcp inspect examples/arena press:Enter step:60 --find hero  # one object in full
+game-mcp check examples/arena                                   # where does it break? no script, no bot
 game-mcp measure examples/arena press:Enter --steps 300          # time, draw calls, leaks, findings
 game-mcp ideas "a small gym" --part "heavy bag" --part "work"   # ways to play that differ from each other
 game-mcp ideas --part barbell --genre horror          # one activity, many games
@@ -168,6 +169,8 @@ It reads the files only; no browser or engine starts. It prints triangles, piece
 
 ```sh
 game-mcp figure examples/figure/knight.json run.png --move run
+game-mcp trace hero.png hero.svg
+game-mcp puppet hero.json hero-live.png --live
 ```
 
 A hero or an enemy from a short recipe of shapes and materials, on a ready body with clothes, armour and weapons to choose and change, or all your own, standing, running or striking, as one .png with all frames, in 18 styles from `realistic` to `8-bit` (`--style`). Line, light, wear and motion come from the tool, so it looks the same whichever AI model writes the recipe, and no image generator is needed: `game-mcp guide figure`.
@@ -206,7 +209,7 @@ game-mcp sound make recipe.json my-game/sounds            # layers that land on 
 game-mcp sound check my-game/sounds --like takes          # what differs from real ones, and what to do about it
 ```
 
-It reads .wav, .ogg, .mp3 and .flac. Real recordings give the body; wind, fire, sparks, water and magic can be made from numbers. While the game runs, `kit/web/sound.js` puts each sound together from piles of clips, so the same one hardly comes twice, and `kit/web/blows.js` knows 14 weapons on 11 materials. `game-mcp guide sound` explains it, with the mistakes we made. No recordings are in this repository.
+It reads .wav, .ogg, .mp3 and .flac. Real recordings give the body; wind, fire, sparks, water and magic can be made from numbers. `kit/sounds/` has recipes for guns, a bow and eight spells, and `guide recordings` says where free recordings are. While the game runs, `kit/web/sound.js` puts each sound together from piles of clips, so the same one hardly comes twice, and `kit/web/blows.js` knows 14 weapons on 11 materials; `cues.js` guns, spells, steps and creatures; `mixer.js` the volumes, near and far, and the echo of a cave. `game-mcp guide sound` explains it, with the mistakes we made. No recordings are in this repository.
 
 ## Use it over MCP
 
