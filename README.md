@@ -213,6 +213,14 @@ game-mcp sound check my-game/sounds --like takes          # what differs from re
 
 It reads .wav, .ogg, .mp3 and .flac. Real recordings give the body; wind, fire, sparks, water and magic can be made from numbers. `kit/sounds/` has recipes for guns, a bow and eight spells, and `guide recordings` says where free recordings are. While the game runs, `kit/web/sound.js` puts each sound together from piles of clips, so the same one hardly comes twice, and `kit/web/blows.js` knows 14 weapons on 11 materials; `cues.js` guns, spells, steps and creatures; `mixer.js` the volumes, near and far, and the echo of a cave. `game-mcp guide sound` explains it, with the mistakes we made. No recordings are in this repository.
 
+### Music
+
+```sh
+game-mcp music make kit/music/chip.json music/
+```
+
+A recipe names the players, the chords and what each one plays, bar by bar. Out come layers that a game turns up and down while they play, for every part: menu, walk, fight, danger, boss. Real recordings of instruments give the body, and made waves the electronic ones. The same recipe always gives the same music. `kit/web/music.js` changes the part at the next bar, brings in one layer after the other with a combo, and lets a last blow fall on the beat. `make` also prints how loud each player is and what sounds like a machine. No model that makes music is needed. See `game-mcp guide music`.
+
 ## Use it over MCP
 
 ```sh

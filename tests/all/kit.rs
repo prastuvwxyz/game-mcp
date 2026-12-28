@@ -4,7 +4,7 @@ use std::{fs, path::Path};
 
 use game_mcp::{
     adapter::{
-        files::{sound, terrain},
+        files::{music, sound, terrain},
         web::WebGame,
     },
     port::Game,
@@ -33,6 +33,12 @@ fn the_kit_does_what_it_says() {
         &folder.path().join("sounds"),
     )
     .unwrap();
+    let made = music::make(
+        &root.join("tests/kit/music.json"),
+        &folder.path().join("music"),
+    )
+    .unwrap();
+    assert_eq!(made.parts.len(), 4);
     let game = WebGame::open(folder.path().to_str().unwrap(), &crate::patient()).unwrap();
     game.eval("await game.over; return 'over'").unwrap();
     let (report, _) = game.play(&[]).unwrap();

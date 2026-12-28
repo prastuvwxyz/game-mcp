@@ -11,7 +11,7 @@ use crate::{
         files::{
             figure, hud,
             model::{self, Budget, Check},
-            picture,
+            music, picture,
             puppet::{self, Wanted},
             report, snapshots, sound, suite, terrain, trace as tracing,
         },
@@ -55,6 +55,18 @@ use serde_json::json;
 struct Cli {
     #[command(subcommand)]
     command: Command,
+}
+
+#[derive(Subcommand)]
+enum MusicCommand {
+    /// Play a song: a .wav for each layer of each part, `whole.wav`, and music.json for kit/web/music.js.
+    /// Prints how loud everybody is and what gives a machine away.
+    Make {
+        /// The recipe, a .json file.
+        recipe: PathBuf,
+        /// The folder for the files.
+        folder: PathBuf,
+    },
 }
 
 #[derive(Subcommand)]
@@ -314,6 +326,9 @@ enum Command {
     /// Make the sounds of a game from recordings: cut them, measure them, put them together.
     #[command(subcommand)]
     Sound(SoundCommand),
+    /// Make the music of a game: layers to turn up and down while it plays. See `guide music`.
+    #[command(subcommand)]
+    Music(MusicCommand),
     /// Trace a picture you may use: its areas of colour become shapes, sharp at any size, without the background.
     Trace {
         /// The picture, a .png.
@@ -797,6 +812,10 @@ pub fn run() -> Result<ExitCode> {
             picture::save(&drawn, &file)?;
             let sheet = recipe.sheet(&drawn, file.display().to_string());
             println!("{}", serde_json::to_string_pretty(&sheet)?);
+        }
+        Command::Music(MusicCommand::Make { recipe, folder }) => {
+            let made = music::make(&recipe, &folder)?;
+            println!("{}", serde_json::to_string_pretty(&made)?);
         }
         Command::Sound(command) => {
             let made = match command {

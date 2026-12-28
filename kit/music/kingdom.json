@@ -1,0 +1,80 @@
+{
+ "bpm": 108,
+ "key": "D dorian",
+ "seed": 61,
+ "room": {"long": 2.0, "dark": 0.5},
+ "players": {
+  "frame": {"from": "frame-drum/HDrumL_Hit_*.wav", "loud": -4, "rings": true, "loose": 4, "room": 0.3},
+  "small": {"from": "frame-drum/HDrumS_Hit_*.wav", "loud": -8, "rings": true, "loose": 4, "room": 0.3, "pan": 0.3},
+  "tamb": {"from": "tambourine/Tamb1_Hit*.wav", "loud": -15, "rings": true, "loose": 4, "room": 0.3, "pan": -0.35},
+  "clap": {"from": "claps/Clap*.wav", "loud": -13, "rings": true, "loose": 4, "room": 0.35, "pan": 0.2},
+  "big": {"from": "bass-drum-large/bassdrum_hit*.wav", "loud": -4, "rings": true, "loose": 4, "room": 0.4},
+  "rope": {"from": "snare-rope/RopeSnare_low_sn*.wav", "loud": -9, "rings": true, "loose": 4, "room": 0.3},
+  "timpani": {"from": "timpani/Timpani2_Hit*.wav", "loud": -5, "rings": true, "loose": 4, "room": 0.35},
+  "crash": {"from": "cymbal/susCymb1_hit_f*.wav", "loud": -14, "rings": true, "loose": 4, "room": 0.4},
+  "drone": {"from": "cellos/*.wav", "range": ["D2", "D3"], "loud": -7, "room": 0.3, "attack": 0.1, "release": 0.4},
+  "bass": {"from": "cellos-pizz/*.wav", "range": ["D2", "D4"], "loud": -4, "rings": true, "room": 0.25, "pan": -0.15},
+  "lute": {"from": "harpsichord/*.wav", "range": ["D3", "D5"], "loud": -9, "room": 0.25, "release": 0.15, "pan": 0.3, "strum": 12},
+  "harp": {"from": "harp/*.wav", "range": ["D3", "D6"], "loud": -8, "rings": true, "room": 0.35, "pan": -0.3, "strum": 18},
+  "recorder": {"from": "recorder/*.wav", "range": ["F4", "E6"], "loud": -6, "room": 0.4, "late": 8, "release": 0.08, "pan": 0.1},
+  "fiddle": {"from": "violin/*.wav", "range": ["A3", "E6"], "loud": -1, "room": 0.3, "late": 8, "release": 0.1, "pan": -0.2, "attack": 0.02},
+  "horns": {"from": "horn/*.wav", "range": ["D3", "F4"], "loud": -6, "room": 0.45, "attack": 0.03, "release": 0.3},
+  "trumpets": {"from": "trumpet/*.wav", "range": ["D4", "A5"], "loud": -3, "room": 0.45, "attack": 0.02, "release": 0.25, "pan": 0.2},
+  "organ": {"from": "organ-quiet/*.wav", "range": ["D3", "A4"], "loud": -13, "room": 0.4, "release": 0.3},
+  "short": {"from": "cellos-short/*.wav", "range": ["D2", "D4"], "loud": -3, "rings": true, "room": 0.3, "pan": 0.25}
+ },
+ "layers": {
+  "low": ["drone", "bass", "short"],
+  "chords": ["lute", "harp", "organ"],
+  "drums": ["frame", "small", "tamb", "clap", "big", "rope", "timpani", "crash"],
+  "tune": ["recorder", "fiddle", "horns", "trumpets"]
+ },
+ "parts": {
+  "menu": {"bars": 16, "chords": "Dm | C | Dm | Am | F | C | G | Dm", "play": {
+   "harp": "1 5 8 10 8 5 | 1 5 8 12 . .",
+   "drone": "1 - -",
+   "recorder": ". | . | . | . | . | . | . | . | D5 - - - E5 F5 | G5 - E5 - C5 - | D5 - - - F5 A5 | E5 - - - . . | F5 - A5 - G5 F5 | E5 - C5 - G4 - | B4 - D5 - C5 B4 | D5 - - - . ."
+  }},
+  "walk": {"bars": 16, "then": "walk2", "chords": "Dm | % | C | % | Dm | Am | G | Dm", "play": {
+   "frame": "x..g.x | x..x.g",
+   "tamb": "..x..x | ..x.xx",
+   "bass": "1 . 5 . 8 . | 1 . 5 . 3 .",
+   "lute": "c . . c . c? | c . . c c .",
+   "recorder": "D5 E5 F5 - A5 - | G5 F5 E5 - D5 - | C5 D5 E5 - G5 - | F5 E5 C5 - . . | D5 E5 F5 - A5 - | C6 B5 A5 - E5 - | G5 F5 D5 E5 C5 B4 | D5 - - - . ."
+  }},
+  "walk2": {"like": "walk", "then": "walk", "chords": "F | C | Dm | Am | Bb | F | G | A", "play": {
+   "recorder": null,
+   "clap": "...x.. | ...x.x",
+   "harp": "1 5 8 10 8 5 | 12 10 8 5 . .",
+   "fiddle": "A4 - C5 - F5 - | E5 D5 C5 - G4 - | A4 - D5 - F5 - | E5 - C5 - . . | D5 - F5 - Bb5 - | A5 G5 F5 - C5 - | B4 D5 G5 - F5 E5 | C#5 - E5 - . ."
+  }},
+  "fight": {"bars": 16, "chords": "Dm | % | Eb | % | Dm | % | Gm | A", "play": {
+   "frame": "X.xx.x",
+   "small": ".x.x.x | .x.xxx",
+   "rope": "x.gx.g | x.gxgg",
+   "big": "X..... | X..x..",
+   "short": "1 1 8 1 1 7 | 1 1 8 1 5 3",
+   "drone": "1 - -",
+   "horns": "D4! - - A3 - - | G#3 - F3 - - . | Eb4! - - Bb3 - - | G3 - - - - . | D4! - - A3 - - | F4 - D4 - - . | G3 - Bb3 - D4 - | C#4 - - E4 - .",
+   "lute": ". | . | . | . | . | . | . | . | 8 5 3 8 5 3 | 8 5 3 8 5 3 | 8 5 3 8 5 3 | 8 5 3 8 5 3 | 8 5 3 8 5 3 | 8 5 3 8 5 3 | 8 5 3 8 5 3 | 8 5 3 8 5 3"
+  }},
+  "win": {"bars": 16, "chords": "D | C | G | D | Bb | C | D | A", "play": {
+   "frame": "X.xX.x",
+   "small": ".xx.xx",
+   "tamb": "x.xx.x",
+   "timpani": "X..x.. | x..... | X..x.. | x..xxx",
+   "big": "X.....",
+   "crash": "X | . | . | .",
+   "rope": "x..x.. | x..xgx",
+   "bass": "1 . 5 . 8 .",
+   "drone": "1 - -",
+   "organ": "c - -",
+   "harp": "1 5 8 10 12 15",
+   "trumpets": "D5! - - F#5 - A5 | G5 - E5 - C5 - | D5 - - B4 - G4 | A4 - - D5 - . | F5! - - D5 - Bb4 | E5 - G5 - E5 C5 | F#5! - - A5 - F#5 | E5 - - - - .",
+   "horns": "F#3! - - A3 - D4 | E4 - C4 - G3 - | B3 - - D4 - B3 | F#3 - - A3 - . | D4! - - Bb3 - F3 | G3 - C4 - G3 - | A3! - - D4 - A3 | C#4 - - - - .",
+   "fiddle": ". | . | . | . | . | . | . | . | D6 C#6 D6 A5 F#5 A5 | G5 A5 G5 E5 C5 E5 | G5 A5 B5 D6 B5 G5 | F#5 A5 D6 A5 F#5 . | Bb5 D6 Bb5 F5 D5 F5 | E5 G5 C6 G5 E5 C5 | D5 F#5 A5 D6 A5 F#5 | E5 C#5 E5 A5 . ."
+  }}
+ },
+ "order": ["walk", "walk2", "fight", "walk", "win"],
+ "beats": 3
+}
