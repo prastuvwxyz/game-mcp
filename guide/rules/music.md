@@ -10,6 +10,8 @@
 | in the game | walk, sneak, fight, danger, chase, boss and its phases | same speed and key, so they change at the bar |
 | places | town, night, cave, puzzle | another speed is allowed: the change is slow |
 
+Take only what the game has: a cosy game needs no horror, a puzzle no chase. Find the moments of **this** game: the bite of a fish, the held breath under a bed.
+
 Choose 4 or 5 notes and use them everywhere: slow on a horn in the title, low on trombones for the boss, wrong and lonely in the cave. That makes it one game.
 
 - **Fight** is fast and has a tune. **Danger** has none: a heartbeat, a high tremble, two notes a half tone apart.
@@ -27,7 +29,7 @@ Choose 4 or 5 notes and use them everywhere: slow on a horn in the title, low on
 | `room` | `{ "long": 1.5, "dark": 0.5 }`: seconds of echo; how dull |
 | `level` | of the whole song, dB: -16, or -24 for horror |
 | `order` | parts one after the other, for `whole.wav` |
-| player: `from` or `synth` | a folder, `cello/*.wav` or a list, from the folder of the recipe on; or `{ "wave": "saw", "voices": 5, "dark": 900 }` |
+| player: `from` or `synth` | recordings, seen from the folder the recipe is in: a folder `cello`, or `cello/*_pp*.wav`, or a list; or `{ "wave": "saw", "voices": 5, "dark": 900 }` |
 | player: `range` | `["C2", "G3"]` |
 | player: `loud` | dB, not a share: 0 as it is, -6 half, -12 a quarter |
 | player: `pan`, `room`, `push` | -1 to 1; 0 to 1; 0 to 1 |
@@ -41,7 +43,7 @@ Choose 4 or 5 notes and use them everywhere: slow on a horn in the title, low on
 - The note of a recording is read from its file name, the octave and tuning from its sound. `range` says where degrees and chords are put; a note with a name may leave it.
 - Name the layers `low`, `drums`, `chords`, `tune` in every song. Then the game can treat all alike.
 - `like` takes everything from another part; `null` removes a player.
-- A bar is shared evenly by what stands in it: `x..x ..x.` for drums (`X` hard, `g` hardly), `1 . 5 -` for notes. `1 3 5 8` follow the chord, `D4` does not, `c` is the whole chord, `-` holds, `~` slides, `^` and `_` are octaves, `!` and `?` hard and soft.
+- A bar is shared evenly by what stands in it: `x..x ..x.` for drums (`X` hard, `g` hardly), `1 . 5 -` for notes. `1 3 5 8` follow the chord, `D4` does not, `c` is the whole chord, `.` is a rest, `-` holds, `%` is the bar before, `~` slides, `^` and `_` are octaves, `!` and `?` hard and soft.
 
 ## Recordings
 
@@ -59,7 +61,7 @@ Free (CC0): VCSL and VSCO 2 CE (orchestra, harpsichord, organ, mallets, hand dru
 | hi-hat, shaker | -15 to -24 |
 
 - `on_a_phone` below 0.2: the bass is only felt on large speakers. Give it `push`, or the tune more.
-- `findings` name what gives a machine away: every part with the same players, the same chords or the same bar, all on the beat, a tune that never breathes. They are hints. A strange note may be meant.
+- `findings` name what gives a machine away: every part with the same players, the same chords or the same bar, all on the beat, a tune that never breathes. They are hints. A strange note may be meant: in danger and horror it should be.
 - Whether it is good, only a person knows. Make 2 or 3 that differ in more than their speed, let the person choose inside the game, and keep what was chosen.
 
 ## In the game

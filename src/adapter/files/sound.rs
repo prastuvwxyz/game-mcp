@@ -160,12 +160,12 @@ fn save(folder: &Path, name: &str, samples: &[f32]) -> Result<Made> {
 /// One file, or with a star in its name all that are like it, by name; a number counts as a number.
 pub(super) fn alike(name: &str, folder: &Path) -> Result<Vec<PathBuf>> {
     let (inside, last) = name.rsplit_once('/').unwrap_or(("", name));
-    let Some((begins, ends)) = last.split_once('*') else {
+    if !last.contains('*') {
         return Ok(vec![beside(name, folder)?]);
-    };
+    }
     ensure!(
-        !ends.contains('*') && !inside.contains('*'),
-        "{name}: one star, and only in the name of the file"
+        !inside.contains('*'),
+        "{name}: a star may stand in the name of the file, not in that of a folder"
     );
     // Before anything there is read.
     ensure!(
@@ -183,13 +183,11 @@ pub(super) fn alike(name: &str, folder: &Path) -> Result<Vec<PathBuf>> {
         })?
         .flatten()
         .filter_map(|it| it.file_name().into_string().ok())
-        .filter(|it| {
-            it.len() >= begins.len() + ends.len() && it.starts_with(begins) && it.ends_with(ends)
-        })
+        .filter(|it| starred(last, it).is_some())
         .collect::<Vec<_>>();
     ensure!(!names.is_empty(), "no recording is like {name}");
     names.sort_by_cached_key(|it| {
-        let middle = &it[begins.len()..it.len() - ends.len()];
+        let middle = starred(last, it).unwrap_or_default();
         (middle.parse::<u32>().unwrap_or(u32::MAX), it.clone())
     });
     names
@@ -207,8 +205,36 @@ fn load(file: &Path) -> Result<Recording> {
         .with_context(|| format!("could not use {}", file.display()))
 }
 
+/// Whether a file is meant by a name with stars, and what stands for the first of them.
+fn starred<'a>(name: &str, file: &'a str) -> Option<&'a str> {
+    let (begins, rest) = name.split_once('*')?;
+    let left = file.strip_prefix(begins)?;
+    if !rest.contains('*') {
+        return left.strip_suffix(rest);
+    }
+    // The next word is looked for from the left, and from there the same again.
+    let word = rest.split('*').next().unwrap_or_default();
+    left.match_indices(word)
+        .find(|(at, _)| starred(rest, &left[*at..]).is_some())
+        .map(|(at, _)| &left[..at])
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn stars_stand_for_anything() {
+        for (name, file, first) in [
+            ("spark-*.wav", "spark-12.wav", Some("12")),
+            ("*.wav", "a.wav", Some("a")),
+            ("*_pp*.wav", "chimes_D3_pp_rr1.wav", Some("chimes_D3")),
+            ("*_pp*.wav", "chimes_D3_ff_rr1.wav", None),
+            ("a*a.wav", "a.wav", None),
+            ("**.wav", "b.wav", Some("")),
+        ] {
+            assert_eq!(starred(name, file), first, "{name} {file}");
+        }
+    }
+
     use super::*;
 
     #[test]
@@ -257,7 +283,6 @@ mod tests {
             "../secret-*.wav",
             "/etc/host*",
             "*/spark-1.wav",
-            "takes/*-*.wav",
         ] {
             assert!(names(wrong).is_err(), "{wrong}");
         }
