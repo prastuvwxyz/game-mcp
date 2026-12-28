@@ -5,6 +5,7 @@ use std::{
     fs,
     io::Write,
     path::{Component, Path, PathBuf},
+    thread,
 };
 
 use anyhow::{Context, Result, bail, ensure};
@@ -16,6 +17,7 @@ pub mod figure;
 pub(crate) mod gltf;
 pub mod model;
 pub(crate) mod models;
+pub mod music;
 pub mod picture;
 pub mod report;
 pub mod snapshots;
@@ -57,6 +59,23 @@ pub(crate) fn own_folder(game: &Path, name: &str) -> Result<PathBuf> {
         folder.display()
     );
     Ok(folder)
+}
+
+/// Does the same with each, on all processors. The order stays.
+fn shared<A: Sync, B: Send>(all: &[A], one: impl Fn(&A) -> Result<B> + Sync) -> Result<Vec<B>> {
+    let threads = thread::available_parallelism().map_or(1, |it| it.get());
+    let parts = all.chunks(all.len().div_ceil(threads).max(1));
+    let one = &one;
+    thread::scope(|scope| {
+        let working = parts
+            .map(|part| scope.spawn(move || part.iter().map(one).collect::<Result<Vec<_>>>()))
+            .collect::<Vec<_>>();
+        working
+            .into_iter()
+            .map(|it| it.join().expect("a sound does not panic"))
+            .collect::<Result<Vec<_>>>()
+    })
+    .map(|parts| parts.into_iter().flatten().collect())
 }
 
 /// Writes a file of ours, `inside` the game's folder, and makes the folders to it. A link on the way, or in

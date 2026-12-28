@@ -18,6 +18,8 @@ pub use cut::Cut;
 pub use like::unlike;
 pub use rate::to_our_rate;
 pub use recipe::{Files, Inside, Layer, Recipe, Room, Sound, Way};
+pub(super) use render::between;
+pub(super) use spectrum::convolve;
 pub use spectrum::{Mode, modes};
 
 /// Samples in a second, in and out.
@@ -132,12 +134,12 @@ fn loudest_at(samples: &[f32]) -> usize {
         .unwrap_or(0)
 }
 
-fn peak(samples: &[f32]) -> f32 {
+pub(super) fn peak(samples: &[f32]) -> f32 {
     samples.iter().fold(0.0, |most, it| it.abs().max(most))
 }
 
 /// The root of the mean square of the loudest 50 ms.
-fn loudest_moment(samples: &[f32]) -> f32 {
+pub(super) fn loudest_moment(samples: &[f32]) -> f32 {
     samples
         .chunks(RATE as usize / 20)
         .map(|part| (part.iter().map(|it| it * it).sum::<f32>() / (RATE_F / 20.0)).sqrt())
@@ -145,7 +147,7 @@ fn loudest_moment(samples: &[f32]) -> f32 {
 }
 
 /// The root of the mean square of what is not a pause: parts 10 dB below the rest do not count.
-fn loud_to_the_ear(samples: &[f32]) -> f32 {
+pub fn loud_to_the_ear(samples: &[f32]) -> f32 {
     let parts = samples
         .chunks(RATE as usize / 20)
         .map(|part| part.iter().map(|it| it * it).sum::<f32>() / part.len() as f32)

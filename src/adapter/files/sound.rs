@@ -4,13 +4,12 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
     path::{Component, Path, PathBuf},
-    thread,
 };
 
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 
-use super::{audio, write_own};
+use super::{audio, shared, write_own};
 use crate::domain::sound::{Cut, Recipe, Recording, Sound, Told, tell, unlike};
 
 /// Which files belong to which sound, for `kit/web/sound.js`.
@@ -30,10 +29,7 @@ pub struct Made {
 pub fn make(recipe: &Path, folder: &Path) -> Result<Vec<Made>> {
     let text = fs::read_to_string(recipe)
         .with_context(|| format!("could not read {}", recipe.display()))?;
-    let folder_of = recipe
-        .parent()
-        .filter(|it| !it.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
+    let folder_of = folder_of(recipe);
     let recipe = Recipe::read(&text)?;
     let files = recipe
         .things
@@ -144,8 +140,16 @@ pub fn cut(files: &[PathBuf], folder: &Path, how: &Cut) -> Result<Vec<Made>> {
     Ok(made)
 }
 
+/// Where the recordings of a recipe are looked for.
+pub(super) fn folder_of(recipe: &Path) -> &Path {
+    recipe
+        .parent()
+        .filter(|it| !it.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
+}
+
 fn save(folder: &Path, name: &str, samples: &[f32]) -> Result<Made> {
-    let file = write_own(folder, Path::new(name), &audio::wav(samples))?;
+    let file = write_own(folder, Path::new(name), &audio::wav(&[samples]))?;
     Ok(Made {
         file: file.display().to_string(),
         from: Vec::new(),
@@ -153,25 +157,8 @@ fn save(folder: &Path, name: &str, samples: &[f32]) -> Result<Made> {
     })
 }
 
-/// Does the same with each, on all processors. The order stays.
-fn shared<A: Sync, B: Send>(all: &[A], one: impl Fn(&A) -> Result<B> + Sync) -> Result<Vec<B>> {
-    let threads = thread::available_parallelism().map_or(1, |it| it.get());
-    let parts = all.chunks(all.len().div_ceil(threads).max(1));
-    let one = &one;
-    thread::scope(|scope| {
-        let working = parts
-            .map(|part| scope.spawn(move || part.iter().map(one).collect::<Result<Vec<_>>>()))
-            .collect::<Vec<_>>();
-        working
-            .into_iter()
-            .map(|it| it.join().expect("a sound does not panic"))
-            .collect::<Result<Vec<_>>>()
-    })
-    .map(|parts| parts.into_iter().flatten().collect())
-}
-
 /// One file, or with a star in its name all that are like it, by name; a number counts as a number.
-fn alike(name: &str, folder: &Path) -> Result<Vec<PathBuf>> {
+pub(super) fn alike(name: &str, folder: &Path) -> Result<Vec<PathBuf>> {
     let (inside, last) = name.rsplit_once('/').unwrap_or(("", name));
     let Some((begins, ends)) = last.split_once('*') else {
         return Ok(vec![beside(name, folder)?]);
@@ -305,7 +292,7 @@ mod tests {
             let recipe = Recipe::read(text).unwrap();
             for name in recipe.things.values().flat_map(|it| it.all()) {
                 let file = folder.path().join(name.replace('*', "1"));
-                fs::write(file, audio::wav(&click)).unwrap();
+                fs::write(file, audio::wav(&[&click])).unwrap();
             }
             let file = folder.path().join("recipe.json");
             fs::write(&file, text).unwrap();
@@ -322,7 +309,7 @@ mod tests {
         let clicks = (0..3 * 44_100)
             .map(|i| (-((i % 44_100) as f32) / 700.0).exp() * if i % 6 < 3 { 0.7 } else { -0.7 })
             .collect::<Vec<_>>();
-        fs::write(at("clicks.wav"), audio::wav(&clicks)).unwrap();
+        fs::write(at("clicks.wav"), audio::wav(&[&clicks])).unwrap();
         let takes = cut(&[at("clicks.wav")], &at("takes"), &Cut::default()).unwrap();
         assert_eq!(takes.len(), 3);
         // Neither the recordings nor each other are replaced.
