@@ -7,7 +7,7 @@ use anyhow::Result;
 use super::{
     Song, Takes,
     song::{Event, Whole},
-    theory::name,
+    theory::{Chord, name},
 };
 
 /// One line for each, with what to do about it. To follow all of them does not make a song good: only a listener knows.
@@ -73,6 +73,8 @@ fn of_the_song(song: &Song, parts: &[(&str, Whole)]) -> Vec<String> {
         .filter_map(|it| song.part(it).ok())
         .map(|it| it.players().count())
         .collect::<Vec<_>>();
+    // Machines may be on the beat: that is their charm.
+    let has_people = song.players.len() > 2 && song.players.values().any(|it| it.from.is_some());
     [
         (all_same(&|a, b| players(a) == players(b)), "every part has the same players: let one wait, or leave"),
         (
@@ -80,11 +82,15 @@ fn of_the_song(song: &Song, parts: &[(&str, Whole)]) -> Vec<String> {
             "every part has the same chords: give one part others, or another order",
         ),
         (
-            song.players.len() > 2 && song.players.values().all(|it| it.late == 0.0),
+            !long.is_empty() && long.iter().all(|it| is_worn(song, it)),
+            "the chords that everybody takes: sevenths and ninths, a chord from outside, or another scale; `music ideas` has some",
+        ),
+        (
+            has_people && song.players.values().all(|it| it.late == 0.0),
             "everybody is on the beat: `late` 8 to 20 for a lazy bass or snare, -5 to -10 for one who pushes",
         ),
         (
-            song.players.len() > 2 && song.players.values().all(|it| it.loose == Some(0.0)),
+            has_people && song.players.values().all(|it| it.loose == Some(0.0)),
             "no hand misses by a millisecond: `loose` 3 to 8 for people, 0 for machines only",
         ),
         (
@@ -105,6 +111,24 @@ fn of_the_song(song: &Song, parts: &[(&str, Whole)]) -> Vec<String> {
     .filter(|it| it.0)
     .map(|it| it.1.to_owned())
     .collect()
+}
+
+/// Only plain chords, and only those of a thousand songs: I IV V vi, or i VI III VII.
+fn is_worn(song: &Song, part: &Whole) -> bool {
+    let Ok(chords) = song.chords(part) else {
+        return false;
+    };
+    let home = song.key().map_or(0, |it| it.root as i32);
+    let above = |it: &Chord| (it.root - home).rem_euclid(12);
+    let is_plain = |it: &Chord| matches!(it.tones[..], [0, 3 | 4, 7]);
+    let roots = chords
+        .iter()
+        .map(|it| above(&it.1))
+        .collect::<BTreeSet<_>>();
+    let all_in = |known: [i32; 4]| roots.iter().all(|it| known.contains(it));
+    roots.len() > 1
+        && chords.iter().all(|it| is_plain(&it.1))
+        && (all_in([0, 5, 7, 9]) || all_in([0, 3, 8, 10]))
 }
 
 /// Drums that all play the same bar over and over. One of them alone may: a hi-hat does.

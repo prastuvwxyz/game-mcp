@@ -1,6 +1,8 @@
 # Music: by its job first, then by its genre
 
-`game-mcp music make song.json music/` plays a recipe: notes on real recordings or made waves, one .wav for each layer of each part, and `music.json` for `kit/web/music.js`. **Read a whole recipe before you write one:** `game-mcp guide kit/music/kingdom.json` prints one on real instruments, `game-mcp guide kit/music/chip.json` one that needs no recordings.
+`game-mcp music make song.json music/` plays a recipe: notes on real recordings or made waves, one .wav for each layer of each part, and `music.json` for `kit/web/music.js`. **Do not begin with an empty page.** `game-mcp music ideas "hide from a ghost in an old hotel"` deals three directions far apart, each with a recipe that already sounds; the third is from another world. Render two, cross them if you like, and let a person choose. What comes to mind first (C major, C F G C, a tune up and down the scale) comes to everybody's.
+
+**Read a whole recipe before you write your own:** `game-mcp guide kit/music/kingdom.json` prints one on real instruments, `game-mcp guide kit/music/chip.json` one that needs no recordings.
 
 ## A game needs a set, not a song
 
@@ -47,7 +49,7 @@ Choose 4 or 5 notes and use them everywhere: slow on a horn in the title, low on
 
 ## Recordings
 
-Free (CC0): VCSL and VSCO 2 CE (orchestra, harpsichord, organ, mallets, hand drums), Virtuosity Drums, Karoryfer Ergo (electric bass). No good free ones were found for rock guitar, choir and gamelan: choose another genre. A mbira is tuned to itself and sounds wrong beside others.
+`game-mcp guide kit/music/instruments.sh` prints a script that fetches 63 instruments, those you name. Free (CC0): VCSL and VSCO 2 CE (orchestra, harpsichord, organ, mallets, hand drums), Virtuosity Drums, Karoryfer Ergo (electric bass). No good free ones were found for rock guitar, choir and gamelan: choose another genre. A mbira is tuned to itself and sounds wrong beside others.
 
 ## Read the numbers: you cannot hear it
 

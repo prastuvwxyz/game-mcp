@@ -206,17 +206,20 @@ fn load(file: &Path) -> Result<Recording> {
 }
 
 /// Whether a file is meant by a name with stars, and what stands for the first of them.
+/// Each word is looked for once, from the left: a name full of stars from a stranger takes no longer.
 fn starred<'a>(name: &str, file: &'a str) -> Option<&'a str> {
     let (begins, rest) = name.split_once('*')?;
-    let left = file.strip_prefix(begins)?;
-    if !rest.contains('*') {
-        return left.strip_suffix(rest);
+    let (words, ends) = rest.rsplit_once('*').unwrap_or(("", rest));
+    let middle = file.strip_prefix(begins)?.strip_suffix(ends)?;
+    let mut left = middle;
+    let mut first = None;
+    // A loop, not a fold: a word that is missing ends it.
+    for word in words.split('*').filter(|it| !it.is_empty()) {
+        let (before, after) = left.split_once(word)?;
+        first = first.or(Some(before));
+        left = after;
     }
-    // The next word is looked for from the left, and from there the same again.
-    let word = rest.split('*').next().unwrap_or_default();
-    left.match_indices(word)
-        .find(|(at, _)| starred(rest, &left[*at..]).is_some())
-        .map(|(at, _)| &left[..at])
+    Some(first.unwrap_or(middle))
 }
 
 #[cfg(test)]
@@ -229,10 +232,15 @@ mod tests {
             ("*_pp*.wav", "chimes_D3_pp_rr1.wav", Some("chimes_D3")),
             ("*_pp*.wav", "chimes_D3_ff_rr1.wav", None),
             ("a*a.wav", "a.wav", None),
-            ("**.wav", "b.wav", Some("")),
+            ("**.wav", "b.wav", Some("b")),
+            ("a*b*c", "a1b2b3c", Some("1")),
+            ("a*b*c", "abc", Some("")),
+            ("a*b*c", "ac", None),
         ] {
             assert_eq!(starred(name, file), first, "{name} {file}");
         }
+        let many = format!("{}c", "*a".repeat(60));
+        assert_eq!(starred(&many, &"a".repeat(200)), None);
     }
 
     use super::*;
