@@ -328,10 +328,14 @@ progress tc - always small
 pause - tl always button,small
 [horror, survival horror | speech camera first-person shake flash hold difficulty gore | page tape viewfinder cloth]
 prompt bc bc needed bare
-ammo br br changed small
+ammo br mr changed small
 health bl tl changed low
 goal tl tl changed bare
-use-item - br always button
+act - br always button
+fire - br always button,first
+aim - br always button
+light - br always button
+bag-button - tr always button,small
 stick - bl always
 [stealth | speech camera hold difficulty aim | viewfinder page tape plate]
 seen world world needed

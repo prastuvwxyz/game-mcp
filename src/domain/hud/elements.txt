@@ -37,6 +37,9 @@ guard-button | Block / Tangkis | button | shield | block and parry | no answer w
 dodge | Dodge / Hindar | button | boot | away, and unhurt for a moment | no sign that it is not ready | Hades
 jump | Jump / Lompat | button | arrow | up | under the same thumb as moving | Dead Cells mobile
 fire | Fire / Tembak | button | target | shoot | where the thumb already turns the camera | Call of Duty: Mobile
+aim | Aim / Bidik | button | eye | look along the gun, slower and surer | held down with no way to press once instead | Resident Evil 4
+light | Lamp / Senter | button | torch | the lamp on and off, and that it draws them | no sign how long it still burns | Amnesia: The Bunker
+act | Use / Pakai | button | hand | open, take, read: what is in front of me | always bright, though nothing is there | Dead by Daylight Mobile
 reload | Reload / Isi ulang | button | box | fill the magazine | no hint when the magazine is nearly empty | Call of Duty: Mobile
 use-item | Item / Pakai | button | potion | what is quickly at hand, and how many | the count is hidden behind the thumb | Elden Ring
 stick | Move / Gerak | stick | - | where to go | stays in one place: it begins where the thumb lands | Brawl Stars

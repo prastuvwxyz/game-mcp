@@ -1,0 +1,171 @@
+<!doctype html>
+<!-- A small game of fear, to try its HUD and its case in. WASD, arrows or the mouse to look, E use, F lamp, hold K to aim, J to shoot; I case, M plan, N notes. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="hud.css">
+<link rel="stylesheet" href="skin.css">
+<link rel="stylesheet" href="screens.css">
+<link rel="stylesheet" href="fear.css">
+<link rel="stylesheet" href="fear-phone.css">
+<style>
+body { margin: 0; background: #000; overflow: hidden; touch-action: none } body > canvas { position: fixed; inset: 0; width: 100%; height: 100% }
+.film, .film::after { position: fixed; inset: 0; pointer-events: none } .film { background: radial-gradient(ellipse at center, transparent 48%, rgb(0 0 0 / .8) 100%); box-shadow: inset 0 0 calc(22vh * var(--hurt, 0)) calc(9vh * var(--hurt, 0)) rgb(120 6 4 / .8) }
+</style>
+<script type="importmap">{ "imports": { "three": "./three.min.js" } }</script>
+<canvas></canvas><div class="film"></div>
+<script type="module">
+import * as THREE from 'three';
+import { Alive } from './alive.js';
+import { build } from './bricks.js';
+import { WORDS, pack } from './case.js';
+import { caseTable } from './casetable.js';
+import { follower } from './follower.js';
+import { House } from './halls.js';
+import { Hud } from './hud.js';
+import { SettingsMenu } from './menu.js';
+import { add, count, spend } from './pack.js';
+import { pulse } from './pulse.js';
+import { notes, plan as floorPlan } from './rooms.js';
+import { Screens, make } from './screens.js';
+import { Settings } from './settings.js';
+import { Stick } from './stick.js';
+import { STANDS, THINGS } from './ward.js';
+
+const plan = await (await fetch('plan.json')).json(), query = new URLSearchParams(location.search), id = plan.language === 'id', say = (en, idn) => (id ? idn : en), words = WORDS[plan.language] ?? WORDS.en;
+const settings = new Settings(plan.settings, { key: 'hud-preview' }), option = (name, or) => (settings.by.has(name) ? settings.get(name) : or);
+
+// ---- The house and what lies in it
+const house = new House({
+  rooms: [
+    { id: 'hall', name: say('Corridor', 'Lorong'), x: 0, z: 0, w: 18, d: 3 }, { id: 'ward', name: say('Ward 3', 'Bangsal 3'), x: 1, z: -7, w: 7, d: 7 }, { id: 'store', name: say('Store', 'Gudang'), x: 9, z: -5, w: 5, d: 5 },
+    { id: 'office', name: say('Office', 'Kantor'), x: 2, z: 3, w: 5, d: 5 }, { id: 'boiler', name: say('Boiler room', 'Ruang ketel'), x: 9, z: 3, w: 6, d: 6 }, { id: 'exit', name: say('Exit', 'Pintu keluar'), x: 18, z: -1, w: 4, d: 5 },
+  ],
+  doors: [
+    { id: 'ward', x: 5, z: 0, between: ['hall', 'ward'] }, { id: 'store', x: 11, z: 0, between: ['hall', 'store'], colour: '#46574f' }, { id: 'office', x: 4, z: 3, between: ['hall', 'office'], lock: 'key', colour: '#6b4326' },
+    { id: 'boiler', x: 12, z: 3, between: ['hall', 'boiler'], colour: '#4c4f52' }, { id: 'exit', x: 18, z: 1.5, between: ['hall', 'exit'], lock: 'power', colour: '#7a2a20' },
+  ],
+});
+const KINDS = {
+  pistol: { size: [3, 2], name: say('Service pistol', 'Pistol dinas'), text: say('Heavy, cold, and seven shots.', 'Berat, dingin, isi tujuh peluru.'), canUse: false }, shells: { size: [2, 1], most: 12, name: say('Cartridges', 'Peluru'), text: say('They do not kill it. They give you time.', 'Tidak membunuhnya. Hanya memberimu waktu.'), canUse: false },
+  bandage: { size: [1, 1], most: 3, name: say('Bandage', 'Perban'), text: say('Stops the blood. Not the pain.', 'Menghentikan darah. Bukan rasa sakitnya.') }, medkit: { size: [2, 2], name: say('First aid', 'Kotak P3K'), text: say('Everything a nurse would need for one patient.', 'Semua yang dibutuhkan perawat untuk satu pasien.') },
+  spirit: { size: [1, 2], name: say('Surgical spirit', 'Alkohol medis'), text: say('Burns. With a bandage it does what a kit does.', 'Perih. Digabung perban, hasilnya setara satu kotak P3K.'), canUse: false },
+  battery: { size: [1, 2], name: say('Battery', 'Baterai'), text: say('For the lamp. Half a shift of light.', 'Untuk senter. Cukup untuk setengah giliran jaga.') }, key: { size: [2, 1], name: say('Brass key', 'Kunci kuningan'), text: say('The label says OFFICE, in a careful hand.', 'Labelnya bertuliskan KANTOR, ditulis rapi.'), canUse: false },
+  fuse: { size: [2, 1], name: say('Fuse', 'Sekring'), text: say('It fits the board in the boiler room.', 'Cocok untuk panel di ruang ketel.'), canUse: false },
+};
+const RECIPES = [{ of: ['bandage', 'spirit'], gives: { kind: 'medkit', size: [2, 2] } }];
+let made = 0; const thing = (kind, many) => ({ id: `t${++made}`, kind, size: KINDS[kind].size, ...(KINDS[kind].most ? { most: KINDS[kind].most, count: many ?? 1 } : {}) });
+const own = { wide: 8, high: 5, items: [] }; for (const [kind, many] of [['pistol'], ['shells', 5], ['bandage', 2], ['battery']]) add(own, thing(kind, many));
+let lying = [['key', 6.9, -6.2, 0.05], ['bandage', 2, -1, 0.05, 1], ['shells', 10, -4.3, 0.05, 6], ['medkit', 13.2, -4.2, 0.05], ['battery', 13.4, -1, 0.05], ['spirit', 3.3, -5, 0.05], ['fuse', 5.2, 6.6, 0.82], ['shells', 14.2, 8.2, 0.05, 4]].map(([kind, x, z, y, many]) => ({ ...thing(kind, many), x, z, y }));
+const papers = [{ id: 'shift', name: say('Night shift', 'Jaga malam'), x: 2.2, z: 2.4, y: 0.05, text: say('The lights go out at two. It is always at two.\nIf the corridor is dark, stay in a room and turn off your lamp. It walks to the light.\nThe fuse is in the office. I locked it, and left the key by the last bed.', 'Lampu padam jam dua. Selalu jam dua.\nKalau lorong gelap, tetaplah di kamar dan matikan sentermu. Dia berjalan ke arah cahaya.\nSekring ada di kantor. Sudah kukunci, kuncinya kutinggal di dekat ranjang terakhir.') },
+  { id: 'patient', name: say('Patient 11', 'Pasien 11'), x: 3.4, z: 4.2, y: 0.82, hand: true, text: say('She does not sleep. She stands in the corridor and counts the doors.\nThere are five doors. She counts six.', 'Dia tidak tidur. Dia berdiri di lorong dan menghitung pintu.\nPintunya ada lima. Dia menghitung enam.') }];
+const stands = [['bed', 2, -5.6, 0], ['bed', 4.2, -5.6, 0], ['bed', 6.6, -4.8, 0], ['drip', 3.1, -6.3, 0], ['chair', 7.2, -1.4, 2.2], ['cabinet', 9.5, -2.6, Math.PI / 2], ['boxes', 13, -2.4, 0.3], ['boxes', 11.4, -4.4, 1.2], ['desk', 4, 6.9, Math.PI], ['chair', 4, 5.9, 0.4], ['cabinet', 6.5, 4.6, -Math.PI / 2], ['board', 14.8, 6, -Math.PI / 2], ['boxes', 9.8, 8.1, 0.2], ['chair', 1, 2.5, 2.6], ['drip', 8, 0.4, 0], ['bed', 15.4, 0.7, Math.PI / 2]];
+const BOARD = { x: 14.7, z: 6 }, OUT = { x: 21.6, z: 1.5 };
+for (const [kind, x, z] of stands) house.solid.push({ x, z, r: STANDS[kind].r * 0.8 });
+
+// ---- The rules. No picture here.
+const hero = { x: 1.4, z: 1.5, turn: Math.PI / 2, tilt: 0, health: 100, light: 0.72, isLit: true, shots: 5, aim: 0, wait: 0, hurt: 0, bob: 0, kick: 0 }, it_ = { x: 13.5, z: 7, turn: 0, down: 0, pace: 0, reach: 0, rest: 0, room: 'boiler' };
+const known = { seen: new Set(['hall']), clear: new Set() }, read = [], far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), held = new Set(), pressed = new Set(); let time = 0, hasPower = false, end = null, seen = [], near = null, look = [0, 0], dice = 11;
+const roll = () => (dice = dice * 48271 % 2147483647) / 2147483647, tell = text => seen.push(text), roomOf = a => house.roomAt(a.x, a.z)?.id ?? null, about = it => KINDS[it.kind], isShut = it => it.lock && !(it.lock === 'power' && hasPower), hers = it => !it.lock || it.isOpen; // no door stops her but a locked one
+const goal = () => (!count(own, 'key') && house.doors[2].lock ? [say('Find the key of the office', 'Cari kunci kantor'), { x: 6.9, z: -6.2 }] : !hasPower && !count(own, 'fuse') ? [say('Get the fuse from the office', 'Ambil sekring di kantor'), { x: 5.2, z: 6.6 }] : !hasPower ? [say('Put the fuse into the board', 'Pasang sekring di panel'), BOARD] : [say('Get out', 'Keluar dari sini'), OUT]);
+const use = item => {
+  if (item.kind === 'bandage' || item.kind === 'medkit') { if (hero.health >= 100) return say('You are not hurt', 'Kamu tidak terluka'); hero.health = Math.min(100, hero.health + (item.kind === 'medkit' ? 100 : 34)); return null; }
+  if (item.kind === 'battery') { if (hero.light > 0.8) return say('The lamp is nearly full', 'Senter masih hampir penuh'); hero.light = Math.min(1, hero.light + 0.6); return null; } return 'kept';
+};
+/** What can be done here: the nearest, in front. */
+function reachable() {
+  const sees = (it, r) => { const off = far(it, hero); return off < r && (off < 0.7 || ((it.x - hero.x) * Math.sin(hero.turn) - (it.z - hero.z) * Math.cos(hero.turn)) / off > 0.6); }, all = [];
+  for (const it of lying) if (sees(it, 1.7)) all.push([far(it, hero), say(`Take: ${about(it).name}`, `Ambil: ${about(it).name}`), () => { const why = add(own, it); if (why) { tell(say('The case is full. Make room.', 'Koper penuh. Sisihkan sesuatu.')); return; } lying = lying.filter(a => a !== it); tell(`+ ${about(it).name}`); }]);
+  for (const it of papers) if (!read.includes(it) && sees(it, 1.7)) all.push([far(it, hero), say('Read', 'Baca'), () => { read.unshift(it); open('notes'); }]);
+  for (const it of house.doors) if (!it.isOpen && sees(it, 1.9)) all.push([far(it, hero) + 0.3, say('Open the door', 'Buka pintu'), () => { if (isShut(it)) { if (it.lock === 'key' && count(own, 'key')) { spend(own, 'key', 1); tell(say('The key breaks in the lock. But it is open.', 'Kuncinya patah di dalam. Tapi pintunya terbuka.')); } else { tell(it.lock === 'key' ? say('Locked. A small keyhole, brass.', 'Terkunci. Lubang kuncinya kecil, kuningan.') : say('No power. The lock hums, then nothing.', 'Tak ada listrik. Kuncinya berdengung, lalu diam.')); return; } } house.open(it.id); }]);
+  if (!hasPower && sees(BOARD, 1.9)) all.push([far(BOARD, hero), count(own, 'fuse') ? say('Put the fuse in', 'Pasang sekring') : say('Look at the board', 'Periksa panel'), () => { if (spend(own, 'fuse', 1)) { hasPower = true; tell(say('Far away, a lock falls open.', 'Di kejauhan, sebuah kunci terbuka.')); } else tell(say('One fuse is missing.', 'Satu sekring hilang.')); }]);
+  return all.sort((a, b) => a[0] - b[0])[0] ?? null;
+}
+function shoot() {
+  if (hero.wait > 0) return; if (!count(own, 'pistol')) return; hero.wait = 0.55;
+  if (!hero.shots) { const got = spend(own, 'shells', 7); if (got) { hero.shots = got; hero.wait = 1.5; tell(say('Loading…', 'Mengisi…')); } else tell(say('Click.', 'Klik.')); return; }
+  hero.shots--; hero.kick = 1; const off = far(it_, hero), front = ((it_.x - hero.x) * Math.sin(hero.turn) - (it_.z - hero.z) * Math.cos(hero.turn)) / off;
+  if (off < 11 && front > 1 - 0.09 / Math.max(1, off * 0.5) && house.way(roomOf(hero), it_.room)?.length <= 1) { it_.down = 5; it_.reach = 0; } else it_.hears = 9;
+}
+function update(dt) {
+  time += dt; const key = (...codes) => codes.some(it => held.has(it) || pressed.has(it)), now = code => pressed.has(code); if (end) { pressed.clear(); return; }
+  const ahead = (key('KeyW', 'ArrowUp') ? 1 : 0) - (key('KeyS', 'ArrowDown') ? 1 : 0) - stick.y, side = (key('KeyD') ? 1 : 0) - (key('KeyA') ? 1 : 0) + stick.x, long = Math.max(1, Math.hypot(ahead, side)), runs = key('ShiftLeft') && !hero.aim, speed = hero.aim > 0.5 ? 0.9 : runs ? 3.1 : 1.9;
+  hero.turn += ((key('ArrowRight') ? 1 : 0) - (key('ArrowLeft') ? 1 : 0)) * 1.9 * dt + look[0]; hero.tilt = Math.max(-0.9, Math.min(0.7, hero.tilt + look[1])); look = [0, 0];
+  const s = Math.sin(hero.turn), c = Math.cos(hero.turn), was = [hero.x, hero.z]; [hero.x, hero.z] = house.walk(was, [hero.x + (s * ahead + c * side) / long * speed * dt, hero.z + (-c * ahead + s * side) / long * speed * dt], 0.3); const gone = Math.hypot(hero.x - was[0], hero.z - was[1]); hero.bob += gone * 3.4; hero.moves = gone / dt;
+  for (const it of ['wait', 'hurt']) hero[it] = Math.max(0, hero[it] - dt); hero.kick *= Math.exp(-dt * 9); hero.aim += ((key('KeyK') && count(own, 'pistol') ? 1 : 0) - hero.aim) * (1 - Math.exp(-dt * 10));
+  if (now('KeyF')) hero.isLit = !hero.isLit; if (hero.isLit) hero.light = Math.max(0, hero.light - dt / 240); if (now('KeyJ')) shoot();
+  near = reachable(); if (now('KeyE') && near) near[2](); house.step(dt);
+  const here = roomOf(hero); if (here) known.seen.add(here); for (const r of known.seen) if (![...lying, ...papers.filter(it => !read.includes(it))].some(it => roomOf(it) === r)) known.clear.add(r); else known.clear.delete(r);
+  if (here === 'exit') { end = 'out'; tell(say('Rain. You are out.', 'Hujan. Kamu berhasil keluar.')); }
+  follow(dt, here, runs); pressed.clear();
+}
+/** It goes to light and to noise; else it walks from room to room. */
+function follow(dt, here, runs) {
+  if (it_.down > 0) { it_.down -= dt; it_.pace = 0; return; } it_.rest -= dt; it_.hears = Math.max(0, (it_.hears ?? 0) - dt); it_.room = roomOf(it_) ?? it_.room;
+  const off = far(it_, hero), open = here ? house.way(it_.room, here, hers) : null, knows = open && time > 14 && ((hero.isLit && hero.light > 0 && open.length < 2) || (runs && open.length < 3) || off < 1.6 || it_.hears); if (knows) it_.hears = Math.max(it_.hears, 2.5);
+  if (!knows && (it_.rest <= 0 || !it_.goal)) { const rooms = house.rooms.filter(r => r.id !== 'exit' && house.way(it_.room, r.id, hers)), r = rooms[Math.floor(roll() * rooms.length)]; it_.goal = { x: r.x + r.w * (0.35 + roll() * 0.3), z: r.z + r.d * (0.35 + roll() * 0.3), room: r.id }; it_.rest = 9; }
+  const way = knows ? open : house.way(it_.room, it_.goal.room, hers) ?? [], to = way.length && far(it_, way[0]) > 0.35 ? way[0] : knows ? hero : way.length ? { x: way[0].x + (way[0].isAlong ? 0 : Math.sign(it_.goal.x - it_.x) * 0.9), z: way[0].z + (way[0].isAlong ? Math.sign(it_.goal.z - it_.z) * 0.9 : 0) } : it_.goal;
+  if (way.length && !way[0].isOpen && far(it_, way[0]) < 1.1) { house.open(way[0].id); it_.wait = 0.9; } it_.wait = Math.max(0, (it_.wait ?? 0) - dt); if (it_.wait) { it_.pace = 0; return; }
+  const dx = to.x - it_.x, dz = to.z - it_.z, d = Math.hypot(dx, dz), speed = knows ? 1.55 : 0.8; it_.reach += ((knows && off < 3 ? 1 : 0) - it_.reach) * dt * 3; it_.pace = d > 0.3 ? speed / 1.2 : 0;
+  if (d > 0.3 && off > 0.75) { const step = Math.min(d, speed * dt); it_.x += dx / d * step; it_.z += dz / d * step; it_.turn = Math.atan2(dx, dz); }
+  if (off < 0.95 && hero.hurt <= 0 && knows) { hero.health -= 34; hero.hurt = 2.4; it_.down = 2.2; if (hero.health <= 0) { hero.health = 0; end = 'dead'; tell(say('She counts seven.', 'Dia menghitung tujuh.')); } }
+}
+
+// ---- The picture: few lines on purpose, and dark
+const canvas = document.querySelector('canvas'), renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), pen = canvas.getContext('2d'); renderer.shadowMap.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+const scene = new THREE.Scene(), eye = new THREE.PerspectiveCamera(66, 1, 0.05, 40); scene.background = new THREE.Color('#020304'); scene.fog = new THREE.FogExp2('#05070a', 0.085); scene.add(house.group, new THREE.HemisphereLight('#5d7488', '#1a120c', 0.22), eye);
+for (const [kind, x, z, turn] of stands) { const it = build(STANDS[kind].parts); it.position.set(x, 0, z); it.rotation.y = turn; scene.add(it); }
+const models = Object.fromEntries(Object.entries(THINGS).map(([kind, parts]) => [kind, build(parts)])), low = { pistol: 0.13, note: 0.13 }, groundOf = new Map();
+for (const it of [...lying, ...papers.map(a => ({ ...a, kind: 'note' }))]) { const el = models[it.kind].clone(); el.scale.setScalar(low[it.kind] ?? 0.12); el.rotation.set(-Math.PI / 2 + 0.25, 0, it.x); el.position.set(it.x, it.y + 0.05, it.z); scene.add(el); groundOf.set(it.id, el); }
+const lamp = new THREE.SpotLight('#fff0d0', 60, 18, 0.5, 0.7, 0.9); lamp.castShadow = true; lamp.shadow.mapSize.set(1024, 1024); lamp.shadow.bias = -0.003; lamp.shadow.camera.near = 0.25; eye.add(lamp, lamp.target); lamp.position.set(0.22, -0.18, 0.1); lamp.target.position.set(0, -0.05, -4);
+const bulbs = [[3.5, 2.7, 1.5, '#ff4a2a', 5], [16, 2.7, 1.5, '#ff4a2a', 6], [4.6, 1.3, 6.7, '#7dd6a0', 2.2], [12, 2.6, 6.4, '#ff8a3a', 4], [20, 2.6, 1.5, '#8fc0ff', 9]].map(([x, y, z, colour, much]) => { const it = new THREE.PointLight(colour, much, 8, 1.8), bulb = build([{ ball: [0.05], colour, of: 'light' }]); it.position.set(x, y, z); bulb.position.copy(it.position); scene.add(it, bulb); return Object.assign(it, { much, bulb }); });
+const she = follower(); scene.add(she); const gun = models.pistol.clone(); gun.scale.setScalar(0.075); eye.add(gun); const flash = new THREE.PointLight('#ffc46b', 0, 9, 1.4); eye.add(flash); flash.position.set(0.1, 0, -0.7);
+const torch = build([{ tube: [0.032, 0.026, 0.26], turn: [Math.PI / 2, 0, 0], colour: '#22262a', of: 'metal' }, { tube: [0.045, 0.036, 0.07], at: [0, 0, -0.15], turn: [-Math.PI / 2, 0, 0], colour: '#3a4046', of: 'metal' }, { box: [0.07, 0.07, 0.1], cut: 0.025, at: [0, -0.005, 0.03], colour: '#8f6f5a' }]); eye.add(torch); for (const it of [gun, torch]) it.traverse(part => { part.castShadow = false; }); // or the lamp throws them on every wall
+const film = document.querySelector('.film'), COARSE = 0.62; // fewer points than the screen has: rough, and quick
+function draw() {
+  const w = innerWidth, h = innerHeight, still = option('motion', false) ? 0 : 1, wobble = Math.sin(hero.bob) * 0.028 * still; if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  eye.aspect = w / h; eye.fov = (w < h ? 82 : 66) - hero.aim * 12; eye.updateProjectionMatrix(); eye.position.set(hero.x, end === 'dead' ? 0.35 : 1.58 + wobble, hero.z); eye.rotation.set(hero.tilt + hero.kick * 0.05, -hero.turn, end === 'dead' ? 1.1 : Math.sin(hero.bob / 2) * 0.006 * still, 'YXZ');
+  const weak = hero.light < 0.2 ? 0.55 + 0.45 * Math.sin(time * 31) * Math.sin(time * 7) : 1; lamp.intensity = hero.isLit && hero.light > 0 ? (7 + 13 * Math.sqrt(hero.light)) * weak : 0; lamp.color.set(hero.light < 0.2 ? '#ffb45e' : '#fff0d0');
+  bulbs.forEach((it, i) => { const on = hasPower || i !== 4 ? (Math.sin(time * 2.1 + i * 9) + Math.sin(time * 13 + i) * 0.35 > 0.98 ? 0.35 : 1) : 0; it.intensity = it.much * on; it.bulb.visible = on > 0.5; });
+  for (const [key, el] of groundOf) el.visible = lying.some(it => it.id === key) || papers.some(it => it.id === key && !read.includes(it));
+  she.position.set(it_.x, 0, it_.z); she.rotation.y = it_.turn; if (it_.down <= 0) { she.rotation.x = 0; she.walk(time, it_.pace, it_.reach); } else { const t = Math.min(1, (5 - it_.down) * 3, it_.down); she.rotation.x = -t * 0.5; she.position.y = -t * 0.55; }
+  gun.visible = count(own, 'pistol') > 0; const a = hero.aim; gun.position.set(0.3 - a * 0.3, -0.28 - (1 - a) * 0.12 + a * 0.13 + wobble * 0.3, -0.52 - a * 0.1 + hero.kick * 0.07); gun.rotation.set(0, -Math.PI / 2 - 0.02 + (1 - a) * 0.12, (1 - a) * 0.25 - hero.kick * 0.3, 'YXZ'); flash.intensity = hero.kick > 0.7 ? 30 : 0;
+  torch.position.set(-0.27, -0.25 + wobble * 0.4, -0.55); torch.rotation.set(0.06, -0.12, 0);
+  renderer.setPixelRatio(1); renderer.setSize(Math.round(w * COARSE), Math.round(h * COARSE), false); renderer.render(scene, eye); pen.imageSmoothingEnabled = true; pen.drawImage(renderer.domElement, 0, 0, w, h); film.style.setProperty('--hurt', hero.hurt > 1.9 ? 0.8 : (1 - hero.health / 100) * 0.42);
+}
+
+// ---- HUD and screens
+const KEYS = { act: 'KeyE', fire: 'KeyJ', aim: 'KeyK', light: 'KeyF' }, states = [say('Fine', 'Baik'), say('Hurt', 'Terluka'), say('Danger', 'Bahaya')], clock = () => time;
+const hud = new Hud(document.body, plan, { draw: { health: pulse({ words: states, clock }) }, press: it => { if (it === 'bag-button') open('case'); else if (KEYS[it]) game.hold(KEYS[it], true); }, release: it => { if (KEYS[it]) game.hold(KEYS[it], false); } });
+const alive = new Alive(hud); alive.enter(); const stick = plan.elements.some(it => it.form === 'stick') ? new Stick(document.body) : { x: 0, y: 0 };
+const state = {}, table = caseTable({ renderer, state, model: kind => models[kind] }), monitor = make('div', {}), beat = pulse({ words: states });
+const paint = table.paint; table.paint = (...all) => { if (monitor.isConnected) beat(monitor, { now: hero.health, most: 100 }); paint(...all); };
+const shut = () => { game.scene = 'play'; hud.hide(false); };
+const screens = new Screens(document.body, { place: table, isCalm: () => option('motion', false), words: { close: say('Close', 'Tutup') }, close: shut, tabs: [
+  { id: 'case', name: say('Case', 'Koper'), icon: 'bag', draw: pack({ pack: own, recipes: RECIPES, use, about, words, state, side: () => monitor, left: it => { const el = models[it.kind].clone(); el.scale.setScalar(low[it.kind] ?? 0.12); el.rotation.set(-Math.PI / 2, 0, 1); el.position.set(hero.x, 0.08, hero.z); scene.add(el); groundOf.set(it.id, el); lying.push({ ...it, x: hero.x, z: hero.z, y: 0.05 }); } }) },
+  { id: 'plan', name: say('Plan', 'Denah'), icon: 'map', draw: floorPlan({ house, known: () => known, hero, goal: () => goal()[1], words }) },
+  { id: 'notes', name: say('Notes', 'Catatan'), icon: 'book', news: () => read.filter(it => !it.isRead).length, draw: notes({ all: () => read, words }) },
+] });
+const menu = new SettingsMenu(document.body, settings, { title: say('Settings', 'Pengaturan'), language: plan.language, close: shut });
+const open = at => { game.scene = at; hud.hide(true); held.clear(); if (at === 'settings') menu.open(); else screens.open(at); }, OPENS = { KeyI: 'case', KeyM: 'plan', KeyN: 'notes', Escape: 'settings' };
+let shownGoal = null;
+function show() {
+  for (const it of seen) hud.say(it); seen = []; const [text] = goal(); if (text !== shownGoal) shownGoal = text;
+  hud.step(1 / 60, alive.step(1 / 60, { health: { now: hero.health, most: 100 }, ammo: hero.aim > 0.3 || hero.wait > 0 ? { now: hero.shots, most: count(own, 'shells') } : null, goal: shownGoal, prompt: near && !end ? `E  ${near[1]}` : null, act: { wait: near ? 0 : 1 }, light: { wait: 1 - hero.light } }, { x: 0, y: 0 }));
+}
+const game = window.game = {
+  scene: 'play', hud, settings, menu, screens, hero, own, house,
+  get state() { return { time, end, hasPower, hero: { x: hero.x, z: hero.z, turn: hero.turn, health: hero.health, light: hero.light, shots: hero.shots, room: roomOf(hero) }, she: { x: it_.x, z: it_.z, room: it_.room, down: it_.down }, near: near?.[1] ?? null, goal: goal()[0], case: own.items.map(it => `${it.kind} ${it.x},${it.y}${it.turned ? 'r' : ''}`), read: read.length, screen: screens.isOpen ? screens.at : null }; },
+  press(code) { if (screens.isOpen) { const how = { Escape: 'back', KeyQ: 'before', KeyE: 'next', Enter: 'ok', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[code]; if (how) screens.go(how); return; } if (this.scene !== 'play') { if (code === 'Escape') menu.shut(); return; } if (OPENS[code]) open(OPENS[code]); else pressed.add(code); },
+  hold(code, on) { if (!on) held.delete(code); else if (!held.has(code)) { held.add(code); this.press(code); } },
+  step(n = 1) { for (let i = 0; i < n; i++) if (this.scene === 'play') { update(1 / 60); if (this.scene === 'play') show(); } if (this.scene === 'play') draw(); },
+};
+game.step(1);
+if (!query.has('manual')) {
+  addEventListener('keydown', e => { if (!e.repeat && game.scene === 'play') { game.hold(e.code, true); if (OPENS[e.code] || e.code.startsWith('Arrow')) e.preventDefault(); } }); addEventListener('keyup', e => game.hold(e.code, false)); addEventListener('blur', () => held.clear());
+  const turns = m => { const much = 0.0024 * option('look-speed', 50) / 50; look[0] += m.movementX * much; look[1] -= m.movementY * much; };
+  canvas.onpointerdown = e => { if (e.pointerType === 'mouse') { if (document.pointerLockElement) game.hold('KeyJ', true); else canvas.requestPointerLock?.()?.catch?.(() => {}); } else if (e.clientX > innerWidth / 2) { let last = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); canvas.onpointermove = m => { turns({ movementX: (m.clientX - last[0]) * 2.4, movementY: (m.clientY - last[1]) * 2.4 }); last = [m.clientX, m.clientY]; }; } }; canvas.onpointerup = () => { canvas.onpointermove = null; game.hold('KeyJ', false); };
+  document.addEventListener('mousemove', e => { if (document.pointerLockElement && game.scene === 'play') turns(e); });
+  requestAnimationFrame(function loop() { game.step(1); requestAnimationFrame(loop); });
+}
+</script>
