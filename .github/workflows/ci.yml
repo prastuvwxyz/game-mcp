@@ -62,6 +62,14 @@ jobs:
             target
           key: test-${{ hashFiles('rust-version.txt', 'Cargo.toml', 'Cargo.lock') }}
           restore-keys: test-
+      - run: |
+          cargo test --locked --no-run --timings
+          python3 - <<'PY'
+          import re,json
+          t=open('target/cargo-timings/cargo-timing.html').read()
+          for u in json.loads(re.search(r'const UNIT_DATA = (\[.*?\]);',t,re.S)[1]): print('UNIT', u['name'], u.get('target'), u.get('mode'), 'start', u['start'], 'took', u['duration'], 'rmeta', u.get('rmeta_time'))
+          PY
+          touch src/lib.rs src/main.rs; time CARGO_PROFILE_DEV_CODEGEN_UNITS=64 cargo test --locked --no-run -p game-mcp --config 'profile.dev.package."*".codegen-units=16'
       - run: cargo nextest archive --locked --archive-file tests.tar.zst
       - uses: actions/upload-artifact@v4
         with:
