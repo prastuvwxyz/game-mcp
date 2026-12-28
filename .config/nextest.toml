@@ -12,6 +12,11 @@ fail-fast = false
 # These need an open Unity, a window of Safari or a graphics card.
 default-filter = 'not (test(/^unity_editor::/) + test(/^safari::/) + test(webgpu))'
 
+# The longest ones first, or a machine waits for one that began last.
+[[profile.ci.overrides]]
+filter = 'test(/^(heavy|hud|island|picture|tape)::/) + test(examples_are_true)'
+priority = 50
+
 # They measure time: the machine to themselves, after all others.
 [[profile.ci.overrides]]
 filter = 'test(/^speed::/)'

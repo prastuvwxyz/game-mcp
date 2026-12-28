@@ -96,15 +96,12 @@ jobs:
           retention-days: 1
   test:
     needs: build
-    # Without this a build that fails skips the tests, and a skipped check counts as passed.
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        # Each of these is a required check of main.
-        part: [0, 1, 2, 3, 4, 5, 6, 7]
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -119,3 +116,12 @@ jobs:
       - run: >
           cargo nextest run --archive-file tests.tar.zst --extract-to . --extract-overwrite
           --profile ci --run-ignored all --partition "slice:$((${{ matrix.part }} + 1))/${{ strategy.job-total }}"
+  # The one required check of main, so the jobs above can change without a change of the settings. It has to run
+  # whatever happened: a job that is skipped counts as passed.
+  ci:
+    needs: [lint, libraries, unit, build, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: test '${{ join(needs.*.result, ' ') }}' = 'success success success success success'
