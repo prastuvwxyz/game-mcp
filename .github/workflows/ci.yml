@@ -44,6 +44,29 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check advisories
+  # The rules, beside their code. They need our library compiled in another way than the browser tests do, so each has
+  # a machine for it, and the two do not wait for each other.
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest@0.9.154
+      - run: rustc -V | tee rust-version.txt
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: unit-${{ hashFiles('rust-version.txt', 'Cargo.toml', 'Cargo.lock') }}
+          restore-keys: |
+            unit-
+            test-
+      - run: cargo nextest run --locked --profile ci --lib --bins
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -60,17 +83,11 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: test-${{ hashFiles('rust-version.txt', 'Cargo.toml', 'Cargo.lock') }}
-          restore-keys: test-
-      - run: |
-          cargo test --locked --no-run --timings
-          python3 - <<'PY'
-          import re,json
-          t=open('target/cargo-timings/cargo-timing.html').read()
-          for u in json.loads(re.search(r'const UNIT_DATA = (\[.*?\]);',t,re.S)[1]): print('UNIT', u['name'], u.get('target'), u.get('mode'), 'start', u['start'], 'took', u['duration'], 'rmeta', u.get('rmeta_time'))
-          PY
-          touch src/lib.rs src/main.rs; time CARGO_PROFILE_DEV_CODEGEN_UNITS=64 cargo test --locked --no-run -p game-mcp --config 'profile.dev.package."*".codegen-units=16'
-      - run: cargo nextest archive --locked --archive-file tests.tar.zst
+          key: build-${{ hashFiles('rust-version.txt', 'Cargo.toml', 'Cargo.lock') }}
+          restore-keys: |
+            build-
+            test-
+      - run: cargo nextest archive --locked --test all --example wallet --archive-file tests.tar.zst
       - uses: actions/upload-artifact@v4
         with:
           name: tests
