@@ -470,7 +470,7 @@ fn a_check_finds_the_same_game_again_and_a_long_wait() {
         dull.contains("the game after the end is the first one again"),
         "{dull}"
     );
-    assert!(dull.contains("changed nothing in `shop`"), "{dull}");
+    assert!(dull.contains("in `shop` keys changed nothing"), "{dull}");
     assert!(
         !good.contains("first one again") && !good.contains("changed nothing"),
         "{good}"
