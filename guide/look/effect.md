@@ -31,7 +31,7 @@ slashes.show(middle, { size: 2, facing: swing });           // lies in the plane
 hits.update(dt, camera);                                    // each frame, after the camera moved
 ```
 
-A swing: a `Trail` follows the real blade, so it always fits the animation. The slash sheet is for claws, for 2D, and for a blow without a blade.
+A swing: a `Trail` follows the real blade, so it always fits the animation. For a figure of `game-mcp puppet`: fire or water, **guide puppet-parts**. The slash sheet is for claws, for 2D, and for a blow without a blade.
 
 ```js
 const trail = new Trail(THREE, { color: '#ffd27a' });
