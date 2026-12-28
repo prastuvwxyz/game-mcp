@@ -44,7 +44,35 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check advisories
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest@0.9.154
+      - run: rustc -V | tee rust-version.txt
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: test-${{ hashFiles('rust-version.txt', 'Cargo.toml', 'Cargo.lock') }}
+          restore-keys: test-
+      - run: cargo nextest archive --locked --archive-file tests.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tests
+          path: tests.tar.zst
+          compression-level: 0
+          retention-days: 1
   test:
+    needs: build
+    # Without this a build that fails skips the tests, and a skipped check counts as passed.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -56,28 +84,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: rustc -V | tee rust-version.txt
-      - uses: actions/cache@v4
+      - uses: taiki-e/install-action@v2
         with:
-          path: |
-            ~/.cargo/registry
-            target
-          key: test-${{ hashFiles('rust-version.txt', 'Cargo.toml', 'Cargo.lock') }}
-          restore-keys: test-
-      - run: cargo test --locked --no-run
-      # The slow tests first, slowest first, then all others, dealt to the parts there and back (0 to 7, 7 to 0), or
-      # the first part would get the slowest of every round. Those of `speed` lead the list, as they run alone, below.
-      # A new test is always in one part, and a name in the file that is no test any more does no harm.
-      - run: |
-          cargo test --locked -- --list | sed -n 's/: test$//p' > all.txt
-          { grep -Fxf all.txt .github/slow-tests.txt; grep -Fxvf .github/slow-tests.txt all.txt; } > order.txt
-          test "$(sort order.txt)" = "$(sort all.txt)"
-          awk -v parts=${{ strategy.job-total }} -v ours=${{ matrix.part }} '
-            { at = (NR - 1) % parts; if (int((NR - 1) / parts) % 2) at = parts - 1 - at }
-            at == ours' order.txt | tee part.txt
-          test -s part.txt
-          xargs cargo test --locked -- --exact < part.txt
-      # These measure time: after the others, and one by one. WebGPU needs a graphics card.
-      - run: |
-          grep '^speed::' part.txt | grep -v -e webgpu -e broken > alone.txt || true
-          xargs -r cargo test --locked --test all -- --exact --ignored --test-threads=1 < alone.txt
+          tool: nextest@0.9.154
+      - uses: actions/download-artifact@v4
+        with:
+          name: tests
+      # Unpacked where it was built, as the tests know the path of the program.
+      - run: >
+          cargo nextest run --archive-file tests.tar.zst --extract-to . --extract-overwrite
+          --profile ci --run-ignored all --partition "slice:$((${{ matrix.part }} + 1))/${{ strategy.job-total }}"

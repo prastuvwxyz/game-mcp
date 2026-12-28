@@ -48,7 +48,7 @@ topic or a file of the kit stays under 7000. Shorten a text instead of raising a
 - A check needs a planted mistake that it finds, and a good example where it stays silent.
 - No sleeping until something has probably happened: wait for the thing itself.
 - `cargo test --test all web::` runs one group, `-- --test-threads=4` spares a busy computer.
-- CI has to stay under three minutes. `.github/slow-tests.txt` lists the slow tests, slowest first, so that each part gets its share: add one that takes over five seconds there. Measure it alone (`RUSTC_BOOTSTRAP=1 cargo test -- -Zunstable-options --report-time --test-threads=1`): in the log of CI tests that run together slow each other down.
+- CI has to stay under three minutes. It builds the tests once and gives each of eight machines its share of them, with [cargo-nextest](https://nexte.st) (`.config/nextest.toml`). Its log tells how long each test took: look there for one that is over 20 seconds.
 
 ## Libraries and versions
 

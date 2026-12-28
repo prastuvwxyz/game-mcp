@@ -1,0 +1,13 @@
+# How CI runs the tests: `cargo nextest run --profile ci --run-ignored all`.
+nextest-version = "0.9.100"
+
+[profile.ci]
+fail-fast = false
+# These need an open Unity, a window of Safari or a graphics card.
+default-filter = 'not (test(/^unity_editor::/) + test(/^safari::/) + test(webgpu))'
+
+# They measure time: the machine to themselves, after all others.
+[[profile.ci.overrides]]
+filter = 'test(/^speed::/)'
+threads-required = "num-test-threads"
+priority = -100
