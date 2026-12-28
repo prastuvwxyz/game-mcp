@@ -14,7 +14,7 @@ export function live(screens) {
   const frame = now => {
     if (!screens.isOpen) return;
     const gone = Math.max(0, now - last) / 1000, dt = Math.min(0.1, gone), goal = place.views[screens.at] ?? [0, 0], isCalm = screens.isCalm(), near = isCalm ? 1 : 1 - Math.exp(-gone * 7); last = now; if (!isCalm) time += dt;
-    view = view ? view.map((it, i) => (Math.abs(goal[i] - it) < 0.002 ? goal[i] : it + (goal[i] - it) * near)) : goal;
+    view = view ? view.map((it, i) => (Math.abs(goal[i] - it) < 0.002 ? goal[i] : it + (goal[i] - it) * near)) : goal; root.toggleAttribute('data-walks', view.some((it, i) => Math.abs(goal[i] - it) > 0.03)); // buttons that lie on things wait until the camera is there
     const w = root.clientWidth, h = root.clientHeight; screens.frame = requestAnimationFrame(frame);
     if (!w || !h) return; // folded away: nothing to paint on
     const fine = Math.min(2, devicePixelRatio || 1), page = root.querySelector('.sheet'), wide = Math.round(w * fine), high = Math.round(h * fine);
