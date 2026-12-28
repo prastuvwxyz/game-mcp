@@ -122,6 +122,11 @@ impl Skeleton {
         }
     }
 
+    /// How many moments keep a move smooth.
+    pub fn moments(&self, action: Move) -> usize {
+        action.moments(&self.recipe)
+    }
+
     pub fn told(&self, action: Move) -> Told {
         Told {
             seconds: action.seconds(&self.recipe),

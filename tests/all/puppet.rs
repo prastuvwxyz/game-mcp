@@ -205,6 +205,11 @@ fn a_figure_from_pictures_of_its_parts_has_all_moves() {
 
     for (from, to, says) in [
         (
+            "[100, 10], [100, 50]",
+            "[1e30, 10], [100, 50]",
+            "too far away",
+        ),
+        (
             r#""on": "head", "#,
             r#""on": "head", "follows": 2, "#,
             "follows",

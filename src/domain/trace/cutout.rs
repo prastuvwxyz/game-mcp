@@ -129,6 +129,14 @@ impl Recipe {
 
 impl Piece {
     fn check(&self) -> Result<()> {
+        let places = self.pins.iter().chain(self.at.iter().flatten());
+        ensure!(
+            places
+                .chain(self.area.iter().flatten())
+                .flatten()
+                .all(|n| n.abs() <= 10_000.0),
+            "a place is too far away"
+        );
         ensure!(
             long(self.pins[0], self.pins[1]) > 1.0,
             "pins are two different places of the picture"
@@ -342,19 +350,9 @@ impl Figure {
         }
     }
 
-    /// How many moments keep a move smooth: a blow is fast.
-    fn moments(&self, action: Move) -> usize {
-        let told = self.skeleton.told(action);
-        if told.looped {
-            (told.seconds * 24.0).ceil() as usize
-        } else {
-            (told.seconds * 48.0).ceil() as usize + 1
-        }
-    }
-
     pub fn live(self, height: u32) -> Result<(Drawn, super::show::Live)> {
         let wanted: Vec<_> = Move::all()
-            .map(|action| (Some(action), self.moments(action)))
+            .map(|action| (Some(action), self.skeleton.moments(action)))
             .collect();
         self.show(&wanted).with(|show| show.live(height))
     }
@@ -365,7 +363,10 @@ impl Figure {
         frames: Option<u32>,
         height: u32,
     ) -> Result<(Drawn, super::show::Sheet)> {
-        let frames = frames.map_or_else(|| self.moments(action) / 2, |frames| frames as usize);
+        let frames = frames.map_or_else(
+            || self.skeleton.moments(action) / 2,
+            |frames| frames as usize,
+        );
         ensure!((2..=96).contains(&frames), "frames must be from 2 to 96");
         self.show(&[(Some(action), frames)])
             .with(|show| show.sheet(0, height))

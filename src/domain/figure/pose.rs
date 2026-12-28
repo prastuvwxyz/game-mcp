@@ -1242,6 +1242,11 @@ impl Move {
         self.seen(recipe).frames
     }
 
+    /// How many moments keep it smooth when a game goes on between them.
+    pub fn moments(self, recipe: &Recipe) -> usize {
+        self.seen(recipe).moments()
+    }
+
     pub fn looped(self) -> bool {
         self.table(Manner::Heavy, Hold::Blade).looped
     }
@@ -1258,6 +1263,15 @@ impl Move {
 }
 
 impl Table {
+    /// How many moments keep it smooth when a game goes on between them: a blow is fast.
+    fn moments(&self) -> usize {
+        if self.looped {
+            (self.seconds * 24.0).ceil() as usize
+        } else {
+            (self.seconds * 48.0).ceil() as usize + 1
+        }
+    }
+
     fn rolls(&self) -> bool {
         self.roll.iter().any(|turn| *turn != 0.0)
     }
@@ -2319,22 +2333,28 @@ impl Dance<'_> {
 
     /// A chain of places, held at one end, in the wind of the move.
     fn cloth(&self, part: &Part, [from, to]: [Spot; 2], poses: &[Pose], leg: f32) -> Vec<Chain> {
-        const EACH: usize = 16;
         let link = distance(from, to) / (LINKS - 1) as f32;
         let held: Vec<Spot> = poses
             .iter()
             .map(|pose| pose.bone(part.on, Side::Near).apply(from))
             .collect();
         let count = held.len();
-        let steps = count * EACH;
+        let each = if self.recipe.pictures {
+            // As many steps for few frames as for many, or hair swings differently in a sheet than in a game.
+            let whole = self.table.moments() * 16;
+            (whole as f32 / count as f32).round().max(1.0) as usize
+        } else {
+            16
+        };
+        let steps = count * each;
         let hold = |step: usize| {
-            let (n, rest) = (step / EACH, step % EACH);
+            let (n, rest) = (step / each, step % each);
             let next = if self.table.looped {
                 (n + 1) % count
             } else {
                 (n + 1).min(count - 1)
             };
-            mix(held[n], held[next], rest as f32 / EACH as f32)
+            mix(held[n], held[next], rest as f32 / each as f32)
         };
         let table = self.table;
         // The tables speak of a leg of 300.
@@ -2419,7 +2439,7 @@ impl Dance<'_> {
             } else {
                 0
             };
-            if last && step % EACH == 0 {
+            if last && step % each == 0 {
                 seen.push(at.clone());
             }
             let time = moment as f32 * share;
