@@ -11,7 +11,7 @@ use crate::{
         files::{
             figure,
             model::{self, Budget, Check},
-            picture, report, snapshots, sound, suite, terrain,
+            picture, puppet, report, snapshots, sound, suite, terrain, trace as tracing,
         },
         guide,
         web::{
@@ -28,6 +28,7 @@ use crate::{
         report::Outcome,
         script::{self, Action},
         sound::Cut,
+        trace,
         walk::{Walk, Walker},
     },
     port::{Game, Look, OpenOptions},
@@ -275,9 +276,55 @@ enum Command {
         #[arg(long)]
         ground: Option<String>,
     },
+    /// Move a picture you may use: cut it into parts with joints, and let it stand and breathe.
+    Puppet {
+        /// The recipe, a .json file: the picture, its parts and their joints.
+        recipe: PathBuf,
+        /// The .png to write.
+        file: PathBuf,
+        /// Of the figure, in pixels.
+        #[arg(long, default_value_t = 460)]
+        height: u32,
+        #[arg(long, default_value_t = 24)]
+        frames: u32,
+        /// Write the parts and a .json instead, for `kit/web/puppet.js`: the game moves them, as smooth as the screen.
+        #[arg(long, conflicts_with_all = ["frames", "parts", "ground"])]
+        live: bool,
+        /// Show each part alone instead, one in each frame, with what was filled in: to check the cut.
+        #[arg(long, conflicts_with = "frames")]
+        parts: bool,
+        /// A colour behind it, only to look at it: "#5b7a8c". Without it the picture is clear around the figure.
+        #[arg(long)]
+        ground: Option<String>,
+    },
     /// Make the sounds of a game from recordings: cut them, measure them, put them together.
     #[command(subcommand)]
     Sound(SoundCommand),
+    /// Trace a picture you may use: its areas of colour become shapes, sharp at any size, without the background.
+    Trace {
+        /// The picture, a .png.
+        picture: PathBuf,
+        /// The .svg to write, or a .png.
+        file: PathBuf,
+        /// One figure of a picture with more: left, top, width and height in pixels, as 1360,95,980,1400.
+        #[arg(long, value_delimiter = ',')]
+        crop: Option<Vec<u32>>,
+        /// A place that is not of the figure, as its shadow on the ground: x,y in the picture. As often as you need.
+        #[arg(long, value_name = "X,Y")]
+        without: Vec<String>,
+        /// A place that stays, as white hair on a white ground: x,y in the picture. As often as you need.
+        #[arg(long, value_name = "X,Y")]
+        keep: Vec<String>,
+        /// 1 to 10: how small a difference of colour still makes a shape.
+        #[arg(long, default_value_t = 6)]
+        detail: u32,
+        /// Of a .png, in pixels; as high as the picture without it.
+        #[arg(long)]
+        height: Option<u32>,
+        /// Keep what is behind the figure.
+        #[arg(long)]
+        background: bool,
+    },
     /// Make a web or Unity game an app that starts with a double click, and open it. On a Mac only.
     App {
         folder: PathBuf,
@@ -707,6 +754,48 @@ pub fn run() -> Result<ExitCode> {
             println!("{}", serde_json::to_string_pretty(&sheet)?);
             return Ok(clean(sheet.findings.is_empty()));
         }
+        Command::Puppet {
+            recipe,
+            file,
+            height,
+            frames,
+            live,
+            parts,
+            ground,
+        } => {
+            if live {
+                let told = puppet::live(&recipe, &file, height)?;
+                println!("{}", serde_json::to_string_pretty(&told)?);
+                return Ok(ExitCode::SUCCESS);
+            }
+            let frames = (!parts).then_some(frames);
+            let sheet = puppet::make(&recipe, &file, height, frames, ground.as_deref())?;
+            println!("{}", serde_json::to_string_pretty(&sheet)?);
+        }
+        Command::Trace {
+            picture,
+            file,
+            crop,
+            without,
+            keep,
+            detail,
+            height,
+            background,
+        } => {
+            let crop = crop
+                .map(|four| four.try_into())
+                .transpose()
+                .map_err(|_| anyhow::anyhow!("crop is left,top,width,height"))?;
+            let wish = trace::Wish {
+                without: places(&without)?,
+                keep: places(&keep)?,
+                crop,
+                detail,
+                background,
+            };
+            let sheet = tracing::make(&picture, &file, &wish, height)?;
+            println!("{}", serde_json::to_string_pretty(&sheet)?);
+        }
         Command::Serve {
             folder,
             port,
@@ -888,4 +977,14 @@ fn play(game: &GameArgs, out: &Path) -> Result<ExitCode> {
     printed["shots"] = json!(files);
     println!("{}", serde_json::to_string_pretty(&printed)?);
     Ok(clean(report.is_clean()))
+}
+
+/// Places written as x,y.
+fn places(all: &[String]) -> Result<Vec<[u32; 2]>> {
+    all.iter()
+        .map(|place| {
+            let (x, y) = place.split_once(',').context("a place is x,y")?;
+            Ok([x.trim().parse()?, y.trim().parse()?])
+        })
+        .collect()
 }

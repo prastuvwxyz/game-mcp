@@ -17,11 +17,13 @@ pub(crate) mod gltf;
 pub mod model;
 pub(crate) mod models;
 pub mod picture;
+pub mod puppet;
 pub mod report;
 pub mod snapshots;
 pub mod sound;
 pub mod suite;
 pub mod terrain;
+pub mod trace;
 
 /// The apps we make.
 pub(crate) const BUILD: &str = "Build";
@@ -82,6 +84,25 @@ pub(crate) fn write_own(game: &Path, inside: &Path, bytes: &[u8]) -> Result<Path
     let mut new = NamedTempFile::new_in(&folder).with_context(about)?;
     new.write_all(bytes).with_context(about)?;
     new.persist(&file).with_context(about)?;
+    Ok(file)
+}
+
+/// By its words alone: no way up, and not from the root.
+pub(crate) fn is_inside(name: &str) -> bool {
+    Path::new(name)
+        .components()
+        .all(|it| matches!(it, Component::Normal(_)))
+}
+
+/// The file of this name in a folder. A recipe from a stranger must not read elsewhere, by its words or through a link.
+pub(crate) fn beside(name: &str, folder: &Path) -> Result<PathBuf> {
+    let outside = || format!("{name} is not a file in the folder of the recipe");
+    ensure!(is_inside(name), outside());
+    let file = folder.join(name).canonicalize().with_context(outside)?;
+    ensure!(
+        file.starts_with(folder.canonicalize()?) && file.is_file(),
+        outside()
+    );
     Ok(file)
 }
 
