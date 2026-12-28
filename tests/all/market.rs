@@ -1,6 +1,6 @@
 //! `examples/market`: a puzzle, a card game, an idle game and a rhythm game, first as rules, then in the page.
 
-use std::{fs, path::Path};
+use std::{fs, path::Path, time::Duration};
 
 use game_mcp::{
     adapter::web::WebGame,
@@ -43,12 +43,17 @@ fn rules() -> Value {
         folder.path().join("index.html"),
         "<!doctype html><link rel=icon href=data:,><script type=module>
            import { stalls } from './stalls.js';
-           window.game = { scene: 'done', state: stalls(), press() {}, hold() {}, step() {} };
+           window.game = { scene: 'open', state: {}, press() { this.state = stalls(); }, hold() {}, step() {} };
          </script>",
     )
     .unwrap();
-    let page = WebGame::open(folder.path().to_str().unwrap(), &small()).unwrap();
-    let report = page.play(&[]).unwrap().0;
+    // Thousands of games are played here. While the page loads they would run into its time limit on a busy machine.
+    let options = OpenOptions {
+        call_timeout: Duration::from_secs(90),
+        ..small()
+    };
+    let page = WebGame::open(folder.path().to_str().unwrap(), &options).unwrap();
+    let report = page.play(&parse("press:Enter").unwrap()).unwrap().0;
     assert_eq!(report.errors, [""; 0]);
     report.state
 }
