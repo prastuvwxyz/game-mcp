@@ -7,6 +7,7 @@ use anyhow::Result;
 use super::{
     Song, Takes,
     song::{Event, Whole},
+    theory::name,
 };
 
 /// One line for each, with what to do about it. To follow all of them does not make a song good: only a listener knows.
@@ -19,6 +20,12 @@ pub fn signs(song: &Song, takes: &BTreeMap<String, Takes>) -> Result<Vec<String>
     let mut found = of_the_song(song, &parts);
     for (name, part) in &parts {
         if let Some(text) = same_bars(song, part)? {
+            found.push(format!("part `{name}`: {text}"));
+        }
+        if let Some(text) = unused_chords(song, part)? {
+            found.push(format!("part `{name}`: {text}"));
+        }
+        if let Some(text) = again_so_soon(song, name, part) {
             found.push(format!("part `{name}`: {text}"));
         }
         for player in part.players() {
@@ -84,6 +91,14 @@ fn of_the_song(song: &Song, parts: &[(&str, Whole)]) -> Vec<String> {
             sizes.len() > 2 && sizes.windows(2).all(|it| it[0] <= it[1]) && sizes.first() < sizes.last(),
             "`order` only grows: take players away before the best moment",
         ),
+        (
+            song.players.len() > 2 && song.players.values().all(|it| (0.0..=1.0).contains(&it.loud)),
+            "everybody is equally loud: `loud` is in dB, 0 as it is and -6 half as loud. Bass -4, tune -6, chords -10, hi-hat -16",
+        ),
+        (
+            song.players.len() > 2 && song.players.values().all(|it| it.room == 0.0),
+            "nobody is in the room: `room` 0.1 to 0.5 for each player, more for who is far away",
+        ),
         (song.players.values().all(|it| it.pan == 0.0) && song.players.len() > 3, "everybody stands in the middle: `pan` some to the sides"),
     ]
     .into_iter()
@@ -124,6 +139,29 @@ fn same_bars(song: &Song, part: &Whole) -> Result<Option<String>> {
             part.bars
         )
     }))
+}
+
+/// Chords are written, but everybody plays notes of his own: they are not heard.
+fn unused_chords(song: &Song, part: &Whole) -> Result<Option<String>> {
+    let is_written = !song.chords(part)?.is_empty();
+    let is_heard = part.lines().any(|it| {
+        it.split([' ', '|', '+', '~'])
+            .any(|it| it.starts_with(|sign: char| sign == 'c' || sign.is_ascii_digit()))
+    });
+    Ok((is_written && !is_heard).then(|| {
+        "nobody plays its `chords`: give a player `c` for the whole chord, or `1 3 5` for its notes".to_owned()
+    }))
+}
+
+/// What comes back every ten seconds is a nuisance after two minutes.
+fn again_so_soon(song: &Song, name: &str, part: &Whole) -> Option<String> {
+    let long = |it: &Whole| song.seconds((it.bars * song.beats) as f32);
+    let next = song.parts[name].then.as_ref();
+    let next = next.and_then(|it| song.part(it).ok());
+    let all = long(part) + next.map_or(0.0, |it| long(&it));
+    (!part.once && all < 12.0).then(|| {
+        format!("comes back every {all:.0} seconds: 8 or 16 bars, and a second version with `then`")
+    })
 }
 
 /// A tune without a rest cannot be sung.
@@ -194,23 +232,32 @@ fn strange(song: &Song, part: &Whole, events: &[Event]) -> Result<Option<String>
 fn too_far(song: &Song, player: &str, takes: &Takes, events: &[Event]) -> Option<String> {
     let (low, high) = takes.reach()?;
     let notes = || events.iter().filter_map(|it| Some((it.pitch?, it.long)));
-    let far = notes()
-        .map(|it| (low - it.0).max(it.0 - high))
-        .fold(0.0, f32::max);
-    if far > 5.0 {
+    let far = |it: f32| (low - it).max(it - high);
+    let worst = notes().max_by(|a, b| far(a.0).total_cmp(&far(b.0)))?.0;
+    if far(worst) > 5.0 {
         return Some(format!(
-            "{far:.0} half tones beyond its recordings, and it will sound like a toy: move its `range`"
+            "{} is {:.0} half tones beyond its recordings, {} to {}, and will sound like a toy: another `range`, or fewer `^` and `_`",
+            name(worst),
+            far(worst),
+            name(low),
+            name(high)
         ));
     }
     if song.players[player].rings {
         return None;
     }
-    let short = notes().filter(|it| {
-        let lasts = takes.lasts(it.0);
-        lasts < 1.0 && song.seconds(it.1) > lasts * 1.8
-    });
-    let short = short.count();
-    (short > 0).then(|| format!("{short} notes are held longer than the recording rings: they are silent before they end"))
+    let short = notes()
+        .filter(|it| {
+            let lasts = takes.lasts(it.0);
+            lasts < 1.0 && song.seconds(it.1) > lasts * 1.8
+        })
+        .map(|it| name(it.0))
+        .collect::<BTreeSet<_>>();
+    // A pluck fades by itself; one or two that are held do no harm.
+    (short.len() > 2).then(|| {
+        let short = short.into_iter().collect::<Vec<_>>().join(", ");
+        format!("{short} are held longer than their recordings ring: shorter notes, or another instrument")
+    })
 }
 
 #[cfg(test)]
@@ -241,6 +288,21 @@ mod tests {
             text.contains("same players") && text.contains("same chords"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn what_a_beginner_forgets_is_told() {
+        let text = found(
+            r#""a": { "bars": 2, "chords": "C", "play": { "kick": "x...", "tune": "D5 . . ." } }"#,
+        );
+        for word in [
+            "`loud` is in dB",
+            "nobody is in the room",
+            "nobody plays its `chords`",
+            "every 5 seconds",
+        ] {
+            assert!(text.contains(word), "{word}: {text}");
+        }
     }
 
     #[test]

@@ -98,6 +98,16 @@ pub fn note(text: &str) -> Option<Pitch> {
     Some(((octave + 1) * 12 + tone) as f32)
 }
 
+/// `F#3` for 54.
+pub fn name(pitch: Pitch) -> String {
+    const NAMES: [&str; 12] = [
+        "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B",
+    ];
+    let whole = pitch.round() as i32;
+    let tone = NAMES[whole.rem_euclid(12) as usize];
+    format!("{tone}{}", whole.div_euclid(12) - 1)
+}
+
 pub fn hertz(pitch: Pitch) -> f32 {
     440.0 * ((pitch - 69.0) / 12.0).exp2()
 }
@@ -250,6 +260,9 @@ mod tests {
         assert_eq!(note("F#-1"), Some(6.0));
         for wrong in ["", "H2", "C", "C44", "c4"] {
             assert_eq!(note(wrong), None, "{wrong}");
+        }
+        for it in ["C4", "F#3", "Bb-1", "Eb5"] {
+            assert_eq!(name(note(it).unwrap()), it);
         }
         assert!((hertz(57.0) - 220.0).abs() < 0.01);
     }

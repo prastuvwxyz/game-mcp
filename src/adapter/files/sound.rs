@@ -175,7 +175,12 @@ pub(super) fn alike(name: &str, folder: &Path) -> Result<Vec<PathBuf>> {
     let mut names = folder
         .join(inside)
         .read_dir()
-        .with_context(|| format!("{name}: there is no folder {inside}"))?
+        .with_context(|| {
+            format!(
+                "{name}: there is no folder {inside} in {}, the folder of the recipe",
+                folder.display()
+            )
+        })?
         .flatten()
         .filter_map(|it| it.file_name().into_string().ok())
         .filter(|it| {
