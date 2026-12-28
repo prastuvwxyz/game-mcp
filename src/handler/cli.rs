@@ -267,6 +267,9 @@ enum Command {
         height: u32,
         #[arg(long, default_value_t = 24)]
         frames: u32,
+        /// Write the parts and a .json instead, for `kit/web/puppet.js`: the game moves them, as smooth as the screen.
+        #[arg(long, conflicts_with_all = ["frames", "parts", "ground"])]
+        live: bool,
         /// Show each part alone instead, one in each frame, with what was filled in: to check the cut.
         #[arg(long, conflicts_with = "frames")]
         parts: bool,
@@ -709,9 +712,15 @@ pub fn run() -> Result<ExitCode> {
             file,
             height,
             frames,
+            live,
             parts,
             ground,
         } => {
+            if live {
+                let told = puppet::live(&recipe, &file, height)?;
+                println!("{}", serde_json::to_string_pretty(&told)?);
+                return Ok(ExitCode::SUCCESS);
+            }
             let frames = (!parts).then_some(frames);
             let sheet = puppet::make(&recipe, &file, height, frames, ground.as_deref())?;
             println!("{}", serde_json::to_string_pretty(&sheet)?);

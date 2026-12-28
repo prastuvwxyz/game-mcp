@@ -183,6 +183,138 @@ struct Limb<'a> {
     shapes: Vec<Shape>,
 }
 
+/// A figure that the game bends itself, as often as the screen is drawn: smoother than any sheet, and smaller.
+#[derive(Debug, Serialize)]
+pub struct Live {
+    /// All parts, side by side.
+    pub picture: String,
+    /// Of the place the figure needs while it moves.
+    pub width: u32,
+    pub height: u32,
+    /// The place that stands on the ground.
+    pub foot: [u32; 2],
+    pub seconds: f32,
+    pub looped: bool,
+    /// From the back to the front.
+    pub parts: Vec<Piece>,
+}
+
+/// One part: a net of places over its picture, and where each of them goes.
+#[derive(Debug, Serialize)]
+pub struct Piece {
+    pub name: String,
+    /// Left, top, width, height in the picture.
+    pub cut: [u32; 4],
+    /// Where its upper left corner is in the figure that stands still.
+    pub at: [f32; 2],
+    /// Fields of the net, across and down.
+    pub net: [u32; 2],
+    /// For each moment, evenly over the move, how far each place of the net goes: x and y in tenths of a pixel,
+    /// row by row.
+    pub moves: Vec<Vec<i32>>,
+}
+
+/// So many moments are kept; between them the game goes on smoothly.
+const MOMENTS: usize = 16;
+
+/// The parts of a figure `height` pixels high in one picture, and how they move.
+pub fn live(picture: &Drawn, recipe: &Recipe, height: u32) -> Result<(Drawn, Live)> {
+    ensure!(
+        (32..=2048).contains(&height),
+        "height must be from 32 to 2048 pixels"
+    );
+    let limbs = limbs(picture, recipe)?;
+    let [low, high] = bounds(limbs.iter().flat_map(|limb| &limb.shapes));
+    let tall = high[1] - low[1];
+    let scale = height as f32 / tall;
+    let time = |n: usize| n as f32 / MOMENTS as f32;
+    let poses = each(MOMENTS, |n| bounds(pose(&limbs, tall, time(n)).iter()));
+    let [first, last] = poses.into_iter().fold([low, high], |[low, high], [a, b]| {
+        [
+            [0, 1].map(|k| low[k].min(a[k])),
+            [0, 1].map(|k| high[k].max(b[k])),
+        ]
+    });
+    let corner = first.map(|n| n - 2.0 / scale);
+    // Each part with 2 clear pixels around it: the net bends the edge too.
+    let frames: Vec<([f32; 2], [u32; 2])> = limbs
+        .iter()
+        .map(|limb| {
+            let [low, high] = bounds(limb.shapes.iter());
+            let from = low.map(|n| n - 2.0 / scale);
+            let size = [0, 1].map(|k| ((high[k] - from[k]) * scale + 2.0).ceil() as u32);
+            (from, size)
+        })
+        .collect();
+    let sizes: Vec<[u32; 2]> = frames.iter().map(|(_, size)| *size).collect();
+    let (places, whole) = sheet::pack(&sizes)?;
+    let pictures = each(limbs.len(), |n| {
+        paint(&limbs[n].shapes, frames[n].1, scale, frames[n].0)
+    });
+    let field = (height as f32 / 26.0).max(6.0);
+    let parts = each(limbs.len(), |n| {
+        let (from, size) = frames[n];
+        let net = size.map(|side| ((side as f32 / field).ceil() as u32).max(1));
+        let moves = (0..MOMENTS)
+            .map(|moment| {
+                (0..=net[1])
+                    .flat_map(|y| (0..=net[0]).map(move |x| [x, y]))
+                    .flat_map(|cross| {
+                        let at = [0, 1].map(|k| {
+                            from[k] + size[k] as f32 * cross[k] as f32 / net[k] as f32 / scale
+                        });
+                        let to = place(&limbs, n, at, tall, time(moment));
+                        [0, 1].map(|k| ((to[k] - at[k]) * scale * 10.0).round() as i32)
+                    })
+                    .collect()
+            })
+            .collect();
+        Piece {
+            name: limbs[n].part.name.clone(),
+            cut: [places[n][0], places[n][1], size[0], size[1]],
+            at: [0, 1].map(|k| ((from[k] - corner[k]) * scale * 10.0).round() / 10.0),
+            net,
+            moves,
+        }
+    });
+    let foot = foot(&limbs, [low, high]);
+    let [width, tall] = [0, 1].map(|k| ((last[k] - corner[k]) * scale + 2.0).ceil() as u32);
+    Ok((
+        sheet::arrange(&pictures, &sizes, &places, whole),
+        Live {
+            picture: String::new(),
+            width,
+            height: tall,
+            foot: [0, 1].map(|k| ((foot[k] - corner[k]) * scale).round() as u32),
+            seconds: SECONDS,
+            looped: true,
+            parts,
+        },
+    ))
+}
+
+/// The place under the middle of the figure, on the ground.
+fn foot(limbs: &[Limb], [low, high]: [Spot; 2]) -> Spot {
+    let rest = limbs.iter().find(|limb| limb.part.areas.is_empty());
+    let middle = rest
+        .and_then(|limb| limb.part.joint)
+        .map_or((low[0] + high[0]) / 2.0, |joint| joint[0]);
+    [middle, high[1]]
+}
+
+fn limbs<'a>(picture: &Drawn, recipe: &'a Recipe) -> Result<Vec<Limb<'a>>> {
+    let from = &recipe.picture;
+    let wish = Wish {
+        crop: from.crop,
+        detail: from.detail,
+        background: false,
+        without: from.without.clone(),
+        keep: from.keep.clone(),
+    };
+    let (grid, labels) = areas(picture, &wish)?;
+    cut(&grid, &labels, recipe)
+}
+
 /// The figure breathes, `height` pixels high, in one sheet. Without `frames` each part stands alone in one.
 pub fn puppet(
     picture: &Drawn,
@@ -198,16 +330,7 @@ pub fn puppet(
         frames.is_none_or(|frames| (4..=96).contains(&frames)),
         "frames must be from 4 to 96"
     );
-    let from = &recipe.picture;
-    let wish = Wish {
-        crop: from.crop,
-        detail: from.detail,
-        background: false,
-        without: from.without.clone(),
-        keep: from.keep.clone(),
-    };
-    let (grid, labels) = areas(picture, &wish)?;
-    let limbs = cut(&grid, &labels, recipe)?;
+    let limbs = limbs(picture, recipe)?;
     let all = || limbs.iter().flat_map(|limb| &limb.shapes);
     let [low, high] = bounds(all());
     let tall = high[1] - low[1];
@@ -231,11 +354,7 @@ pub fn puppet(
     let size = size.map(|side| side as u32);
     let [columns, rows] = sheet::layout(frames, size)?;
     let pictures = each(poses.len(), |n| paint(&poses[n], size, scale, corner));
-    let rest = limbs.iter().find(|limb| limb.part.areas.is_empty());
-    let middle = rest
-        .and_then(|limb| limb.part.joint)
-        .map_or((low[0] + high[0]) / 2.0, |joint| joint[0]);
-    let foot = [middle, high[1]];
+    let foot = foot(&limbs, [low, high]);
     Ok((
         sheet::join(&pictures, [columns, rows], size),
         Sheet {

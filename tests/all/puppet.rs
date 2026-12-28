@@ -3,7 +3,10 @@
 use std::{fs, path::Path};
 
 use game_mcp::{
-    adapter::files::{figure, puppet::make},
+    adapter::files::{
+        figure,
+        puppet::{live, make},
+    },
     domain::figure::{Style, Trail},
 };
 
@@ -51,6 +54,27 @@ fn a_drawn_knight_breathes_from_a_recipe_beside_its_picture() {
     )
     .unwrap();
     assert_eq!(parts.frames, 2);
+    let told = live(&place("knight.json"), &place("live.png"), 160).unwrap();
+    assert_eq!(told.parts, ["body", "head"]);
+    let data: serde_json::Value =
+        serde_json::from_slice(&fs::read(place("live.json")).unwrap()).unwrap();
+    assert_eq!(data["picture"], "live.png");
+    for part in data["parts"].as_array().unwrap() {
+        let [across, down] = [0, 1].map(|n| part["net"][n].as_u64().unwrap() as usize);
+        let moves = part["moves"].as_array().unwrap();
+        let whole = (across + 1) * (down + 1) * 2;
+        assert!(
+            moves
+                .iter()
+                .all(|now| now.as_array().unwrap().len() == whole)
+        );
+        // Something of it moves, and nothing jumps.
+        let far = moves.iter().flat_map(|now| now.as_array().unwrap());
+        let far = far.map(|n| n.as_i64().unwrap().abs()).max().unwrap();
+        assert!((5..200).contains(&far), "{far}");
+    }
+    // The recipe is not written over.
+    assert!(live(&place("knight.json"), &place("knight.png"), 160).is_err());
     // A recipe from a stranger reads nothing outside its folder.
     let own = place("own");
     fs::create_dir(&own).unwrap();

@@ -49,4 +49,14 @@ It is for small moves in place, not for a walk or a blow: what a side view needs
 
 ## Show it
 
-It prints `columns`, `rows`, `frames`, `width`, `height`, `seconds`, `looped` and `foot`. Frame `n` is at column `n % columns`, row `floor(n / columns)`; put `foot` on the position of the actor. 24 frames are enough for a figure up to 500 pixels; a large one in a menu takes 48.
+**In a web game, live.** `game-mcp puppet hero.json hero-live.png --live --height 1200` writes all parts in one picture, and `hero-live.json` beside it. `kit/web/puppet.js` bends them anew for every picture of the screen: 60 or 120 in a second, sharp, and a tenth of the size of a sheet.
+
+```js
+const hero = puppet({ data, picture });               // the .json, and the loaded .png
+hero.draw(seconds);                                   // once for each picture of the screen
+context.drawImage(hero.canvas, x - hero.foot[0], y - hero.foot[1]);
+```
+
+Each figure needs a WebGL context, and a browser gives about 16: let the ones of a crowd share one `puppet`. `height` makes a smaller canvas. In three.js give `hero.canvas` to `kit/web/paper.js`.
+
+**Elsewhere, as a sheet**, without `--live`. A breath takes 3.2 seconds, so 24 frames are 8 in a second: enough for a small figure, a large one looks jerky. It prints `columns`, `rows`, `frames`, `width`, `height`, `seconds`, `looped` and `foot`. Frame `n` is at column `n % columns`, row `floor(n / columns)`; put `foot` on the position of the actor. More with `--frames 96`.
