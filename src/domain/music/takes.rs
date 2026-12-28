@@ -32,19 +32,21 @@ pub struct Takes(Vec<Take>);
 impl Takes {
     /// `files`: the name of each without its ending, and its samples.
     pub fn new(files: Vec<(String, Vec<f32>)>) -> Result<Self> {
-        let mut takes = Vec::new();
-        // A loop, not a map: an empty one is named.
-        for (name, samples) in files {
-            ensure!(peak(&samples) > 0.0005, "{name} is silent");
-            let begins = begins(&samples);
-            let samples = samples[begins..].to_vec();
-            let loud = loudest_moment(&samples).max(1e-6);
-            takes.push(Take {
-                pitch: named(&name),
-                samples,
-                loud,
-            });
-        }
+        let count = files.len();
+        // Big libraries hold an empty file now and then: the others still make the instrument.
+        let takes = files
+            .into_iter()
+            .filter(|(_, samples)| peak(samples) > 0.0005)
+            .map(|(name, samples)| {
+                let samples = samples[begins(&samples)..].to_vec();
+                Take {
+                    pitch: named(&name),
+                    loud: loudest_moment(&samples).max(1e-6),
+                    samples,
+                }
+            })
+            .collect::<Vec<_>>();
+        ensure!(!takes.is_empty(), "all {count} recordings are silent");
         let mut takes = Self(takes);
         takes.tune();
         Ok(takes)
@@ -363,6 +365,15 @@ mod tests {
                 take.pitch
             );
         }
+    }
+
+    #[test]
+    fn an_empty_recording_is_left_out_unless_all_are() {
+        let empty = || ("x_C4".to_owned(), vec![0.0; 4410]);
+        let takes = Takes::new(vec![empty(), ("x_E4".to_owned(), string(64.0, 0.5))]).unwrap();
+        assert_eq!(takes.0.len(), 1);
+        let error = Takes::new(vec![empty(), empty()]).unwrap_err().to_string();
+        assert!(error.contains("all 2"), "{error}");
     }
 
     #[test]

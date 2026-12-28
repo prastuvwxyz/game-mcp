@@ -46,6 +46,8 @@ struct List<'a> {
 struct Files {
     seconds: f32,
     once: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    then: Option<String>,
     layers: BTreeMap<String, String>,
 }
 
@@ -126,7 +128,8 @@ pub fn make(recipe: &Path, folder: &Path) -> Result<Made> {
             name,
             Files {
                 seconds: part.seconds,
-                once: song.part(name)?.once,
+                once: song.parts[name].once,
+                then: song.parts[name].then.clone(),
                 layers,
             },
         );

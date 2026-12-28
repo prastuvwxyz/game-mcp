@@ -218,6 +218,8 @@ pub struct Part {
     pub play: BTreeMap<String, Option<Line>>,
     /// It is heard once and then something else follows: a win, a bridge.
     pub once: bool,
+    /// The part that follows it instead of itself, so that nobody hears the same twice in a row: `a` then `a2` then `a`.
+    pub then: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -320,7 +322,7 @@ impl Song {
                 );
             }
         }
-        for (layer, _) in &self.layers {
+        for layer in self.layers.keys() {
             ensure!(
                 !self.players.contains_key(layer) || seen.contains(layer),
                 "`{layer}` is a layer and a player who is in none: give one another name"
@@ -341,6 +343,15 @@ impl Song {
                 self.parts.contains_key(name),
                 "`order`: there is no part `{name}`"
             );
+        }
+        for (name, part) in &self.parts {
+            if let Some(then) = &part.then {
+                ensure!(
+                    self.parts.contains_key(then),
+                    "part `{name}`: `then`: there is no part `{then}`"
+                );
+                ensure!(!part.once, "part `{name}`: `once` or `then`, not both");
+            }
         }
         for name in self.parts.keys() {
             let about = || format!("part `{name}`");
@@ -848,5 +859,15 @@ mod tests {
         );
         let circle = r#"{ "bpm": 90, "key": "A minor", "players": {}, "parts": { "a": { "like": "b" }, "b": { "like": "a" } } }"#;
         assert!(format!("{:#}", Song::read(circle).unwrap_err()).contains("circle"));
+    }
+
+    #[test]
+    fn the_recipes_of_the_kit_can_be_read() {
+        for text in [
+            include_str!("../../../kit/music/chip.json"),
+            include_str!("../../../kit/music/kingdom.json"),
+        ] {
+            assert!(Song::read(text).unwrap().parts.len() > 2);
+        }
     }
 }
