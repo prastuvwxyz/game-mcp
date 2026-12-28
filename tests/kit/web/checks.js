@@ -850,11 +850,14 @@ window.failures = failures;
   const over = swingOf(hero, 'attack', to + 0.1); near('it ends at the tip', over.dots.at(-1)[1][0], 170, 1.5); near('and tells how long it is over', over.age, 0.1);
   same('it stays above the ground', swingOf(hero, 'attack', to, { ground: 60 }).dots.every(dot => dot.every(p => p[1] <= 60)), true);
   for (const kind of ['fire', 'water']) {
-    const light = bladeLight({ hero, kind, margin: 30 }), look = document.createElement('canvas'); look.width = light.canvas.width; look.height = light.canvas.height; const g = look.getContext('2d');
+    const light = bladeLight({ hero, kind }), look = document.createElement('canvas'); look.width = light.canvas.width; look.height = light.canvas.height; const g = look.getContext('2d');
     const seen = (seconds, seed) => { light.draw(swingOf(hero, 'attack', seconds), { seed }); g.clearRect(0, 0, look.width, look.height); g.drawImage(light.canvas, 0, 0); return g.getImageData(0, 0, look.width, look.height).data; };
-    const full = pixels => { let n = 0; for (let i = 3; i < pixels.length; i += 4) n += pixels[i] > 128; return n; }, whole = seen(to, 1), at = (x, y) => whole[((y + 30) * look.width + x + 30) * 4 + 3];
+    const full = pixels => { let n = 0; for (let i = 3; i < pixels.length; i += 4) n += pixels[i] > 128; return n; }, whole = seen(to, 1), [a, b] = light.foot, at = (x, y) => whole[((y - 150 + b) * look.width + x - 100 + a) * 4 + 3];
     same(`${kind}: on the way of the tip, not at the hand`, [at(147, 53) > 128, at(105, 95)], [true, 0]); same(`${kind}: less and less`, full(whole) > full(seen(to + REST * 0.9, 1)) * 3, true);
-    same(`${kind}: each blow is another`, seen(to, 2).some((n, i) => n !== whole[i]), true); same('its foot', light.foot, [130, 180]); light.dispose();
+    same(`${kind}: each blow is another`, seen(to, 2).some((n, i) => n !== whole[i]), true);
+    // Nothing is cut off: no blow touches the border of its canvas.
+    const edge = pixels => { let n = 0; for (let i = 0; i < look.width * look.height; i++) if (i < look.width || i >= look.width * (look.height - 1) || i % look.width === 0 || i % look.width === look.width - 1) n = Math.max(n, pixels[i * 4 + 3]); return n; };
+    same(`${kind}: whole at its border`, Math.max(...Array.from({ length: 12 }, (_, i) => edge(seen(from + 0.03 + (to + REST - from - 0.04) * i / 11, i)))), 0); light.dispose();
   }
   hero.dispose();
 }
