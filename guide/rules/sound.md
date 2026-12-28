@@ -8,10 +8,11 @@ You may not be able to hear. Then numbers and other people's recordings are your
 
 1. **Collect** recordings of the real thing, CC0 or your own from a phone. Read the licence on the page of each pack; "various" is a no. Write them into `ASSETS.md`.
 2. **Cut** long ones: `game-mcp sound cut guns/ --to takes`. For swings `--before 0.2`, for a burst of shots `--apart 0.09 --before 0.03`.
-3. **Sort** them into piles by what they are, not by file name alone: "microwave" is not a wave, "drain" is not rain.
+3. **Sort** them into piles by what they are. Name each file in full; a search for "hit" or "wave" once put a seal, a boss and a microwave among the sparks. Print what went into each pile and read it.
 4. **Make**: `game-mcp sound make recipe.json game/sounds` gives every clip the same loudness and puts its blow at 0.03 s. It writes `sounds.json`, the list for `kit/web/sound.js`.
 5. **Compare**: `game-mcp sound check game/sounds --like takes/ice` says what differs from the real ones, and what to do.
-6. **Play it in the game**, with the picture. Let a person mark good and bad: at most ten at a time, or they get tired and guess.
+6. **For what does not exist**, such as a spell, look for one that a sound designer made (CC0) and lay your own snap and debris over it. What is made by numbers alone sounds cheap. Offer two or three different ideas and let a person choose; carry the choice over to the others.
+7. **Play it in the game**, with the picture. Let a person mark good and bad: at most ten at a time, or they get tired and guess.
 
 ## What goes wrong
 
