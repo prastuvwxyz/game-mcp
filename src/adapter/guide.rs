@@ -25,7 +25,7 @@ macro_rules! code {
 }
 
 #[rustfmt::skip]
-const TOPICS: [(&str, &str, &str); 172] = [
+const TOPICS: [(&str, &str, &str); 174] = [
     page!("start", "workflow", "from idea to a tested game, step by step"),
     page!("start", "hook", "the window.game / GameHook contract, with code"),
     page!("check", "tape", "record a person playing, and play it again as a test"),
@@ -83,6 +83,7 @@ const TOPICS: [(&str, &str, &str); 172] = [
     page!("look", "hudlook", "a HUD with a look of its own: frames from the world of the game, icons, fonts, motion"),
     page!("rules", "settings", "every setting a game needs, its first value, the menu, saving; what stores and players ask for"),
     page!("rules", "deep", "bag, equipment, skill tree, quests, shop, and a HUD that changes between fight and town"),
+    page!("rules", "worlds", "games of fear, of crime in a city, of nations at war: what their HUD and menus are"),
     page!("rules", "screens", "title, pause, settings, inventory, shop, dialog, result: what each holds, and how to leave it"),
     code!("kit/web/hud.js", "code: bars, numbers, buttons, messages and signs at the edge, from the plan of `game-mcp hud`"),
     code!("kit/web/hud.css", "code: the layout of that HUD and its menus: safe area, size of text, high contrast"),
@@ -124,6 +125,7 @@ const TOPICS: [(&str, &str, &str); 172] = [
     code!("kit/web/fear.css", "code: how the screens of a game of fear look"),
     code!("kit/web/fear-phone.css", "code: the same on a phone"),
     code!("kit/web/streets.js", "code: a city at night for three.js, its map and its ways"),
+    code!("kit/web/ways.js", "code: the shortest way along a grid of streets"),
     code!("kit/web/facades.js", "code: walls with windows, shops, streets, painted on a canvas"),
     code!("kit/web/poles.js", "code: lamps and palms along the streets"),
     code!("kit/web/cars.js", "code: cars, and how a car drives and slides"),
@@ -284,6 +286,7 @@ pub fn hud_code(kind: Kind) -> Result<Vec<(&'static str, String)>> {
             "photo.js",
             "streets.js",
             "facades.js",
+            "ways.js",
             "poles.js",
             "cars.js",
             "heat.js",

@@ -187,11 +187,15 @@ game-mcp hud racing --folder my-game/hud --look asphalt
 
 ![The same HUD in twelve of its thirty looks](docs/hud.jpg)
 
-38 genres, for a computer, a television and a phone held both ways. With `--folder` it writes a HUD and a settings menu that work, in one of 30 looks after the most downloaded games: glass, a sports channel, stickers, neon, a notebook, pixels. `--look all` shows them beside each other. For a world of its own, `--style comic --thing sign` draws frames of wood, tickets or ink. A plan in JSON says what is where. `--has speech,online` decides which of 179 settings the game needs, with the rules of the stores. `hud` in a script then looks at your running game: can the words be read on this very picture, does a phone's camera hide any? `game-mcp guide hud`, `hudlook`, `settings` and `screens` explain it.
+40 genres, for a computer, a television and a phone held both ways. With `--folder` it writes a HUD and a settings menu that work, in one of 30 looks after the most downloaded games: glass, a sports channel, stickers, neon, a notebook, pixels. `--look all` shows them beside each other. For a world of its own, `--style comic --thing sign` draws frames of wood, tickets or ink. A plan in JSON says what is where. `--has speech,online` decides which of 179 settings the game needs, with the rules of the stores. `hud` in a script then looks at your running game: can the words be read on this very picture, does a phone's camera hide any? `game-mcp guide hud`, `hudlook`, `settings` and `screens` explain it.
 
 A game with loot, skills and quests (`action rpg`, `looter`, `mmorpg`) gets all its screens too, as a small game to play and to take apart. The screens are a place, not windows, and each look has its own of four: a camp at night, a bright arena, a hangar, a sketchbook. By the fire the skills are stars, in the book they grow on a tree. `--hero my.png` puts your hero there; the things are drawn from recipes with `game-mcp model picture`. `game-mcp guide deep` explains it.
 
 ![The bag in a camp and in an arena, the shop in a hangar, the skills in a sketchbook](docs/deep.jpg)
+
+Three more games have a 3D world and menus of their own: `horror` (a case where things must fit, a plan, a heart on a monitor), `"open world crime"` (a phone with a garage and messages, a wheel of tools, stars) and `"faction war"` (a machine of parts, a table with the land, an exchange between players). `game-mcp guide worlds` explains them.
+
+![A dark corridor and the case; a street at night with the phone; a war of three nations and the machine](docs/worlds.jpg)
 
 ### Draw an effect
 

@@ -1,0 +1,12 @@
+// Plays the small game of fear to its end: the key, the fuse, the board, out. Shoots who comes near.
+const g = window.game, h = g.hero, house = g.house, s = state;
+const need = { 'Find the key of the office': [6.9, -6.2], 'Get the fuse from the office': [5.2, 6.6], 'Put the fuse into the board': [14.7, 6], 'Get out': [21, 1.5] }[s.goal]; if (!need) return [];
+const at = house.roomAt(h.x, h.z)?.id ?? memory.room; memory.room = at; const to = house.roomAt(...need).id, way = house.way(at, to, () => true) ?? [];
+let t = { x: need[0], z: need[1] }; const she = Math.hypot(s.she.x - h.x, s.she.z - h.z);
+if (way.length) { const d = way[0], along = d.isAlong, sg = along ? Math.sign((house.by.get(d.between.find(i => i !== at)).z + 0.5) - d.z) : Math.sign((house.by.get(d.between.find(i => i !== at)).x + 0.5) - d.x), off = along ? Math.abs(h.x - d.x) : Math.abs(h.z - d.z); t = off > 0.3 ? (along ? { x: d.x, z: d.z - sg * 0.9 } : { x: d.x - sg * 0.9, z: d.z }) : (along ? { x: d.x, z: d.z + sg * 1.2 } : { x: d.x + sg * 1.2, z: d.z }); if (!d.isOpen && Math.hypot(h.x - d.x, h.z - d.z) < 1.5) { memory.e = !memory.e; const want = Math.atan2(d.x - h.x, -(d.z - h.z)); let a = Math.atan2(Math.sin(want - h.turn), Math.cos(want - h.turn)); return [a > 0.15 && 'ArrowRight', a < -0.15 && 'ArrowLeft', memory.e && Math.abs(a) < 0.5 && 'KeyE'].filter(Boolean); } }
+const keys = []; let look = Math.atan2(t.x - h.x, -(t.z - h.z));
+if (she < 4.5 && s.she.down <= 0 && s.she.room === at) { look = Math.atan2(s.she.x - h.x, -(s.she.z - h.z)); const a = Math.atan2(Math.sin(look - h.turn), Math.cos(look - h.turn)); memory.j = !memory.j; return [a > 0.05 && 'ArrowRight', a < -0.05 && 'ArrowLeft', 'KeyK', memory.j && Math.abs(a) < 0.1 && 'KeyJ'].filter(Boolean); }
+const a = Math.atan2(Math.sin(look - h.turn), Math.cos(look - h.turn)), near = Math.hypot(t.x - h.x, t.z - h.z); if (a > 0.08) keys.push('ArrowRight'); if (a < -0.08) keys.push('ArrowLeft'); if (Math.abs(a) < 0.6 && near > 0.12) keys.push('KeyW');
+const moved = Math.hypot(h.x - (memory.x ?? 99), h.z - (memory.z ?? 99)); memory.x = h.x; memory.z = h.z; memory.stuck = moved < 0.04 && keys.includes('KeyW') ? (memory.stuck ?? 0) + 1 : 0; if (memory.stuck > 3) { memory.dodge = 10; memory.side = memory.side === 'KeyD' ? 'KeyA' : 'KeyD'; memory.stuck = 0; } if (memory.dodge > 0) { memory.dodge--; keys.push(memory.side); }
+if (!way.length && near < 1.6 && s.near) { memory.e = !memory.e; if (memory.e) keys.push('KeyE'); }
+return keys;

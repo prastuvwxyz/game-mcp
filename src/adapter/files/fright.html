@@ -129,7 +129,7 @@ function draw() {
   bulbs.forEach((it, i) => { const on = hasPower || i !== 4 ? (Math.sin(time * 2.1 + i * 9) + Math.sin(time * 13 + i) * 0.35 > 0.98 ? 0.35 : 1) : 0; it.intensity = it.much * on; it.bulb.visible = on > 0.5; });
   for (const [key, el] of groundOf) el.visible = lying.some(it => it.id === key) || papers.some(it => it.id === key && !read.includes(it));
   she.position.set(it_.x, 0, it_.z); she.rotation.y = it_.turn; if (it_.down <= 0) { she.rotation.x = 0; she.walk(time, it_.pace, it_.reach); } else { const t = Math.min(1, (5 - it_.down) * 3, it_.down); she.rotation.x = -t * 0.5; she.position.y = -t * 0.55; }
-  gun.visible = count(own, 'pistol') > 0; const a = hero.aim; gun.position.set(0.3 - a * 0.3, -0.28 - (1 - a) * 0.12 + a * 0.13 + wobble * 0.3, -0.52 - a * 0.1 + hero.kick * 0.07); gun.rotation.set(0, -Math.PI / 2 - 0.02 + (1 - a) * 0.12, (1 - a) * 0.25 - hero.kick * 0.3, 'YXZ'); flash.intensity = hero.kick > 0.7 ? 30 : 0;
+  gun.visible = count(own, 'pistol') > 0; const a = hero.aim; gun.position.set(0.3 - a * 0.3, -0.28 - (1 - a) * 0.12 + a * 0.13 + wobble * 0.3, -0.52 - a * 0.1 + hero.kick * 0.07); gun.rotation.set(0, -Math.PI / 2 - 0.02 + (1 - a) * 0.12, (1 - a) * 0.25 - hero.kick * 0.3, 'YXZ'); flash.intensity = hero.kick > 0.7 && option('flash', true) ? 30 : 0;
   torch.position.set(-0.27, -0.25 + wobble * 0.4, -0.55); torch.rotation.set(0.06, -0.12, 0);
   renderer.setPixelRatio(1); renderer.setSize(Math.round(w * COARSE), Math.round(h * COARSE), false); renderer.render(scene, eye); pen.imageSmoothingEnabled = true; pen.drawImage(renderer.domElement, 0, 0, w, h); film.style.setProperty('--hurt', hero.hurt > 1.9 ? 0.8 : (1 - hero.health / 100) * 0.42);
 }
@@ -163,7 +163,7 @@ const game = window.game = {
 game.step(1);
 if (!query.has('manual')) {
   addEventListener('keydown', e => { if (!e.repeat && game.scene === 'play') { game.hold(e.code, true); if (OPENS[e.code] || e.code.startsWith('Arrow')) e.preventDefault(); } }); addEventListener('keyup', e => game.hold(e.code, false)); addEventListener('blur', () => held.clear());
-  const turns = m => { const much = 0.0024 * option('look-speed', 50) / 50; look[0] += m.movementX * much; look[1] -= m.movementY * much; };
+  const turns = m => { const much = 0.0024 * option('look-speed', 100) / 100; look[0] += m.movementX * much; look[1] -= m.movementY * much; };
   canvas.onpointerdown = e => { if (e.pointerType === 'mouse') { if (document.pointerLockElement) game.hold('KeyJ', true); else canvas.requestPointerLock?.()?.catch?.(() => {}); } else if (e.clientX > innerWidth / 2) { let last = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); canvas.onpointermove = m => { turns({ movementX: (m.clientX - last[0]) * 2.4, movementY: (m.clientY - last[1]) * 2.4 }); last = [m.clientX, m.clientY]; }; } }; canvas.onpointerup = () => { canvas.onpointermove = null; game.hold('KeyJ', false); };
   document.addEventListener('mousemove', e => { if (document.pointerLockElement && game.scene === 'play') turns(e); });
   requestAnimationFrame(function loop() { game.step(1); requestAnimationFrame(loop); });

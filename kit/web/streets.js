@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { build } from './bricks.js';
 import { dice, road, shops, windows } from './facades.js';
 import { stand } from './poles.js';
+import { way } from './ways.js';
 
 const PAINT = ['#3a2f55', '#243a5c', '#4b2b4a', '#2c4750', '#54323a', '#30304a'], NEON = ['#ff3d9a', '#29d9ff', '#ffb02e', '#9b5bff', '#3dffb0'];
 
@@ -43,11 +44,7 @@ export class City {
     const edge = this.wide / 2, X = Math.max(-edge, Math.min(this.size + edge, x)), Z = Math.max(-edge, Math.min(this.size + edge, z)); return [X, Z, X !== x || Z !== z ? [Math.sign(X - x), Math.sign(Z - z)] : null];
   }
   /** Corners from one place to another along the streets. */
-  way(from, to) {
-    const p = this.pitch, near = v => Math.max(0, Math.min(this.blocks, Math.round(v / p))) * p, offX = Math.abs(from.x - near(from.x)), offZ = Math.abs(from.z - near(from.z)), alongZ = offX < offZ; // on which street it starts
-    const goal = Math.abs(to.x - near(to.x)) < Math.abs(to.z - near(to.z)) ? [near(to.x), to.z] : [to.x, near(to.z)], points = alongZ ? [[near(from.x), from.z], [near(from.x), near(goal[1])], [near(goal[0]), near(goal[1])], goal] : [[from.x, near(from.z)], [near(goal[0]), near(from.z)], [near(goal[0]), near(goal[1])], goal];
-    return points.filter((it, i) => !i || Math.hypot(it[0] - points[i - 1][0], it[1] - points[i - 1][1]) > 0.5);
-  }
+  way(from, to) { return way(this, from, to); }
   /** Is there no house between them? */
   sees(a, b) { const far = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(far / 5); for (let i = 1; i < n; i++) { const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n; if (this.houses.some(h => x > h.x && x < h.x + h.w && z > h.z && z < h.z + h.d)) return false; } return true; }
 }

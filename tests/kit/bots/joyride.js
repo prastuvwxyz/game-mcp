@@ -1,0 +1,7 @@
+// Drives along the line of the navigation; without one, away from the police around the blocks.
+const h = window.game.hero, p = window.game.scene; memory.n = (memory.n ?? 0) + 1;
+let way = state.way.filter(([x, z]) => Math.hypot(x - h.x, z - h.z) > 9), to = way[0] ?? state.way.at(-1); if (!to) { memory.flee ??= [[62, 62], [310, 62], [310, 310], [62, 310]]; memory.f ??= 0; const f = memory.flee[memory.f % 4]; if (Math.hypot(f[0] - h.x, f[1] - h.z) < 16) memory.f++; const w = window.game.city.way(h, { x: f[0], z: f[1] }).filter(([x, z]) => Math.hypot(x - h.x, z - h.z) > 9); to = w[0] ?? f; }
+const want = Math.atan2(to[0] - h.x, -(to[1] - h.z)), off = Math.atan2(Math.sin(want - h.turn), Math.cos(want - h.turn)), v = h.speed, far = Math.hypot(to[0] - h.x, to[1] - h.z), keys = [];
+const slow = Math.abs(v) < 1.5; memory.stuck = slow ? (memory.stuck ?? 0) + 1 : 0; if (memory.stuck > 8) memory.back = 12; if (memory.back > 0) { memory.back--; return ['KeyS', off > 0 ? 'KeyA' : 'KeyD']; }
+if (off > 0.07) keys.push('KeyD'); if (off < -0.07) keys.push('KeyA'); const most = Math.abs(off) > 0.5 ? 9 : far < 34 ? 15 : 48; keys.push(v < most ? 'KeyW' : v > most + 4 ? 'KeyS' : 'x');
+if (state.heat.stars && memory.n % 45 === 0 && state.cops.some(c => Math.hypot(c.x - h.x, c.z - h.z) < 25)) keys.push('KeyF'); if (far > 60 && Math.abs(off) < 0.1) keys.push('ShiftLeft'); return keys.filter(k => k !== 'x');
