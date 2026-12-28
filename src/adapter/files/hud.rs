@@ -259,6 +259,8 @@ pub fn write(
             let file = folder.join(name);
             if !file.exists() {
                 fs::write(file, text)?;
+            } else if fs::read_to_string(&file)? != text {
+                kept.push(name.to_owned());
             }
         }
     }
@@ -301,7 +303,7 @@ pub fn write_all(
     for look in all {
         let _ = writeln!(
             shown,
-            "<figure><iframe src='{0}/' loading='lazy' title='{0}'></iframe><figcaption><b>{0}</b> {1}</figcaption></figure>",
+            "<figure><iframe data-src='{0}/' title='{0}'></iframe><figcaption><b>{0}</b> {1}</figcaption></figure>",
             look.name, look.about
         );
         let place = folder.join(look.name);

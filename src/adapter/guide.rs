@@ -25,7 +25,7 @@ macro_rules! code {
 }
 
 #[rustfmt::skip]
-const TOPICS: [(&str, &str, &str); 174] = [
+const TOPICS: [(&str, &str, &str); 177] = [
     page!("start", "workflow", "from idea to a tested game, step by step"),
     page!("start", "hook", "the window.game / GameHook contract, with code"),
     page!("check", "tape", "record a person playing, and play it again as a test"),
@@ -125,6 +125,9 @@ const TOPICS: [(&str, &str, &str); 174] = [
     code!("kit/web/fear.css", "code: how the screens of a game of fear look"),
     code!("kit/web/fear-phone.css", "code: the same on a phone"),
     code!("kit/web/streets.js", "code: a city at night for three.js, its map and its ways"),
+    code!("kit/web/loop.js", "code: the same speed on every screen, 60 or 120 Hz"),
+    code!("kit/web/mouse.js", "code: look around with the mouse; menus let it go"),
+    code!("kit/web/end.js", "code: how it ended, and play again"),
     code!("kit/web/ways.js", "code: the shortest way along a grid of streets"),
     code!("kit/web/facades.js", "code: walls with windows, shops, streets, painted on a canvas"),
     code!("kit/web/poles.js", "code: lamps and palms along the streets"),
@@ -228,6 +231,7 @@ pub fn hud_code(kind: Kind) -> Result<Vec<(&'static str, String)>> {
         "menu.js",
         "stick.js",
         "alive.js",
+        "loop.js",
     ];
     let more: &[&str] = match kind {
         Kind::Plain => &[],
@@ -268,6 +272,8 @@ pub fn hud_code(kind: Kind) -> Result<Vec<(&'static str, String)>> {
             "halls.js",
             "ward.js",
             "follower.js",
+            "mouse.js",
+            "end.js",
             "pack.js",
             "case.js",
             "casetable.js",
@@ -298,6 +304,8 @@ pub fn hud_code(kind: Kind) -> Result<Vec<(&'static str, String)>> {
         ],
         Kind::War => &[
             "screens.js",
+            "mouse.js",
+            "end.js",
             "screens.css",
             "brush.js",
             "widgets.js",

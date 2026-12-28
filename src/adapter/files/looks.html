@@ -11,4 +11,6 @@ figure { margin: 0; container-type: inline-size; cursor: zoom-in }
 iframe { width: WIDTHpx; height: HEIGHTpx; border: 0; border-radius: 28px; transform-origin: 0 0; scale: calc(100cqw / WIDTHpx); margin-bottom: calc(100cqw * HEIGHT / WIDTH - HEIGHTpx); pointer-events: none; display: block }
 figcaption { padding-top: 8px }
 </style>
-SHOWN<script>for (const it of document.querySelectorAll('figure')) it.onclick = () => { location.href = it.querySelector('iframe').src; };</script>
+SHOWN<script>// Only what is on the screen runs: a browser draws at most 16 games in 3D at once.
+const seen = new IntersectionObserver(all => { for (const { target: it, isIntersecting } of all) it.contentWindow.location.replace(isIntersecting ? new URL(it.dataset.src, location.href) : 'about:blank'); });
+for (const it of document.querySelectorAll('figure')) { const frame = it.querySelector('iframe'); seen.observe(frame); it.onclick = () => { location.href = frame.dataset.src; }; }</script>

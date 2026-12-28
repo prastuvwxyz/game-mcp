@@ -14,7 +14,7 @@ export class Wheel {
   constructor(into, { items, choose = () => {}, label = 'Wheel' }) {
     Object.assign(this, { items, choose }); this.root = into.appendChild(document.createElement('div')); this.root.className = 'wheel'; this.root.hidden = true; this.root.setAttribute('role', 'listbox'); this.root.setAttribute('aria-label', label);
     const from = e => { const b = this.root.getBoundingClientRect(); this.point(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2, b.width * 0.06); };
-    this.root.addEventListener('pointermove', from); this.root.addEventListener('pointerdown', from); this.root.addEventListener('pointerup', e => { from(e); this.shut(); });
+    this.root.addEventListener('pointermove', from); this.root.addEventListener('pointerdown', from); this.root.addEventListener('pointerup', e => { const b = this.root.getBoundingClientRect(), off = Math.hypot(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2) / b.width; from(e); this.shut(off > 0.12 && off < 0.6); }); // in the middle or far outside: nothing
   }
   open() { this.isOpen = true; this.root.hidden = false; this.draw(); }
   /** With `false` it changes nothing. */

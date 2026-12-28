@@ -35,9 +35,11 @@ import * as packing from './pack.js';
 import * as rigging from './rig.js';
 import * as trade from './exchange.js';
 import { Heat } from './heat.js';
+import { due } from './loop.js';
+import { Mouse } from './mouse.js';
+import { Wheel, slice as sliceOf } from './wheel.js';
 import { War } from './war.js';
 import { sectors } from './sectors.js';
-import { slice as sliceOf } from './wheel.js';
 import { way as wayInCity } from './ways.js';
 import * as widgets from './widgets.js';
 import { prove, answers } from './prove.js';
@@ -1039,7 +1041,7 @@ const threw = run => { try { run(); return null; } catch (error) { return error.
   const mix = { wide: 2, high: 1, items: [] }; packing.add(mix, { id: '1', kind: 'herb', size: [1, 1] }); packing.add(mix, { id: '2', kind: 'oil', size: [1, 1] }); const big = [{ of: ['oil', 'herb'], gives: { kind: 'kit', size: [3, 1] } }]; same('too large: nothing has happened', [packing.combine(mix, '1', '2', big), mix.items.length, packing.combine(mix, '1', '1', big)], ['full', 2, 'useless']); big[0].gives.size = [2, 1]; same('two become one', [packing.combine(mix, '1', '2', big), mix.items.map(it => it.kind)], [null, ['kit']]);
 }
 {
-  const heat = new Heat(); heat.crime(1); same('one star', heat.stars, 1); heat.crime(5); same('the same blow counts once', heat.stars, 1); for (let i = 0; i < 60; i++) heat.step(1 / 60, true); heat.crime(3.6); same('and then more', heat.stars, 3); for (let i = 0; i < 600; i++) heat.step(1 / 60, true); same('seen, it stays', [heat.stars, heat.isHidden], [3, false]); for (let i = 0; i < 60 * 16; i++) heat.step(1 / 60, false); same('out of sight it ends', heat.stars, 0);
+  const heat = new Heat(); heat.crime(1); same('one star', heat.stars, 1); heat.crime(1); heat.crime(0.3); same('the same blow counts once', heat.stars, 1); for (let i = 0; i < 60; i++) heat.step(1 / 60, true); heat.crime(3.6); same('and then more', heat.stars, 3); for (let i = 0; i < 600; i++) heat.step(1 / 60, true); same('seen, it stays', [heat.stars, heat.isHidden], [3, false]); for (let i = 0; i < 60 * 16; i++) heat.step(1 / 60, false); same('out of sight it ends', heat.stars, 0);
   same('up, right, down, left', [[0, -1], [1, 0], [0, 1], [-1, 0]].map(it => sliceOf(...it, 4)), [0, 1, 2, 3]);
   const grid = { pitch: 60, blocks: 6 }; same('straight on in the same street', wayInCity(grid, { x: 240, z: 120 }, { x: 240, z: 93 }), [[240, 120], [240, 93]]); same('no way back and forth', wayInCity(grid, { x: 124, z: 214 }, { x: 240, z: 93 }), [[120, 214], [120, 180], [240, 180], [240, 93]]);
 }
@@ -1049,6 +1051,20 @@ const threw = run => { try { run(); return null; } catch (error) { return error.
   const market = { offers: [{ kind: 'ore', count: 2, price: 12 }, { kind: 'ore', count: 3, price: 10 }], past: { ore: [10] } }, purse = { money: 60, goods: {} }; same('the cheapest first', trade.quote(market.offers, 'ore', 4), 42); same('bought', [trade.buy(market, purse, 'ore', 4), purse.money, purse.goods.ore, market.offers.length], [null, 18, 4, 1]); same('no more than there is, or than I have', [trade.buy(market, purse, 'ore', 2), trade.offer(market, purse, 'ore', 5, 1)], ['few', 'few']); same('the fee goes at once', [trade.offer(market, purse, 'ore', 4, 50), purse.money, purse.goods.ore], [null, 8, 0]);
   const land = sectors({ rings: 1, owner: (q, r) => (r > 0 ? 'iron' : 'wild') }); same('seven places, two are ours', [land.list.length, land.list.filter(it => it.owner === 'iron').length, land.next(land.by.get('0,0')).length, land.isFront(land.by.get('0,0')), land.isFront(land.by.get('1,-1'))], [7, 2, 6, true, false]);
   const fight = () => { const war = new War({ places: [{ id: 'A', x: 0, z: 0 }], bases: { iron: [0, 60], light: [-60, -30], wild: [60, -30] }, each: 8, lasts: 60 }), seen = { shot: 0, fell: 0, taken: 0, won: 0 }; for (let i = 0; i < 60 * 61; i++) for (const it of war.step(1 / 60)) for (const k in seen) if (it[k]) seen[k]++; return [war, seen]; }, [war, seen] = fight(); same('they shoot, fall, take the place, and it ends once', [seen.shot > 50, seen.fell > 5, seen.taken > 0, seen.won, war.men.every(it => Number.isFinite(it.x + it.z + it.turn))], [true, true, true, 1, true]); same('the same dice, the same war', fight()[0].score, war.score);
+}
+{
+  const mix = { wide: 4, high: 1, items: [] }, mixes = [{ of: ['oil', 'herb'], gives: { kind: 'kit', size: [1, 1] } }]; packing.add(mix, { id: 'a', kind: 'oil', size: [1, 1], most: 3, count: 2 }); packing.add(mix, { id: 'b', kind: 'herb', size: [1, 1], most: 3, count: 2 }); packing.combine(mix, 'a', 'b', mixes); packing.combine(mix, 'a', 'b', mixes); same('no name twice', new Set(mix.items.map(it => it.id)).size, 2);
+  const market = { offers: [{ kind: 'ore', count: 5, price: 9 }], past: { ore: [9] } }, purse = { money: 100, goods: { ore: 10 } }; same('nothing from nothing', [trade.offer(market, purse, 'ore', -5, 100), trade.offer(market, purse, 'ore', 2, -1), trade.offer(market, purse, 'ore', 0.5, 10), trade.buy(market, purse, 'ore', 0), trade.buy(market, purse, 'ore', -3), purse.money, purse.goods.ore], ['few', 'few', 'few', 'few', 'few', 100, 10]);
+  trade.offer(market, purse, 'ore', 10, 8); same('nobody buys his own', trade.quote(market.offers, 'ore', 5), 45); const mine = market.offers.find(it => it.isMine); trade.takeBack(market, purse, mine); trade.takeBack(market, purse, mine); same('back once, without the fee', [purse.goods.ore, purse.money, market.offers.length], [10, 96, 1]); trade.offer(market, purse, 'ore', 10, 8); const again = market.offers.find(it => it.isMine); trade.sold(market, purse, again); trade.sold(market, purse, again); same('paid once', [purse.money, purse.goods.ore], [172, 0]);
+  const heat = new Heat(); heat.crime(0.45); heat.crime(4.5); same('the worst counts', heat.stars, 3);
+  const steps = hz => { const count = due(); let sum = 0; for (let i = 1; i <= hz * 2; i++) sum += count(i * 1000 / hz); return sum; }; same('the same speed on every screen', [30, 60, 90, 120, 144].map(hz => Math.abs(steps(hz) - 120) <= 2), Array(5).fill(true)); const count = due(); count(0); same('after a pause it goes on', count(60000), 4);
+}
+{ // the mouse: a menu lets it go, the first Escape opens the menu. A browser without a window keeps no mouse, so it is played here
+  const canvas = document.createElement('canvas'), turned = []; let inside = null, scene = 'play', lost = 0; const tell = it => { inside = it; document.dispatchEvent(new Event('pointerlockchange')); };
+  Object.defineProperty(document, 'pointerLockElement', { get: () => inside, configurable: true }); document.exitPointerLock = () => tell(null); canvas.requestPointerLock = () => tell(canvas); const push = () => document.dispatchEvent(new MouseEvent('mousemove', { movementX: 3 }));
+  const mouse = new Mouse(canvas, { move: dx => turned.push(dx), isPlaying: () => scene === 'play', lost: () => { lost++; scene = 'menu'; } }); push(); mouse.keep(); push(); scene = 'menu'; mouse.free(); push(); same('a menu lets it go', [turned.length, inside, lost], [1, null, 0]); scene = 'play'; mouse.again(); same('and back after it', inside === canvas, true); tell(null); same('Escape opens the menu once', [lost, scene], [1, 'menu']);
+  delete document.pointerLockElement; delete document.exitPointerLock;
+  const chosen = [], wheel = new Wheel(document.body, { items: () => ['a', 'b', 'c', 'd'].map(id => ({ id, name: id })), choose: id => chosen.push(id) }); wheel.root.style.cssText = 'position:fixed;left:0;top:0;width:200px;height:200px'; const up = (x, y) => { wheel.open(); wheel.root.dispatchEvent(new PointerEvent('pointerup', { clientX: x, clientY: y })); }; up(100, 100); up(100, 700); same('beside the ring nothing is chosen', [chosen, wheel.isOpen], [[], false]); up(170, 100); same('on it, that one', chosen, ['b']); wheel.root.remove();
 }
 { // names and signs from another player are never HTML
   const evil = 'x)"><img src=x onerror="window.evil=1">', el = () => document.body.appendChild(document.createElement('div')), all = [el(), el(), el()]; widgets.effects()(all[0], [{ id: 'a', icon: evil, left: 1, of: 2 }]); widgets.team()(all[1], [{ id: 'b', icon: evil, name: evil, health: 1 }]); widgets.hotbar()(all[2], [{ id: 'c', icon: evil, key: evil }]); await new Promise(done => setTimeout(done, 30)); same('no HTML from a name', [all.map(it => it.querySelectorAll('img').length), window.evil], [[0, 0, 0], undefined]); all.forEach(it => it.remove());

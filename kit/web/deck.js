@@ -1,5 +1,5 @@
 // The deck of a carrier, a place for kit/web/screens.js: a platform (bay.js), a table of light (sectors.js), the hold
-// (exchange.js). The camera walks from one to the next.
+// (exchange.js). The camera walks along.
 //
 //     const deck = makeDeck({ renderer, land, nations, state });  deck.show(machine);   // a mech of mechs.js
 //
@@ -27,10 +27,10 @@ export function makeDeck({ renderer, land, nations, state }) {
 
   return {
     views: { rig: [0, 0], war: [1, 0], market: [2, 0] },
-    show(machine) { if (machine === now) return; now = machine; stand.clear(); machine.position.set(0, 0.45, 0); machine.rotation.set(0, 0, 0); stand.add(machine); },
+    show(machine) { if (machine === now) return; now?.traverse(it => it.geometry?.dispose()); now = machine; stand.clear(); machine.position.set(0, 0.45, 0); machine.rotation.set(0, 0, 0); stand.add(machine); },
     paint(pen, w, h, [at], time) {
       const isTall = w < h, all = Object.values(POSES), i = Math.min(1, Math.floor(at)), t = at - i, k = t * t * (3 - 2 * t), pose = n => all[n].slice(isTall ? 2 : 0, isTall ? 4 : 2).map(it => new THREE.Vector3(...it)), [a, b] = [pose(i), pose(i + 1)], dt = Math.min(0.1, time - last); last = time;
-      eye.aspect = w / h; eye.fov = isTall ? 46 : 38; eye.position.copy(a[0].lerp(b[0], k)); eye.lookAt(a[1].lerp(b[1], k)); eye.updateProjectionMatrix(); stand.rotation.y = 0.32 + Math.sin(time * 0.35) * 0.2; now?.walk(time, 0); low.intensity = 60 + Math.sin(time * 21) * Math.sin(time * 5) * 12;
+      eye.aspect = w / h; eye.fov = isTall ? 46 : 38; eye.position.copy(a[0].lerp(b[0], k)); eye.lookAt(a[1].lerp(b[1], k)); eye.updateProjectionMatrix(); stand.rotation.y = 0.32 + Math.sin(time * 0.35) * 0.2; now?.walk(time, 0); low.intensity = 60 + Math.sin(time * 5) * 5;
       for (const { hold, body, line, it } of hexes.values()) { const isIt = it.id === state.sector, tone = nations[it.owner].colour, isFront = land.isFront(it), high = 0.18 + it.yields * 0.13 + (isIt ? 0.75 : 0), s = hold.scale; body.material.color.set(tone); line.material.color.set(isIt ? '#ffffff' : tone); body.material.opacity = isIt ? 0.75 : isFront ? 0.4 + 0.12 * Math.sin(time * 3 + it.q) : 0.24; s.y += (high - s.y) * Math.min(1, dt * 9 + (dt ? 0 : 1)); hold.position.y = s.y / 2 + 0.1; }
       renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.setSize(w, h, false); renderer.render(scene, eye); pen.drawImage(renderer.domElement, 0, 0, w, h); const root = document.querySelector('.menu.screens'), from = root.getBoundingClientRect();
       for (const el of root.querySelectorAll('[data-sector]')) { const { hold, it } = hexes.get(el.dataset.sector), [x, y] = seen(new THREE.Vector3(60 + it.x, 0.7 + hold.scale.y, it.z), w, h); el.style.left = `${x}px`; el.style.top = `${y}px`; }

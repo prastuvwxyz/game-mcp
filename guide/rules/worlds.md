@@ -53,5 +53,7 @@ The less stands on the picture, the more the player looks into the dark.
 
 - `hud layout` on `size:390x844`, `size:844x390` and `size:1280x720`, in the game and on every page.
 - **A bot that plays to the end.** It found, in these three: a line that sent the car around for ever, police nobody could lose, a door nothing came through.
-- With "Less movement" on, the camera and the lamps stand still.
+- With "Less movement" on, the camera and the lamps stand still. With "Bright flashes" off, no lamp flickers.
+- `loop.js`: the same speed at 60 and 120 Hz. `mouse.js`: a menu lets the mouse go, or nothing in it can be clicked. `end.js`: every end has a way to begin again.
+- On a phone, can each action and the settings be reached without a key?
 - On a weak phone: fewer points (`setPixelRatio(1)`), shadows off, half the soldiers.

@@ -164,6 +164,7 @@ target tc tc needed
 nations tc tc always
 map tr tr always
 bag-button tr tr always button,small
+pause - tr always button,small
 goal mr tc changed bare
 team ml ml changed small
 chat bl - changed small
@@ -352,6 +353,7 @@ fire - br always button,first
 aim - br always button
 light - br always button
 bag-button - tr always button,small
+pause - tr always button,small
 stick - bl always
 [open world crime, crime, gta, open world, heist | speech text camera shake flash hold driving difficulty | plate tape sign ticket]
 wanted tr tr always

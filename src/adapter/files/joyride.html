@@ -21,6 +21,7 @@ import { car, drive } from './cars.js';
 import { Heat, stars } from './heat.js';
 import { Hud } from './hud.js';
 import { SettingsMenu } from './menu.js';
+import { loop } from './loop.js';
 import { app, back, cityMap, home } from './phone.js';
 import { photo } from './photo.js';
 import { Screens } from './screens.js';
@@ -145,6 +146,6 @@ const game = window.game = {
 game.step(1);
 if (!query.has('manual')) {
   addEventListener('keydown', e => { if (!e.repeat && game.scene === 'play') { game.hold(e.code, true); if (OPENS[e.code] || e.code.startsWith('Arrow') || ['Space', 'Tab'].includes(e.code)) e.preventDefault(); } }); addEventListener('keyup', e => game.hold(e.code, false)); addEventListener('blur', () => held.clear());
-  requestAnimationFrame(function loop() { game.step(1); requestAnimationFrame(loop); });
+  loop(steps => game.step(steps));
 }
 </script>

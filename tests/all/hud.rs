@@ -293,7 +293,7 @@ fn all_looks_lie_beside_each_other() {
     let page = fs::read_to_string(folder.path().join("index.html")).unwrap();
     assert!(page.matches("<iframe").count() >= 30);
     // One that suits the genre comes first.
-    let first = page.split("<iframe src='").nth(1).unwrap();
+    let first = page.split("<iframe data-src='").nth(1).unwrap();
     assert!(first.starts_with("asphalt/"), "{}", &first[..40]);
     assert!(folder.path().join("neon/font-licence.txt").is_file());
 }
@@ -520,57 +520,59 @@ fn a_background_that_moves_is_no_mistake_and_goes_on_after_the_look() {
     assert_eq!(game.eval(goes).unwrap(), "true");
 }
 
-/// A game of fear, of crime and of war: each has a world and screens of its own, that must be read on every screen.
-fn reads_well(genre: &str, look: &str, walk: &str) {
-    for (screen, width, height) in [
-        ("wide", 1280, 720),
-        ("phone", 390, 844),
-        ("sideways", 844, 390),
-    ] {
-        let folder = made(&[
-            genre,
-            "--screen",
-            screen,
-            "--look",
-            look,
-            "--language",
-            "id",
-        ]);
-        let report = play(&opened(&folder, width, height), walk);
-        assert!(
-            report.is_clean(),
-            "{genre} {screen}: {:?} {:?}",
-            report.failed,
-            report.errors
-        );
-    }
+/// Games with a world and screens of their own, that must be read on a phone held both ways; the bots below play on a
+/// wide screen. One test for each, because pictures in 3D take long without a graphics card.
+fn reads_well(genre: &str, look: &str, is_upright: bool, walk: &str) {
+    let (screen, width, height) = if is_upright {
+        ("phone", 390, 844)
+    } else {
+        ("sideways", 844, 390)
+    };
+    let folder = made(&[
+        genre,
+        "--screen",
+        screen,
+        "--look",
+        look,
+        "--language",
+        "id",
+    ]);
+    let report = play(&opened(&folder, width, height), walk);
+    assert!(report.is_clean(), "{:?} {:?}", report.failed, report.errors);
+}
+
+const FEAR: &str = "step:90 hud layout press:KeyI step:1 press:ArrowRight press:Enter step:1 wait:200 hud layout press:KeyE step:1 wait:200 hud layout press:Escape step:1 press:KeyE step:2 wait:200 hud layout";
+const CRIME: &str = "step:90 hud layout press:KeyI step:1 wait:200 hud layout press:Enter step:1 wait:200 hud layout press:Escape step:1 press:ArrowDown step:1 press:Enter step:1 wait:200 hud layout";
+const WAR: &str = "step:90 hud layout press:KeyI step:1 wait:200 hud layout press:KeyE step:1 wait:900 hud layout press:KeyE step:1 wait:900 hud layout";
+
+#[test]
+fn a_game_of_fear_can_be_read_upright() {
+    reads_well("horror", "ash", true, FEAR);
 }
 
 #[test]
-fn a_game_of_fear_can_be_read() {
-    reads_well(
-        "horror",
-        "ash",
-        "step:90 hud layout press:KeyI step:1 press:ArrowRight press:Enter step:1 wait:200 hud layout press:KeyE step:1 wait:200 hud layout press:Escape step:1 press:KeyE step:2 wait:200 hud layout",
-    );
+fn a_game_of_fear_can_be_read_sideways() {
+    reads_well("horror", "ash", false, FEAR);
 }
 
 #[test]
-fn a_game_of_crime_can_be_read() {
-    reads_well(
-        "gta",
-        "neon",
-        "step:90 hud layout press:KeyI step:1 wait:200 hud layout press:Enter step:1 wait:200 hud layout press:Escape step:1 press:ArrowDown step:1 press:Enter step:1 wait:200 hud layout",
-    );
+fn a_game_of_crime_can_be_read_upright() {
+    reads_well("gta", "neon", true, CRIME);
 }
 
 #[test]
-fn a_war_can_be_read() {
-    reads_well(
-        "rf online",
-        "tactical",
-        "step:90 hud layout press:KeyI step:1 wait:200 hud layout press:KeyE step:1 wait:900 hud layout press:KeyE step:1 wait:900 hud layout",
-    );
+fn a_game_of_crime_can_be_read_sideways() {
+    reads_well("gta", "neon", false, CRIME);
+}
+
+#[test]
+fn a_game_of_war_can_be_read_upright() {
+    reads_well("rf online", "tactical", true, WAR);
+}
+
+#[test]
+fn a_game_of_war_can_be_read_sideways() {
+    reads_well("rf online", "tactical", false, WAR);
 }
 
 fn played(genre: &str, script: &str, bot: &str) -> Report {

@@ -20,10 +20,13 @@ import { Alive } from './alive.js';
 import { build } from './bricks.js';
 import { WORDS, pack } from './case.js';
 import { caseTable } from './casetable.js';
+import { ending } from './end.js';
 import { follower } from './follower.js';
 import { House } from './halls.js';
 import { Hud } from './hud.js';
+import { loop } from './loop.js';
 import { SettingsMenu } from './menu.js';
+import { Mouse } from './mouse.js';
 import { add, count, spend } from './pack.js';
 import { pulse } from './pulse.js';
 import { notes, plan as floorPlan } from './rooms.js';
@@ -88,7 +91,7 @@ function shoot() {
   if (off < 11 && front > 1 - 0.09 / Math.max(1, off * 0.5) && house.way(roomOf(hero), it_.room)?.length <= 1) { it_.down = 5; it_.reach = 0; } else it_.hears = 9;
 }
 function update(dt) {
-  time += dt; const key = (...codes) => codes.some(it => held.has(it) || pressed.has(it)), now = code => pressed.has(code); if (end) { pressed.clear(); return; }
+  time += dt; const key = (...codes) => codes.some(it => held.has(it) || pressed.has(it)), now = code => pressed.has(code); if (end) { pressed.clear(); hero.over = (hero.over ?? 0) + dt; if (hero.over > 2.5) finish(); return; }
   const ahead = (key('KeyW', 'ArrowUp') ? 1 : 0) - (key('KeyS', 'ArrowDown') ? 1 : 0) - stick.y, side = (key('KeyD') ? 1 : 0) - (key('KeyA') ? 1 : 0) + stick.x, long = Math.max(1, Math.hypot(ahead, side)), runs = key('ShiftLeft') && !hero.aim, speed = hero.aim > 0.5 ? 0.9 : runs ? 3.1 : 1.9;
   hero.turn += ((key('ArrowRight') ? 1 : 0) - (key('ArrowLeft') ? 1 : 0)) * 1.9 * dt + look[0]; hero.tilt = Math.max(-0.9, Math.min(0.7, hero.tilt + look[1])); look = [0, 0];
   const s = Math.sin(hero.turn), c = Math.cos(hero.turn), was = [hero.x, hero.z]; [hero.x, hero.z] = house.walk(was, [hero.x + (s * ahead + c * side) / long * speed * dt, hero.z + (-c * ahead + s * side) / long * speed * dt], 0.3); const gone = Math.hypot(hero.x - was[0], hero.z - was[1]); hero.bob += gone * 3.4; hero.moves = gone / dt;
@@ -125,8 +128,8 @@ const film = document.querySelector('.film'), COARSE = 0.62; // fewer points tha
 function draw() {
   const w = innerWidth, h = innerHeight, still = option('motion', false) ? 0 : 1, wobble = Math.sin(hero.bob) * 0.028 * still; if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   eye.aspect = w / h; eye.fov = (w < h ? 82 : 66) - hero.aim * 12; eye.updateProjectionMatrix(); eye.position.set(hero.x, end === 'dead' ? 0.35 : 1.58 + wobble, hero.z); eye.rotation.set(hero.tilt + hero.kick * 0.05, -hero.turn, end === 'dead' ? 1.1 : Math.sin(hero.bob / 2) * 0.006 * still, 'YXZ');
-  const weak = hero.light < 0.2 ? 0.55 + 0.45 * Math.sin(time * 31) * Math.sin(time * 7) : 1; lamp.intensity = hero.isLit && hero.light > 0 ? (7 + 13 * Math.sqrt(hero.light)) * weak : 0; lamp.color.set(hero.light < 0.2 ? '#ffb45e' : '#fff0d0');
-  bulbs.forEach((it, i) => { const on = hasPower || i !== 4 ? (Math.sin(time * 2.1 + i * 9) + Math.sin(time * 13 + i) * 0.35 > 0.98 ? 0.35 : 1) : 0; it.intensity = it.much * on; it.bulb.visible = on > 0.5; });
+  const isSteady = !still || !option('flash', true), weak = hero.light < 0.2 ? (isSteady ? 0.6 : 0.68 + 0.32 * Math.sin(time * 9) * Math.sin(time * 2.3)) : 1; lamp.intensity = hero.isLit && hero.light > 0 ? (7 + 13 * Math.sqrt(hero.light)) * weak : 0; lamp.color.set(hero.light < 0.2 ? '#ffb45e' : '#fff0d0');
+  bulbs.forEach((it, i) => { const on = hasPower || i !== 4 ? (!isSteady && Math.sin(time * 2.1 + i * 9) + Math.sin(time * 13 + i) * 0.35 > 0.98 ? 0.35 : 1) : 0; it.intensity = it.much * on; it.bulb.visible = on > 0.5; });
   for (const [key, el] of groundOf) el.visible = lying.some(it => it.id === key) || papers.some(it => it.id === key && !read.includes(it));
   she.position.set(it_.x, 0, it_.z); she.rotation.y = it_.turn; if (it_.down <= 0) { she.rotation.x = 0; she.walk(time, it_.pace, it_.reach); } else { const t = Math.min(1, (5 - it_.down) * 3, it_.down); she.rotation.x = -t * 0.5; she.position.y = -t * 0.55; }
   gun.visible = count(own, 'pistol') > 0; const a = hero.aim; gun.position.set(0.3 - a * 0.3, -0.28 - (1 - a) * 0.12 + a * 0.13 + wobble * 0.3, -0.52 - a * 0.1 + hero.kick * 0.07); gun.rotation.set(0, -Math.PI / 2 - 0.02 + (1 - a) * 0.12, (1 - a) * 0.25 - hero.kick * 0.3, 'YXZ'); flash.intensity = hero.kick > 0.7 && option('flash', true) ? 30 : 0;
@@ -136,18 +139,19 @@ function draw() {
 
 // ---- HUD and screens
 const KEYS = { act: 'KeyE', fire: 'KeyJ', aim: 'KeyK', light: 'KeyF' }, states = [say('Fine', 'Baik'), say('Hurt', 'Terluka'), say('Danger', 'Bahaya')], clock = () => time;
-const hud = new Hud(document.body, plan, { draw: { health: pulse({ words: states, clock }) }, press: it => { if (it === 'bag-button') open('case'); else if (KEYS[it]) game.hold(KEYS[it], true); }, release: it => { if (KEYS[it]) game.hold(KEYS[it], false); } });
+const hud = new Hud(document.body, plan, { draw: { health: pulse({ words: states, clock }) }, press: it => { if (it === 'bag-button') open('case'); else if (it === 'pause') open('settings'); else if (KEYS[it]) game.hold(KEYS[it], true); }, release: it => { if (KEYS[it]) game.hold(KEYS[it], false); } });
 const alive = new Alive(hud); alive.enter(); const stick = plan.elements.some(it => it.form === 'stick') ? new Stick(document.body) : { x: 0, y: 0 };
 const state = {}, table = caseTable({ renderer, state, model: kind => models[kind] }), monitor = make('div', {}), beat = pulse({ words: states });
 const paint = table.paint; table.paint = (...all) => { if (monitor.isConnected) beat(monitor, { now: hero.health, most: 100 }); paint(...all); };
-const shut = () => { game.scene = 'play'; hud.hide(false); };
+const shut = () => { game.scene = 'play'; hud.hide(false); mouse.again(); };
 const screens = new Screens(document.body, { place: table, isCalm: () => option('motion', false), words: { close: say('Close', 'Tutup') }, close: shut, tabs: [
   { id: 'case', name: say('Case', 'Koper'), icon: 'bag', draw: pack({ pack: own, recipes: RECIPES, use, about, words, state, side: () => monitor, left: it => { const el = models[it.kind].clone(); el.scale.setScalar(low[it.kind] ?? 0.12); el.rotation.set(-Math.PI / 2, 0, 1); el.position.set(hero.x, 0.08, hero.z); scene.add(el); groundOf.set(it.id, el); lying.push({ ...it, x: hero.x, z: hero.z, y: 0.05 }); } }) },
   { id: 'plan', name: say('Plan', 'Denah'), icon: 'pin', draw: floorPlan({ house, known: () => known, hero, goal: () => goal()[1], words }) },
   { id: 'notes', name: say('Notes', 'Catatan'), icon: 'book', news: () => read.filter(it => !it.isRead).length, draw: notes({ all: () => read, words }) },
 ] });
 const menu = new SettingsMenu(document.body, settings, { title: say('Settings', 'Pengaturan'), language: plan.language, close: shut });
-const open = at => { game.scene = at; hud.hide(true); held.clear(); if (at === 'settings') menu.open(); else screens.open(at); }, OPENS = { KeyI: 'case', KeyM: 'plan', KeyN: 'notes', Escape: 'settings' };
+const finish = () => { game.scene = 'over'; hud.hide(true); mouse.free(); const isOut = end === 'out'; ending(document.body, { title: isOut ? say('You are out', 'Kamu keluar') : say('She counts seven', 'Dia menghitung tujuh'), text: isOut ? say('Rain. Behind you, somebody goes on counting doors.', 'Hujan. Di belakangmu, seseorang masih menghitung pintu.') : say('It walks to the light. Turn off your lamp when the corridor is dark.', 'Dia berjalan ke arah cahaya. Matikan sentermu saat lorong gelap.'), again: isOut ? say('Play again', 'Main lagi') : say('Try again', 'Coba lagi') }); };
+const open = at => { mouse.free(); game.scene = at; hud.hide(true); held.clear(); if (at === 'settings') menu.open(); else screens.open(at); }, OPENS = { KeyI: 'case', KeyM: 'plan', KeyN: 'notes', Escape: 'settings' };
 let shownGoal = null;
 function show() {
   for (const it of seen) hud.say(it); seen = []; const [text] = goal(); if (text !== shownGoal) shownGoal = text;
@@ -160,12 +164,11 @@ const game = window.game = {
   hold(code, on) { if (!on) held.delete(code); else if (!held.has(code)) { held.add(code); this.press(code); } },
   step(n = 1) { for (let i = 0; i < n; i++) if (this.scene === 'play') { update(1 / 60); if (this.scene === 'play') show(); } if (this.scene === 'play') draw(); },
 };
+const turns = (dx, dy) => { const much = 0.0024 * option('look-speed', 100) / 100; look[0] += dx * much; look[1] -= dy * much; }, mouse = new Mouse(canvas, { move: turns, isPlaying: () => game.scene === 'play', lost: () => open('settings') });
 game.step(1);
 if (!query.has('manual')) {
   addEventListener('keydown', e => { if (!e.repeat && game.scene === 'play') { game.hold(e.code, true); if (OPENS[e.code] || e.code.startsWith('Arrow')) e.preventDefault(); } }); addEventListener('keyup', e => game.hold(e.code, false)); addEventListener('blur', () => held.clear());
-  const turns = m => { const much = 0.0024 * option('look-speed', 100) / 100; look[0] += m.movementX * much; look[1] -= m.movementY * much; };
-  canvas.onpointerdown = e => { if (e.pointerType === 'mouse') { if (document.pointerLockElement) game.hold('KeyJ', true); else canvas.requestPointerLock?.()?.catch?.(() => {}); } else if (e.clientX > innerWidth / 2) { let last = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); canvas.onpointermove = m => { turns({ movementX: (m.clientX - last[0]) * 2.4, movementY: (m.clientY - last[1]) * 2.4 }); last = [m.clientX, m.clientY]; }; } }; canvas.onpointerup = () => { canvas.onpointermove = null; game.hold('KeyJ', false); };
-  document.addEventListener('mousemove', e => { if (document.pointerLockElement && game.scene === 'play') turns(e); });
-  requestAnimationFrame(function loop() { game.step(1); requestAnimationFrame(loop); });
+  canvas.onpointerdown = e => { if (e.pointerType === 'mouse') { if (mouse.isIn) game.hold('KeyJ', true); else mouse.keep(); } else if (e.clientX > innerWidth / 2) { let last = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); canvas.onpointermove = m => { turns((m.clientX - last[0]) * 2.4, (m.clientY - last[1]) * 2.4); last = [m.clientX, m.clientY]; }; } }; canvas.onpointerup = () => { canvas.onpointermove = null; game.hold('KeyJ', false); };
+  loop(steps => game.step(steps));
 }
 </script>

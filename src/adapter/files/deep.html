@@ -21,6 +21,7 @@ import { merchant } from './merchant.js';
 import { bag } from './bag.js';
 import { add, total } from './gear.js';
 import { Hud } from './hud.js';
+import { loop } from './loop.js';
 import { SettingsMenu } from './menu.js';
 import { quests, shop } from './pages.js';
 import { Screens } from './screens.js';
@@ -213,6 +214,6 @@ const game = window.game = {
 game.step(1);
 if (!query.has('manual')) {
   addEventListener('keydown', e => { if (!e.repeat && game.scene === 'play') { game.hold(e.code, true); if (OPENS[e.code] || e.code === 'KeyF') { held.clear(); e.preventDefault(); } } }); addEventListener('keyup', e => game.hold(e.code, false)); addEventListener('blur', () => held.clear());
-  requestAnimationFrame(function loop() { game.step(1); requestAnimationFrame(loop); });
+  loop(steps => game.step(steps));
 }
 </script>

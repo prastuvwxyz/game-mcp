@@ -49,10 +49,11 @@ export function spend(pack, kind, many) {
 
 export const recipe = (recipes, a, b) => recipes.find(({ of: [one, two] }) => (a.kind === one && b.kind === two) || (a.kind === two && b.kind === one));
 /** Two become one. When the new thing finds no room, nothing has happened. */
-export function combine(pack, a, b, recipes, id = `${a}+${b}`) {
+export function combine(pack, a, b, recipes, id) {
   const [one, two] = [a, b].map(it => pack.items.find(x => x.id === it)), found = one && two && one !== two && recipe(recipes, one, two); if (!found) return 'useless';
   const was = pack.items.map(it => ({ ...it })); take(pack, a); take(pack, b);
-  const why = add(pack, { ...found.gives, id }); if (why) pack.items = was; return why;
+  pack.made = (pack.made ?? 0) + 1; const why = add(pack, { ...found.gives, id: id ?? `${a}+${b} ${pack.made}` }); // no name twice: two of one name would be lost as one
+   if (why) pack.items = was; return why;
 }
 
 /** The largest first. When it cannot be packed that way, all stays where it was. */

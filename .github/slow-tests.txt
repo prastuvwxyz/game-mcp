@@ -1,5 +1,13 @@
 speed::shadows_are_named
 speed::a_light_build_is_told_from_a_heavy_one
+hud::a_game_of_crime_can_be_read_upright
+hud::a_game_of_crime_can_be_read_sideways
+hud::a_parcel_can_be_brought_in_time
+hud::a_game_of_war_can_be_read_upright
+hud::a_game_of_war_can_be_read_sideways
+hud::the_house_has_a_way_out
+hud::a_game_of_fear_can_be_read_upright
+hud::a_game_of_fear_can_be_read_sideways
 speed::too_many_triangles_are_named
 speed::costly_pixels_are_named
 speed::too_many_draw_calls_are_named
