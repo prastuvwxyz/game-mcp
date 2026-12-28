@@ -27,6 +27,7 @@ import { EffectSheet, Trail } from './effects.js';
 import { paper, direction } from './paper.js';
 import { puppet } from './puppet.js';
 import { bladeLight } from './blade.js';
+import { hitLight, LASTS } from './burst.js';
 import { swingOf, blowOf, REST } from './swing.js';
 import { resolver, roll, shuffle, draw as drawCards, worth } from './cards.js';
 import { Settings } from './settings.js';
@@ -863,6 +864,19 @@ window.failures = failures;
     same(`${kind}: whole at its border`, Math.max(...Array.from({ length: 12 }, (_, i) => edge(seen(from + 0.03 + (to + REST - from - 0.04) * i / 11, i)))), 0); light.dispose();
   }
   hero.dispose();
+}
+
+// burst: where a blow lands
+for (const kind of ['fire', 'water']) for (const low of [false, true]) {
+  const burst = hitLight({ size: 60, kind }), look = document.createElement('canvas'), what = `${kind} ${low ? 'on the ground' : 'in the air'}`; look.width = burst.canvas.width; look.height = burst.canvas.height; const g = look.getContext('2d');
+  const seen = (age, seed = 1) => { burst.draw(age, { seed, low }); g.clearRect(0, 0, look.width, look.height); g.drawImage(burst.canvas, 0, 0); return g.getImageData(0, 0, look.width, look.height).data; };
+  const full = (pixels, from = 0, to = look.height) => { let n = 0; for (let i = from * look.width; i < to * look.width; i++) n += pixels[i * 4 + 3] > 128; return n; };
+  const early = seen(0.08), [x, y] = burst.foot;
+  same(`${what}: bright in the middle`, early[(Math.round(y - 6) * look.width + Math.round(x)) * 4] > 230, true); same(`${what}: nearly gone at the end`, full(early) > full(seen(LASTS - 0.01)) * 3, true);
+  same(`${what}: over`, [burst.draw(LASTS), burst.draw(-0.01), burst.draw(0.1)], [false, false, true]); same(`${what}: each is another`, seen(0.08, 2).some((n, i) => n !== early[i]), true);
+  if (low) same(`${what}: stands on it`, full(early, 0, Math.round(y)) > full(early, Math.round(y)) * 2, true);
+  const edge = pixels => { let n = 0; for (let i = 0; i < look.width * look.height; i++) if (i < look.width || i >= look.width * (look.height - 1) || i % look.width === 0 || i % look.width === look.width - 1) n = Math.max(n, pixels[i * 4 + 3]); return n; };
+  same(`${what}: whole at its border`, Math.max(...Array.from({ length: 40 }, (_, i) => edge(seen(0.02 + i % 10 * 0.06, i)))), 0); burst.dispose();
 }
 
 const threw = run => { try { run(); return null; } catch (error) { return error.message; } };

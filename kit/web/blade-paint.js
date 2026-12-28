@@ -2,26 +2,16 @@
 // `place`: how far along the swing (0 where it began, 1 at the blade), across it (0 hand, 1 tip), and the way back to the blade in blades.
 
 import { REST } from './swing.js';
+import { SHARED } from './painter.js';
 
 /** Colours from the depth to the heart. Take those of the figure. */
 export const FLAME = { deep: '#d2280c', own: '#ff7a14', hot: '#ffd84a' }, WAVE = { deep: '#2f6fa8', own: '#6fb4dc', hot: '#e6f6ff' };
 
-export const VERTEX = `#version 300 es
-  in vec2 at; in vec3 way; uniform vec2 size; out vec3 place;
-  void main() { place = way; gl_Position = vec4(at.x / size.x * 2. - 1., 1. - at.y / size.y * 2., 0., 1.); }`;
-const SHARED = `#version 300 es
-  precision highp float; in vec3 place; out vec4 colour;
+const BLADE = `${SHARED}
   #define REST ${REST}
-  uniform float time, age, grown, seed; uniform vec3 deep, own, hot;
-  float dice(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-  float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-    return mix(mix(dice(i), dice(i + vec2(1, 0)), f.x), mix(dice(i + vec2(0, 1)), dice(i + vec2(1, 1)), f.x), f.y); }
-  float cloud(vec2 p) { return soft(p) * .55 + soft(p * 2.1 + 7.) * .3 + soft(p * 4.3 + 3.) * .15; }
-  /** A hard edge, one pixel soft. */
-  float over(float value, float line) { float w = max(fwidth(value), 1e-4) * .8; return smoothstep(line - w, line + w, value); }
   /** When the blade has gone on, its end is no longer hidden behind it: it runs out to a point. */
   float point(float u) { return mix(1., pow(smoothstep(0., .2, 1. - u), .8), smoothstep(0., .07, age)); }`;
-export const FIRE = `${SHARED}
+export const FIRE = `${BLADE}
   void main() {
     float u = place.x, d = 1. - place.y, s = place.z, gone = age / REST;
     float wide = (.02 + .66 * pow(smoothstep(0., .8, u), 1.2)) * (1. - .5 * smoothstep(.84, 1., u)) * (.5 + .5 * grown) * (1. + gone * .7) * point(u);
@@ -41,7 +31,7 @@ export const FIRE = `${SHARED}
     float a = over(f, .02);
     colour = vec4(c * a, a);
   }`;
-export const WATER = `${SHARED}
+export const WATER = `${BLADE}
   void main() {
     float u = place.x, d = 1. - place.y, s = place.z, gone = age / REST;
     float wide = (.04 + .6 * pow(smoothstep(0., .84, u), 1.2)) * (1. - .5 * smoothstep(.82, 1., u)) * (.5 + .5 * grown) * point(u);
@@ -65,14 +55,4 @@ export const WATER = `${SHARED}
     c = mix(c, mix(own, hot, .75), over(-foam, -.03)); c = mix(c, vec3(1.), over(-foam, 0.)); c = mix(c, hot, over(share, .9));
     float a = over(f, 0.);
     colour = vec4(c * a, a) * mix(.9, 1., over(-foam, 0.));
-  }`;
-/** x, y in the drop, -1 to 1, y towards its tail; z: how hot or how bright. */
-export const DROP = `#version 300 es
-  precision highp float; in vec3 place; out vec4 colour; uniform vec3 deep, own, hot; uniform float water;
-  void main() {
-    float y = place.y, r = abs(place.x) / max((1. - smoothstep(-.3, 1., y)) * sqrt(max(0., 1. - pow(min(y, 0.) , 2.))), .001);
-    float w = max(fwidth(r), 1e-3), a = 1. - smoothstep(1. - w, 1., r);
-    vec3 c = water > .5 ? mix(mix(deep, own, .7), hot, 1. - smoothstep(.45, .6, length(place.xy - vec2(-.25, -.3)))) : mix(own, hot, place.z);
-    if (water > .5) c = mix(c, hot, smoothstep(.62, .8, r));
-    colour = vec4(c * a, a);
   }`;
