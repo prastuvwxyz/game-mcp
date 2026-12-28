@@ -4,8 +4,8 @@ import { WORDS } from './bag.js';
 import { make, sign } from './screens.js';
 
 const MORE = {
-  en: { points: 'points', learn: 'Learn', reset: 'Take all points back', most: 'Learned', first: 'First', now: 'Now', next: 'Next' },
-  id: { points: 'poin', learn: 'Pelajari', reset: 'Ambil semua poin kembali', most: 'Dikuasai', first: 'Dulu', now: 'Sekarang', next: 'Berikutnya' },
+  en: { points: 'points', learn: 'Learn', reset: 'Reset points', most: 'Learned', first: 'First', now: 'Now', next: 'Next' },
+  id: { points: 'poin', learn: 'Pelajari', reset: 'Reset poin', most: 'Dikuasai', first: 'Dulu', now: 'Sekarang', next: 'Berikutnya' },
 };
 
 /** `tree` as in gear.js, with `about: level => text`. x and y count in boxes. */
@@ -13,7 +13,7 @@ export function skills({ tree, hero, level = () => Infinity, language = 'en', ch
   const words = { ...WORDS[language], short: WORDS[language].points, ...MORE[language] };
   let chosen = tree[0].id;
   return (page, screens) => {
-    const wide = Math.max(...tree.map(it => it.x)) + 1, high = Math.max(...tree.map(it => it.y)) + 1, place = it => [(it.x + 0.5) / wide * 100, (it.y + 0.5) / high * 100];
+    const wide = Math.max(...tree.map(it => it.x)) + 1, high = Math.max(...tree.map(it => it.y)) + 1, place = it => screens.place?.spot?.(it, wide, high) ?? [(it.x + 0.5) / wide * 100, (it.y + 0.5) / high * 100];
     const lines = tree.flatMap(it => (it.needs ?? []).map(id => { const [x1, y1] = place(tree.find(a => a.id === id)), [x2, y2] = place(it); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${hero.learned[id] ? ' class="open"' : ''} vector-effect="non-scaling-stroke"/>`; })).join('');
     const board = make('div', { className: 'tree' }); board.style.setProperty('--wide', wide); board.style.setProperty('--high', high);
     board.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>`;

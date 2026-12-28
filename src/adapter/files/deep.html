@@ -7,13 +7,14 @@
 <link rel="stylesheet" href="skin.css">
 <link rel="stylesheet" href="screens.css">
 <link rel="stylesheet" href="bag.css">
-<link rel="stylesheet" href="camp.css">
+<link rel="stylesheet" href="parts.css">
+<link rel="stylesheet" href="place.css">
 <link rel="stylesheet" href="widgets.css">
 <style>body { margin: 0; background: #000; overflow: hidden; touch-action: none } body > canvas { position: fixed; inset: 0; width: 100%; height: 100% }</style>
 <canvas></canvas>
 <script type="module">
 import { Alive } from './alive.js';
-import * as place from './camp.js';
+import * as place from './place.js';
 import { glow, mix } from './brush.js';
 import { fire } from './campfire.js';
 import { merchant } from './merchant.js';
@@ -67,9 +68,9 @@ const restock = () => { stock = [potion(), ...['weapon', 'helmet', 'shield', 'ri
 fill(); restock();
 const has = node => hero.learned[node] ?? 0, stat = (name, from) => total(hero, name, from), most = () => stat('health', 80) + has('heart') * 20 + hero.level * 8, power = () => stat('attack', 6) * (1 + has('edge') * 0.08), wants = () => 60 + hero.level * 40;
 const QUESTS = () => [
-  { id: 'slimes', name: say('Slimes on the road', 'Lendir di jalan'), about: say('They eat what the farmers bring to market.', 'Mereka memakan hasil panen yang dibawa ke pasar.'), steps: [{ text: say('Slimes beaten', 'Lendir dikalahkan'), have: Math.min(6, kills.slime), need: 6 }], reward: [['coin', 120], ['potion', 2]], at: { x: 1250, y: 760 }, on: [0.33, 0.52] },
-  { id: 'spiders', name: say('Webs over the well', 'Jaring di sumur'), about: say('Nobody dares to go to the well any more.', 'Tak ada lagi yang berani ke sumur.'), steps: [{ text: say('Spiders beaten', 'Laba-laba dikalahkan'), have: Math.min(4, kills.spider), need: 4 }], reward: [['coin', 200]], at: { x: 1800, y: 760 }, on: [0.57, 0.47] },
-  { id: 'golem', name: say('The golem of the old gate', 'Golem gerbang tua'), about: say('It sleeps by day. Go now, and take potions with you.', 'Ia tidur di siang hari. Pergilah sekarang, dan bawa ramuan.'), steps: [{ text: say('Golem beaten', 'Golem dikalahkan'), have: Math.min(1, kills.golem), need: 1 }], reward: [['coin', 600], ['potion', 5]], at: LAIR, on: [0.84, 0.28] },
+  { id: 'slimes', icon: 'slime', name: say('Slimes on the road', 'Lendir di jalan'), about: say('They eat what the farmers bring to market.', 'Mereka memakan hasil panen yang dibawa ke pasar.'), steps: [{ text: say('Slimes beaten', 'Lendir dikalahkan'), have: Math.min(6, kills.slime), need: 6 }], reward: [['coin', 120], ['potion', 2]], at: { x: 1250, y: 760 }, on: [0.33, 0.52] },
+  { id: 'spiders', icon: 'spider', name: say('Webs over the well', 'Jaring di sumur'), about: say('Nobody dares to go to the well any more.', 'Tak ada lagi yang berani ke sumur.'), steps: [{ text: say('Spiders beaten', 'Laba-laba dikalahkan'), have: Math.min(4, kills.spider), need: 4 }], reward: [['coin', 200]], at: { x: 1800, y: 760 }, on: [0.57, 0.47] },
+  { id: 'golem', icon: 'golem', name: say('The golem of the old gate', 'Golem gerbang tua'), about: say('It sleeps by day. Go now, and take potions with you.', 'Ia tidur di siang hari. Pergilah sekarang, dan bawa ramuan.'), steps: [{ text: say('Golem beaten', 'Golem dikalahkan'), have: Math.min(1, kills.golem), need: 1 }], reward: [['coin', 600], ['potion', 5]], at: LAIR, on: [0.84, 0.28] },
 ].map(it => ({ ...it, isDone: it.steps.every(s => s.have >= s.need) }));
 
 const held = new Set(), pressed = new Set();

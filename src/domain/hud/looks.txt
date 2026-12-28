@@ -1,33 +1,33 @@
 # Looks after the most downloaded games: store pictures of 336 games from the charts of the USA, Indonesia, Japan and
 # Korea, looked at on 2026-12-27. Seen in: where such a form was seen, not a copy of it.
-# name | seen in | suits | ground bar button icon font | paper ink accent second key | over | what it is
-glass | Genshin Impact, Sunday City | action adventure, action rpg, mmorpg, duel, stealth, co op | pill thin glass flat nunito | #0e1222 #ffffff #dc3350 #4db8ff #0e1222 | dusk | dark see-through pills, flat signs, thin bars
-starlight | Silver Palace, Genshin Impact | jrpg, visual novel, action adventure, 4x | bare hair ring mono cinzel | #1a2036 #fdf6e3 #e2c27a #9fb8e8 #1a2036 | night | nearly nothing: fine lines and white signs on the picture
-zero | Zenless Zone Zero, KartRider Rush+ | fighting, duel, looter, roguelite | slant slant ring flat barlow | #111111 #ffffff #d8f03c #ff5a36 #111111 | city | all leans forward, black with one loud colour
-tactical | Call of Duty: Mobile, AR Warzone | shooter, battle royale, co op, stealth, tactics | cut blocks ring mono chakra | #151b22 #eef3f2 #f7b32b #7dd3c0 #151b22 | desert | cut corners, bars in blocks, amber
-asphalt | Asphalt Legends, Racing Master | racing, flight, sports | tab thin glass mono barlow | #0b0b10 #ffffff #e0123a #b04cff #0b0b10 | city | small black boxes with leaning letters
-speedline | Need for Speed No Limits, Racing Master | racing, runner, flight, shooter | fade hair ring mono barlow | #0a1220 #ffffff #12b5e5 #ff8a1f #0a1220 | sunset | the ground fades away to one side
-gauge | Tiny Ride, Just a Rock, CSR 2 | racing, flight, simulator, sports | pill ring round flat fredoka | #17344a #ffffff #ffd23f #37d0ff #1f6f9c | day | values as rings, like on a dashboard
-broadcast | EA Sports FC, Badminton 27 | sports, racing, party | tab line ring mono grotesk | #10151d #ffffff #1fd07f #ffffff #10151d | pitch | the score board of a sports channel
-clear | Stumble Guys, KartRider Rush+ | sports, sandbox, racing, party | pill round round gloss nunito | #ffffff #14213d #2563eb #12a594 #3b4a6b | day | white pills, blue buttons
-royal | Royal Match, Gardenscapes | match 3, card, tower defense, 4x | lip thick lip gloss lilita | #fff1cf #3c2a63 #2a7d1c #f6a21a #2b62c4 | day | cream with a golden edge, buttons that can be pushed in
-jelly | Cake Sort, Color Block Jam | match 3, idle, runner | lip thick jelly gloss fredoka | #2f6fe0 #ffffff #ffcc33 #ff6fb1 #7a3ff2 | sweet | wet, thick, bright blue
-candy | Candy Crush Saga, Sand Blocks | platformer, idle, runner, match 3, rhythm | pill round round gloss nunito | #2a1c5e #ffffff #ffc52e #ff5fa2 #6a3fd6 | sweet | deep violet with yellow
-blast | Block Blast!, Woodoku Blast | match 3, runner, idle | bare round jelly flat nunito | #2f3f9e #ffffff #ffc93c #7fe0ff #2c3a92 | plain | only the number and the board
-brawl | Brawl Stars, Clash Royale | moba, battle royale, party, fighting, platformer | bare thick block sticker lilita | #1c1838 #ffffff #ffcb1f #38d6ff #3d67e8 | desert | fat letters with a black edge, signs like stickers
-smash | Sausage Smash, Clash of Critters | party, platformer, gacha, sports | block thick block sticker lilita | #4a2aa8 #ffffff #ffd21f #ff5fa8 #2468d0 | sweet | violet blocks with a black line and a hard shadow
-players | 1 2 3 4 Player Games, Picoboom | party, runner, rhythm | block thick block flat fredoka | #ffffff #111111 #d92a38 #ffc400 #1970cc | flat | flat colours, thick black lines
-village | Township, Hay Day, FarmVille 3 | farming, city builder, tycoon, life sim | soft thick tile gloss lilita | #1f2a2e #ffffff #ffb81c #6fcf4a #fff3da | day | dark strips, cream tiles with things on them
-cream | Tidy House, Tasty Travels | life sim, tycoon, farming, card, tower defense | pill round round gloss nunito | #fff6e4 #4a2f27 #17814a #ff9f1c #8f5630 | day | warm paper, green buttons
-stall | Servis Jaya, Warteg Simulator, Warung Life | simulator, tycoon, life sim, farming | card round tile gloss nunito | #fffaf0 #33261d #b8431f #e9a23b #fff0d4 | sunset | small cards on the counter of a shop
-mint | Project Makeover, Vita Mahjong | life sim, simulator, visual novel, city builder | pill round tile gloss fredoka | #f3f7f6 #26433f #0b8573 #ff8fa3 #0e7d6c | day | light grey and mint, square buttons with round corners
-frost | Whiteout Survival, Kingshot | strategy, survival, city builder, 4x | frost thin tile gloss nunito | #1d4f8f #ffffff #ff9a1f #9fe0ff #2a6fc0 | snow | ice-blue strips with a light edge
-throne | Rise of Kingdoms, Shadowverse | strategy, 4x, card, jrpg, moba, tower defense | plaque line plaque flat cinzel | #142036 #fbf0d2 #d9a441 #8fb7e8 #142036 | dusk | dark blue plaques with a double golden line
-hexa | That Time I Got Reincarnated, Dream League Soccer | gacha, tactics, moba, jrpg | cut slant hex flat chakra | #152a45 #ffffff #2fd3a0 #ffd166 #1f4d78 | night | six-sided buttons, cut strips
-idol | Hatsune Miku: Colorful Stage, Rhythm Hive | rhythm, gacha, visual novel, idle | rim thin round flat fredoka | #ffffff #3b3560 #007f8f #ff7ac6 #7355d8 | sweet | white with a rim that runs from mint to pink
-neon | Tiles Hop, LuvPlace, Geometry Dash | rhythm, runner, party, fighting | glow line ring mono chakra | #150a2e #ffffff #ff3df0 #2ff3ff #150a2e | city | thin lines of light on violet
-notebook | Brain Test, Brain Out, Meowdoku! | card, visual novel, match 3, simulator | sketch line sketch flat hand | #fffef8 #22242b #ffd84d #ff8f70 #fffef8 | paper | drawn by hand on white paper
-arcade | Retro Bowl, Crossy Road | platformer, sandbox, farming, tactics, sports | pixel blocks square pixel pixel | #1b2f8f #ffffff #ffd400 #ff4f5e #1b2f8f | blocks | boxes of pixels
-manager | Chess.com, LigaFoot Manager | tycoon, sports, tactics, card | card line tile mono grotesk | #1a1d1c #f4f6f3 #8ed43a #f2c14e #2b302d | pitch | nearly black, one green, plain as a tool
-ash | Last Asylum: Plague, Dark War | horror, survival, stealth, roguelite | bare hair glass mono grotesk | #14120f #ece4d6 #a8402c #c9a66b #14120f | fog | colours of bone and rust, nothing shines
-relic | Monster Hunter Outlanders, Fate/Grand Order | looter, action rpg, survival, mmorpg, vr | fade thin plaque flat cinzel | #2a2118 #fdf3dc #d08a2e #8fbf6a #2a2118 | sunset | old gold on brown, golden rings around the buttons
+# name | seen in | suits | ground bar button icon font | paper ink accent second key | over | place | what it is
+glass | Genshin Impact, Sunday City | action adventure, action rpg, mmorpg, duel, stealth, co op | pill thin glass flat nunito | #0e1222 #ffffff #dc3350 #4db8ff #0e1222 | dusk | hangar | dark see-through pills, flat signs, thin bars
+starlight | Silver Palace, Genshin Impact | jrpg, visual novel, action adventure, 4x | bare hair ring mono cinzel | #1a2036 #fdf6e3 #e2c27a #9fb8e8 #1a2036 | night | camp | nearly nothing: fine lines and white signs on the picture
+zero | Zenless Zone Zero, KartRider Rush+ | fighting, duel, looter, roguelite | slant slant ring flat barlow | #111111 #ffffff #d8f03c #ff5a36 #111111 | city | hangar | all leans forward, black with one loud colour
+tactical | Call of Duty: Mobile, AR Warzone | shooter, battle royale, co op, stealth, tactics | cut blocks ring mono chakra | #151b22 #eef3f2 #f7b32b #7dd3c0 #151b22 | desert | hangar | cut corners, bars in blocks, amber
+asphalt | Asphalt Legends, Racing Master | racing, flight, sports | tab thin glass mono barlow | #0b0b10 #ffffff #e0123a #b04cff #0b0b10 | city | hangar | small black boxes with leaning letters
+speedline | Need for Speed No Limits, Racing Master | racing, runner, flight, shooter | fade hair ring mono barlow | #0a1220 #ffffff #12b5e5 #ff8a1f #0a1220 | sunset | hangar | the ground fades away to one side
+gauge | Tiny Ride, Just a Rock, CSR 2 | racing, flight, simulator, sports | pill ring round flat fredoka | #17344a #ffffff #ffd23f #37d0ff #1f6f9c | day | arena | values as rings, like on a dashboard
+broadcast | EA Sports FC, Badminton 27 | sports, racing, party | tab line ring mono grotesk | #10151d #ffffff #1fd07f #ffffff #10151d | pitch | arena | the score board of a sports channel
+clear | Stumble Guys, KartRider Rush+ | sports, sandbox, racing, party | pill round round gloss nunito | #ffffff #14213d #2563eb #12a594 #3b4a6b | day | sketch | white pills, blue buttons
+royal | Royal Match, Gardenscapes | match 3, card, tower defense, 4x | lip thick lip gloss lilita | #fff1cf #3c2a63 #2a7d1c #f6a21a #2b62c4 | day | arena | cream with a golden edge, buttons that can be pushed in
+jelly | Cake Sort, Color Block Jam | match 3, idle, runner | lip thick jelly gloss fredoka | #2f6fe0 #ffffff #ffcc33 #ff6fb1 #7a3ff2 | sweet | arena | wet, thick, bright blue
+candy | Candy Crush Saga, Sand Blocks | platformer, idle, runner, match 3, rhythm | pill round round gloss nunito | #2a1c5e #ffffff #ffc52e #ff5fa2 #6a3fd6 | sweet | arena | deep violet with yellow
+blast | Block Blast!, Woodoku Blast | match 3, runner, idle | bare round jelly flat nunito | #2f3f9e #ffffff #ffc93c #7fe0ff #2c3a92 | plain | arena | only the number and the board
+brawl | Brawl Stars, Clash Royale | moba, battle royale, party, fighting, platformer | bare thick block sticker lilita | #1c1838 #ffffff #ffcb1f #38d6ff #3d67e8 | desert | arena | fat letters with a black edge, signs like stickers
+smash | Sausage Smash, Clash of Critters | party, platformer, gacha, sports | block thick block sticker lilita | #4a2aa8 #ffffff #ffd21f #ff5fa8 #2468d0 | sweet | arena | violet blocks with a black line and a hard shadow
+players | 1 2 3 4 Player Games, Picoboom | party, runner, rhythm | block thick block flat fredoka | #ffffff #111111 #d92a38 #ffc400 #1970cc | flat | sketch | flat colours, thick black lines
+village | Township, Hay Day, FarmVille 3 | farming, city builder, tycoon, life sim | soft thick tile gloss lilita | #1f2a2e #ffffff #ffb81c #6fcf4a #fff3da | day | camp | dark strips, cream tiles with things on them
+cream | Tidy House, Tasty Travels | life sim, tycoon, farming, card, tower defense | pill round round gloss nunito | #fff6e4 #4a2f27 #17814a #ff9f1c #8f5630 | day | sketch | warm paper, green buttons
+stall | Servis Jaya, Warteg Simulator, Warung Life | simulator, tycoon, life sim, farming | card round tile gloss nunito | #fffaf0 #33261d #b8431f #e9a23b #fff0d4 | sunset | sketch | small cards on the counter of a shop
+mint | Project Makeover, Vita Mahjong | life sim, simulator, visual novel, city builder | pill round tile gloss fredoka | #f3f7f6 #26433f #0b8573 #ff8fa3 #0e7d6c | day | sketch | light grey and mint, square buttons with round corners
+frost | Whiteout Survival, Kingshot | strategy, survival, city builder, 4x | frost thin tile gloss nunito | #1d4f8f #ffffff #ff9a1f #9fe0ff #2a6fc0 | snow | camp | ice-blue strips with a light edge
+throne | Rise of Kingdoms, Shadowverse | strategy, 4x, card, jrpg, moba, tower defense | plaque line plaque flat cinzel | #142036 #fbf0d2 #d9a441 #8fb7e8 #142036 | dusk | camp | dark blue plaques with a double golden line
+hexa | That Time I Got Reincarnated, Dream League Soccer | gacha, tactics, moba, jrpg | cut slant hex flat chakra | #152a45 #ffffff #2fd3a0 #ffd166 #1f4d78 | night | hangar | six-sided buttons, cut strips
+idol | Hatsune Miku: Colorful Stage, Rhythm Hive | rhythm, gacha, visual novel, idle | rim thin round flat fredoka | #ffffff #3b3560 #007f8f #ff7ac6 #7355d8 | sweet | arena | white with a rim that runs from mint to pink
+neon | Tiles Hop, LuvPlace, Geometry Dash | rhythm, runner, party, fighting | glow line ring mono chakra | #150a2e #ffffff #ff3df0 #2ff3ff #150a2e | city | hangar | thin lines of light on violet
+notebook | Brain Test, Brain Out, Meowdoku! | card, visual novel, match 3, simulator | sketch line sketch flat hand | #fffef8 #22242b #ffd84d #ff8f70 #fffef8 | paper | sketch | drawn by hand on white paper
+arcade | Retro Bowl, Crossy Road | platformer, sandbox, farming, tactics, sports | pixel blocks square pixel pixel | #1b2f8f #ffffff #ffd400 #ff4f5e #1b2f8f | blocks | arena | boxes of pixels
+manager | Chess.com, LigaFoot Manager | tycoon, sports, tactics, card | card line tile mono grotesk | #1a1d1c #f4f6f3 #8ed43a #f2c14e #2b302d | pitch | hangar | nearly black, one green, plain as a tool
+ash | Last Asylum: Plague, Dark War | horror, survival, stealth, roguelite | bare hair glass mono grotesk | #14120f #ece4d6 #a8402c #c9a66b #14120f | fog | camp | colours of bone and rust, nothing shines
+relic | Monster Hunter Outlanders, Fate/Grand Order | looter, action rpg, survival, mmorpg, vr | fade thin plaque flat cinzel | #2a2118 #fdf3dc #d08a2e #8fbf6a #2a2118 | sunset | camp | old gold on brown, golden rings around the buttons

@@ -28,6 +28,28 @@ const DEEP: &str = include_str!("deep.html");
 /// What the page of `--look all` says of itself, so that no other page is ever replaced.
 const SHEET: &str = "<!-- looks of game-mcp hud -->";
 
+/// The files of each place that the screens of a game with loot can be in.
+const PLACES: [(&str, &[&str]); 4] = [
+    (
+        "camp",
+        &[
+            "camp.js",
+            "camp.css",
+            "campfire.js",
+            "campthings.js",
+            "merchant.js",
+        ],
+    ),
+    ("arena", &["arena.js", "arena.css", "arena-phone.css"]),
+    ("hangar", &["hangar.js", "hangar.css", "hangar-phone.css"]),
+    (
+        "sketch",
+        &["sketch.js", "sketch.css", "sketch-phone.css", "desk.js"],
+    ),
+];
+/// The small game itself needs these of the camp in any place.
+const ALWAYS: [&str; 2] = ["campfire.js", "merchant.js"];
+
 /// How a HUD is dressed.
 pub enum Dress {
     Look(Look),
@@ -40,6 +62,13 @@ impl Dress {
         match self {
             Self::Look(look) => look.icon(),
             Self::Framed(_) => "gloss",
+        }
+    }
+
+    fn place(&self) -> &'static str {
+        match self {
+            Self::Look(look) => look.place,
+            Self::Framed(_) => "camp",
         }
     }
 
@@ -121,6 +150,20 @@ pub fn write(
     if plan.is_deep() {
         let icon = dress.icon();
         css += &things::write(icon, &art)?;
+        // Made anew with the look, as skin.css is: another look may be in another place.
+        let place = dress.place();
+        fs::write(
+            folder.join("place.js"),
+            format!("export * from './{place}.js';\n"),
+        )?;
+        let imports: String = PLACES
+            .iter()
+            .filter(|(name, _)| *name == place)
+            .flat_map(|(_, files)| files.iter())
+            .filter(|file| file.ends_with(".css"))
+            .map(|file| format!("@import url({file});\n"))
+            .collect();
+        fs::write(folder.join("place.css"), imports)?;
         things::hero(hero, icon, folder)?;
     }
     fs::write(folder.join("skin.css"), css)?;
@@ -140,7 +183,16 @@ pub fn write(
         ),
     ];
     let mut kept = Vec::new();
+    let elsewhere: Vec<&str> = PLACES
+        .iter()
+        .filter(|(place, _)| *place != dress.place())
+        .flat_map(|(_, files)| files.iter().copied())
+        .filter(|file| !ALWAYS.contains(file))
+        .collect();
     for (name, text) in texts.iter().chain(code) {
+        if elsewhere.contains(name) {
+            continue;
+        }
         let file = folder.join(name);
         if !file.exists() {
             fs::write(file, text)?;
@@ -200,4 +252,28 @@ pub fn write_all(
         .replace("SHOWN", &shown);
     fs::write(index, page)?;
     Ok(made)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::adapter::guide;
+
+    #[test]
+    fn every_look_is_in_a_place_and_every_place_is_whole() {
+        let code = guide::hud_code(true).unwrap();
+        for (place, files) in PLACES {
+            assert!(looks().iter().any(|it| it.place == place), "{place}");
+            for file in files {
+                assert!(code.iter().any(|(name, _)| name == file), "{file}");
+            }
+        }
+        for look in looks() {
+            assert!(
+                PLACES.iter().any(|(place, _)| *place == look.place),
+                "{}",
+                look.name
+            );
+        }
+    }
 }

@@ -24,7 +24,7 @@ export function tile(item, { words, mark = 'same', chosen = false, onclick, key,
 export function detail(item, worn, words, ...acts) {
   const all = compare(worn, item), most = Math.max(1, ...all.map(it => Math.max(it.now, it.then)));
   const rows = all.map(({ stat, now, then, by }) => { const bar = make('u'), el = make('li', { className: by > 0 ? 'better' : by < 0 ? 'worse' : '' }, make('span', { textContent: words.stats[stat] ?? stat }), bar, make('b', { textContent: worn && by ? `${then} ${by > 0 ? '▲' : '▼'}${Math.abs(by)}` : `${then}` })); bar.style.cssText = `--least:${Math.min(now, then) / most};--most:${Math.max(now, then) / most}`; return el; });
-  const el = make('div', { className: 'detail' }, make('header', {}, make('h3', { textContent: item.name }), make('p', { textContent: [words.rarity[item.rarity ?? 0], item.level && `${words.level} ${item.level}`].filter(Boolean).join(' · ') })), item.about ? make('p', { textContent: item.about }) : null, rows.length ? make('ul', {}, ...rows) : null, make('div', { className: 'acts' }, ...acts));
+  const el = make('div', { className: 'detail' }, make('div', { className: 'photo', icon: item.icon }), make('header', {}, make('h3', { textContent: item.name }), make('p', { textContent: [words.rarity[item.rarity ?? 0], item.level && `${words.level} ${item.level}`].filter(Boolean).join(' · ') })), item.about ? make('p', { textContent: item.about }) : null, rows.length ? make('ul', {}, ...rows) : null, make('div', { className: 'acts' }, ...acts));
   el.dataset.rarity = item.rarity ?? 0; return el;
 }
 

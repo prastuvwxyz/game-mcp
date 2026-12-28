@@ -352,6 +352,13 @@ fn a_deep_game_is_played_through_its_screens() {
     at("document.querySelector('[data-key=do]').click()");
     assert_eq!(play(&game, "step:1").state["hero"]["points"], 1);
     // The world stood still meanwhile, and goes on afterwards, in a fight with another HUD than in town.
+    // The styles of the screens must not reach the HUD: all that is planned is there, and not hidden by them.
+    let hidden = "[...document.querySelectorAll('.hud .thing')].filter(it => !it.matches('[data-gone],[data-off]') && getComputedStyle(it).display === 'none').map(it => it.id).join()";
+    assert_eq!(at(hidden), "\"\"");
+    assert_eq!(
+        at("document.querySelector('#hud-health').matches('[data-gone],[data-off]')"),
+        "false"
+    );
     let still = play(&game, "step:60").state["time"].clone();
     let report = play(&game, "press:Escape step:1");
     assert_eq!(report.scene, "play");
@@ -374,8 +381,9 @@ fn its_screens_can_be_read_in_every_kind_of_look() {
     for (look, screen, width, height) in [
         ("arcade", "sideways", 844, 390),
         ("cream", "phone", 390, 844),
-        ("notebook", "sideways", 844, 390),
+        ("hexa", "sideways", 844, 390),
         ("brawl", "phone", 390, 844),
+        ("neon", "phone", 390, 844),
     ] {
         let folder = made(&[
             "action rpg",
@@ -408,4 +416,20 @@ fn nothing_of_somebody_else_is_written_over() {
             "mine"
         );
     }
+}
+
+#[test]
+fn a_window_over_all_does_not_hide_what_sticks_out_of_the_screen() {
+    let folder = page(
+        "<div style='inset:0;overflow:hidden'><button style='position:absolute;left:40px;top:850px;width:120px;height:48px'>Reset</button></div>",
+    );
+    let game = WebGame::open(Path::to_str(folder.path()).unwrap(), &phone()).unwrap();
+    let report = play(&game, "layout");
+    assert!(
+        report
+            .failed
+            .iter()
+            .any(|it| it.contains("Reset") && it.contains("outside the screen")),
+        "{report:?}"
+    );
 }

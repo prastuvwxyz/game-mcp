@@ -91,12 +91,15 @@ function behindDialog(el, box) {
   return false;
 }
 
+/** A box as large as the screen that hides what sticks out: nobody can roll that, so what is outside is lost. */
+const isScreen = (overflow, view) => !/auto|scroll/.test(overflow) && view.left <= 0 && view.top <= 0 && view.right >= innerWidth && view.bottom >= innerHeight;
+
 /** Rolled out of a list: it is there, and nobody sees it now. */
 function rolledAway(el, box) {
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
   for (let it = el.parentElement; it && it !== document.body; it = it.parentElement) {
-    if (getComputedStyle(it).overflow === 'visible') continue;
-    const view = it.getBoundingClientRect();
+    const view = it.getBoundingClientRect(), { overflow } = getComputedStyle(it);
+    if (overflow === 'visible' || isScreen(overflow, view)) continue;
     if (x < view.left || x > view.right || y < view.top || y > view.bottom) return true;
   }
   return false;
@@ -105,8 +108,8 @@ function rolledAway(el, box) {
 /** The part that is not rolled out of a list. */
 function visible(el, { left, top, right, bottom }) {
   for (let it = el.parentElement; it && it !== document.body; it = it.parentElement) {
-    if (getComputedStyle(it).overflow === 'visible') continue;
-    const view = it.getBoundingClientRect();
+    const view = it.getBoundingClientRect(), { overflow } = getComputedStyle(it);
+    if (overflow === 'visible' || isScreen(overflow, view)) continue;
     [left, top, right, bottom] = [Math.max(left, view.left), Math.max(top, view.top), Math.min(right, view.right), Math.min(bottom, view.bottom)];
   }
   return { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };

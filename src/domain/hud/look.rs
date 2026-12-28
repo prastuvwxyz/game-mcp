@@ -34,6 +34,8 @@ pub struct Look {
     key: Colour,
     /// What the page to look at shows behind it.
     scene: &'static str,
+    /// Where its bag, skills, quests and shop are: a file of the kit.
+    pub place: &'static str,
     pub about: &'static str,
 }
 
@@ -72,6 +74,7 @@ fn parsed(line: &'static str) -> Option<Look> {
         second: tone()?,
         key: tone()?,
         scene: next()?,
+        place: next()?,
         about: next()?,
     })
 }

@@ -8,15 +8,15 @@ const MORE = {
   id: { follow: 'Ikuti', following: 'Diikuti', done: 'Selesai', reward: 'Hadiah', buy: 'Beli', sell: 'Jual', nothing: 'Tidak ada yang bisa dijual.', noQuest: 'Belum ada misi. Orang dengan tanda di kepalanya punya misi.', after: 'sisa sesudahnya' },
 };
 
-/** quests: [{ id, name, on: [0.4, 0.6], about, steps: [{ text, have, need }], reward: [['coin', 120]], isDone }]; `followed()` and `follow(id)`: one at a time. */
+/** quests: [{ id, name, icon, on: [0.4, 0.6], about, steps: [{ text, have, need }], reward: [['coin', 120]], isDone }]; `followed()` and `follow(id)`: one at a time. */
 export function quests({ all, followed, follow, language = 'en' }) {
   const words = MORE[language]; let chosen = null;
   return (page, screens) => {
     const list = [...all()].sort((a, b) => !!a.isDone - !!b.isDone), it = list.find(a => a.id === (chosen ?? followed())) ?? list[0];
     if (!it) { page.append(make('div', { className: 'detail none' }, make('p', { textContent: words.noQuest }))); return; }
-    const rows = make('div', { className: 'list' }, ...list.map(a => { const el = make('button', { key: a.id, icon: a.isDone ? 'check' : a.id === followed() ? 'pin' : 'flag', className: a.isDone ? 'done' : a.id === followed() ? 'followed' : '', onclick: () => { chosen = a.id; screens.draw(); } }, make('span', { textContent: a.name })); el.setAttribute('aria-pressed', a === it); if (a.on) el.style.cssText = `left:${a.on[0] * 100}%;top:${a.on[1] * 100}%`; return el; }));
+    const rows = make('div', { className: 'list' }, ...list.map(a => { const el = make('button', { key: a.id, icon: a.isDone ? 'check' : a.icon ?? (a.id === followed() ? 'pin' : 'flag'), className: a.isDone ? 'done' : a.id === followed() ? 'followed' : '', onclick: () => { chosen = a.id; screens.draw(); } }, make('span', { textContent: a.name })); el.setAttribute('aria-pressed', a === it); if (a.on) el.style.cssText = `left:${a.on[0] * 100}%;top:${a.on[1] * 100}%`; return el; }));
     rows.dataset.rolls = '';
-    page.append(rows, make('div', { className: 'detail' }, make('h3', { textContent: it.name }), make('ul', { className: 'steps' }, ...it.steps.map(s => make('li', { className: s.have >= s.need ? 'better' : '' }, make('span', { textContent: s.text }), make('b', { textContent: s.have >= s.need ? '✓' : `${s.have}/${s.need}` })))), make('p', { textContent: it.about }),
+    page.append(rows, make('div', { className: 'detail' }, it.icon ? make('div', { className: 'photo', icon: it.icon }) : null, make('h3', { textContent: it.name }), make('ul', { className: 'steps' }, ...it.steps.map(s => make('li', { className: s.have >= s.need ? 'better' : '' }, make('span', { textContent: s.text }), make('b', { textContent: s.have >= s.need ? '✓' : `${s.have}/${s.need}` })))), make('p', { textContent: it.about }),
       make('div', { className: 'purse' }, make('span', { textContent: words.reward }), ...it.reward.map(([icon, many]) => make('span', { icon }, many))),
       make('div', { className: 'acts' }, it.isDone ? make('p', { textContent: words.done }) : make('button', { key: 'do', textContent: it.id === followed() ? words.following : words.follow, disabled: it.id === followed(), onclick: () => { follow(it.id); screens.draw(); } }))));
   };

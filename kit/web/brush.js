@@ -3,6 +3,8 @@ export const any = i => { const it = Math.sin(i * 127.1 + 311.7) * 43758.5453; r
 export const glow = (pen, x, y, r, colour, much) => { const g = pen.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, colour); g.addColorStop(1, 'transparent'); pen.globalAlpha = much; pen.fillStyle = g; pen.fillRect(x - r, y - r, 2 * r, 2 * r); pen.globalAlpha = 1; };
 export const shape = (pen, colour, ...points) => { pen.fillStyle = colour; pen.beginPath(); points.forEach(([x, y], i) => (i ? pen.lineTo(x, y) : pen.moveTo(x, y))); pen.closePath(); pen.fill(); };
 export const mix = (a, b, t) => `color-mix(in srgb, ${b} ${Math.round(t * 100)}%, ${a})`;
+/** Is a colour such as #fff6e4 nearer to white? */
+export const isLight = colour => { const [r, g, b] = (colour.match(/[\da-f]{2}/gi) ?? [0, 0, 0]).map(it => parseInt(it, 16)); return r * 0.3 + g * 0.6 + b * 0.1 > 140; };
 
 /** The camera of kit/web/screens.js goes to the part of the place where the page is, and the place lives while it is open. */
 export function live(screens) {

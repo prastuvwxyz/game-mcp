@@ -7,7 +7,7 @@
 | `gear.js` | the rules, without a picture: `add wear takeOff takeOut sort compare verdict`, `learn refuse forget`, `buy sell`. Each gives null, or why not |
 | `screens.js` `.css` | the window with tabs: one way in, one way out, the finger stays where it was; keys, stick, mouse, touch |
 | `bag.js` `.css` | what is worn, what is carried, what a thing would change |
-| `camp.js` `.css`, `campfire.js`, `campthings.js`, `merchant.js`, `brush.js` | the place where all of it is: a camp at night |
+| `place.js` `.css` | made anew with each look: the place where all of it is, one of the four below. `brush.js` has the camera, `parts.css` what they share |
 | `skills.js`, `pages.js` | the tree; quests and the shop |
 | `widgets.js` `.css` | effects with their time, team, map, skills with keys, `Modes` |
 
@@ -15,10 +15,17 @@
 
 A rounded card over a dimmed game, tabs as pills, a table of numbers, one bright and one grey button: that is a web page, and every first draft is one. Ask **where** the player is when they open the bag.
 
-- `camp.js`: the bag lies on a blanket by the fire, the skills are stars, the quests a map, the shop a cart. Between them the camera moves; nothing slides in.
+| Place | bag | skills | quests | shop | Looks |
+|---|---|---|---|---|---|
+| `camp` | a blanket by the fire | stars | a map | a cart | throne, starlight, relic, frost, village, ash |
+| `arena` | the hero on a stage, things in a row below | a way over hills | posters | steps | brawl, candy, royal, broadcast, arcade... |
+| `hangar` | cells of light, a beam | rings of a reactor | a globe | a wall of glass | neon, hexa, glass, tactical, zero... |
+| `sketch` | stickers in a book | a tree that grows | a list | a catalogue and a receipt | notebook, cream, mint, stall... |
+
+Another look in another place: `export * from './hangar.js';` in `place.js`, the CSS of it in `place.css`. Between the pages the camera moves; nothing slides in.
 - The hero is large, stands in the light of the place, and what is worn is around them: `--hero my.png` (nothing behind it; without it a knight from a recipe).
 - Things are pictures of things, not signs in boxes: `game-mcp model picture sword.json sword.png --turn=20,10,-45` draws a recipe (guide: make) with the light of a studio. They are in `art/`; for your own, `:root{--thing-sword:url(my.png)}` after `skin.css`.
-- Your own place: a file with `views` (where the camera looks for each page) and `paint(pen, w, h, view, time, colours, box)`, and a CSS file like `camp.css` that says where the parts lie. Another world has another place: a hangar, a locker room, a desk.
+- Your own place: a file with `views` (where the camera looks for each page), `paint(pen, w, h, view, time, colours, box)` and, when the tree grows another way, `spot(node, wide, high)` in percent; and a CSS file like `arena.css` that says where the parts lie. **Another place is another arrangement, not another picture behind the same one.** What would this world use: a kitchen, a cockpit, an aquarium?
 - Then put it beside three pictures of real games of the kind. Could it be one of them?
 
 ## The fight on the picture

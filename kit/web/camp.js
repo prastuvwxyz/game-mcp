@@ -3,12 +3,11 @@
 // [0, -1] the sky, [-1, 0] the map, [1, 0] the cart, and all between while it moves.
 export const views = { bag: [0, 0], skills: [0, -1], quests: [-1, 0], shop: [1, 0] };
 
-import { any, glow, mix, shape } from './brush.js';
+import { any, glow, isLight, mix, shape } from './brush.js';
 import { blanket, fire, hill } from './campfire.js';
 import { cart, chart } from './campthings.js';
 
 /** Cream in the dark is grey: a look with a light ground gets the last light of the day instead of the night. */
-const isLight = colour => { const [r, g, b] = (colour.match(/[\da-f]{2}/gi) ?? [0, 0, 0]).map(it => parseInt(it, 16)); return r * 0.3 + g * 0.6 + b * 0.1 > 140; };
 const dusk = ({ accent, second }) => ({ paper: mix(second, '#3a2a6e', 0.72), ink: '#fff1d6', accent, second, low: '#ff9d5c' });
 
 export function paint(pen, w, h, [vx, vy], time, look, [bx, by, bw, bh]) {
