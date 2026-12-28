@@ -60,7 +60,7 @@ context.drawImage(hero.canvas, x - hero.foot[0], y - hero.foot[1]);
 
 ## Fire or water behind the blade
 
-`kit/web/blade.js`, with `swing.js` and `blade-paint.js` beside it, follows the real way of the blade, so it fits every blow of every figure. Flat colours with hard edges, as in anime: tongues that lag behind, foam on a crest, sparks and drops.
+`kit/web/blade.js`, with `swing.js`, `blade-paint.js` and `painter.js` beside it, follows the real way of the blade, so it fits every blow of every figure. Flat colours with hard edges, as in anime: tongues that lag behind, foam on a crest, sparks and drops.
 
 ```js
 import { bladeLight } from './blade.js';
@@ -71,5 +71,16 @@ if (swing) { fire.draw(swing, { seed: blow }); context.drawImage(fire.canvas, x 
 ```
 
 Behind the figure. `seed`: another number for each blow. In a chain of blows go on asking for the one before until it is null, with its own seconds: draw and copy one after the other, one `bladeLight` is enough. In the air `{ ground: Infinity }`.
+
+Where it lands: `kit/web/burst.js`, with `burst-paint.js` and `splash-paint.js`. One `hitLight` serves all blows of its kind.
+
+```js
+const burst = hitLight({ size: 300, kind: 'fire' });           // or 'water'
+if (burst.draw(age, { seed: blow, way: [1, 0] })) context.drawImage(burst.canvas, x - burst.foot[0], y - burst.foot[1]);
+```
+
+- Start it at `lands * seconds` of the move, at the place where the blade meets the body: `hero.places(then, move)`, then `hero.blade()`. A third of the figure is large enough, in front of both figures, or it hides who was hit.
+- `low: true` stands on the ground, for a blow from above or a heavy one: at the tip, half as large as the figure, behind the figures. Not both at once.
+- In the same moment stop figures and swing for 0.06 s, 0.09 s when it is heavy, while the burst goes on; shake the picture a little, and let the other play `hurt`: guide feel.
 
 Elsewhere, without `--live`: one sheet for each `--move`, as **guide figure** says.

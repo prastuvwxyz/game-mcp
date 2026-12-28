@@ -1,13 +1,12 @@
 // Fire or water that follows a real blade, drawn anew for every picture of the screen. The blade is that of a figure from `puppet.js`.
 
 import { boxOf } from './swing.js';
-import { VERTEX, FIRE, WATER, DROP, FLAME, WAVE } from './blade-paint.js';
+import { FIRE, WATER, FLAME, WAVE } from './blade-paint.js';
+import { painter, dice, DROP, drop } from './painter.js';
 
-/** One vertex: place, how far along the swing (0 where it began, 1 at the blade), across it (0 hand, 1 tip), length of the way back to the blade in blades. */
-const EACH = 5, ROWS = 12, INSIDE = -0.15, OUTSIDE = 1.8;
+/** Rows across the swing, and how far it is drawn beside the blade: 0 hand, 1 tip. */
+const ROWS = 12, INSIDE = -0.15, OUTSIDE = 1.8;
 
-const rgb = text => [1, 3, 5].map(n => parseInt(text.slice(n, n + 2), 16) / 255);
-const dice = seed => { let n = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b); n = Math.imul(n ^ n >>> 13, 0xc2b2ae35); return ((n ^ n >>> 16) >>> 0) / 2 ** 32; };
 
 /**
  * One for each figure that strikes. Its canvas is as large as all blows of the figure need, with what flies away from the blade.
@@ -18,26 +17,7 @@ const dice = seed => { let n = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b); n = Mat
  */
 export function bladeLight({ hero, kind = 'fire', colours = kind === 'water' ? WAVE : FLAME }) {
   const box = boxOf(hero, OUTSIDE - 0.95), [left, top] = box, canvas = document.createElement('canvas'), wide = canvas.width = box[2] - left, tall = canvas.height = box[3] - top, water = kind === 'water';
-  const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: true });
-  if (!gl) throw new Error('This browser has no WebGL 2: show a sheet of `game-mcp effect slash` instead.');
-  const build = (vertex, fragment) => {
-    const program = gl.createProgram();
-    for (const [type, text] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) { const shader = gl.createShader(type); gl.shaderSource(shader, text); gl.compileShader(shader); gl.attachShader(program, shader); }
-    gl.bindAttribLocation(program, 0, 'at'); gl.bindAttribLocation(program, 1, 'way'); gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || 'The light of the blade could not be drawn.');
-    return program;
-  };
-  const strip = build(VERTEX, water ? WATER : FIRE), drops = build(VERTEX, DROP);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  for (const [place, count, from] of [[0, 2, 0], [1, 3, 8]]) { gl.enableVertexAttribArray(place); gl.vertexAttribPointer(place, count, gl.FLOAT, false, EACH * 4, from); }
-  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.viewport(0, 0, wide, tall);
-  const tint = ['deep', 'own', 'hot'].map(name => [name, rgb(colours[name])]);
-  const use = (program, numbers) => {
-    gl.useProgram(program); gl.uniform2f(gl.getUniformLocation(program, 'size'), wide, tall);
-    for (const [name, value] of tint) gl.uniform3fv(gl.getUniformLocation(program, name), value);
-    for (const name in numbers) gl.uniform1f(gl.getUniformLocation(program, name), numbers[name]);
-  };
-  const show = (values, shape) => { gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(values), gl.DYNAMIC_DRAW); gl.drawArrays(shape, 0, values.length / EACH); };
+  const { gl, build, use, show, dispose } = painter(canvas, colours), strip = build(water ? WATER : FIRE), drops = build(DROP);
 
   function ribbon({ dots }) {
     const last = dots.length - 1, blade = Math.hypot(dots[last][1][0] - dots[last][0][0], dots[last][1][1] - dots[last][0][1]) || 1, values = [], back = Array(last + 1).fill(0);
@@ -62,9 +42,8 @@ export function bladeLight({ hero, kind = 'fire', colours = kind === 'water' ? W
       // It is gone before it reaches the border of the canvas.
       const room = Math.min(1, Math.max(0, Math.min(x, y, wide - x, tall - y) / blade * 5 - 0.6));
       if (!room) continue;
-      const size = blade * (water ? 0.012 + own(6) ** 3 * 0.04 : 0.008 + own(6) ** 3 * 0.022) * (1 - share ** 3) * room, speed = Math.hypot(...go) || 1, way = [go[0] / speed, go[1] / speed], stretch = size * (water ? 1.3 + speed / blade * 0.5 : 2 + speed / blade * 1.6);
-      const corner = (a, b) => values.push(x - way[1] * size * a - way[0] * stretch * b, y + way[0] * size * a - way[1] * stretch * b, a, b, 1 - share);
-      for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, -1], [1, 1], [-1, 1]]) corner(a, b);
+      const size = blade * (water ? 0.012 + own(6) ** 3 * 0.04 : 0.008 + own(6) ** 3 * 0.022) * (1 - share ** 3) * room, speed = Math.hypot(...go);
+      drop(values, x, y, go, size, size * (water ? 1.3 + speed / blade * 0.5 : 2 + speed / blade * 1.6), 1 - share);
     }
     return values;
   }
@@ -74,9 +53,9 @@ export function bladeLight({ hero, kind = 'fire', colours = kind === 'water' ? W
     draw(swing, { seed = 1 } = {}) {
       const { values, blade } = ribbon(swing);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      use(strip, { time: swing.age + swing.whole * 0.16, age: swing.age, grown: swing.whole, seed: dice(seed) * 40 }); show(values, gl.TRIANGLES);
-      use(drops, { water: water ? 1 : 0 }); show(flying(swing, seed, blade), gl.TRIANGLES);
+      use(strip, { time: swing.age + swing.whole * 0.16, age: swing.age, grown: swing.whole, seed: dice(seed) * 40 }); show(values);
+      use(drops, { water: water ? 1 : 0 }); show(flying(swing, seed, blade));
     },
-    dispose() { gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+    dispose,
   };
 }
