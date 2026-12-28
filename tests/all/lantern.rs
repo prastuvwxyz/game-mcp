@@ -36,17 +36,19 @@ fn every_firefly_of_the_lantern_can_be_brought_home() {
         folder.path().join("index.html"),
         "<!doctype html><link rel=icon href=data:,><script type=module>
            import { wayHome } from './keeper.js';
-           window.game = { scene: 'found', state: wayHome(), press() {}, hold() {}, step() {} };
+           window.game = { scene: 'open', state: {}, press() { this.state = wayHome(); }, hold() {}, step() {} };
          </script>",
     )
     .unwrap();
     let options = OpenOptions {
         width: 640,
         height: 360,
+        call_timeout: std::time::Duration::from_secs(90),
         ..OpenOptions::default()
     };
+    // Only when the page is open: while it loads, so much work would run into its time limit on a busy machine.
     let solver = WebGame::open(folder.path().to_str().unwrap(), &options).unwrap();
-    let found = solver.play(&[]).unwrap().0;
+    let found = solver.play(&parse("press:Enter").unwrap()).unwrap().0;
     assert_eq!(found.errors, [""; 0]);
     assert_eq!(found.state["missing"], json!([]), "cannot be reached");
 

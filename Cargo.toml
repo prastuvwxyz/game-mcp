@@ -8,6 +8,15 @@ repository = "https://github.com/prastuvwxyz/game-mcp"
 keywords = ["mcp", "gamedev", "threejs", "unity", "testing"]
 exclude = ["examples/*/vendor", "examples/forest/assets"]
 
+# Their tests are in the library and in tests/: without this CI builds and starts two empty ones.
+[lib]
+doctest = false
+
+[[bin]]
+name = "game-mcp"
+path = "src/main.rs"
+test = false
+
 [dependencies]
 anyhow = "1.0.105"
 base64 = "0.23.1"
