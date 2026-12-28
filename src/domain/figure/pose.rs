@@ -1558,7 +1558,12 @@ pub fn poses(recipe: &Recipe, action: Option<Move>, frames: u32) -> Vec<Pose> {
     let mut poses = dance(action, frames);
     // Hair and cloth of the move before it, and of the one after.
     let at = |action: Move, share: f32| {
-        let mut poses = dance(action, action.frames(recipe));
+        let frames = if recipe.pictures {
+            action.moments(recipe) as u32
+        } else {
+            action.frames(recipe)
+        };
+        let mut poses = dance(action, frames);
         poses.swap_remove((share * (poses.len() - 1) as f32).round() as usize)
     };
     let jump = |mark: usize, share: f32| {
