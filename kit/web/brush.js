@@ -13,7 +13,7 @@ export function live(screens) {
   let last = performance.now(), time = 0, view = null;
   const frame = now => {
     if (!screens.isOpen) return;
-    const dt = Math.min(0.1, Math.max(0, now - last) / 1000), goal = place.views[screens.at] ?? [0, 0], isCalm = screens.isCalm(), near = isCalm ? 1 : 1 - Math.exp(-dt * 7); last = now; if (!isCalm) time += dt;
+    const gone = Math.max(0, now - last) / 1000, dt = Math.min(0.1, gone), goal = place.views[screens.at] ?? [0, 0], isCalm = screens.isCalm(), near = isCalm ? 1 : 1 - Math.exp(-gone * 7); last = now; if (!isCalm) time += dt;
     view = view ? view.map((it, i) => (Math.abs(goal[i] - it) < 0.002 ? goal[i] : it + (goal[i] - it) * near)) : goal;
     const w = root.clientWidth, h = root.clientHeight; screens.frame = requestAnimationFrame(frame);
     if (!w || !h) return; // folded away: nothing to paint on
@@ -21,5 +21,6 @@ export function live(screens) {
     if (canvas.width !== wide || canvas.height !== high) { canvas.width = wide; canvas.height = high; }
     const pen = canvas.getContext('2d'); pen.setTransform(fine, 0, 0, fine, 0, 0); place.paint(pen, w, h, view, time, colours, [page.offsetLeft, page.offsetTop, page.offsetWidth, page.offsetHeight]);
   };
-  frame(last);
+  // At once, not with the next picture: what the place lays on its things would stand in the corner until then.
+  screens.paint = () => { cancelAnimationFrame(screens.frame); frame(performance.now()); }; frame(last);
 }

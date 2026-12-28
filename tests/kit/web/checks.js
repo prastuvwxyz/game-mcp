@@ -36,6 +36,7 @@ import * as packing from './pack.js';
 import * as rigging from './rig.js';
 import * as trade from './exchange.js';
 import { Heat } from './heat.js';
+import { Screens } from './screens.js';
 import { due } from './loop.js';
 import { Mouse } from './mouse.js';
 import { Wheel, slice as sliceOf } from './wheel.js';
@@ -1107,6 +1108,10 @@ const threw = run => { try { run(); return null; } catch (error) { return error.
   const mouse = new Mouse(canvas, { move: dx => turned.push(dx), isPlaying: () => scene === 'play', lost: () => { lost++; scene = 'menu'; } }); push(); mouse.keep(); push(); scene = 'menu'; mouse.free(); push(); same('a menu lets it go', [turned.length, inside, lost], [1, null, 0]); scene = 'play'; mouse.again(); same('and back after it', inside === canvas, true); tell(null); same('Escape opens the menu once', [lost, scene], [1, 'menu']);
   delete document.pointerLockElement; delete document.exitPointerLock;
   const chosen = [], wheel = new Wheel(document.body, { items: () => ['a', 'b', 'c', 'd'].map(id => ({ id, name: id })), choose: id => chosen.push(id) }); wheel.root.style.cssText = 'position:fixed;left:0;top:0;width:200px;height:200px'; const up = (x, y) => { wheel.open(); wheel.root.dispatchEvent(new PointerEvent('pointerup', { clientX: x, clientY: y })); }; up(100, 100); up(100, 700); same('beside the ring nothing is chosen', [chosen, wheel.isOpen], [[], false]); up(170, 100); same('on it, that one', chosen, ['b']); wheel.root.remove();
+}
+{ // what a place lays on its things lies there at once, and a slow machine is not late
+  const page = it => { it.append(Object.assign(document.createElement('button'), { className: 'mark', textContent: 'x' })); }, seen = [], place = { views: { a: [0, 0], b: [1, 0] }, paint: (pen, w, h, [at]) => { seen.push(at); document.querySelectorAll('.mark').forEach(it => { it.style.left = '7px'; }); } };
+  const screens = new Screens(document.body, { place, tabs: [{ id: 'a', name: 'A', icon: 'bag', draw: page }, { id: 'b', name: 'B', icon: 'bag', draw: page }] }); screens.open('a'); screens.show('b'); same('laid at once', document.querySelector('.mark').style.left, '7px'); const until = performance.now() + 900; while (performance.now() < until); screens.draw(); same('one slow picture later the camera is there', seen.at(-1) > 0.99, true); screens.shut(); screens.remove();
 }
 { // names and signs from another player are never HTML
   const evil = 'x)"><img src=x onerror="window.evil=1">', el = () => document.body.appendChild(document.createElement('div')), all = [el(), el(), el()]; widgets.effects()(all[0], [{ id: 'a', icon: evil, left: 1, of: 2 }]); widgets.team()(all[1], [{ id: 'b', icon: evil, name: evil, health: 1 }]); widgets.hotbar()(all[2], [{ id: 'c', icon: evil, key: evil }]); await new Promise(done => setTimeout(done, 30)); same('no HTML from a name', [all.map(it => it.querySelectorAll('img').length), window.evil], [[0, 0, 0], undefined]); all.forEach(it => it.remove());
