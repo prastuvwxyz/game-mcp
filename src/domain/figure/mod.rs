@@ -11,8 +11,6 @@ mod pose;
 mod recipe;
 mod style;
 
-use std::thread;
-
 use anyhow::{Result, ensure};
 use serde::Serialize;
 
@@ -20,14 +18,15 @@ pub use pose::Move;
 pub use recipe::Recipe;
 pub use style::Style;
 
-use super::effect::Drawn;
+use super::{
+    cores::each,
+    effect::Drawn,
+    sheet::{self, MAX_SIDE},
+};
 use outline::bounds;
 use paint::{Scene, Stage};
 
 pub(crate) type Spot = [f32; 2];
-
-/// The longest side of a sheet; phones do not show larger textures.
-const MAX_SIDE: u32 = 4096;
 
 /// How to show the sheet.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -141,15 +140,7 @@ pub fn draw(
         sides[1]
     );
     let [width, tall] = sides.map(|side| side as u32);
-    // As square as it can be; the side that is too long decides.
-    let columns = (1..=frames)
-        .min_by_key(|columns| (columns * width).max(frames.div_ceil(*columns) * tall))
-        .unwrap_or(1);
-    let rows = frames.div_ceil(columns);
-    ensure!(
-        columns * width <= MAX_SIDE && rows * tall <= MAX_SIDE,
-        "{frames} frames of {width}x{tall} pixels do not fit in a sheet of {MAX_SIDE}; use fewer or a smaller height"
-    );
+    let [columns, rows] = sheet::layout(frames, [width, tall])?;
     let stage = Stage {
         from,
         scale,
@@ -164,18 +155,9 @@ pub fn draw(
             ground
         },
     };
-    let pictures = each(&scenes, |scene| {
-        scene.paint(recipe, &look, &stage, [width as usize, tall as usize])
+    let pictures = each(scenes.len(), |n| {
+        scenes[n].paint(recipe, &look, &stage, [width as usize, tall as usize])
     });
-    let whole = (columns * width) as usize;
-    let mut pixels = vec![0; whole * (rows * tall) as usize * 4];
-    for (number, picture) in pictures.iter().enumerate() {
-        let (column, row) = (number % columns as usize, number / columns as usize);
-        for (y, line) in picture.chunks_exact(width as usize * 4).enumerate() {
-            let start = ((row * tall as usize + y) * whole + column * width as usize) * 4;
-            pixels[start..start + line.len()].copy_from_slice(line);
-        }
-    }
     let foot = [
         recipe.joints.hip[0] * scale - from[0],
         ground * scale - from[1],
@@ -183,7 +165,7 @@ pub fn draw(
     let lands = action
         .and_then(|action| action.lands(recipe))
         .map(|share| (share * (frames - 1) as f32).round() as u32);
-    let sheet = Sheet {
+    let shown = Sheet {
         file: String::new(),
         action,
         style,
@@ -231,29 +213,9 @@ pub fn draw(
             .collect(),
     };
     Ok((
-        Drawn {
-            width: columns * width,
-            height: rows * tall,
-            pixels,
-        },
-        sheet,
+        sheet::join(&pictures, [columns, rows], [width, tall]),
+        shown,
     ))
-}
-
-/// The same work for each one, on all cores.
-fn each<T: Sync, R: Send>(all: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let workers = thread::available_parallelism().map_or(1, usize::from);
-    thread::scope(|scope| {
-        let work = &work;
-        let parts: Vec<_> = all
-            .chunks(all.len().div_ceil(workers).max(1))
-            .map(|part| scope.spawn(move || part.iter().map(work).collect::<Vec<_>>()))
-            .collect();
-        parts
-            .into_iter()
-            .flat_map(|part| part.join().expect("drawing does not panic"))
-            .collect()
-    })
 }
 
 #[cfg(test)]

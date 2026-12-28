@@ -8,6 +8,7 @@ use serde::Serialize;
 use super::sweep::play_all;
 use crate::{
     domain::{
+        ideas::worn_out,
         monkey::{Hands, Moment, Walked},
         report::Report,
         script::{Action, MAX_STEPS},
@@ -112,7 +113,7 @@ fn judge(runs: &[Run], how: &Try) -> Checked {
         let of_hands = scenes.entry(run.walked.hands).or_default();
         of_hands.extend(run.walked.scenes.iter().cloned());
     }
-    let (mut problems, mut notes) = (broken(runs), Vec::new());
+    let (mut problems, mut notes) = (broken(runs), worn(runs));
     let start = runs.iter().find_map(|run| run.walked.scenes.first());
     let Some(start) = start else {
         notes.push(
@@ -156,6 +157,25 @@ fn judge(runs: &[Run], how: &Try) -> Checked {
         notes,
         scenes,
     }
+}
+
+/// What everybody makes first, known by the words on the screen.
+fn worn(runs: &[Run]) -> Vec<String> {
+    let all: BTreeSet<&String> = runs.iter().flat_map(|run| &run.walked.read).collect();
+    // One line at a time, so no sign is put together from two of them.
+    let mut found: BTreeMap<&str, (&String, String)> = BTreeMap::new();
+    for line in all {
+        for worn in worn_out(line) {
+            let instead = worn.instead.join("\n  - ");
+            found.entry(worn.what).or_insert((line, instead));
+        }
+    }
+    let told = |(what, (line, instead)): (&str, (&String, String))| {
+        format!(
+            "the screen says {line:?}: \"{what}\" is what everybody makes first, and players are tired of it. Other words do not help. Change what the player does, for example:\n  - {instead}"
+        )
+    };
+    found.into_iter().map(told).collect()
 }
 
 /// Each error once, with the first run that shows it.
@@ -267,6 +287,7 @@ mod tests {
                 froze: moment,
                 said: vec!["No ship was lost".to_owned()],
                 ended: true,
+                read: BTreeSet::new(),
             },
         }
     }
@@ -309,6 +330,26 @@ mod tests {
         let near = judged(&[keys(), run(Hands::Fingers, &["title", "play"], None)]);
         assert_eq!(near.problems, [""; 0]);
         assert!(near.notes[0].starts_with("only keys got to `won`"));
+    }
+
+    #[test]
+    fn a_worn_out_way_of_playing_is_told_once_with_something_to_build() {
+        let mut runs = [
+            run(Hands::Keys, &["title", "grill"], None),
+            run(Hands::Fingers, &["title", "grill"], None),
+        ];
+        for run in &mut runs {
+            let words = ["Tap in the green band", "Coins 3"].map(str::to_owned);
+            run.walked.read.extend(words);
+        }
+        let checked = judged(&runs);
+        assert_eq!(
+            (checked.problems.len(), checked.notes.len()),
+            (0, 1),
+            "{checked:?}"
+        );
+        assert!(checked.notes[0].starts_with("the screen says \"Tap in the green band\""));
+        assert_eq!(checked.notes[0].matches("\n  - ").count(), 3);
     }
 
     #[test]

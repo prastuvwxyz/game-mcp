@@ -11,12 +11,10 @@ use super::{
 };
 use crate::domain::{
     random::{Dice, mix as scramble},
-    sound::{RATE, convolve, loud_to_the_ear},
+    sound::{RATE, convolve, loud_to_the_ear, loudest_at},
 };
 
 const RATE_F: f32 = RATE as f32;
-/// The loudest part, in dB below full, to the ear. The game turns music down below its effects.
-const LEVEL: f32 = -16.0;
 const PEAK: f32 = 0.84;
 /// What rings on behind the last bar is kept this long, in seconds.
 const MOST_TAIL: f32 = 5.0;
@@ -99,7 +97,17 @@ impl Song {
                 cut(&mut note, long);
             }
             let by = 10.0_f32.powf((event.loud + player.loud) / 20.0);
-            dry.add(&note, (at * RATE_F) as usize, by, by);
+            let mut begins = (at * RATE_F) as usize;
+            if player.lands {
+                let top = loudest_at(&note.middle());
+                // What would come before the part is cut off.
+                let early = top.saturating_sub(begins);
+                note.sides()
+                    .into_iter()
+                    .for_each(|it| drop(it.drain(..early)));
+                begins = (begins + early).saturating_sub(top);
+            }
+            dry.add(&note, begins, by, by);
             before = event.pitch;
         }
         self.shape(player, &whole, &mut dry)?;
@@ -272,7 +280,7 @@ pub fn mix(song: &Song, played: Vec<((String, String), Stereo)>) -> Result<Mixed
     let top = louds.values().copied().fold(-120.0, f32::max);
     for (name, part) in &mut parts {
         // Half of the difference stays: a quiet part must still be heard over the steps and the wind.
-        let level = LEVEL - (top - louds[name]) * 0.5;
+        let level = song.level - (top - louds[name]) * 0.5;
         let even = 10.0_f32.powf((level - louds[name]) / 20.0);
         part.layers.values_mut().for_each(|it| it.scale(even));
         let gain = holds(&part.together());
@@ -430,7 +438,7 @@ mod tests {
                 .all(|it| peak(&loud(it).left) <= PEAK + 0.001)
         );
         let level = 20.0 * loud_to_the_ear(&loud("fight").middle()).log10();
-        assert!((level - LEVEL).abs() < 2.0, "{level}");
+        assert!((level + 16.0).abs() < 2.0, "{level}");
     }
 
     #[test]

@@ -36,6 +36,9 @@ pub struct Song {
     pub order: Vec<String>,
     #[serde(default)]
     pub room: Hall,
+    /// The loudest part to the ear, in dB below full: -16, and -24 for what should hardly be noticed.
+    #[serde(default = "level")]
+    pub level: f32,
     /// Another number plays it a little differently.
     #[serde(default)]
     pub seed: u64,
@@ -89,6 +92,8 @@ pub struct Player {
     pub duck: Option<Duck>,
     /// It is silenced when this one plays: an open hi-hat by a closed one.
     pub stops: Option<String>,
+    /// Its loudest moment falls on the beat instead of its beginning: a cymbal that swells into the next part.
+    pub lands: bool,
     /// It rings on after the key is let go: drums, bells, a harp.
     pub rings: bool,
     /// Seconds until it is silent when the key is let go.
@@ -271,6 +276,7 @@ impl Song {
         within("beats", self.beats as f32, 1.0, 16.0)?;
         within("swing", self.swing, 0.4, 0.75)?;
         ensure!([8, 16].contains(&self.swings), "`swings` is 8 or 16");
+        within("level", self.level, -40.0, -10.0)?;
         within("room.long", self.room.long, 0.1, 6.0)?;
         within("room.dark", self.room.dark, 0.0, 1.0)?;
         Key::read(&self.key)?;
@@ -725,6 +731,9 @@ fn within(name: &str, value: f32, low: f32, high: f32) -> Result<()> {
     Ok(())
 }
 
+fn level() -> f32 {
+    -16.0
+}
 fn four() -> u32 {
     4
 }

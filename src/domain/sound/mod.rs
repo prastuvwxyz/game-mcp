@@ -128,7 +128,7 @@ fn rises(samples: &[f32]) -> f32 {
     (begins * PART) as f32 / RATE_F
 }
 
-fn loudest_at(samples: &[f32]) -> usize {
+pub(super) fn loudest_at(samples: &[f32]) -> usize {
     (0..samples.len())
         .max_by(|&a, &b| samples[a].abs().total_cmp(&samples[b].abs()))
         .unwrap_or(0)

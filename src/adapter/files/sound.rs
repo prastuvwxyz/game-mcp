@@ -3,13 +3,13 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
 };
 
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 
-use super::{audio, shared, write_own};
+use super::{audio, beside, is_inside, shared, write_own};
 use crate::domain::sound::{Cut, Recipe, Recording, Sound, Told, tell, unlike};
 
 /// Which files belong to which sound, for `kit/web/sound.js`.
@@ -194,25 +194,6 @@ pub(super) fn alike(name: &str, folder: &Path) -> Result<Vec<PathBuf>> {
             beside(&parts.collect::<Vec<_>>().join("/"), folder)
         })
         .collect()
-}
-
-/// By its words alone: no way up, and not from the root.
-fn is_inside(name: &str) -> bool {
-    Path::new(name)
-        .components()
-        .all(|it| matches!(it, Component::Normal(_)))
-}
-
-/// A recipe from a stranger must not read elsewhere, by its words or through a link.
-fn beside(name: &str, folder: &Path) -> Result<PathBuf> {
-    let outside = || format!("{name} is not a file in the folder of the recipe");
-    ensure!(is_inside(name), outside());
-    let file = folder.join(name).canonicalize().with_context(outside)?;
-    ensure!(
-        file.starts_with(folder.canonicalize()?) && file.is_file(),
-        outside()
-    );
-    Ok(file)
 }
 
 fn load(file: &Path) -> Result<Recording> {

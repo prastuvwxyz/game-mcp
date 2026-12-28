@@ -23,7 +23,7 @@ export class Music {
       } catch (it) { this.trouble = `${file}: ${it.message}`; }
     }));
   }
-  /** At the next bar, or at once when nothing plays. A part that is heard `once` goes back to the one before. `at`: 'end' waits until the part is over. */
+  /** At the next bar, or at once when nothing plays. A part that is heard `once` goes back to the one before, or is followed by nothing. `at`: 'end' waits until the part is over. */
   play(part, { at = 'bar' } = {}) {
     if (!this.list.parts[part]) throw new Error(`there is no part ${part}`);
     if (this.wanted?.part === part || !this.wanted && this.now?.part === part) return;
@@ -59,7 +59,10 @@ export class Music {
       // What rings goes on ringing into the first beat, and no further: behind it stands the next bar of the old part.
       if (begins < ends - 0.01) this.#stop(this.now, begins, 0.12);
       this.wanted = null;
-    } else if (!this.next && ends - now < AHEAD) this.next = this.#start(this.now.back ?? this.now.part, ends);
+    } else if (!this.next && ends - now < AHEAD) {
+      const after = this.list.parts[this.now.part].once ? this.now.back : this.now.part;
+      if (after) this.next = this.#start(after, ends); else if (now >= ends) this.now = null; // a win with nothing before it: then it is quiet
+    }
   }
   /** A new context, the first or after a call: nothing of the old one plays. */
   #begin(audio) {

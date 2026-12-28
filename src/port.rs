@@ -94,7 +94,8 @@ pub struct OpenOptions {
     pub own_loop: bool,
     /// Web only: a command that starts the game's own server, for `restart`.
     pub server: Option<String>,
-    /// How long one call into the game may run, so an endless loop in the game ends as an error.
+    /// How long one call into the game may run, so an endless loop in the game ends as an error. A web page may take
+    /// as long to load.
     pub call_timeout: Duration,
 }
 
