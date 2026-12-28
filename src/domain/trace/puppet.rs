@@ -386,20 +386,26 @@ fn cut<'a>(grid: &Grid, labels: &[u32], recipe: &'a Recipe) -> Result<Vec<Limb<'
     let mut owners = owners(grid, labels, &recipe.parts);
     let fills = fills(grid, labels);
     let thin = thin(grid, labels, &fills);
-    let dark = |label: u32| {
-        fills
-            .get(&label)
-            .is_some_and(|(fill, _)| bright(fill.colour) < 60.0)
+    let start = |label: usize| {
+        let fill = fills.get(&(label as u32)).map(|(fill, _)| fill);
+        let line = thin[label] && fill.is_some_and(|fill| bright(fill.colour) < 60.0);
+        match (line, thin[label]) {
+            (true, _) => Start::Never,
+            (_, true) => Start::Late,
+            _ => Start::Now,
+        }
     };
+    let starts: Vec<Start> = (0..thin.len()).map(start).collect();
+    splinters(grid, labels, &mut owners);
     lines_forward(grid, labels, &mut owners, |label| {
-        thin[label as usize] && dark(label)
+        starts[label as usize] == Start::Never
     });
     let border = border(grid, labels);
     // How near the nearest part so far is to each place.
     let mut near = vec![u16::MAX; labels.len()];
     let shapes: Vec<Vec<Shape>> = (0..recipe.parts.len())
         .map(|n| {
-            let own = fill_in(grid, labels, &owners, n as u8, &thin, &border, &mut near);
+            let own = fill_in(grid, labels, &owners, n as u8, &starts, &border, &mut near);
             shapes(grid, &own, &fills)
         })
         .collect();
@@ -480,6 +486,46 @@ fn owners(grid: &Grid, labels: &[u32], parts: &[Part]) -> Vec<u8> {
     owners
 }
 
+/// What two outlines leave between them, or cut off, goes to the part it touches most: else a gap opens there.
+fn splinters(grid: &Grid, labels: &[u32], owners: &mut [u8]) {
+    let mut seen = vec![false; labels.len()];
+    for start in 0..labels.len() {
+        if labels[start] == NONE || seen[start] {
+            continue;
+        }
+        seen[start] = true;
+        let own = owners[start];
+        let (mut piece, mut done) = (vec![start], 0);
+        let (mut around, mut touches) = (0_usize, [0_usize; 256]);
+        while done < piece.len() {
+            for near in grid.around(piece[done]) {
+                match near {
+                    Some(near) if labels[near] != NONE && owners[near] == own => {
+                        if !seen[near] {
+                            seen[near] = true;
+                            piece.push(near);
+                        }
+                    }
+                    Some(near) if labels[near] != NONE => {
+                        around += 1;
+                        touches[owners[near] as usize] += 1;
+                    }
+                    _ => around += 1,
+                }
+            }
+            done += 1;
+        }
+        let small = piece.len() < 24 * 24 * FINE * FINE;
+        let narrow = piece.len() * 2 < around * 9 * FINE;
+        let most = (0..256).max_by_key(|part| touches[*part]).unwrap_or(0);
+        if (small || narrow) && touches[most] * 3 > around {
+            for n in piece {
+                owners[n] = most as u8;
+            }
+        }
+    }
+}
+
 /// The dark line between two parts goes with the one in front: it is the edge of that one. As far as a line is thick,
 /// from what is no line: the line of the part behind stays whole where the two meet.
 fn lines_forward(grid: &Grid, labels: &[u32], owners: &mut [u8], line: impl Fn(u32) -> bool) {
@@ -491,7 +537,7 @@ fn lines_forward(grid: &Grid, labels: &[u32], owners: &mut [u8], line: impl Fn(u
     for n in &last {
         reached[*n] = owners[*n] + 1;
     }
-    for _ in 0..5 * FINE {
+    for _ in 0..4 * FINE {
         let next: Vec<(usize, u8)> = last
             .iter()
             .flat_map(|n| {
@@ -552,6 +598,16 @@ fn border(grid: &Grid, labels: &[u32]) -> Vec<u16> {
     steps
 }
 
+/// Whether what is hidden is filled in from an area.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Start {
+    Now,
+    /// A narrow lock of hair, a trim: only where nothing wider is near.
+    Late,
+    /// A dark line.
+    Never,
+}
+
 /// The areas of one part, and on behind the parts before it: each hidden place gets the nearest area that is no line.
 /// Beside the background it gets narrow, or a cloth that swings shows the end of what was filled in.
 fn fill_in(
@@ -559,7 +615,7 @@ fn fill_in(
     labels: &[u32],
     owners: &[u8],
     part: u8,
-    thin: &[bool],
+    starts: &[Start],
     border: &[u16],
     before: &mut [u16],
 ) -> Vec<u32> {
@@ -570,15 +626,29 @@ fn fill_in(
         .collect();
     let mut steps = vec![u16::MAX; labels.len()];
     let mut nearest = own.clone();
-    let mut next = VecDeque::new();
-    for n in 0..labels.len() {
-        if shown(n) && !thin[labels[n] as usize] {
-            steps[n] = 0;
-            next.push_back(n);
-        }
+    let from = |start: Start| {
+        (0..labels.len()).filter(move |n| shown(*n) && starts[labels[*n] as usize] == start)
+    };
+    let mut next: VecDeque<usize> = from(Start::Now).collect();
+    for n in &next {
+        steps[*n] = 0;
     }
+    let mut later = true;
     let most = BEHIND * FINE as u16;
-    while let Some(n) = next.pop_front() {
+    let late = 8 * FINE as u16;
+    loop {
+        if later && next.front().is_none_or(|n| steps[*n] >= late) {
+            later = false;
+            for n in from(Start::Late) {
+                if steps[n] > late {
+                    (steps[n], nearest[n]) = (late, labels[n]);
+                    next.push_front(n);
+                }
+            }
+        }
+        let Some(n) = next.pop_front() else {
+            break;
+        };
         if steps[n] >= most {
             continue;
         }
@@ -587,7 +657,8 @@ fn fill_in(
                 steps[near] = steps[n] + 1;
                 nearest[near] = nearest[n];
                 next.push_back(near);
-                let narrow = border[near] < 16 * FINE as u16 && steps[near] > border[near] * 2;
+                let narrow = border[near] < 16 * FINE as u16
+                    && steps[near] > border[near] * 2 + 6 * FINE as u16;
                 // Between two legs a cape is seen, not more of a leg.
                 if hidden(near) && !narrow && steps[near] <= before[near] {
                     own[near] = nearest[near];
@@ -595,8 +666,10 @@ fn fill_in(
             }
         }
     }
-    for (before, steps) in before.iter_mut().zip(steps) {
-        *before = steps.min(*before);
+    for ((before, steps), own) in before.iter_mut().zip(steps).zip(&own) {
+        if *own != NONE {
+            *before = steps.min(*before);
+        }
     }
     own
 }
@@ -741,6 +814,23 @@ mod tests {
         assert!(low[0] < 70.0 && low[0] > 30.0, "{low:?}");
         assert!((high[0] - 100.0).abs() < 1.0, "{high:?}");
         // The body in front takes nothing of the cape.
+        let [_, high] = bounds(limbs[1].shapes.iter());
+        assert!((high[0] - 80.0).abs() < 1.5, "{high:?}");
+    }
+
+    #[test]
+    fn what_two_outlines_leave_between_them_moves_with_its_neighbour() {
+        // The body is outlined too, 4 pixels short of the cape; the head takes the rest.
+        let text = RECIPE
+            .replace(
+                r#""joint": [60, 100]"#,
+                r#""joint": [60, 100], "areas": [[[38, 33], [76, 33], [76, 152], [38, 152]]]"#,
+            )
+            .replace(r#", "areas": [[[44, 5], [76, 5], [76, 33], [44, 33]]]"#, "");
+        let recipe = Recipe::read(&text).unwrap();
+        let limbs = cut_up(&recipe);
+        let [_, high] = bounds(limbs[2].shapes.iter());
+        assert!(high[1] < 40.0, "{high:?}");
         let [_, high] = bounds(limbs[1].shapes.iter());
         assert!((high[0] - 80.0).abs() < 1.5, "{high:?}");
     }
