@@ -62,7 +62,7 @@ pub use party::Party;
 const ANSWER_GRACE: Duration = Duration::from_secs(2);
 /// A page that is elsewhere for this long has left; before that it may still be on its way.
 const ARRIVE_GRACE: Duration = Duration::from_secs(2);
-/// How long the page may take to load.
+/// How long the page may take to load, or as long as one call when that is more.
 const LOAD_TIMEOUT: Duration = Duration::from_secs(15);
 /// An MCP session may sit idle while the agent edits code; after this the browser is dropped.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(60 * 60);
@@ -433,7 +433,7 @@ impl WebGame {
     /// True when the game has a hook, false when it has loaded without one.
     fn wait_until_loaded(&self) -> Result<bool> {
         let (started, mut last_here) = (Instant::now(), Instant::now());
-        while started.elapsed() < LOAD_TIMEOUT {
+        while started.elapsed() < LOAD_TIMEOUT.max(self.call_timeout) {
             match self.ensure_local() {
                 Ok(()) => last_here = Instant::now(),
                 Err(left) if last_here.elapsed() > ARRIVE_GRACE => return Err(left),

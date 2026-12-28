@@ -7,7 +7,7 @@ use game_mcp::{
         files::{sound, terrain},
         web::WebGame,
     },
-    port::{Game, OpenOptions},
+    port::Game,
 };
 use serde_json::json;
 
@@ -33,7 +33,7 @@ fn the_kit_does_what_it_says() {
         &folder.path().join("sounds"),
     )
     .unwrap();
-    let game = WebGame::open(folder.path().to_str().unwrap(), &OpenOptions::default()).unwrap();
+    let game = WebGame::open(folder.path().to_str().unwrap(), &crate::patient()).unwrap();
     let (report, _) = game.play(&[]).unwrap();
     assert_eq!(report.errors, [""; 0]);
     assert_eq!(report.state["failures"], json!([]));

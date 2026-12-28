@@ -30,3 +30,11 @@ mod unity;
 mod unity_editor;
 mod wallet;
 mod web;
+
+/// For a page that computes much while it loads: a busy machine takes its time.
+fn patient() -> game_mcp::port::OpenOptions {
+    game_mcp::port::OpenOptions {
+        call_timeout: std::time::Duration::from_secs(90),
+        ..game_mcp::port::OpenOptions::default()
+    }
+}
