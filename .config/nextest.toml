@@ -1,6 +1,12 @@
 # How CI runs the tests: `cargo nextest run --profile ci --run-ignored all`.
 nextest-version = "0.9.100"
 
+# A test starts this program.
+[[profile.default.archive.include]]
+path = "debug/examples/wallet"
+relative-to = "target"
+on-missing = "error"
+
 [profile.ci]
 fail-fast = false
 # These need an open Unity, a window of Safari or a graphics card.

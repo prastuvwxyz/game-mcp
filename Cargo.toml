@@ -45,4 +45,6 @@ objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std"
 
 # Making models is arithmetic: without this its tests take ten times as long.
 [profile.dev]
+opt-level = 0
+[profile.dev.package."*"]
 opt-level = 1
