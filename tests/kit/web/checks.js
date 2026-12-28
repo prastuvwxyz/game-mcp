@@ -25,6 +25,7 @@ import { runs } from './stand.js';
 import * as THREE from './three.module.js';
 import { EffectSheet, Trail } from './effects.js';
 import { paper, direction } from './paper.js';
+import { puppet } from './puppet.js';
 import { resolver, roll, shuffle, draw as drawCards, worth } from './cards.js';
 import { prove, answers } from './prove.js';
 import { Big, price, affordable } from './big.js';
@@ -808,6 +809,26 @@ window.failures = failures;
   geometry.computeBoundingBox(); same('stands on its feet', [geometry.boundingBox.min.y, geometry.boundingBox.max.y], [-0.5, 1.5]);
   hero.object.position.set(1, 0, 1); hero.face({ position: { x: 5, y: 30, z: 1 } }); near('turns to the camera, upright', hero.object.rotation.y, Math.PI / 2); same('does not lean', [hero.object.rotation.x, hero.object.rotation.z], [0, 0]);
   hero.dispose();
+}
+
+// puppet: a drawn figure bent anew for every picture of the screen
+{
+  const picture = document.createElement('canvas'), ink = picture.getContext('2d'); picture.width = 40; picture.height = 20;
+  ink.fillStyle = '#f00'; ink.fillRect(0, 0, 20, 20); ink.fillStyle = '#00f'; ink.fillRect(20, 0, 20, 20);
+  const still = Array(8).fill(0), right = far => [far, 0, far, 0, far, 0, far, 0].map(n => n * 10), wave = Array.from({ length: 16 }, (_, i) => right(Math.round(100 * Math.sin(i / 16 * 2 * Math.PI)) / 10));
+  const data = { width: 60, height: 40, foot: [30, 40], seconds: 2, looped: true, parts: [
+    { name: 'body', cut: [0, 0, 20, 20], at: [10, 10], net: [1, 1], moves: Array(16).fill(still) },
+    { name: 'arm', cut: [20, 0, 20, 20], at: [20, 10], net: [1, 1], moves: wave },
+  ] };
+  const hero = puppet({ data, picture }), x = seconds => hero.places(seconds)[8];
+  near('goes through what was kept', x(0.5), 30, 0.01); near('and smoothly between', x(2 * 2.5 / 16), 20 + 10 * Math.sin(2.5 / 16 * 2 * Math.PI), 0.05);
+  near('without a jump at the end', x(1.9999), x(0), 0.02); same('what stays stays', Array.from(hero.places(0.7).slice(0, 2)), [10, 10]);
+  const look = document.createElement('canvas'); look.width = 60; look.height = 40;
+  const seen = (seconds, at) => { hero.draw(seconds); const g = look.getContext('2d'); g.clearRect(0, 0, 60, 40); g.drawImage(hero.canvas, 0, 0); return Array.from(g.getImageData(at, 20, 1, 1).data); };
+  same('the later part lies in front', [seen(0, 15), seen(0, 25), seen(1.5, 15)], [[255, 0, 0, 255], [0, 0, 255, 255], [0, 0, 255, 255]]);
+  same('clear around the figure', [seen(0, 5), seen(0.5, 25)], [[0, 0, 0, 0], [255, 0, 0, 255]]);
+  hero.dispose();
+  const large = puppet({ data, picture, height: 80 }); same('as large as you ask', [large.canvas.width, large.canvas.height, ...large.foot], [120, 80, 60, 80]); large.dispose();
 }
 
 const threw = run => { try { run(); return null; } catch (error) { return error.message; } };

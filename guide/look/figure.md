@@ -1,6 +1,6 @@
 # A 2D figure: a hero or an enemy, drawn and moved
 
-`game-mcp figure boss.json run.png --move run`, in a shell, draws a figure on two legs with all frames in one .png. No image generator, no drawing program.
+`game-mcp figure boss.json run.png --move run`, in a shell, draws a figure on two legs with all frames in one .png. No image generator, no drawing program. A picture of the hero is there already: **guide trace**.
 
 Do not draw a body: `"body"` gives one, with muscles, a face from the side, and a natural way to stand. `"pieces"` dress it: clothes, armour and weapons with a sharp outline, ready for all moves. Then draw, in `"parts"`, only what nobody else has: **guide figure-parts**.
 
