@@ -626,12 +626,14 @@ fn with_check_options(mut url: Url, seed: u32, is_manual: bool) -> Url {
         .filter(|(name, _)| name != "manual" && name != "seed")
         .map(|(name, value)| (name.into_owned(), value.into_owned()))
         .collect();
+    // Whoever plays the game's own loop comes without a seed, as a person does.
     let manual = is_manual.then_some(("manual", "1"));
+    let seed = is_manual.then(|| ("seed", seed.to_string()));
     url.query_pairs_mut()
         .clear()
         .extend_pairs(kept)
         .extend_pairs(manual)
-        .append_pair("seed", &seed.to_string());
+        .extend_pairs(seed);
     url
 }
 
@@ -661,7 +663,7 @@ mod tests {
         );
         assert_eq!(
             with_check_options(url, 7, false).as_str(),
-            "http://localhost/?level=2&seed=7"
+            "http://localhost/?level=2"
         );
     }
 }

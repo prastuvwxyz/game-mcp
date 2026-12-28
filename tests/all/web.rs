@@ -423,6 +423,60 @@ fn a_check_finds_what_a_hook_hides() {
     );
 }
 
+/// A game of ten guests, then a wait of sixteen seconds, and "again" with the seed of the first game.
+#[test]
+fn a_check_finds_the_same_game_again_and_a_long_wait() {
+    let game = |next: &str, wait: u32| {
+        page(&format!(
+            "document.documentElement.append(Object.assign(document.createElement('canvas'), {{ width: 390, height: 600 }}));
+             const pen = document.querySelector('canvas').getContext('2d'), params = new URLSearchParams(location.search);
+             let seed = Number(params.get('seed') ?? Date.now()), scene = 'title', time = 0, asked = false;
+             const guest = i => Math.imul(seed + i, 0x9e3779b1) >>> 20;
+             const update = () => {{
+               time++;
+               if (scene === 'shop' && time > 600 + {wait}) {{ scene = 'over'; time = 0; }}
+               if (asked && scene !== 'shop') {{ if (scene === 'over') {next}; scene = scene === 'over' ? 'title' : 'shop'; time = 0; }}
+               asked = false;
+             }};
+             const words = () => scene === 'title' ? 'Start (Q)' : scene === 'over' ? 'Again (Q)' : time < 600 ? 'Guest ' + guest(Math.floor(time / 60)) : 'Closed ' + time;
+             addEventListener('pointerdown', () => {{ asked = true; }});
+             addEventListener('keydown', event => {{ if (event.code === 'KeyQ') asked = true; }});
+             window.game = {{ get scene() {{ return scene; }}, get state() {{ return {{ time, seed }}; }}, press() {{}}, hold() {{}}, step() {{}} }};
+             const loop = () => {{ update(); pen.clearRect(0, 0, 390, 600); pen.fillText(words(), 100, 300); requestAnimationFrame(loop); }};
+             requestAnimationFrame(loop);"
+        ))
+    };
+    let notes = |next: &str, wait: u32| {
+        let folder = game(next, wait);
+        game_mcp::usecase::check::check(
+            |options| Ok(Box::new(WebGame::open(path(&folder), options)?)),
+            4,
+            &OpenOptions::default(),
+            &game_mcp::usecase::check::Try {
+                steps: 1700,
+                seeds: 1,
+                win: None,
+            },
+        )
+        .unwrap()
+        .notes
+        .join("\n")
+    };
+    let (dull, good) = std::thread::scope(|both| {
+        let good = both.spawn(|| notes("seed++", 0));
+        (notes("time = 0", 960), good.join().unwrap())
+    });
+    assert!(
+        dull.contains("the game after the end is the first one again"),
+        "{dull}"
+    );
+    assert!(dull.contains("changed nothing in `shop`"), "{dull}");
+    assert!(
+        !good.contains("first one again") && !good.contains("changed nothing"),
+        "{good}"
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn chrome_and_the_server_end_when_game_mcp_is_killed() {

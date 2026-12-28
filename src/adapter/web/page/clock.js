@@ -12,7 +12,8 @@ delete window.__gameMcpTape; // it holds saves; nothing else in the page needs i
 const isOwn = Boolean(window.__gameMcpOwn);
 let played = 0, player = null;
 if (seed !== undefined) {
-  const start = Date.UTC(2026, 0, 1), RealDate = Date;
+  // For its own loop a game gets no seed: it must find one, as for a person, and may take the time.
+  const start = Date.UTC(2026, 0, 1) + (window.__gameMcpOwn ? seed * 3_723_457 : 0), RealDate = Date;
   window.Date = class extends RealDate {
     constructor(...args) { if (args.length) super(...args); else super(start + now); }
     static now() { return Math.floor(start + now); }
