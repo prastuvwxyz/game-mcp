@@ -604,6 +604,56 @@ fn again(grid: &Grid, labels: &mut [u32], detail: u32) {
     }
 }
 
+/// The white rim of a figure beside a shadow is greyer, and in splinters: small light areas that touch each other,
+/// thin together, between the background and the dark line of the figure.
+fn halo(
+    borders: &[([usize; 2], u32)],
+    size: &[u32],
+    away: &[bool],
+    light: impl Fn(usize) -> bool,
+    bright: impl Fn(usize) -> f32,
+) -> Vec<usize> {
+    let small: Vec<bool> = (0..size.len()).map(|n| !away[n] && light(n)).collect();
+    let mut near = vec![Vec::new(); size.len()];
+    for ([a, b], long) in borders {
+        near[*a].push((*b, *long));
+        near[*b].push((*a, *long));
+    }
+    let mut seen = vec![false; size.len()];
+    let mut all = Vec::new();
+    for start in (0..size.len()).filter(|n| small[*n]) {
+        if seen[start] {
+            continue;
+        }
+        seen[start] = true;
+        let (mut group, mut done) = (vec![start], 0);
+        let (mut inside, mut outside, mut beside) = (0, 0, 0.0);
+        while done < group.len() {
+            for (other, long) in &near[group[done]] {
+                if away[*other] {
+                    outside += long;
+                } else if !small[*other] {
+                    inside += long;
+                    beside += bright(*other) * *long as f32;
+                } else if !seen[*other] {
+                    seen[*other] = true;
+                    group.push(*other);
+                }
+            }
+            done += 1;
+        }
+        let whole: u32 = group.iter().map(|label| size[*label]).sum();
+        let thin = whole < (inside + outside) * 3 * FINE as u32;
+        // A bead on a cord is small and open on both sides; a light band across the figure has the line on both.
+        let bead = whole as usize <= 6 * FINE * FINE && outside > inside;
+        let rim = !bead && outside * 3 > inside * 2;
+        if thin && rim && beside < 95.0 * inside as f32 {
+            all.extend(group);
+        }
+    }
+    all
+}
+
 /// Where the line around a kept area is open, its colour runs out along the line: that thin edge goes.
 fn peel(grid: &Grid, labels: &mut [u32], label: u32) {
     let own: Vec<usize> = (0..labels.len()).filter(|n| labels[*n] == label).collect();
@@ -785,6 +835,16 @@ fn clear(
                     !away[*label] && !stays[*label] && (thin && pale || open || floor || white)
                 })
                 .collect();
+            let light = |label: usize| {
+                !stays[label]
+                    && (size[label] as usize) < 300 * FINE * FINE
+                    && bright(mean(label)) > bright(*ground) - 90.0
+            };
+            let rim = if rim.is_empty() {
+                halo(&borders, &size, &away, light, |label| bright(mean(label)))
+            } else {
+                rim
+            };
             if rim.is_empty() {
                 break;
             }
@@ -1421,6 +1481,32 @@ mod tests {
             };
             assert_eq!((place(29.0), place(31.0)), (255, 0));
         }
+    }
+
+    #[test]
+    fn the_grey_rim_between_a_line_and_a_shadow_goes_with_the_shadow() {
+        let shoe = picture(|x, y| {
+            let far = (x - 45.0).hypot(y - 40.0);
+            if far < 14.0 {
+                [150, 150, 165]
+            } else if far < 18.0 {
+                [20, 18, 22]
+            } else if far < 19.6 && y > 40.0 {
+                [205, 203, 206]
+            } else if (40.0..66.0).contains(&y) && (15.0..75.0).contains(&x) {
+                [120, 124, 140]
+            } else {
+                [232, 232, 234]
+            }
+        });
+        let wish = Wish {
+            without: vec![[20, 50], [70, 50]],
+            ..WISH
+        };
+        let drawn = trace(&shoe, &wish).unwrap().draw(80).unwrap();
+        // Below the line nothing is left, and the line and what it holds stay.
+        assert_eq!(at(&drawn, 45, 59)[3], 0);
+        assert_eq!((at(&drawn, 45, 55)[3], at(&drawn, 45, 40)[3]), (255, 255));
     }
 
     #[test]
