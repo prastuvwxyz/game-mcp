@@ -7,10 +7,7 @@ use std::{
 };
 
 use base64::{Engine, prelude::BASE64_STANDARD};
-use game_mcp::{
-    adapter::web::WebGame,
-    port::{Game, OpenOptions},
-};
+use game_mcp::{adapter::web::WebGame, port::Game};
 use serde_json::Value;
 
 /// The .NET SDK: on the path, or the one inside a Unity Editor.
@@ -113,7 +110,7 @@ fn both(files: &[&str], script: &str, sources: &[&str]) -> Option<(Vec<String>, 
         ),
     )
     .unwrap();
-    let game = WebGame::open(folder.path().to_str().unwrap(), &OpenOptions::default()).unwrap();
+    let game = WebGame::open(folder.path().to_str().unwrap(), &crate::patient()).unwrap();
     assert_eq!(game.play(&[]).unwrap().0.errors, [""; 0]);
     // An answer of the game is cut when it is long, so the story comes in parts. It is plain ASCII.
     let mut text = String::new();

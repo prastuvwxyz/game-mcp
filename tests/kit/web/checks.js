@@ -39,6 +39,12 @@ import { measure, mix } from './meter.js';
 import { Ambience, PLACES } from './ambience.js';
 import { Predict, Others, changed, limit } from './net.js';
 
+// The hook comes first and says when the checks are over. Some of them wait for sound to be made, and a page that is
+// quiet for a moment without a hook counts as loaded.
+let over;
+window.game = { scene: 'checking', state: {}, over: new Promise(done => { over = done; }), press() {}, hold() {}, step() {} };
+for (const wrong of ['error', 'unhandledrejection']) addEventListener(wrong, over);
+
 const failures = [];
 let checks = 0;
 const same = (what, got, want) => { checks++; if (JSON.stringify(got) !== JSON.stringify(want)) failures.push(`${what}: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`); };
@@ -912,4 +918,5 @@ const threw = run => { try { run(); return null; } catch (error) { return error.
   const sent = [], ahead = new Ahead([0, 0.5, 1, 1.5], (time, i) => sent.push(i)); ahead.update(0); ahead.update(0.31); ahead.update(0.4); ahead.update(5); same('every sound once, before its time', sent, [0, 1, 2, 3]);
 }
 
-window.game = { scene: 'done', state: { checks, failures }, press() {}, hold() {}, step() {} };
+Object.assign(window.game, { scene: 'done', state: { checks, failures } });
+over();
