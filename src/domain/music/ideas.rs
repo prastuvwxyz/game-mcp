@@ -152,6 +152,13 @@ pub struct Idea {
     pub start: String,
 }
 
+impl Idea {
+    /// Its name as that of a file, without an ending.
+    pub fn file(&self) -> String {
+        self.name.replace(' ', "-")
+    }
+}
+
 /// The names of the feelings, for `--feel`.
 pub fn feels() -> impl Iterator<Item = &'static str> {
     FEELS.iter().map(|it| it.0)

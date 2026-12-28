@@ -86,6 +86,9 @@ enum MusicCommand {
         /// Where the recordings are, from the folder of the recipe on.
         #[arg(long, default_value = "instruments")]
         recordings: String,
+        /// Writes each recipe into this folder, ready for `music make`, instead of printing it.
+        #[arg(long)]
+        save: Option<PathBuf>,
         /// Only this one: "dub", "war drums", ...
         #[arg(long, conflicts_with_all = ["feels", "many"])]
         style: Option<String>,
@@ -845,6 +848,7 @@ pub fn run() -> Result<ExitCode> {
             many,
             seed,
             recordings,
+            save,
             style,
             all,
         }) => {
@@ -869,10 +873,20 @@ pub fn run() -> Result<ExitCode> {
                         "Recordings, if you have none: sh instruments.sh {recordings} {needs}"
                     );
                 }
-                println!("{}", it.start);
+                match &save {
+                    Some(folder) => {
+                        let file = music::save_idea(&it, folder)?;
+                        let (file, folder) = (file.display(), folder.display());
+                        println!(
+                            "Listen: game-mcp music make {file} {folder}/{}\n",
+                            it.file()
+                        );
+                    }
+                    None => println!("{}", it.start),
+                }
             }
             println!(
-                "Take one, or two that you cross. Keep its players and its rhythm, change the tune until it is yours, and write the other parts of the game with `like`. Nobody can hear this for you: let a person choose between two. instruments.sh is `guide kit/music/instruments.sh`."
+                "Each is a whole recipe that `music make` plays as it is; `--save .` writes them as files. Take one, or two that you cross. Keep its players and its rhythm, change the tune until it is yours, and write the other parts of the game with `like`. Nobody can hear this for you: let a person choose between two. instruments.sh is `guide kit/music/instruments.sh`."
             );
         }
         Command::Music(MusicCommand::Make { recipe, folder }) => {

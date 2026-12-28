@@ -1,6 +1,6 @@
 # Music: by its job first, then by its genre
 
-`game-mcp music make song.json music/` plays a recipe: notes on real recordings or made waves, one .wav for each layer of each part, and `music.json` for `kit/web/music.js`. **Do not begin with an empty page.** `game-mcp music ideas "hide from a ghost in an old hotel"` deals three directions far apart, each with a recipe that already sounds; the third is from another world. Render two, cross them if you like, and let a person choose. What comes to mind first (C major, C F G C, a tune up and down the scale) comes to everybody's.
+`game-mcp music make song.json music/` plays a recipe: notes on real recordings or made waves, one .wav for each layer of each part, and `music.json` for `kit/web/music.js`. **Do not begin with an empty page.** `game-mcp music ideas "hide from a ghost in an old hotel" --recordings instruments --save .` writes three recipes, far apart, that `make` plays as they are; the third is from another world. **Go on from one of these files**, not from a new one. Render two, cross them if you like, and let a person choose. What comes to mind first (C major, C F G C, a tune up and down the scale) comes to everybody's.
 
 **Read a whole recipe before you write your own:** `game-mcp guide kit/music/kingdom.json` prints one on real instruments, `game-mcp guide kit/music/chip.json` one that needs no recordings.
 
@@ -39,10 +39,11 @@ Choose 4 or 5 notes and use them everywhere: slow on a horn in the title, low on
 | player: `rings` | true for drums, bells, harp, plucks: it is not cut off |
 | part: `bars`, `chords`, `play`, `like`, `loud`, `once`, `then` | `play` holds a line for each player, or `{ "notes": "...", "loud": -6 }` |
 
-`chords` alone is silent: somebody has to play `c` or `1 3 5`. A line that is shorter than the part begins again.
+`chords` alone is silent: somebody has to play `c` or `1 3 5`. A line that is shorter than the part begins again. Fewer chords than bars: they begin again too.
 
+What is heard `once` goes back to the part before it, or on to its `then`; `whole.wav` has only what `order` names.
 
-- The note of a recording is read from its file name, the octave and tuning from its sound. `range` says where degrees and chords are put; a note with a name may leave it.
+- A folder without notes in its file names (drums, shaker, metal) is played with `x`, never with `1` or `D4`. The note of a recording is read from its file name, the octave and tuning from its sound. `range` says where degrees and chords are put; a note with a name may leave it.
 - Name the layers `low`, `drums`, `chords`, `tune` in every song. Then the game can treat all alike.
 - `like` takes everything from another part; `null` removes a player.
 - A bar is shared evenly by what stands in it: `x..x ..x.` for drums (`X` hard, `g` hardly), `1 . 5 -` for notes. `1 3 5 8` follow the chord, `D4` does not, `c` is the whole chord, `.` is a rest, `-` holds, `%` is the bar before, `~` slides, `^` and `_` are octaves, `!` and `?` hard and soft.

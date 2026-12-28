@@ -260,11 +260,12 @@ fn too_far(song: &Song, player: &str, takes: &Takes, events: &[Event]) -> Option
     let worst = notes().max_by(|a, b| far(a.0).total_cmp(&far(b.0)))?.0;
     if far(worst) > 5.0 {
         return Some(format!(
-            "{} is {:.0} half tones beyond its recordings, {} to {}, and will sound like a toy: another `range`, or fewer `^` and `_`",
+            "{} is {:.0} half tones beyond its recordings, {} to {}, and will sound like a toy: a `range` that begins at {} or above and ends an octave or more higher, no `^` or `_`, or another instrument",
             name(worst),
             far(worst),
             name(low),
-            name(high)
+            name(high),
+            name(low)
         ));
     }
     if song.players[player].rings {

@@ -11,7 +11,7 @@ use serde::Serialize;
 
 use super::{audio, shared, sound, write_own};
 use crate::domain::{
-    music::{Mixed, Song, Stereo, Takes, mix, signs},
+    music::{Idea, Mixed, Song, Stereo, Takes, mix, signs},
     sound::{Told, loud_to_the_ear, tell},
 };
 
@@ -163,6 +163,18 @@ pub fn make(recipe: &Path, folder: &Path) -> Result<Made> {
     }
     write_own(folder, Path::new(LIST), &serde_json::to_vec(&list)?)?;
     Ok(made)
+}
+
+/// Writes the recipe of an idea. What stands there already may be somebody's song, and stays.
+pub fn save_idea(idea: &Idea, folder: &Path) -> Result<PathBuf> {
+    let name = format!("{}.json", idea.file());
+    let file = folder.join(&name);
+    ensure!(
+        !file.exists(),
+        "{} is there already, and stays: choose another folder",
+        file.display()
+    );
+    write_own(folder, Path::new(&name), idea.start.as_bytes())
 }
 
 /// A file, a name with a star, or a folder with all that is in it.
