@@ -49,6 +49,8 @@ It prints `scene`, `state`, `errors`, `nonfinite` (state values that are NaN or 
 | `restart`, `restart:3000` | The game's server crashes and comes back after so many real milliseconds; start it with `--server "<command>"`. Web only |
 | `tape`, `tape:1` | Play a recording to its end, or to two seconds before its first marked bug. Fails when the game is not as it was; `tape:free` does not compare. See `guide tape`. Web only |
 | `layout` | Check the buttons, fields and words on the page: cut off, covered, on top of each other, too small. Web only |
+| `hud`, `hud:-font` | Can the words over the game be read on this very picture, does the camera of a phone hide any, do thumbs reach the buttons, does anything flash? `-kind` for what is meant so. Chrome only |
+| `sight:grey`, `sight:no-green`, `sight:blurred`, `sight:usual` | The next shots as these eyes see them. Chrome only |
 | `wait:500` | Let 500 real milliseconds pass at normal speed, for a game with a server |
 | `until:players>=2` | Run at normal speed until this holds, 10 seconds at most |
 | `away:3000` | The tab is hidden for 3 real seconds; with several players the others play on. Web only |
@@ -173,6 +175,24 @@ game-mcp puppet hero.json hero-live.png --live
 
 A hero or an enemy from a short recipe of shapes and materials, on a ready body with clothes, armour and weapons to choose and change, or all your own, standing, running or striking, as one .png with all frames, in 18 styles from `realistic` to `8-bit` (`--style`). Line, light, wear and motion come from the tool, so it looks the same whichever AI model writes the recipe, and no image generator is needed: `game-mcp guide figure`.
 
+`trace` and `puppet` start from a picture you have: from the front it breathes (`game-mcp guide puppet`), and from pictures of its parts, seen from the side, it has the same 15 moves (`game-mcp guide puppet-parts`).
+
+### Make a HUD and the settings
+
+```sh
+game-mcp hud racing                                             # what belongs there, where, what goes wrong; settings, screens
+game-mcp hud racing --folder looks --look all && game-mcp serve looks   # 30 looks to choose from
+game-mcp hud racing --folder my-game/hud --look asphalt
+```
+
+![The same HUD in twelve of its thirty looks](docs/hud.jpg)
+
+38 genres, for a computer, a television and a phone held both ways. With `--folder` it writes a HUD and a settings menu that work, in one of 30 looks after the most downloaded games: glass, a sports channel, stickers, neon, a notebook, pixels. `--look all` shows them beside each other. For a world of its own, `--style comic --thing sign` draws frames of wood, tickets or ink. A plan in JSON says what is where. `--has speech,online` decides which of 179 settings the game needs, with the rules of the stores. `hud` in a script then looks at your running game: can the words be read on this very picture, does a phone's camera hide any? `game-mcp guide hud`, `hudlook`, `settings` and `screens` explain it.
+
+A game with loot, skills and quests (`action rpg`, `looter`, `mmorpg`) gets all its screens too, as a small game to play and to take apart. The screens are a place, not windows, and each look has its own of four: a camp at night, a bright arena, a hangar, a sketchbook. By the fire the skills are stars, in the book they grow on a tree. `--hero my.png` puts your hero there; the things are drawn from recipes with `game-mcp model picture`. `game-mcp guide deep` explains it.
+
+![The bag in a camp and in an arena, the shop in a hangar, the skills in a sketchbook](docs/deep.jpg)
+
 ### Draw an effect
 
 ```sh
@@ -219,6 +239,7 @@ claude mcp add game -- game-mcp mcp
 | `eval` | JavaScript or C# inside the game |
 | `sweep` | One script or bot, many seeds: how often it wins, how the numbers spread |
 | `model` | Check .glb and .gltf files: triangles, bones, textures, holes, a bad normal map, and whether parts fit one skeleton |
+| `ideas` | Ways to play that differ from each other |
 | `guide` | Short how-tos and code to copy, read only when needed |
 
 The whole tool list is about 8 KB. Unity's own MCP mode lists 205 tools in 167 KB (measured with `unity mcp`, version 1.4.0, no filters).

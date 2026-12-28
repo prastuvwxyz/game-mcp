@@ -5,7 +5,8 @@ import { Shake, follow } from './feel.js';
 import { random } from './make.js';
 import { Duel, HALF, SETS } from './rules.js';
 
-const params = new URLSearchParams(location.search), seed = Number(params.get('seed')) || 1;
+const params = new URLSearchParams(location.search);
+let seed = Number(params.get('seed') ?? Date.now()); // the next fight has the next one
 
 // ---- Place
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -215,7 +216,7 @@ function clear() {
 const axis = (minus, plus) => (plus.some(k => down.has(k)) ? 1 : 0) - (minus.some(k => down.has(k)) ? 1 : 0);
 function step() {
   if (scene !== 'play') {
-    if (hit.has('Enter') || hit.has('Tap')) { clear(); duel = new Duel(seed); words = []; scene = 'play'; }
+    if (hit.has('Enter') || hit.has('Tap')) { clear(); duel = new Duel(seed++); words = []; scene = 'play'; }
     hit.clear(); return;
   }
   const x = axis(['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) + stick.dx, y = axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']) + stick.dy;

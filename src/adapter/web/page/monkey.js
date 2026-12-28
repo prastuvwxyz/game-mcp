@@ -2,7 +2,11 @@
 
 /** The words of the last frame in which something was written. */
 let written = [], writtenIn = -1;
+/** Whether the game looked for a seed in its address, so it has something to do with chance. */
+let askedSeed = false;
 if (isOwn) {
+  const { get } = URLSearchParams.prototype;
+  URLSearchParams.prototype.get = function (name) { askedSeed ||= name === 'seed'; return get.call(this, name); };
   const pen = CanvasRenderingContext2D.prototype;
   for (const name of ['fillText', 'strokeText']) {
     const draw = pen[name];
@@ -44,5 +48,6 @@ function monkeySees() {
     asks: frames.size > 0 || timers.size > 0,
     errors: (window.__gameMcpErrors ?? []).length,
     state: markOf(hasHook() ? window.game.state : null),
+    asked_seed: askedSeed,
   };
 }

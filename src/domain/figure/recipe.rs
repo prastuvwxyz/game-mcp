@@ -60,6 +60,8 @@ pub struct Recipe {
     pub far_joints: Option<Limbs>,
     /// In a front view: how it carries its weight.
     pub stance: Stance,
+    /// Its parts are pictures: the arms sit in holes of the chest, so a turn of the chest does not shift them.
+    pub pictures: bool,
     pub parts: Vec<Part>,
 }
 
@@ -111,6 +113,7 @@ impl Written {
             joints,
             far_joints,
             stance: self.stance.unwrap_or_default(),
+            pictures: false,
             parts,
         };
         recipe.check()?;
@@ -377,7 +380,7 @@ impl Recipe {
         written.complete()
     }
 
-    fn check(&self) -> Result<()> {
+    pub fn check(&self) -> Result<()> {
         ensure!(
             place(self.light) && self.light[0].hypot(self.light[1]) > 0.01,
             "light must point somewhere, for example [-0.6, -0.8]"

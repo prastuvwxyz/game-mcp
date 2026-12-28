@@ -26,7 +26,11 @@ import * as THREE from './three.module.js';
 import { EffectSheet, Trail } from './effects.js';
 import { paper, direction } from './paper.js';
 import { puppet } from './puppet.js';
+import { bladeLight } from './blade.js';
+import { swingOf, blowOf, REST } from './swing.js';
 import { resolver, roll, shuffle, draw as drawCards, worth } from './cards.js';
+import { Settings } from './settings.js';
+import * as gear from './gear.js';
 import { prove, answers } from './prove.js';
 import { Big, price, affordable } from './big.js';
 import { songClock, tempo, Judge, lateness, Ahead } from './beat.js';
@@ -185,7 +189,9 @@ const length = path => path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x 
     begun.length = 0; music.play('fight'); to(3);
     same('another part begins at the next bar', told()[0], 'fight 2.56');
     same('and a beat can be waited for', Math.abs((sounds.audio.currentTime + music.wait(1) - 2.56) / 0.25 % 1 - Math.round((sounds.audio.currentTime + music.wait(1) - 2.56) / 0.25 % 1)) < 1e-6, true);
-    begun.length = 0; music.play('win'); to(4.2); same('a win is heard once, then what was before', told().slice(0, 2), ['win 3.06', 'fight 3.56']);
+    // Into a fight and out of it before the bar is over: the fight is never heard.
+    music.play('calm'); const fights = begun.length; music.play('fight'); to(3.7); same('a change of mind counts', [music.now.of, begun.slice(fights).some(it => names.get(it.buffer) === 'calm' && it.ends === undefined)], ['fight', false]);
+    begun.length = 0; music.play('win'); to(4.8); same('a win is heard once, then what was before', told().slice(0, 2), ['win 4.06', 'fight 4.56']);
     music.build(['low', 'tune'], 0.5); same('half a combo is half of the second layer', [music.layers.get('low').to, music.layers.get('tune').to], [1, 0.5]);
     music.dull(900); music.dull(900); same('the light is taken out once', edges, [900]);
     begun.length = 0; sounds.audio = fake(); music.update(); same('a new context goes on with the part', [told(), music.layers.get('tune').gain.gain.value], [['fight 0.06'], 0.5]);
@@ -841,20 +847,50 @@ window.failures = failures;
 {
   const picture = document.createElement('canvas'), ink = picture.getContext('2d'); picture.width = 40; picture.height = 20;
   ink.fillStyle = '#f00'; ink.fillRect(0, 0, 20, 20); ink.fillStyle = '#00f'; ink.fillRect(20, 0, 20, 20);
-  const still = Array(8).fill(0), right = far => [far, 0, far, 0, far, 0, far, 0].map(n => n * 10), wave = Array.from({ length: 16 }, (_, i) => right(Math.round(100 * Math.sin(i / 16 * 2 * Math.PI)) / 10));
-  const data = { width: 60, height: 40, foot: [30, 40], seconds: 2, looped: true, parts: [
-    { name: 'body', cut: [0, 0, 20, 20], at: [10, 10], net: [1, 1], moves: Array(16).fill(still) },
-    { name: 'arm', cut: [20, 0, 20, 20], at: [20, 10], net: [1, 1], moves: wave },
-  ] };
-  const hero = puppet({ data, picture }), x = seconds => hero.places(seconds)[8];
+  const square = (x, y) => [x, y, x + 20, y, x, y + 20, x + 20, y + 20].map(n => n * 10), body = square(10, 10), still = Array(16).fill(body);
+  const wave = Array.from({ length: 16 }, (_, i) => square(20 + 10 * Math.sin(i / 16 * 2 * Math.PI), 10).map(Math.round));
+  const data = { width: 60, height: 40, foot: [30, 40], blade: { part: 1, grip: [0, 0.5], tip: [1, 0.5] },
+    moves: [{ name: 'idle', seconds: 2, looped: true, moments: 16 }, { name: 'attack', seconds: 1, looped: false, moments: 2, lands: 0.5 }], parts: [
+      { name: 'body', cut: [0, 0, 20, 20], net: [1, 1], ways: [still, [body, body]] },
+      { name: 'arm', cut: [20, 0, 20, 20], net: [1, 1], ways: [wave, [square(20, 10), square(40, 10)]] },
+    ] };
+  const hero = puppet({ data, picture }), x = (...when) => hero.places(...when)[8];
   near('goes through what was kept', x(0.5), 30, 0.01); near('and smoothly between', x(2 * 2.5 / 16), 20 + 10 * Math.sin(2.5 / 16 * 2 * Math.PI), 0.05);
   near('without a jump at the end', x(1.9999), x(0), 0.02); same('what stays stays', Array.from(hero.places(0.7).slice(0, 2)), [10, 10]);
+  same('a blow ends and stays there', [x(0, 'attack'), x(1, 'attack'), x(9, 'attack')], [20, 40, 40]);
+  same('a soft change between two moves', x(1, 'attack', { from: 'idle', at: 0, share: 0.25 }), 25);
+  hero.places(1, 'attack'); same('hand and tip of the weapon', hero.blade(), [[40, 20], [60, 20]]); same('what a move is', hero.moves.attack.lands, 0.5);
   const look = document.createElement('canvas'); look.width = 60; look.height = 40;
   const seen = (seconds, at) => { hero.draw(seconds); const g = look.getContext('2d'); g.clearRect(0, 0, 60, 40); g.drawImage(hero.canvas, 0, 0); return Array.from(g.getImageData(at, 20, 1, 1).data); };
   same('the later part lies in front', [seen(0, 15), seen(0, 25), seen(1.5, 15)], [[255, 0, 0, 255], [0, 0, 255, 255], [0, 0, 255, 255]]);
   same('clear around the figure', [seen(0, 5), seen(0.5, 25)], [[0, 0, 0, 0], [255, 0, 0, 255]]);
   hero.dispose();
   const large = puppet({ data, picture, height: 80 }); same('as large as you ask', [large.canvas.width, large.canvas.height, ...large.foot], [120, 80, 60, 80]); large.dispose();
+}
+
+// blade: fire and water follow the way of the blade, and are gone after a while
+{
+  const picture = document.createElement('canvas'); picture.width = picture.height = 20;
+  // An arm of 10 pixels and a blade of 60 turn from straight up to straight ahead in the middle of a second.
+  const moments = 31, turned = Array.from({ length: moments }, (_, i) => { const t = Math.min(1, Math.max(0, i / 30 * 3 - 1)), a = t * t * (3 - 2 * t) * Math.PI / 2, [x, y] = [Math.sin(a), -Math.cos(a)], at = (far, aside) => [100 + x * far - y * aside, 100 + y * far + x * aside]; return [...at(10, -4), ...at(70, -4), ...at(10, 4), ...at(70, 4)].map(n => Math.round(n * 10)); });
+  const data = { width: 200, height: 160, foot: [100, 150], blade: { part: 0, grip: [0, 0.5], tip: [1, 0.5] }, moves: [{ name: 'idle', seconds: 1, looped: true, moments: 1 }, { name: 'attack', seconds: 1, looped: false, moments, lands: 0.6 }],
+    parts: [{ name: 'sword', cut: [0, 0, 20, 20], net: [1, 1], ways: [[turned[0]], turned] }] };
+  const hero = puppet({ data, picture }), [from, to] = blowOf(hero, 'attack');
+  same('the blow is where the blade is fast', [from > 0.3 && from < 0.45, to > 0.58 && to < 0.72], [true, true]);
+  same('no swing without a blow', [blowOf(hero, 'idle'), swingOf(hero, 'attack', from), swingOf(hero, 'attack', to + REST + 0.01)], [null, null, null]);
+  const over = swingOf(hero, 'attack', to + 0.1); near('it ends at the tip', over.dots.at(-1)[1][0], 170, 1.5); near('and tells how long it is over', over.age, 0.1);
+  same('it stays above the ground', swingOf(hero, 'attack', to, { ground: 60 }).dots.every(dot => dot.every(p => p[1] <= 60)), true);
+  for (const kind of ['fire', 'water']) {
+    const light = bladeLight({ hero, kind }), look = document.createElement('canvas'); look.width = light.canvas.width; look.height = light.canvas.height; const g = look.getContext('2d');
+    const seen = (seconds, seed) => { light.draw(swingOf(hero, 'attack', seconds), { seed }); g.clearRect(0, 0, look.width, look.height); g.drawImage(light.canvas, 0, 0); return g.getImageData(0, 0, look.width, look.height).data; };
+    const full = pixels => { let n = 0; for (let i = 3; i < pixels.length; i += 4) n += pixels[i] > 128; return n; }, whole = seen(to, 1), [a, b] = light.foot, at = (x, y) => whole[((y - 150 + b) * look.width + x - 100 + a) * 4 + 3];
+    same(`${kind}: on the way of the tip, not at the hand`, [at(147, 53) > 128, at(105, 95)], [true, 0]); same(`${kind}: less and less`, full(whole) > full(seen(to + REST * 0.9, 1)) * 3, true);
+    same(`${kind}: each blow is another`, seen(to, 2).some((n, i) => n !== whole[i]), true);
+    // Nothing is cut off: no blow touches the border of its canvas.
+    const edge = pixels => { let n = 0; for (let i = 0; i < look.width * look.height; i++) if (i < look.width || i >= look.width * (look.height - 1) || i % look.width === 0 || i % look.width === look.width - 1) n = Math.max(n, pixels[i * 4 + 3]); return n; };
+    same(`${kind}: whole at its border`, Math.max(...Array.from({ length: 12 }, (_, i) => edge(seen(from + 0.03 + (to + REST - from - 0.04) * i / 11, i)))), 0); light.dispose();
+  }
+  hero.dispose();
 }
 
 const threw = run => { try { run(); return null; } catch (error) { return error.message; } };
@@ -963,6 +999,53 @@ const threw = run => { try { run(); return null; } catch (error) { return error.
   same('a miss ends the combo', [judge.combo, judge.missed(2).length, judge.combo, judge.isOver], [2, 1, 0, true]);
   near('finds how late a player is', lateness([0.11, 0.12, 0.1, 0.13, 0.12, 0.11, 0.4, 0.12]), 0.12, 0.006); same('and says when it cannot tell', [lateness([0.1]), lateness([-0.3, 0.2, 0.1, -0.1, 0.4, 0, 0.25, -0.2])], [null, null]);
   const sent = [], ahead = new Ahead([0, 0.5, 1, 1.5], (time, i) => sent.push(i)); ahead.update(0); ahead.update(0.31); ahead.update(0.4); ahead.update(5); same('every sound once, before its time', sent, [0, 1, 2, 3]);
+}
+
+{
+  const list = [
+    { id: 'volume', group: 'a', form: 'slider', from: 0, to: 100, value: 100 }, { id: 'music', group: 'a', form: 'slider', from: 0, to: 100, value: 50 },
+    { id: 'hold', group: 'b', form: 'choice', options: ['Hold', 'Press'], value: 'Hold' }, { id: 'language', group: 'b', form: 'choice', options: ['English', 'Indonesia'], value: 'English' },
+    { id: 'jump', group: 'b', form: 'keys', value: ['Space'] }];
+  const store = new Map([['old', '{"music": 900, "hold": "Fly", "gone": 1}'], ['broken', '{']]), kept = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, open = key => new Settings(list, { key, store: kept, page: null });
+  same('an old save: too much is cut, what is not known is the first value', ['music', 'hold'].map(id => open('old').get(id)), [100, 'Hold']);
+  same('a broken save is no crash', open('broken').get('music'), 50);
+  const it = open('new'), heard = []; it.on((id, value) => heard.push([id, value])); it.set('jump', ['KeyW']); it.set('language', 'Indonesia');
+  same('it is kept', open('new').get('jump'), ['KeyW']); same('it is told', heard[0], ['jump', ['KeyW']]);
+  it.reset('b'); same('back to first values, but never the language and never the keys', [it.get('jump'), it.get('language')], [['KeyW'], 'Indonesia']);
+  near('half is a quarter for the ear', it.loudness('music'), 0.25, 1e-9); it.set('volume', 0); same('no volume is silence', it.loudness('music'), 0);
+  let refused = 0; for (const bad of [() => it.set('hold', 'Fly'), () => it.set('volume', NaN), () => it.get('nope')]) try { bad(); } catch { refused++; }
+  same('nonsense is refused', refused, 3);
+  it.set('volume', 80); it.attempt('volume', 10, 0.02); const keep = it.attempt('music', 20, 0.02); keep(); await new Promise(done => setTimeout(done, 120));
+  same('goes back by itself unless it is confirmed', [it.get('volume'), it.get('music')], [80, 20]);
+}
+
+{
+  const list = [{ id: 'mode', group: 'a', form: 'choice', options: ['a', 'b', 'c'], value: 'a' }, { id: 'jump', group: 'a', form: 'keys', value: ['KeyW'] }], kept = new Map(), store = { getItem: it => kept.get(it) ?? null, setItem: (it, to) => kept.set(it, to) };
+  const all = new Settings(list, { store, page: null }), saved = () => JSON.parse(kept.get('settings')).mode; all.set('jump', ['KeyZ']);
+  all.attempt('mode', 'b', 0.01); all.attempt('mode', 'c', 0.03); same('what is tried is not kept', saved(), 'a'); await new Promise(done => setTimeout(done, 80)); same('tried twice, back to the first', [all.get('mode'), saved()], ['a', 'a']);
+  const sure = all.attempt('mode', 'b', 0.02); sure(); await new Promise(done => setTimeout(done, 50)); same('said yes to', [all.get('mode'), saved()], ['b', 'b']); all.attempt('mode', 'c', 0.02); all.set('mode', 'a'); await new Promise(done => setTimeout(done, 50)); same('a choice ends the try', all.get('mode'), 'a');
+  all.set('mode', 'c'); all.attempt('mode', 'b', 0.02); all.reset('a'); await new Promise(done => setTimeout(done, 50)); same('and so do the first values', all.get('mode'), 'a');
+  try { all.attempt('mode', 'x', 0.01); } catch { /* not one of them */ } all.set('mode', 'c'); await new Promise(done => setTimeout(done, 40)); same('nonsense tries nothing', all.get('mode'), 'c'); all.reset('a'); same('keys stay', [all.get('mode'), all.get('jump')], ['a', ['KeyZ']]);
+}
+
+{
+  const sword = { id: 's', name: 'Sword', kind: 'weapon', rarity: 1, level: 2, price: 90, stats: { attack: 12, luck: 2 } }, old = { id: 'o', name: 'Old', kind: 'weapon', rarity: 0, price: 10, stats: { attack: 9, speed: 3 } }, food = { id: 'f', name: 'Food', kind: 'use', rarity: 0, price: 5, stats: {}, count: 2 };
+  const hero = { money: 100, room: 3, bag: [], worn: { weapon: old }, points: 2, learned: {} }, kinds = ['weapon', 'ring'];
+  same('what changes, the most first', gear.compare(old, sword).map(it => [it.stat, it.by]), [['attack', 3], ['speed', -3], ['luck', 2]]);
+  same('an arrow up only when nothing is lost', [gear.verdict(old, sword), gear.verdict(null, sword), gear.verdict(sword, sword), gear.verdict(sword, { stats: { attack: 1 } })], ['mixed', 'better', 'same', 'worse']);
+  same('the same thing goes on its pile', [gear.add(hero, food), gear.add(hero, { ...food, id: 'f2' }), hero.bag.length, hero.bag[0].count], [null, null, 1, 4]);
+  gear.add(hero, sword); gear.add(hero, { ...sword, id: 's2' }); same('a full bag takes nothing more', gear.add(hero, { ...sword, id: 's3' }), 'full');
+  same('too high a level', gear.wear(hero, 's', kinds, 1), 'level'); same('food is not worn', gear.wear(hero, 'f', kinds, 9), 'slot');
+  same('worn with a full bag: they change places', [gear.wear(hero, 's', kinds, 2), hero.worn.weapon.id, hero.bag.map(it => it.id)], [null, 's', ['f', 'o', 's2']]);
+  same('no room to take it off', gear.takeOff(hero, 'weapon'), 'full'); same('from everything worn', gear.total(hero, 'attack', 5), 17);
+  same('one of the pile', [gear.takeOut(hero, 'f').count, hero.bag[0].count], [1, 3]); gear.sort(hero, 'rarity'); same('sorted when asked', hero.bag.map(it => it.id), ['s2', 'f', 'o']);
+  const was = hero.money; gear.sell(hero, 's2'); same('sold for a quarter', hero.money - was, 22); same('buying and selling makes no money', gear.worth(sword) < sword.price, true);
+  { const many = { ...food, id: 'm', name: 'Arrow', price: 25, count: 5 }, poor = { money: 130, room: 9, bag: [], worn: {} }; gear.buy(poor, many); for (let i = 0; i < 5; i++) gear.sell(poor, 'm'); same('a pile sold one by one makes no money', poor.money, 35); }
+  same('too dear', gear.buy(hero, { ...sword, price: 999 }), 'money'); same('bought', [gear.buy(hero, { ...sword, id: 'n' }), hero.money], [null, 32]);
+  const tree = [{ id: 'a', most: 2 }, { id: 'b', needs: ['a'], cost: 2 }, { id: 'c', level: 5 }];
+  same('first the one before it', gear.learn(tree, hero, 'b', 9), 'needs'); same('learned', [gear.learn(tree, hero, 'a', 9), hero.points, hero.learned.a], [null, 1, 1]); same('too few points', gear.learn(tree, hero, 'b', 9), 'points'); same('not yet', gear.learn(tree, hero, 'c', 4), 'level');
+  gear.learn(tree, hero, 'a', 9); same('no more than there is', gear.learn(tree, hero, 'a', 9), 'full'); gear.forget(tree, hero); same('all points come back', [hero.points, hero.learned], [2, {}]);
+  same('a save is plain data', JSON.parse(JSON.stringify(hero)), hero);
 }
 
 Object.assign(window.game, { scene: 'done', state: { checks, failures } });

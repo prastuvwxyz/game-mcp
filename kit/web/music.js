@@ -1,8 +1,6 @@
 // Music that follows the game: another part at the next bar, layers up and down. Made by `game-mcp music make`. Needs sound.js.
 //   const music = new Music(await (await fetch('music/music.json')).json(), sounds, { folder: 'music/' });
-//   await music.ready();   music.play('calm');   music.play('fight');   music.play('win');
-//   music.build(['low', 'chords', 'drums', 'tune'], combo / 20);   music.dull(health < 0.3 ? 900 : 20000);
-//   sounds.play(parts, { wait: music.wait(0.5) });   // the last blow falls on the beat
+//   await music.ready();   music.play('calm');   // more: guide music
 
 /** How long before its time a part is handed to the audio, in seconds. A hidden page wakes a timer once a second. */
 const AHEAD = 1.2;
@@ -14,7 +12,7 @@ export class Music {
     Object.assign(this, { list, sounds, folder, kind });
     if (every) this.timer = setInterval(() => this.update(), every);
   }
-  /** Loads these parts, or all. */
+  /** Loads these parts and what follows them, or all. */
   async ready(parts = Object.keys(this.list.parts)) {
     const files = this.#with(parts).flatMap(it => Object.values(this.list.parts[it].layers));
     await Promise.all(files.map(it => this.#load(it)));
@@ -27,14 +25,14 @@ export class Music {
       .catch(it => { this.trouble = `${file}: ${it.message}`; this.loading.delete(file); }));
     return this.loading.get(file);
   }
-  /** Loads these parts and what follows them. */
   #with(parts) { const all = new Set(parts); for (const it of all) if (this.list.parts[it]?.then) all.add(this.list.parts[it].then); return [...all]; }
-  /** At the next bar, or at once when nothing plays. A part that is heard `once` goes back to the one before, or is followed by nothing. `at`: 'end' waits until the part is over. */
+  /** At the next bar, or at once when nothing plays. Behind a part that is heard `once` comes the one before, or nothing. `at`: 'end' waits until the part is over. */
   play(part, { at = 'bar' } = {}) {
     if (!this.list.parts[part]) throw new Error(`there is no part ${part}`);
-    if (this.wanted?.part === part || !this.wanted && this.now?.of === part) return;
-    this.wanted = part === this.now?.of ? null : { part, at };
-    if (this.next && this.next.of !== part) { this.#stop(this.next, 0, 0.01); this.next = null; }
+    if ((this.wanted?.part ?? this.next?.of ?? this.now?.of) === part) return; // already on its way
+    // Back to what still plays: it goes on, unless its end was already set.
+    this.wanted = part === this.now?.of && !this.now.isCut ? null : { part, at };
+    if (this.next) { this.#stop(this.next, 0, 0.01); this.next = null; }
     this.update();
   }
   /** Louder or softer, 1 is as it was made: the drums away while the player hides. It stays so in every part. */
@@ -68,7 +66,7 @@ export class Music {
       const once = this.list.parts[this.wanted.part].once, back = this.now.back ?? this.now.of;
       this.next = this.#start(this.wanted.part, begins); if (once) this.next.back = back;
       // What rings goes on ringing into the first beat, and no further: behind it stands the next bar of the old part.
-      if (begins < ends - 0.01) this.#stop(this.now, begins, 0.12);
+      if (begins < ends - 0.01) { this.#stop(this.now, begins, 0.12); this.now.isCut = true; }
       this.wanted = null;
     } else if (!this.next && ends - now < AHEAD) {
       const { once, then } = this.list.parts[this.now.part], after = once ? this.now.back : then ?? this.now.part;
@@ -97,6 +95,7 @@ export class Music {
       const source = this.audio.createBufferSource(), gain = this.audio.createGain();
       source.buffer = buffer; source.connect(gain).connect(this.#layer(name).gain); source.onended = () => gain.disconnect(); source.start(begins); voices.push({ source, gain });
     }
+    if (!voices.length) this.trouble = `${part} is not loaded: await ready(['${part}'])`;
     return { part, of, begins, voices };
   }
   #stop(it, at, long) { for (const { source, gain } of it.voices) { gain.gain.setTargetAtTime(0, at, long / 3); source.stop(at + long * 2); } }

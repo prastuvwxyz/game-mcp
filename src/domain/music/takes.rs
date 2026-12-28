@@ -98,7 +98,8 @@ impl Takes {
     /// How long the recording for this note goes on, in seconds, before it has died away.
     pub fn lasts(&self, pitch: Pitch) -> f32 {
         let near = self.near(Some(pitch));
-        let lasts = near.iter().map(|it| {
+        let lasts = near.iter().map(|&it| {
+            let it = &self.0[it];
             let least = peak(&it.samples) * 0.03;
             let last = it
                 .samples
@@ -110,19 +111,17 @@ impl Takes {
         lasts.fold(0.0, f32::max)
     }
 
-    /// The recordings of the nearest note, from soft to loud.
-    fn near(&self, pitch: Option<Pitch>) -> Vec<&Take> {
+    /// The recordings of the nearest note, from soft to loud: their places.
+    fn near(&self, pitch: Option<Pitch>) -> Vec<usize> {
         let far = |it: &Take| match (pitch, it.pitch) {
             (Some(a), Some(b)) => (a - b).abs(),
             _ => 0.0,
         };
         let least = self.0.iter().map(far).fold(f32::MAX, f32::min);
-        let mut near = self
-            .0
-            .iter()
-            .filter(|it| far(it) < least + 0.6)
+        let mut near = (0..self.0.len())
+            .filter(|&i| far(&self.0[i]) < least + 0.6)
             .collect::<Vec<_>>();
-        near.sort_by(|a, b| a.loud.total_cmp(&b.loud));
+        near.sort_by(|&a, &b| self.0[a].loud.total_cmp(&self.0[b].loud));
         near
     }
 
@@ -131,7 +130,7 @@ impl Takes {
         &self,
         pitch: Option<Pitch>,
         force: f32,
-        last: &mut Option<*const Take>,
+        last: &mut Option<usize>,
         dice: &mut Dice,
     ) -> &Take {
         let near = self.near(pitch);
@@ -141,17 +140,17 @@ impl Takes {
             .iter()
             .enumerate()
             .filter(|(i, _)| (*i as f32 - wanted).abs() <= reach)
-            .map(|(_, it)| *it)
+            .map(|(_, &it)| it)
             .collect::<Vec<_>>();
         let other = fit
             .iter()
             .copied()
-            .filter(|it| Some(std::ptr::from_ref(*it)) != *last)
+            .filter(|&it| Some(it) != *last)
             .collect::<Vec<_>>();
         let from = if other.is_empty() { &fit } else { &other };
         let one = from[dice.below(from.len())];
-        *last = Some(std::ptr::from_ref(one));
-        one
+        *last = Some(one);
+        &self.0[one]
     }
 
     /// One note. `long`: seconds until the key is let go. `before`: the note it slides from.
@@ -161,7 +160,7 @@ impl Takes {
         event: &Event,
         long: f32,
         before: Option<Pitch>,
-        last: &mut Option<*const Take>,
+        last: &mut Option<usize>,
         dice: &mut Dice,
     ) -> Stereo {
         let take = self.choose(event.pitch, event.force, last, dice);
@@ -187,6 +186,8 @@ impl Takes {
             (key + release) as usize
         };
         // A bowed or blown note goes on as long as it is wanted: its middle is played again, one end melted into the other.
+        // One that is shorter than a second has no middle: it ends.
+        let goes_on = !player.rings && end > f64::from(RATE_F);
         let (a, b) = (end * 0.35, end * 0.8);
         let melt = ((b - a) * 0.4).min(f64::from(RATE_F) * 0.25);
         let gain = strength(event.force) * HARD / take.loud;
@@ -194,13 +195,13 @@ impl Takes {
         let mut place = 0.0_f64;
         let mut out = Vec::with_capacity(most);
         for i in 0..most {
-            let at = if place < b || player.rings {
+            let at = if place < b || !goes_on {
                 place
             } else {
                 a + (place - a) % (b - a)
             };
             let mut now = between(samples, at);
-            if !player.rings && at > b - melt && end > f64::from(RATE_F) {
+            if goes_on && at > b - melt {
                 // Half the turn of a circle, so that it is no softer in the middle.
                 let turn = ((at - (b - melt)) / melt) as f32 * std::f32::consts::FRAC_PI_2;
                 now = now * turn.cos() + between(samples, at - (b - a)) * turn.sin();
@@ -215,7 +216,7 @@ impl Takes {
             out.push(now * gain * rises * falls);
             let share = f64::from((i / glide).min(1.0));
             place += from * (wanted / from).powf(share);
-            if place >= end && (player.rings || end <= f64::from(RATE_F)) {
+            if place >= end && !goes_on {
                 break;
             }
         }
@@ -389,6 +390,25 @@ mod tests {
                 .sum::<f32>()
         };
         assert!(loud(1.0) > loud(0.5) * 1.5 && loud(0.5) > loud(0.1) * 1.5);
+    }
+
+    #[test]
+    fn a_short_recording_ends_and_is_not_played_again() {
+        let short = string(57.0, 0.5)[..RATE as usize / 2].to_vec();
+        let takes = Takes::new(vec![("a_A3".to_owned(), short)]).unwrap();
+        let event = Event {
+            at: 0.0,
+            long: 8.0,
+            pitch: Some(57.0),
+            force: 1.0,
+            loud: 0.0,
+            slides: false,
+            place: 0,
+        };
+        let player = Player::default();
+        let mut dice = Dice::new(1, 1);
+        let note = takes.play(&player, &event, 4.0, None, &mut None, &mut dice);
+        assert!(note.left.len() < RATE as usize * 6 / 10);
     }
 
     #[test]

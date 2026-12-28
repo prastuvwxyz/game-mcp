@@ -22,8 +22,6 @@ const ALL: [Worn; 4] = [
             "marker is",
             "sweet spot",
             "reaches the line",
-            "in the green",
-            "in green",
             "green part",
             "until it is full",
         ],
@@ -32,10 +30,12 @@ const ALL: [Worn; 4] = [
             (
                 "band",
                 &[
-                    "tap", "press", "hold", "let go", "stop", "keep", "missed", "raise",
+                    "tap", "press", "hold", "let go", "release", "stop", "keep", "missed", "raise",
                 ],
             ),
             ("zone", &["tap", "press", "let go", "stop"]),
+            ("in the green", &["tap", "press", "let go", "stop"]),
+            ("in green", &["tap", "press", "let go", "stop"]),
             ("let go", &["line", "lines", "before", "spills"]),
         ],
         instead: [
@@ -170,6 +170,7 @@ mod tests {
             "Hold to build steam, let go to blow.",
             "Too high costs patience.",
             "Four jobs: grill, serve, till, wipe.",
+            "A fox hides in the green forest",
             "Drag them out to change your mind.",
             "Trade green tomatoes for a song of the band",
             "Two rhythms: the band plays, you clap",

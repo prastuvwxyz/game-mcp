@@ -9,9 +9,11 @@ use crate::{
     adapter::{
         app, engine,
         files::{
-            figure,
+            figure, hud,
             model::{self, Budget, Check},
-            music, picture, puppet, report, snapshots, sound, suite, terrain, trace as tracing,
+            music, picture,
+            puppet::{self, Wanted},
+            report, snapshots, sound, suite, terrain, trace as tracing,
         },
         guide,
         web::{
@@ -24,7 +26,13 @@ use crate::{
     domain::{
         effect::{Kind, Recipe},
         figure::{Move, Style, Trail},
+        hud::{
+            look::{look, look_for, looks},
+            plan::{self, Language, Screen},
+            skin::{Skin, Thing, icon_names},
+        },
         ideas::{self, Plan, Wish},
+        make::Shot,
         report::Outcome,
         script::{self, Action},
         sound::Cut,
@@ -37,7 +45,7 @@ use crate::{
         choices, measure, speed, sweep, test,
     },
 };
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, anyhow, ensure};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use serde_json::json;
 
@@ -297,13 +305,19 @@ enum Command {
         /// Of the figure, in pixels.
         #[arg(long, default_value_t = 460)]
         height: u32,
-        #[arg(long, default_value_t = 24)]
-        frames: u32,
+        /// One picture of a whole figure only has `idle`; a picture for each part has them all.
+        #[arg(long = "move", value_enum, default_value = "idle")]
+        action: Move,
+        #[arg(long)]
+        frames: Option<u32>,
         /// Write the parts and a .json instead, for `kit/web/puppet.js`: the game moves them, as smooth as the screen.
-        #[arg(long, conflicts_with_all = ["frames", "parts", "ground"])]
+        #[arg(long, conflicts_with_all = ["action", "frames", "parts", "still", "ground"])]
         live: bool,
+        /// The figure as it is put together, without a move: to check the joints.
+        #[arg(long, conflicts_with_all = ["action", "frames", "parts"])]
+        still: bool,
         /// Show each part alone instead, one in each frame, with what was filled in: to check the cut.
-        #[arg(long, conflicts_with = "frames")]
+        #[arg(long, conflicts_with_all = ["action", "frames"])]
         parts: bool,
         /// A colour behind it, only to look at it: "#5b7a8c". Without it the picture is clear around the figure.
         #[arg(long)]
@@ -381,6 +395,53 @@ enum Command {
         #[arg(long, conflicts_with_all = ["about", "parts", "avoid", "check"])]
         all: bool,
     },
+    /// What lies over a game and the menus around it: elements and their places, settings, screens, and a look.
+    /// See `guide hud`.
+    ///
+    /// Without a genre: the genres. With --folder it writes a HUD and a settings menu that work, in the style of
+    /// the game; a plan.json that is there already is used and kept. Exits 3 when the plan or its colours need repair.
+    Hud {
+        /// Such as racing, or "tower defense".
+        genre: Option<String>,
+        #[arg(long, value_enum, default_value_t = Screen::Wide)]
+        screen: Screen,
+        /// What else is in the game, such as speech, online, shake; `-shake` for not. Decides about the settings.
+        #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
+        has: Vec<String>,
+        /// Of the names in the plan.
+        #[arg(long, value_enum, default_value_t)]
+        language: Language,
+        /// Where to put it.
+        #[arg(long)]
+        folder: Option<PathBuf>,
+        /// Its look, from `--list looks`, or `all` to see them beside each other. Without it, one that suits the
+        /// genre; another seed, another one.
+        #[arg(long, conflicts_with_all = ["style", "thing"])]
+        look: Option<String>,
+        /// Where the screens of a game with loot are, such as camp or hangar. Without it, where the look belongs.
+        #[arg(long, conflicts_with_all = ["style", "thing"])]
+        place: Option<String>,
+        /// Instead of a look: frames made of a thing, drawn as `figure` does.
+        #[arg(long, value_enum)]
+        style: Option<Style>,
+        /// What the frames are made of. Without it, what suits the genre.
+        #[arg(long, value_enum)]
+        thing: Option<Thing>,
+        /// Paper, ink, accent, second: '#f4e8cd,#2b2017,#b5382a'. Without them, those of the thing.
+        #[arg(long, value_delimiter = ',')]
+        colours: Vec<String>,
+        /// Your hero, a .png with nothing behind it, for the bag of a game with loot. Without it, a knight.
+        #[arg(long, requires = "folder")]
+        hero: Option<PathBuf>,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        /// Instead: look at this plan.json.
+        #[arg(long, conflicts_with_all = ["genre", "folder"])]
+        check: Option<PathBuf>,
+        /// Instead: all that is known about these.
+        #[arg(long, value_enum, conflicts_with_all = ["genre", "folder", "check"])]
+        list: Option<HudList>,
+    },
     /// Print a short how-to; without a topic, the list of topics.
     Guide {
         #[arg(default_value = "")]
@@ -407,6 +468,28 @@ enum ModelCommand {
         /// Most triangles, in place of what the recipe says: a simpler one for far away.
         #[arg(long)]
         triangles: Option<usize>,
+    },
+    /// Take the picture of one thing for a bag, a shop or a card: a square .png with nothing behind it.
+    Picture {
+        /// The recipe, a .json file.
+        recipe: PathBuf,
+        /// The .png to write.
+        file: PathBuf,
+        /// Side in pixels: twice what it has on the screen.
+        #[arg(long, default_value_t = 256)]
+        size: usize,
+        /// Around, down and sideways, in degrees.
+        #[arg(
+            long,
+            value_delimiter = ',',
+            num_args = 1,
+            default_value = "30,16,0",
+            allow_hyphen_values = true
+        )]
+        turn: Vec<f32>,
+        /// A dark line around it, as a share of the picture. 0 is none.
+        #[arg(long, default_value_t = 0.015)]
+        line: f32,
     },
     /// Keep a thing that a three.js game makes with code as a .glb, with fewer triangles, so that it is loaded and
     /// not made again at every start. See `guide heavy`.
@@ -449,6 +532,18 @@ enum ModelCommand {
         #[arg(long)]
         texture: Option<u32>,
     },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum HudList {
+    Genres,
+    Elements,
+    Settings,
+    Screens,
+    Icons,
+    Looks,
+    /// Ways to show a value without a bar or a number.
+    Ways,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -777,8 +872,10 @@ pub fn run() -> Result<ExitCode> {
             recipe,
             file,
             height,
+            action,
             frames,
             live,
+            still,
             parts,
             ground,
         } => {
@@ -787,8 +884,12 @@ pub fn run() -> Result<ExitCode> {
                 println!("{}", serde_json::to_string_pretty(&told)?);
                 return Ok(ExitCode::SUCCESS);
             }
-            let frames = (!parts).then_some(frames);
-            let sheet = puppet::make(&recipe, &file, height, frames, ground.as_deref())?;
+            let wanted = match (still, parts) {
+                (true, _) => Wanted::Still,
+                (_, true) => Wanted::Parts,
+                _ => Wanted::Move(action, frames),
+            };
+            let sheet = puppet::make(&recipe, &file, height, wanted, ground.as_deref())?;
             println!("{}", serde_json::to_string_pretty(&sheet)?);
         }
         Command::Trace {
@@ -860,6 +961,20 @@ pub fn run() -> Result<ExitCode> {
             let made = model::make(&recipe, &file, triangles)?;
             println!("{}", serde_json::to_string_pretty(&made)?);
             return Ok(clean(made.findings.is_empty()));
+        }
+        Command::Model(ModelCommand::Picture {
+            recipe,
+            file,
+            size,
+            turn,
+            line,
+        }) => {
+            let turn = turn
+                .try_into()
+                .map_err(|_| anyhow!("--turn has three numbers: around,down,sideways"))?;
+            model::draw(&recipe, &file, Shot { size, turn, line })?;
+            println!("{}", file.display());
+            return Ok(clean(true));
         }
         Command::Model(ModelCommand::Keep {
             game,
@@ -944,6 +1059,68 @@ pub fn run() -> Result<ExitCode> {
             };
             println!("{}", ideas::page(&wish)?);
         }
+        Command::Hud {
+            check: Some(file), ..
+        } => {
+            let findings = hud::read(&file)?.findings();
+            println!("{}", serde_json::to_string_pretty(&findings)?);
+            return Ok(clean(findings.is_empty()));
+        }
+        Command::Hud {
+            list: Some(what), ..
+        } => println!("{}", hud_list(what)),
+        Command::Hud { genre: None, .. } => println!("{}", hud_list(HudList::Genres)),
+        Command::Hud {
+            genre: Some(genre),
+            screen,
+            has,
+            language,
+            folder,
+            look: wanted,
+            place,
+            style,
+            thing,
+            colours,
+            hero,
+            seed,
+            ..
+        } => {
+            let plan = plan::Plan::of(&genre, screen, &has, language)?;
+            let Some(folder) = folder else {
+                println!("{}\n{}", plan.told(), plan::ways_told(&plan, seed));
+                return Ok(ExitCode::SUCCESS);
+            };
+            let known = plan.genre.clone();
+            let plan = hud::plan_in(&folder)?.unwrap_or(plan);
+            let code = guide::hud_code(plan.is_deep())?;
+            if wanted.as_deref() == Some("all") {
+                ensure!(
+                    place.is_none(),
+                    "all looks are shown where they belong: leave out --place"
+                );
+                let made = hud::write_all(&plan, &known, &code, hero.as_deref(), &folder)?;
+                println!("{} looks: game-mcp serve {}", made.len(), folder.display());
+                return Ok(clean(made.iter().all(|it| it.findings.is_empty())));
+            }
+            let dress = if style.is_some() || thing.is_some() {
+                let thing = thing.map_or_else(|| plan::thing_for(&genre, seed), Ok)?;
+                hud::Dress::Framed(Skin::new(
+                    style.unwrap_or(Style::Flat),
+                    thing,
+                    &colours,
+                    seed,
+                )?)
+            } else {
+                let mut look = wanted.map_or_else(|| look_for(&known, seed), |it| look(&it))?;
+                if let Some(place) = place {
+                    look.place = hud::place(&place)?;
+                }
+                hud::Dress::Look(look.with_colours(&colours)?)
+            };
+            let made = hud::write(&plan, &dress, &code, hero.as_deref(), &folder)?;
+            println!("{}", serde_json::to_string_pretty(&made)?);
+            return Ok(clean(made.findings.is_empty()));
+        }
         Command::Guide {
             topic,
             copy_to: None,
@@ -955,6 +1132,19 @@ pub fn run() -> Result<ExitCode> {
         Command::Mcp => mcp::serve()?,
     }
     Ok(ExitCode::SUCCESS)
+}
+
+fn hud_list(what: HudList) -> String {
+    let all: Vec<String> = match what {
+        HudList::Genres => plan::genre_names(),
+        HudList::Elements => plan::elements().iter().map(ToString::to_string).collect(),
+        HudList::Settings => plan::settings().iter().map(ToString::to_string).collect(),
+        HudList::Screens => plan::screens().iter().map(ToString::to_string).collect(),
+        HudList::Icons => icon_names().into_iter().map(str::to_owned).collect(),
+        HudList::Looks => looks().iter().map(ToString::to_string).collect(),
+        HudList::Ways => plan::ways().iter().map(ToString::to_string).collect(),
+    };
+    all.join("\n")
 }
 
 /// Plays a new tape once and says if the game came out the same.

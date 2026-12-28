@@ -10,7 +10,9 @@ use serde::Serialize;
 
 use super::{cores::each, effect::Drawn};
 
+pub mod cutout;
 pub mod puppet;
+pub mod show;
 
 type Tint = [f32; 3];
 type Spot = [f32; 2];
@@ -324,6 +326,34 @@ impl Grid {
             four.min_by(|a, b| a.0.total_cmp(&b.0))
                 .map_or(self.colour[n], |(_, mean)| mean)
         });
+    }
+
+    /// The places inside an outline, row by row.
+    fn inside(&self, area: &[Spot], mut row: impl FnMut(std::ops::Range<usize>)) {
+        for y in 0..self.tall {
+            let level = (y as f32 + 0.5) / FINE as f32;
+            let mut cuts: Vec<f32> = area
+                .iter()
+                .zip(area.iter().cycle().skip(1))
+                .filter(|(a, b)| (a[1] <= level) != (b[1] <= level))
+                .map(|(a, b)| a[0] + (b[0] - a[0]) * (level - a[1]) / (b[1] - a[1]))
+                .collect();
+            cuts.sort_unstable_by(f32::total_cmp);
+            for two in cuts.as_chunks::<2>().0 {
+                let [from, to] =
+                    two.map(|x| ((x * FINE as f32).round().max(0.0) as usize).min(self.wide));
+                row(y * self.wide + from..y * self.wide + to);
+            }
+        }
+    }
+
+    /// Takes away what lies outside of an outline.
+    fn keep_inside(&self, labels: &mut [u32], area: &[Spot]) {
+        let mut kept = vec![NONE; labels.len()];
+        self.inside(area, |span| {
+            kept[span.clone()].copy_from_slice(&labels[span]);
+        });
+        labels.copy_from_slice(&kept);
     }
 
     /// The four places beside one; none past the border.

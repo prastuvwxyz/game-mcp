@@ -16,7 +16,7 @@ use super::{
     picture,
 };
 use crate::domain::{
-    make::{About, Recipe},
+    make::{About, Recipe, Shot},
     shade::{Map, Relief, Relieved, relief},
 };
 
@@ -191,6 +191,28 @@ pub fn make(recipe: &Path, file: &Path, triangles: Option<usize>) -> Result<Writ
         about,
         findings,
     })
+}
+
+/// Draws the thing of a recipe alone, for a bag, a shop or a card: a square .png with nothing behind it.
+pub fn draw(recipe: &Path, file: &Path, shot: Shot) -> Result<()> {
+    ensure!(
+        (16..=1024).contains(&shot.size),
+        "a picture is 16 to 1024 pixels wide, not {}",
+        shot.size
+    );
+    ensure!(
+        (0.0..=0.1).contains(&shot.line),
+        "a line is 0 to 0.1 of the picture, not {}",
+        shot.line
+    );
+    ensure!(
+        shot.turn.iter().all(|it| it.abs() <= 360.0),
+        "a turn is up to 360 degrees, not {:?}",
+        shot.turn
+    );
+    let text = fs::read_to_string(recipe)
+        .with_context(|| format!("could not read {}", recipe.display()))?;
+    picture::save(&Recipe::read(&text, None)?.make()?.shot(shot), file)
 }
 
 struct Model {

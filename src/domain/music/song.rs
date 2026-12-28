@@ -9,6 +9,8 @@ use super::theory::{Chord, Key, Pitch, note};
 use crate::domain::sound::Files;
 
 const MOST_BARS: u32 = 64;
+/// Of one part, and of the whole order: a recipe from a stranger must not fill the memory.
+const MOST_SECONDS: (f32, f32) = (300.0, 1200.0);
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -362,6 +364,31 @@ impl Song {
                     .with_context(|| format!("part `{name}`, `{player}`"))?;
             }
             ensure!(!part.play.is_empty(), "nobody plays in part `{name}`");
+            let long = self.seconds((part.bars * self.beats) as f32);
+            ensure!(
+                long <= MOST_SECONDS.0,
+                "part `{name}` lasts {long:.0} seconds, and {} is the most",
+                MOST_SECONDS.0
+            );
+        }
+        let mut whole = 0.0;
+        for name in &self.order {
+            whole += self.seconds((self.part(name)?.bars * self.beats) as f32);
+        }
+        ensure!(
+            whole <= MOST_SECONDS.1,
+            "`order` lasts {whole:.0} seconds, and {} is the most",
+            MOST_SECONDS.1
+        );
+        let mut files = BTreeSet::new();
+        for part in self.parts.keys() {
+            for layer in self.all_layers().keys() {
+                let file = format!("{part}-{layer}").to_ascii_lowercase();
+                ensure!(
+                    files.insert(file.clone()),
+                    "two layers would both be written to {file}.wav: give one another name"
+                );
+            }
         }
         Ok(())
     }
@@ -475,6 +502,16 @@ impl Song {
                 .collect::<Vec<Vec<_>>>()
         };
         ensure!(!written.is_empty(), "the pattern is empty");
+        ensure!(
+            written[0][..] != ["%"],
+            "`%` is the bar before, and the first has none"
+        );
+        ensure!(
+            written
+                .iter()
+                .all(|it| it.len() == 1 || !it.iter().any(|it| it == "%")),
+            "`%` stands alone in its bar"
+        );
         let whole = part.bars as f32 * self.beats as f32;
         let (mut events, mut before) = (Vec::<Event>::new(), Vec::new());
         let mut last = &written[0];
@@ -501,7 +538,11 @@ impl Song {
                 match token.as_str() {
                     "." => continue,
                     "-" => {
-                        let begins = events.last().map(|it| it.at);
+                        // Behind a rest there is nothing to hold.
+                        let begins = events
+                            .last()
+                            .filter(|it| it.at + it.long > at - 0.01)
+                            .map(|it| it.at);
                         // A loop, not a map: only the notes that began together last are held.
                         for it in events
                             .iter_mut()
@@ -814,6 +855,32 @@ mod tests {
     }
 
     #[test]
+    fn a_rest_ends_a_note() {
+        let long = |line| played(line).iter().map(|it| it.long).collect::<Vec<_>>();
+        assert_eq!(long("1 . - 5 | ."), [1.0, 1.0]);
+        // Over the line of the bar it is held.
+        assert_eq!(long("1 - - - | - - . ."), [6.0]);
+    }
+
+    #[test]
+    fn what_would_never_end_or_replace_another_is_refused() {
+        let song = |bpm: u32, parts: &str, layers: &str| {
+            let text = format!(
+                r#"{{ "bpm": {bpm}, "beats": 16, "key": "C major", "players": {{ "x": {{ "synth": {{}} }}, "y": {{ "synth": {{}} }} }},
+                    "layers": {{ {layers} }}, "parts": {{ {parts} }} }}"#
+            );
+            Song::read(&text).unwrap_err().to_string()
+        };
+        let part = |name: &str, bars: u32| {
+            format!(r#""{name}": {{ "bars": {bars}, "play": {{ "x": "C4", "y": "C4" }} }}"#)
+        };
+        assert!(song(30, &part("a", 64), "").contains("is the most"));
+        let two = format!("{}, {}", part("a", 1), part("a-b", 1));
+        let error = song(120, &two, r#""b-c": ["x"], "c": ["y"]"#);
+        assert!(error.contains("a-b-c.wav"), "{error}");
+    }
+
+    #[test]
     fn swing_moves_the_second_of_two() {
         let mut song = song("1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 | .").unwrap();
         song.swing = 0.6;
@@ -831,6 +898,8 @@ mod tests {
             ("H3", "H3"),
             ("x x x", "nothing"),
             ("", "empty"),
+            ("% | 1", "the first has none"),
+            ("x... | x.%.", "stands alone"),
         ] {
             let Err(error) = song(line) else {
                 assert_eq!(word, "nothing", "{line}");

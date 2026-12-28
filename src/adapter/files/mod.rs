@@ -15,6 +15,7 @@ pub mod audio;
 pub(crate) mod credits;
 pub mod figure;
 pub(crate) mod gltf;
+pub mod hud;
 pub mod model;
 pub(crate) mod models;
 pub mod music;
@@ -25,6 +26,7 @@ pub mod snapshots;
 pub mod sound;
 pub mod suite;
 pub mod terrain;
+mod things;
 pub mod trace;
 
 /// The apps we make.

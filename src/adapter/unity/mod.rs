@@ -463,6 +463,8 @@ impl Game for UnityGame {
                     | Action::Away(_)
                     | Action::Look { hero: Some(_), .. }
                     | Action::Sheet(_)
+                    | Action::Hud { .. }
+                    | Action::Sight(_)
                     | Action::Watch { picture: true, .. }
                     | Action::Restart(_)
                     | Action::Reload
