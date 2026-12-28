@@ -35,6 +35,16 @@ const LONG_PATIENCE: u32 = 3600;
 const MOST_SCENES: usize = 50;
 const MOST_WORDS: usize = 1000;
 
+/// What a monkey does beside pressing at random.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Habit {
+    Free,
+    /// From this step on it does nothing, to see whether what it did mattered.
+    RestsFrom(u32),
+    /// Presses drawn from this seed, the same ones again in each game, to see whether the games differ.
+    SameEachGame(u32),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Hands {
@@ -57,6 +67,8 @@ pub struct Seen {
     pub errors: usize,
     /// Another one whenever anything in the state is another.
     pub state: u32,
+    /// Whether the game looked for a seed in its address: something in it is left to chance.
+    pub asked_seed: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -219,6 +231,42 @@ pub struct Walked {
     /// Everything it read on the way.
     #[serde(skip)]
     pub read: BTreeSet<String>,
+    #[serde(skip)]
+    pub asked_seed: bool,
+    #[serde(skip)]
+    pub looks: Vec<Look>,
+}
+
+/// What there was to see at one moment.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Look {
+    pub step: u32,
+    pub scene: Option<String>,
+    /// The words without their numbers, so a clock that runs is no change.
+    pub words: String,
+    /// The words as they are.
+    pub says: String,
+    pub state: u32,
+    /// In which game, from 1; 0 is before the first.
+    pub game: usize,
+}
+
+impl Walked {
+    /// What there was to see in the first, second, … game.
+    pub fn game(&self, number: usize) -> impl Iterator<Item = &Look> {
+        self.looks.iter().filter(move |look| look.game == number)
+    }
+
+    /// The longest time in which only numbers changed on the screen, when it was `least` steps or more: from, to.
+    pub fn longest_wait(&self, least: u32) -> Option<(&Look, &Look)> {
+        let same = |a: &Look, b: &Look| a.scene == b.scene && a.words == b.words;
+        self.looks
+            .chunk_by(same)
+            .filter_map(|all| Some((all.first()?, all.last()?)))
+            // Something runs in the game, or it is a card that waits to be read.
+            .filter(|(from, to)| to.step - from.step >= least && from.state != to.state)
+            .max_by_key(|(from, to)| to.step - from.step)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -235,6 +283,8 @@ pub struct Track {
     /// Whether the game ever ran, and since when it has not asked for a frame.
     ran: bool,
     still: Option<(Moment, u32)>,
+    /// How many games began: each time the first scene was left.
+    games: usize,
 }
 
 impl Track {
@@ -249,10 +299,13 @@ impl Track {
                 said: Vec::new(),
                 ended: false,
                 read: BTreeSet::new(),
+                asked_seed: false,
+                looks: Vec::new(),
             },
             errors: 0,
             ran: false,
             still: None,
+            games: 0,
         }
     }
 
@@ -306,11 +359,37 @@ impl Track {
         true
     }
 
+    pub fn games(&self) -> usize {
+        self.games
+    }
+
+    /// Whether the newest look was at the first scene.
+    pub fn is_at_start(&self) -> bool {
+        let looks = &self.walked.looks;
+        looks.last().map(|look| &look.scene) == looks.first().map(|look| &look.scene)
+    }
+
     fn reads(&mut self, seen: &Seen) {
         let left = MOST_WORDS.saturating_sub(self.walked.read.len());
         // The page chose these words.
         let new = seen.said().into_iter().take(left).map(clip);
         self.walked.read.extend(new);
+        self.walked.asked_seed |= seen.asked_seed;
+        let scene = seen.scene.as_deref().map(clip);
+        let start = self.walked.looks.first().map(|look| &look.scene);
+        let before = self.walked.looks.last().map(|look| &look.scene);
+        if before == start && start.is_some_and(|start| *start != scene) {
+            self.games += 1;
+        }
+        let says = clip(&seen.said().join(" "));
+        self.walked.looks.push(Look {
+            step: self.walked.steps,
+            scene,
+            words: says.chars().filter(|c| !c.is_ascii_digit()).collect(),
+            says,
+            state: seen.state,
+            game: self.games,
+        });
     }
 
     pub fn end(self) -> Walked {
@@ -336,6 +415,7 @@ mod tests {
             asks: true,
             errors: 0,
             state: 0,
+            asked_seed: false,
         }
     }
 

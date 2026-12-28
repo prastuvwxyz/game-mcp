@@ -97,8 +97,12 @@ impl WebGame {
                 Action::Bot {
                     code, steps, skill, ..
                 } => checks.bot_played(self.bot(code, *skill, *steps)?),
-                Action::Monkey { hands, steps } => {
-                    checks.monkey = Some(self.monkey(*hands, *steps)?);
+                Action::Monkey {
+                    hands,
+                    steps,
+                    habit,
+                } => {
+                    checks.monkey = Some(self.monkey(*hands, *steps, *habit)?);
                 }
                 Action::Tap(x, y) => self.tap((*x, *y))?,
                 Action::Click(words) => {

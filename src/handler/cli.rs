@@ -11,7 +11,9 @@ use crate::{
         files::{
             figure, hud,
             model::{self, Budget, Check},
-            picture, puppet, report, snapshots, sound, suite, terrain, trace as tracing,
+            picture,
+            puppet::{self, Wanted},
+            report, snapshots, sound, suite, terrain, trace as tracing,
         },
         guide,
         web::{
@@ -291,13 +293,19 @@ enum Command {
         /// Of the figure, in pixels.
         #[arg(long, default_value_t = 460)]
         height: u32,
-        #[arg(long, default_value_t = 24)]
-        frames: u32,
+        /// One picture of a whole figure only has `idle`; a picture for each part has them all.
+        #[arg(long = "move", value_enum, default_value = "idle")]
+        action: Move,
+        #[arg(long)]
+        frames: Option<u32>,
         /// Write the parts and a .json instead, for `kit/web/puppet.js`: the game moves them, as smooth as the screen.
-        #[arg(long, conflicts_with_all = ["frames", "parts", "ground"])]
+        #[arg(long, conflicts_with_all = ["action", "frames", "parts", "still", "ground"])]
         live: bool,
+        /// The figure as it is put together, without a move: to check the joints.
+        #[arg(long, conflicts_with_all = ["action", "frames", "parts"])]
+        still: bool,
         /// Show each part alone instead, one in each frame, with what was filled in: to check the cut.
-        #[arg(long, conflicts_with = "frames")]
+        #[arg(long, conflicts_with_all = ["action", "frames"])]
         parts: bool,
         /// A colour behind it, only to look at it: "#5b7a8c". Without it the picture is clear around the figure.
         #[arg(long)]
@@ -845,8 +853,10 @@ pub fn run() -> Result<ExitCode> {
             recipe,
             file,
             height,
+            action,
             frames,
             live,
+            still,
             parts,
             ground,
         } => {
@@ -855,8 +865,12 @@ pub fn run() -> Result<ExitCode> {
                 println!("{}", serde_json::to_string_pretty(&told)?);
                 return Ok(ExitCode::SUCCESS);
             }
-            let frames = (!parts).then_some(frames);
-            let sheet = puppet::make(&recipe, &file, height, frames, ground.as_deref())?;
+            let wanted = match (still, parts) {
+                (true, _) => Wanted::Still,
+                (_, true) => Wanted::Parts,
+                _ => Wanted::Move(action, frames),
+            };
+            let sheet = puppet::make(&recipe, &file, height, wanted, ground.as_deref())?;
             println!("{}", serde_json::to_string_pretty(&sheet)?);
         }
         Command::Trace {

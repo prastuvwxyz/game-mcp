@@ -4,10 +4,13 @@ use std::{fs, path::Path};
 
 use game_mcp::{
     adapter::files::{
-        figure,
-        puppet::{live, make},
+        figure, picture,
+        puppet::{Wanted, live, make},
     },
-    domain::figure::{Style, Trail},
+    domain::{
+        effect::Drawn,
+        figure::{Move, Style, Trail},
+    },
 };
 
 #[test]
@@ -39,7 +42,7 @@ fn a_drawn_knight_breathes_from_a_recipe_beside_its_picture() {
         &place("knight.json"),
         &place("idle.png"),
         160,
-        Some(8),
+        Wanted::Move(Move::Idle, Some(8)),
         None,
     )
     .unwrap();
@@ -49,7 +52,7 @@ fn a_drawn_knight_breathes_from_a_recipe_beside_its_picture() {
         &place("knight.json"),
         &place("parts.png"),
         160,
-        None,
+        Wanted::Parts,
         Some("#7896a5"),
     )
     .unwrap();
@@ -61,16 +64,12 @@ fn a_drawn_knight_breathes_from_a_recipe_beside_its_picture() {
     assert_eq!(data["picture"], "live.png");
     for part in data["parts"].as_array().unwrap() {
         let [across, down] = [0, 1].map(|n| part["net"][n].as_u64().unwrap() as usize);
-        let moves = part["moves"].as_array().unwrap();
+        let way: Vec<Vec<i64>> = serde_json::from_value(part["ways"][0].clone()).unwrap();
         let whole = (across + 1) * (down + 1) * 2;
-        assert!(
-            moves
-                .iter()
-                .all(|now| now.as_array().unwrap().len() == whole)
-        );
+        assert!(way.iter().all(|now| now.len() == whole));
         // Something of it moves, and nothing jumps.
-        let far = moves.iter().flat_map(|now| now.as_array().unwrap());
-        let far = far.map(|n| n.as_i64().unwrap().abs()).max().unwrap();
+        let far = |now: &Vec<i64>| now.iter().zip(&way[0]).map(|(a, b)| (a - b).abs()).max();
+        let far = way.iter().filter_map(far).max().unwrap();
         assert!((5..200).contains(&far), "{far}");
     }
     // The recipe is not written over.
@@ -82,7 +81,14 @@ fn a_drawn_knight_breathes_from_a_recipe_beside_its_picture() {
     for outside in ["../knight.png", place("knight.png").to_str().unwrap()] {
         let leaves = text.replace("knight.png", &outside.replace('\\', "/"));
         fs::write(own.join("a.json"), leaves).unwrap();
-        let wrong = make(&own.join("a.json"), &place("a.png"), 160, Some(8), None).unwrap_err();
+        let wrong = make(
+            &own.join("a.json"),
+            &place("a.png"),
+            160,
+            Wanted::Move(Move::Idle, Some(8)),
+            None,
+        )
+        .unwrap_err();
         assert!(format!("{wrong:#}").contains("in the folder"), "{wrong:#}");
     }
     fs::remove_file(place("knight.png")).unwrap();
@@ -90,9 +96,137 @@ fn a_drawn_knight_breathes_from_a_recipe_beside_its_picture() {
         &place("knight.json"),
         &place("idle.png"),
         160,
-        Some(8),
+        Wanted::Move(Move::Idle, Some(8)),
         None,
     )
     .unwrap_err();
     assert!(format!("{wrong:#}").contains("knight.png"), "{wrong:#}");
+}
+
+#[test]
+fn a_figure_from_pictures_of_its_parts_has_all_moves() {
+    let folder = tempfile::tempdir().unwrap();
+    let place = |name: &str| folder.path().join(name);
+    // Every part is the same bar on a white sheet.
+    let bar = |n: u32| {
+        let inside = (15..45).contains(&(n % 60)) && (15..125).contains(&(n / 60));
+        if inside {
+            [40, 70, 160, 255]
+        } else {
+            [255, 255, 255, 255]
+        }
+    };
+    let bar = Drawn {
+        width: 60,
+        height: 140,
+        pixels: (0..60 * 140).flat_map(bar).collect(),
+    };
+    picture::save(&bar, &place("bar.png")).unwrap();
+    let piece = |name: &str, on: &str, more: &str| {
+        format!(
+            r#"{{"name": "{name}", "on": "{on}", "picture": {{"file": "bar.png"}}, "pins": [[30, 20], [30, 120]]{more}}}"#
+        )
+    };
+    let pieces = [
+        piece(
+            "cape",
+            "chest",
+            r#", "cloth": true, "at": [[90, 60], [70, 150]]"#,
+        ),
+        piece("far thigh", "thigh", r#", "side": "far", "light": 0.6"#),
+        piece("far shin", "shin", r#", "side": "far""#),
+        piece(
+            "far foot",
+            "foot",
+            r#", "side": "far", "at": [[112, 290], [112, 310]]"#,
+        ),
+        piece("thigh", "thigh", ""),
+        piece("shin", "shin", ""),
+        piece(
+            "foot",
+            "foot",
+            r#", "at": [[100, 290], [100, 310]], "wide": -1"#,
+        ),
+        piece("chest", "chest", r#", "at": [[100, 50], [100, 130]]"#),
+        piece("head", "head", r#", "at": [[100, 10], [100, 50]]"#),
+        piece("sword", "weapon", ""),
+        piece("upper arm", "upper_arm", ""),
+        piece("forearm", "forearm", ""),
+    ];
+    let text = format!(
+        r#"{{"joints": {{"neck": [100, 50], "shoulder": [96, 62], "elbow": [96, 100], "wrist": [108, 135], "waist": [100, 120],
+             "hip": [100, 150], "knee": [100, 220], "ankle": [100, 290], "weapon": [[110, 140], [200, 160]]}},
+             "far_joints": {{"shoulder": [106, 62], "elbow": [106, 100], "wrist": [118, 135], "hip": [106, 150], "knee": [110, 220], "ankle": [112, 290]}},
+             "pieces": [{}]}}"#,
+        pieces.join(",")
+    );
+    fs::write(place("recipe.json"), &text).unwrap();
+    let recipe = place("recipe.json");
+    let still = make(&recipe, &place("still.png"), 120, Wanted::Still, None).unwrap();
+    assert_eq!(still.frames, 1);
+    let parts = make(&recipe, &place("parts.png"), 120, Wanted::Parts, None).unwrap();
+    assert_eq!(parts.frames, 12);
+    let blow = Wanted::Move(Move::Attack, Some(9));
+    let blow = make(&recipe, &place("attack.png"), 120, blow, None).unwrap();
+    assert_eq!(blow.frames, 9);
+    assert!(blow.lands.is_some_and(|frame| (2..8).contains(&frame)));
+
+    let told = live(&recipe, &place("live.png"), 120).unwrap();
+    assert_eq!(told.moves.len(), 15);
+    let data: serde_json::Value =
+        serde_json::from_slice(&fs::read(place("live.json")).unwrap()).unwrap();
+    let number = |name: &str| told.moves.iter().position(|own| own == name).unwrap();
+    let ways = |part: &str, action: &str| -> Vec<Vec<f32>> {
+        let parts = data["parts"].as_array().unwrap();
+        let own = parts.iter().find(|own| own["name"] == part).unwrap();
+        serde_json::from_value(own["ways"][number(action)].clone()).unwrap()
+    };
+    let lowest = |now: &[f32]| now.iter().skip(1).step_by(2).copied().fold(0.0, f32::max) / 10.0;
+    let ground = data["foot"][1].as_f64().unwrap() as f32;
+    // One foot is always on the ground in a walk.
+    for (near, far) in ways("foot", "walk").iter().zip(&ways("far foot", "walk")) {
+        let low = lowest(near).max(lowest(far));
+        assert!((low - ground).abs() < 6.0, "{low} {ground}");
+    }
+    // The cape does not go through the ground when it falls down with the figure.
+    let cape = ways("cape", "die")
+        .iter()
+        .map(|now| lowest(now))
+        .fold(0.0, f32::max);
+    assert!(cape < ground + 1.5, "{cape} {ground}");
+    // The blade goes a long way in a blow, and is told to the game.
+    let tips: Vec<f32> = ways("sword", "attack").iter().map(|now| now[5]).collect();
+    let span = tips
+        .iter()
+        .fold(0.0, |far: f32, y| far.max((y - tips[0]).abs()))
+        / 10.0;
+    assert!(span > 40.0, "{span}");
+    assert_eq!(data["blade"]["part"], 9);
+
+    for (from, to, says) in [
+        (
+            "[100, 10], [100, 50]",
+            "[1e30, 10], [100, 50]",
+            "too far away",
+        ),
+        (
+            r#""on": "head", "#,
+            r#""on": "head", "follows": 2, "#,
+            "follows",
+        ),
+        (
+            r#", "at": [[100, 10], [100, 50]]"#,
+            "",
+            "say where its pins come to",
+        ),
+        (
+            r#""file": "bar.png""#,
+            r#""file": "../bar.png""#,
+            "in the folder",
+        ),
+    ] {
+        fs::write(place("wrong.json"), text.replacen(from, to, 1)).unwrap();
+        let wrong = live(&place("wrong.json"), &place("a.png"), 120).unwrap_err();
+        assert!(format!("{wrong:#}").contains(says), "{wrong:#}");
+    }
 }

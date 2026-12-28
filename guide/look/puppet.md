@@ -45,7 +45,7 @@ From the back to the front: cape, legs, hips, chest, head, the arm in front.
 3. Feet and whatever touches the ground must not move at all. If they do, `foot` is too high.
 4. A dark splinter that swings with the cloth: move the outline of the cloth 5 to 10 pixels away from the armour.
 
-It is for small moves in place, not for a walk or a blow: what a side view needs is not in a picture from the front.
+It is for small moves in place, not for a walk or a blow: what a side view needs is not in a picture from the front. With a picture for each part, from the side, it has all moves: **guide puppet-parts**.
 
 ## Show it
 

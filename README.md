@@ -175,6 +175,8 @@ game-mcp puppet hero.json hero-live.png --live
 
 A hero or an enemy from a short recipe of shapes and materials, on a ready body with clothes, armour and weapons to choose and change, or all your own, standing, running or striking, as one .png with all frames, in 18 styles from `realistic` to `8-bit` (`--style`). Line, light, wear and motion come from the tool, so it looks the same whichever AI model writes the recipe, and no image generator is needed: `game-mcp guide figure`.
 
+`trace` and `puppet` start from a picture you have: from the front it breathes (`game-mcp guide puppet`), and from pictures of its parts, seen from the side, it has the same 15 moves (`game-mcp guide puppet-parts`).
+
 ### Make a HUD and the settings
 
 ```sh
