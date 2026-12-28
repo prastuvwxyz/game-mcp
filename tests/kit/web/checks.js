@@ -815,14 +815,19 @@ window.failures = failures;
 {
   const picture = document.createElement('canvas'), ink = picture.getContext('2d'); picture.width = 40; picture.height = 20;
   ink.fillStyle = '#f00'; ink.fillRect(0, 0, 20, 20); ink.fillStyle = '#00f'; ink.fillRect(20, 0, 20, 20);
-  const still = Array(8).fill(0), right = far => [far, 0, far, 0, far, 0, far, 0].map(n => n * 10), wave = Array.from({ length: 16 }, (_, i) => right(Math.round(100 * Math.sin(i / 16 * 2 * Math.PI)) / 10));
-  const data = { width: 60, height: 40, foot: [30, 40], seconds: 2, looped: true, parts: [
-    { name: 'body', cut: [0, 0, 20, 20], at: [10, 10], net: [1, 1], moves: Array(16).fill(still) },
-    { name: 'arm', cut: [20, 0, 20, 20], at: [20, 10], net: [1, 1], moves: wave },
-  ] };
-  const hero = puppet({ data, picture }), x = seconds => hero.places(seconds)[8];
+  const square = (x, y) => [x, y, x + 20, y, x, y + 20, x + 20, y + 20].map(n => n * 10), body = square(10, 10), still = Array(16).fill(body);
+  const wave = Array.from({ length: 16 }, (_, i) => square(20 + 10 * Math.sin(i / 16 * 2 * Math.PI), 10).map(Math.round));
+  const data = { width: 60, height: 40, foot: [30, 40], blade: { part: 1, grip: [0, 0.5], tip: [1, 0.5] },
+    moves: [{ name: 'idle', seconds: 2, looped: true, moments: 16 }, { name: 'attack', seconds: 1, looped: false, moments: 2, lands: 0.5 }], parts: [
+      { name: 'body', cut: [0, 0, 20, 20], net: [1, 1], ways: [still, [body, body]] },
+      { name: 'arm', cut: [20, 0, 20, 20], net: [1, 1], ways: [wave, [square(20, 10), square(40, 10)]] },
+    ] };
+  const hero = puppet({ data, picture }), x = (...when) => hero.places(...when)[8];
   near('goes through what was kept', x(0.5), 30, 0.01); near('and smoothly between', x(2 * 2.5 / 16), 20 + 10 * Math.sin(2.5 / 16 * 2 * Math.PI), 0.05);
   near('without a jump at the end', x(1.9999), x(0), 0.02); same('what stays stays', Array.from(hero.places(0.7).slice(0, 2)), [10, 10]);
+  same('a blow ends and stays there', [x(0, 'attack'), x(1, 'attack'), x(9, 'attack')], [20, 40, 40]);
+  same('a soft change between two moves', x(1, 'attack', { from: 'idle', at: 0, share: 0.25 }), 25);
+  hero.places(1, 'attack'); same('hand and tip of the weapon', hero.blade(), [[40, 20], [60, 20]]); same('what a move is', hero.moves.attack.lands, 0.5);
   const look = document.createElement('canvas'); look.width = 60; look.height = 40;
   const seen = (seconds, at) => { hero.draw(seconds); const g = look.getContext('2d'); g.clearRect(0, 0, 60, 40); g.drawImage(hero.canvas, 0, 0); return Array.from(g.getImageData(at, 20, 1, 1).data); };
   same('the later part lies in front', [seen(0, 15), seen(0, 25), seen(1.5, 15)], [[255, 0, 0, 255], [0, 0, 255, 255], [0, 0, 255, 255]]);

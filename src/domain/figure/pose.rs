@@ -2,7 +2,7 @@
 //!
 //! Angles of arms, legs and weapon are measured in the world: 0 hangs straight down, 90 points forward.
 
-use std::f32::consts::TAU;
+use std::f32::consts::{PI, TAU};
 
 use clap::ValueEnum;
 use serde::Serialize;
@@ -1137,6 +1137,17 @@ const FACED_DIE: Faced = Faced {
 };
 
 impl Move {
+    pub fn all() -> impl Iterator<Item = Self> {
+        Self::value_variants().iter().copied()
+    }
+
+    /// As it is written in a command.
+    pub fn name(self) -> String {
+        self.to_possible_value()
+            .map(|own| own.get_name().to_owned())
+            .unwrap_or_default()
+    }
+
     fn faced(self) -> Option<&'static Faced> {
         match self {
             // Its feet and its hand stay: see `carry`.
@@ -1317,8 +1328,12 @@ pub struct Place {
 }
 
 impl Place {
+    pub fn degrees(&self) -> f32 {
+        self.sin.atan2(self.cos).to_degrees()
+    }
+
     /// More degrees bring the lower end forward.
-    fn new(from: Spot, to: Spot, degrees: f32) -> Self {
+    pub fn new(from: Spot, to: Spot, degrees: f32) -> Self {
         let (sin, cos) = degrees.to_radians().sin_cos();
         Self {
             from,
@@ -1446,6 +1461,37 @@ impl Pose {
 /// How far a line leans forward from hanging straight down, in degrees.
 fn angle(from: Spot, to: Spot) -> f32 {
     (to[0] - from[0]).atan2(to[1] - from[1]).to_degrees()
+}
+
+/// How low the soles are when it stands.
+pub fn ground(recipe: &Recipe) -> f32 {
+    recipe
+        .parts
+        .iter()
+        .filter(|part| part.on == Bone::Foot)
+        .flat_map(|part| &part.shapes)
+        .flat_map(|shape| &shape.points)
+        .map(|dot| dot.at[1])
+        .fold(f32::MIN, f32::max)
+}
+
+/// How much room is under the soles, in legs: in the air nothing lies on the ground.
+pub fn above(air: Option<[f32; 3]>, time: f32) -> f32 {
+    const RISES: f32 = 0.12;
+    air.map_or(0.0, |[leaves, _, lands]| {
+        // One that begins or ends in the air is as high there as in the middle.
+        let up = if leaves == 0.0 {
+            1.0
+        } else {
+            (time - leaves) / RISES
+        };
+        let down = if lands == 1.0 {
+            1.0
+        } else {
+            (lands - time) / RISES
+        };
+        up.min(down).clamp(0.0, 1.0)
+    })
 }
 
 /// The numbers of all joints at one moment.
@@ -1755,7 +1801,7 @@ fn straight(from: Spot, to: Spot) -> Chain {
 }
 
 /// From the hip to the ankle.
-fn reach(joints: &Joints) -> f32 {
+pub fn reach(joints: &Joints) -> f32 {
     distance(joints.hip, joints.knee) + distance(joints.knee, joints.ankle)
 }
 
@@ -1812,11 +1858,12 @@ fn stand(recipe: &Recipe, bend: &Bend) -> Pose {
         } else {
             side as f32
         };
-        let mut shoulder = mix(own.shoulder, joints.shoulder, bend.turn);
+        let turn = if recipe.pictures { 0.0 } else { bend.turn };
+        let mut shoulder = mix(own.shoulder, joints.shoulder, turn);
         if let (Side::Near, Some(far)) = (which, recipe.far_joints) {
             // An arm that swings back takes its shoulder along, or it would cross the whole chest.
             let back = ((0.17 - bend.arm[0].to_radians().sin()) / 0.81).clamp(0.0, 1.0);
-            let back = back * back * (3.0 - 2.0 * back) * bend.turn;
+            let back = back * back * (3.0 - 2.0 * back) * turn;
             shoulder = mix(shoulder, far.shoulder, back);
         }
         let shoulder = chest.apply(shoulder);
@@ -2337,7 +2384,19 @@ impl Dance<'_> {
                 cross.abs() / distance(from, to).powi(2)
             })
             .fold(0.0, f32::max);
-        let ribbon = if self.rest.is_some() { 0.16 } else { 0.03 };
+        let ribbon = match (self.recipe.pictures, self.rest) {
+            (true, _) => 0.32,
+            (false, Some(_)) => 0.16,
+            (false, None) => 0.03,
+        };
+        // Long hair and a drawn skirt only float in a fall; a thin ribbon flies up.
+        let lifted = if self.recipe.pictures { 1.35 } else { 3.4 };
+        // Drawn cloth would show where it goes through the ground.
+        let ground = if self.recipe.pictures {
+            ground(self.recipe)
+        } else {
+            f32::MAX
+        };
         let stiff = ribbon + 0.4 * (wide - 0.25).clamp(0.0, 1.0);
         let mut at: Chain = (0..LINKS)
             .map(|n| {
@@ -2376,11 +2435,12 @@ impl Dance<'_> {
                 ];
                 let (sin, cos) = turned(time).sin_cos();
                 let mut pull = [pull[0] * cos - pull[1] * sin, pull[0] * sin + pull[1] * cos];
-                pull[1] -= table.at(&table.falls, time) * table.weight * 3.4;
+                pull[1] -= table.at(&table.falls, time) * table.weight * lifted;
                 let now = at[n];
                 at[n] = [0, 1].map(|k| {
                     now[k] + (now[k] - before[n][k]) * 0.98 + pull[k] * size * share * share
                 });
+                at[n][1] = at[n][1].min(ground + leg * above(table.air, time));
                 before[n] = now;
             }
             at[0] = hand;
@@ -2395,6 +2455,9 @@ impl Dance<'_> {
                     at[n] = [0, 1].map(|k| at[n][k] - by[k]);
                 }
                 at[0] = hand;
+            }
+            if self.recipe.pictures {
+                unfold(&mut at, link);
             }
         }
         if self.rest.is_some() && !table.looped && !table.stays && self.is_joined() == [false; 2] {
@@ -2412,6 +2475,21 @@ impl Dance<'_> {
             }
         }
         seen
+    }
+}
+
+/// Drawn hair and cloth break when they turn too sharply: no link turns further than this from the one before it.
+fn unfold(at: &mut Chain, link: f32) {
+    const MOST: f32 = 0.22;
+    let way = |at: &Chain, n: usize| (at[n][1] - at[n - 1][1]).atan2(at[n][0] - at[n - 1][0]);
+    let mut before = way(at, 1);
+    for n in 2..LINKS {
+        let turn = (way(at, n) - before + PI).rem_euclid(TAU) - PI;
+        before += turn.clamp(-MOST, MOST);
+        at[n] = [
+            at[n - 1][0] + link * before.cos(),
+            at[n - 1][1] + link * before.sin(),
+        ];
     }
 }
 
