@@ -242,9 +242,8 @@ pub struct Walked {
 pub struct Look {
     pub step: u32,
     pub scene: Option<String>,
-    /// The words without their numbers, so a clock that runs is no change.
-    pub words: String,
-    /// The words as they are.
+    /// The first words on the screen without their numbers: most often what it is about.
+    pub heading: String,
     pub says: String,
     pub state: u32,
     /// In which game, from 1; 0 is before the first.
@@ -257,15 +256,16 @@ impl Walked {
         self.looks.iter().filter(move |look| look.game == number)
     }
 
-    /// The longest time in which only numbers changed on the screen, when it was `least` steps or more: from, to.
-    pub fn longest_wait(&self, least: u32) -> Option<(&Look, &Look)> {
-        let same = |a: &Look, b: &Look| a.scene == b.scene && a.words == b.words;
+    /// The ends of all stays in a scene: from `last` steps before it was left, to then.
+    pub fn ends(&self, last: u32) -> impl Iterator<Item = (&Look, &Look)> {
         self.looks
-            .chunk_by(same)
-            .filter_map(|all| Some((all.first()?, all.last()?)))
-            // Something runs in the game, or it is a card that waits to be read.
-            .filter(|(from, to)| to.step - from.step >= least && from.state != to.state)
-            .max_by_key(|(from, to)| to.step - from.step)
+            .chunk_by(|a, b| a.scene == b.scene)
+            .filter_map(move |stay| {
+                let to = stay.last()?;
+                let from = stay.iter().rfind(|look| look.step + last <= to.step)?;
+                // Something runs in the game, or it is a card that waits to be read.
+                (from.state != to.state).then_some((from, to))
+            })
     }
 }
 
@@ -385,7 +385,11 @@ impl Track {
         self.walked.looks.push(Look {
             step: self.walked.steps,
             scene,
-            words: says.chars().filter(|c| !c.is_ascii_digit()).collect(),
+            heading: seen
+                .said()
+                .first()
+                .map(|it| clip(it).chars().filter(|c| !c.is_ascii_digit()).collect())
+                .unwrap_or_default(),
             says,
             state: seen.state,
             game: self.games,

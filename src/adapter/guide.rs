@@ -25,7 +25,7 @@ macro_rules! code {
 }
 
 #[rustfmt::skip]
-const TOPICS: [(&str, &str, &str); 177] = [
+const TOPICS: [(&str, &str, &str); 185] = [
     page!("start", "workflow", "from idea to a tested game, step by step"),
     page!("start", "hook", "the window.game / GameHook contract, with code"),
     page!("check", "tape", "record a person playing, and play it again as a test"),
@@ -52,6 +52,10 @@ const TOPICS: [(&str, &str, &str); 177] = [
     code!("kit/web/ambience.js", "code: wind, rain and birds without a loop that is heard; fires and rivers that stand somewhere"),
     code!("kit/web/cues.js", "code: guns, reload, 14 spells, steps on 9 grounds, creatures and menu as data, in time"),
     code!("kit/web/blows.js", "code: 14 weapons on 11 materials as data, in time with the animation; how hard a swing is, from the path of its tip"),
+    page!("rules", "music", "a set of music for a game: screens, fight, danger, horror, boss; the recipe, levels without ears, music that answers the player"),
+    code!("kit/web/music.js", "code: another part at the next bar, layers that follow a combo, dull with little health, a blow on the beat; needs sound.js"),
+    code!("kit/music/chip.json", "recipe: calm, fight and boss without any recording, for `game-mcp music make`"),
+    code!("kit/music/kingdom.json", "recipe: menu, walk, fight and win for a castle or an inn, on free recordings"),
     page!("release", "online", "multiplayer: who decides, which APIs, messages, tests with several players, load"),
     page!("look", "2d", "sprites, pixels, layers, cameras"),
     page!("look", "2.5d", "a side view with depth, drawn figures in a 3D world, isometric: which one, rules, code"),
@@ -65,6 +69,10 @@ const TOPICS: [(&str, &str, &str); 177] = [
     code!("kit/web/blade.js", "code: fire or water that follows the blade of such a figure, drawn as in anime"),
     code!("kit/web/swing.js", "code: the way of that blade in a blow, needed by blade.js"),
     code!("kit/web/blade-paint.js", "code: how the fire and the water look, needed by blade.js"),
+    code!("kit/web/burst.js", "code: where a blow lands: a burst of fire or a splash of water, in the air or on the ground"),
+    code!("kit/web/burst-paint.js", "code: how the burst looks, needed by burst.js"),
+    code!("kit/web/splash-paint.js", "code: how the splash looks, needed by burst.js"),
+    code!("kit/web/painter.js", "code: flat colours with hard edges by WebGL, needed by blade.js and burst.js"),
     page!("look", "puppet", "a picture you have stands and breathes: cut into parts with joints"),
     page!("look", "puppet-parts", "pictures of the parts of a figure from the side: walks, runs, jumps and strikes, 15 moves, as smooth as the screen"),
     page!("look", "trace", "a picture you have becomes shapes, sharp at any size, without its background"),

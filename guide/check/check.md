@@ -8,7 +8,7 @@ It plays the game's **own loop**, with real keys and fingers, as a person does:
 - **fingers**: 4 games at 390x844 that tap, rest and drag, most often on something written
 - **nobody**: 1 game that is started and then left alone, four times as long
 
-Then the quickest of them plays again with the same presses, at another time of the day and once more after the end: is it another game? And the longest wait is played without pressing: was it the same?
+Then the quickest of them plays again with the same presses, at another time of the day and once more after the end: is it another game? And the end of each activity is played without pressing: was it the same?
 
 | It tells | What to do |
 |---|---|
@@ -18,7 +18,7 @@ Then the quickest of them plays again with the same presses, at another time of 
 | whoever does nothing wins, or reads something kind | the rules count only mistakes; count what was done |
 | every fresh start is the same game | take the seed from the clock when the address has none (guide: hook). Right for one fixed world or puzzle |
 | the game after the end is the first one again | a new seed for each game, such as `seed + 1` |
-| a finger, or keys, changed nothing for 15 seconds or more | make it playable that way, or end that part when there is nothing left to do |
+| a finger, or keys, changed nothing in the last 15 seconds of an activity | it says which one. Nothing left to do: end it then. Else make it playable that way, and name the key on the screen |
 | the screen says "in the green band", "patience", "right change", "wipe" | what everybody makes first. Rebuild that part from one of the ways it gives; another wording is the same game |
 
 `--seconds 90` how long each plays, `--seeds 4` how many games, `--win dawn` the scene of a won game when it is not `won`.

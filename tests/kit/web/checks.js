@@ -27,6 +27,7 @@ import { EffectSheet, Trail } from './effects.js';
 import { paper, direction } from './paper.js';
 import { puppet } from './puppet.js';
 import { bladeLight } from './blade.js';
+import { hitLight, LASTS } from './burst.js';
 import { swingOf, blowOf, REST } from './swing.js';
 import { resolver, roll, shuffle, draw as drawCards, worth } from './cards.js';
 import { Settings } from './settings.js';
@@ -50,6 +51,7 @@ import { Pile, choose as chooseSounds } from './piles.js';
 import { Sounds } from './sound.js';
 import { WEAPONS, MATERIALS, blow, strike, swings } from './blows.js';
 import { Mixer, ROOMS, clap, heard } from './mixer.js';
+import { Music } from './music.js';
 import { GUNS, RELOAD, SPELLS, GROUNDS, WEAR, CREATURES, MENU, shoot, reload, spellAt, footstep, cry, menu } from './cues.js';
 import { measure, mix } from './meter.js';
 import { Ambience, PLACES } from './ambience.js';
@@ -182,6 +184,33 @@ const length = path => path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x 
   same('each volume is its own', [off.left < 1e-6, menuOff.left > 0.001], [true, true]);
   const duck = async speaks => out(async (sounds, mixer) => { await sounds.wake(); if (speaks) mixer.speak(2); await sounds.play([{ pile: 'thud' }], { wait: 0.6, bus: 'music' }); });
   same('music steps back for a voice', (await duck(true)).left < 0.6 * (await duck(false)).left, true);
+
+  // Music, on a clock that is moved by hand: which part begins when. A bar is half a second here.
+  {
+    const list = await (await fetch('music/music.json')).json(), begun = [], edges = [], gains = [], node = more => ({ connect(to) { return to; }, disconnect() {}, ...more }), knob = log => ({ value: 1, setTargetAtTime(to) { log.push(to); this.value = to; } });
+    const fake = () => ({ state: 'running', currentTime: 0, createGain: () => node({ gain: knob(gains) }), createBiquadFilter: () => node({ frequency: knob(edges), Q: {} }), createBufferSource: () => node({ start(at) { this.at = at; begun.push(this); }, stop(at) { this.ends = at; } }) });
+    const sounds = { audio: fake(), out: node() }, music = new Music(list, sounds, { folder: 'music/', every: 0 });
+    await Promise.all([music.ready(['calm']), music.ready(['calm'])]);
+    same('what follows a part is loaded with it, each file once', [...music.buffers.keys()].sort(), ['calm-low.wav', 'calm-tune.wav', 'calm2-low.wav', 'calm2-tune.wav']);
+    await music.ready();
+    const names = new Map([...music.buffers].map(([file, buffer]) => [buffer, file.split('-')[0]])), told = () => [...new Set(begun.map(it => `${names.get(it.buffer)} ${it.at.toFixed(2)}`))], to = time => { for (let t = sounds.audio.currentTime; t < time - 0.001;) { t += 0.05; sounds.audio.currentTime = t; music.update(); } };
+    music.play('calm'); to(2.3);
+    same('a part is followed by its second version, without a gap', told(), ['calm 0.06', 'calm2 1.06', 'calm 2.06', 'calm2 3.06']);
+    same('which still counts as the same part', [music.at.part, music.at.bar], ['calm', 1]);
+    const before = begun.length; music.play('calm'); to(2.4); same('asked for again it goes on', begun.length, before);
+    begun.length = 0; music.play('fight'); to(3);
+    same('another part begins at the next bar', told()[0], 'fight 2.56');
+    same('and a beat can be waited for', Math.abs((sounds.audio.currentTime + music.wait(1) - 2.56) / 0.25 % 1 - Math.round((sounds.audio.currentTime + music.wait(1) - 2.56) / 0.25 % 1)) < 1e-6, true);
+    // Into a fight and out of it before the bar is over: the fight is never heard.
+    music.play('calm'); const fights = begun.length; music.play('fight'); to(3.7); same('a change of mind counts', [music.now.of, begun.slice(fights).some(it => names.get(it.buffer) === 'calm' && it.ends === undefined)], ['fight', false]);
+    begun.length = 0; music.play('win'); to(4.8); same('a win is heard once, then what was before', told().slice(0, 2), ['win 4.06', 'fight 4.56']);
+    music.build(['low', 'tune'], 0.5); same('half a combo is half of the second layer', [music.layers.get('low').to, music.layers.get('tune').to], [1, 0.5]);
+    music.dull(900); music.dull(900); same('the light is taken out once', edges, [900]);
+    begun.length = 0; sounds.audio = fake(); music.update(); same('a new context goes on with the part', [told(), music.layers.get('tune').gain.gain.value], [['fight 0.06'], 0.5]);
+    music.stop(); begun.length = 0; to(3); same('stopped is stopped', told(), []);
+    music.play('win'); to(6); same('a win with nothing before it is followed by nothing', [told().length, music.now], [1, null]);
+    const lost = new Music({ ...list, parts: { calm: { ...list.parts.calm, then: undefined, layers: { low: 'none.wav' } } } }, sounds, { folder: 'music/', every: 0 }); await lost.ready(); same('a missing file is named and stops nothing', [lost.trouble.startsWith('none.wav'), lost.play('calm')], [true, undefined]);
+  }
 
   // A place: a bed that goes on, things now and then, a fire that comes nearer.
   const played = [], quiet = [], entered = [], levels = [];
@@ -874,6 +903,19 @@ window.failures = failures;
     same(`${kind}: whole at its border`, Math.max(...Array.from({ length: 12 }, (_, i) => edge(seen(from + 0.03 + (to + REST - from - 0.04) * i / 11, i)))), 0); light.dispose();
   }
   hero.dispose();
+}
+
+// burst: where a blow lands
+for (const kind of ['fire', 'water']) for (const low of [false, true]) {
+  const burst = hitLight({ size: 60, kind }), look = document.createElement('canvas'), what = `${kind} ${low ? 'on the ground' : 'in the air'}`; look.width = burst.canvas.width; look.height = burst.canvas.height; const g = look.getContext('2d');
+  const seen = (age, seed = 1) => { burst.draw(age, { seed, low }); g.clearRect(0, 0, look.width, look.height); g.drawImage(burst.canvas, 0, 0); return g.getImageData(0, 0, look.width, look.height).data; };
+  const full = (pixels, from = 0, to = look.height) => { let n = 0; for (let i = from * look.width; i < to * look.width; i++) n += pixels[i * 4 + 3] > 128; return n; };
+  const early = seen(0.08), [x, y] = burst.foot;
+  same(`${what}: bright in the middle`, early[(Math.round(y - 6) * look.width + Math.round(x)) * 4] > 230, true); same(`${what}: nearly gone at the end`, full(early) > full(seen(LASTS - 0.01)) * 3, true);
+  same(`${what}: over`, [burst.draw(LASTS), burst.draw(-0.01), burst.draw(0.1)], [false, false, true]); same(`${what}: each is another`, seen(0.08, 2).some((n, i) => n !== early[i]), true);
+  if (low) same(`${what}: stands on it`, full(early, 0, Math.round(y)) > full(early, Math.round(y)) * 2, true);
+  const edge = pixels => { let n = 0; for (let i = 0; i < look.width * look.height; i++) if (i < look.width || i >= look.width * (look.height - 1) || i % look.width === 0 || i % look.width === look.width - 1) n = Math.max(n, pixels[i * 4 + 3]); return n; };
+  same(`${what}: whole at its border`, Math.max(...Array.from({ length: 40 }, (_, i) => edge(seen(0.02 + i % 10 * 0.06, i)))), 0); burst.dispose();
 }
 
 const threw = run => { try { run(); return null; } catch (error) { return error.message; } };

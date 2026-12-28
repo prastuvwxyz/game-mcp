@@ -1,0 +1,46 @@
+{
+ "bpm": 156,
+ "key": "E minor",
+ "seed": 23,
+ "room": {"long": 0.6, "dark": 0.4},
+ "players": {
+  "kick": {"synth": {"wave": "triangle", "drops": 36, "drop": 0.04, "fades": 0.16, "holds": 0}, "range": ["E1", "E2"], "loud": 0, "rings": true, "loose": 0},
+  "snare": {"synth": {"wave": "noise", "dark": 7000, "fades": 0.14, "holds": 0}, "range": ["C3", "C5"], "loud": -6, "rings": true, "loose": 0, "room": 0.1},
+  "live": {"synth": {"wave": "noise", "dark": 3500, "fades": 0.09, "holds": 0}, "range": ["C3", "C5"], "loud": -9, "rings": true, "loose": 0, "room": 0.2},
+  "hat": {"synth": {"wave": "noise", "fades": 0.035, "holds": 0}, "range": ["C3", "C5"], "loud": -15, "rings": true, "loose": 0, "between": [5000, 16000], "pan": 0.2},
+  "bass": {"synth": {"wave": "triangle", "sub": 0.35}, "range": ["E1", "E2"], "loud": -4, "release": 0.02, "loose": 0, "push": 0.35},
+  "arp": {"synth": {"wave": "square", "width": 0.25, "fades": 0.2, "holds": 0.35}, "range": ["E4", "E6"], "loud": -13, "release": 0.02, "loose": 0, "pan": -0.35, "echo": {"beats": 0.75, "again": 0.3, "loud": 0.25}},
+  "lead": {"synth": {"wave": "square", "width": 0.5, "vibrato": 22}, "range": ["B4", "B6"], "loud": -7, "release": 0.05, "loose": 0, "glide": 45, "echo": {"beats": 0.5, "again": 0.3, "loud": 0.2}},
+  "two": {"synth": {"wave": "square", "width": 0.125}, "range": ["E4", "B5"], "loud": -12, "release": 0.04, "loose": 0, "pan": 0.35}
+ },
+ "layers": {
+  "low": ["bass"],
+  "drums": ["kick", "snare", "live", "hat"],
+  "chords": ["arp", "two"],
+  "tune": ["lead"]
+ },
+ "parts": {
+  "calm": {"bars": 8, "chords": "Em | Cmaj7 | G | D | Em | Cmaj7 | Am | B7", "play": {
+   "arp": "1 3 5 8 5 3 1 3 5 8 10 8 5 3 5 8",
+   "bass": "1 - - . 1 - 5 - | 1 - - . 5 - 3 -",
+   "hat": "x..x ..x. x..x ..x. | x..x ..x. x..x x.xx",
+   "lead": "B4 - - - E5 - F#5 - | G5 - - - - F#5 E5 . | D5 - - - B4 - G4 - | A4 - - - - - . . | B4 - - - E5 - G5 - | B5 - - A5 G5 - . . | A5 - G5 - E5 - C5 - | D#5 - - - - - . ."
+  }},
+  "fight": {"like": "calm", "chords": "Em | G | C | D | Em | G | F#m7b5 | B7", "play": {
+   "kick": "X..x ..x. X..x .... | X..x ..x. X.x. ..x.",
+   "snare": ".... X... .... X... | .... X... .... X.xx",
+   "live": ".... x... .... x...",
+   "hat": "x.xx x.xx x.xx x.xx",
+   "bass": "1 1^ 1 1^ 1 1^ 1 1^ | 1 1^ 1 1^ 5 1^ 3 1^",
+   "two": "3 . . 3 . . 3 . 3 . . 3 . . 5 .",
+   "lead": "E5 - - G5 - - B5 - ~A5 - G5 - F#5 - G5 - | D5 - - - - - - . B4 - D5 - G5 - - . | E5 - - G5 - - C6 - ~B5 - A5 - G5 - E5 - | F#5 - - - - - - . . . A5 - F#5 - D5 - | E5 - - G5 - - B5 - ~E6 - - - D6 - B5 - | D6 - - B5 - - G5 - - - . . . . . . | A5 - G5 - F#5 - E5 - C5 - E5 - A5 - C6 - | B5 - - - - - - - D#5 - F#5 - . . . ."
+  }},
+  "boss": {"like": "fight", "chords": "Em | F | Em | Bb | Am | F | C | B7", "play": {
+   "kick": "X.x. ..x. X.x. ..x. | X.x. ..x. X.xx .xx.",
+   "bass": "1 1 1^ 1 1 1^ 1 1^ 1 1 1^ 1 5 1^ 3 1^",
+   "arp": "8 5 3 1 8 5 3 1 10 8 5 3 12 10 8 5",
+   "lead": "E5 - E5 . B5 - - . Bb5 - A5 - G5 - E5 - | F5 - - - A5 - C6 - - - . . . . . . | E5 - E5 . B5 - - . D6 - C6 - B5 - G5 - | F5 - Bb5 - D6 - - - ~F6 - - - . . . . | E6 - - C6 - - A5 - E5 - A5 - C6 - E6 - | ~F6 - - - - - C6 - A5 - - - . . . . | G5 - C6 - E6 - - - ~D6 - C6 - G5 - E5 - | D#5 - F#5 - A5 - C6 - B5 - - - . . . ."
+  }}
+ },
+ "order": ["calm", "fight", "calm", "boss"]
+}

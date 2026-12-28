@@ -117,7 +117,7 @@ pub(super) fn share_above(samples: &[f32], hertz: f32) -> f32 {
 }
 
 /// What a sound becomes inside of another one.
-pub(super) fn convolve(a: &[f32], b: &[f32]) -> Vec<f32> {
+pub fn convolve(a: &[f32], b: &[f32]) -> Vec<f32> {
     let long = a.len() + b.len();
     let size = long.next_power_of_two();
     let ready = |it: &[f32]| {

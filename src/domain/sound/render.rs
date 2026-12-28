@@ -269,7 +269,7 @@ fn beside(dry: &[f32], tail: &[f32], loud: f32) -> Vec<f32> {
 }
 
 /// Between two samples, on a curve through four of them.
-fn between(samples: &[f32], place: f64) -> f32 {
+pub fn between(samples: &[f32], place: f64) -> f32 {
     let i = place.floor();
     let share = (place - i) as f32;
     let at = |by: isize| {
