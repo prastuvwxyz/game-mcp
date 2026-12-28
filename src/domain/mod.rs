@@ -9,6 +9,7 @@ pub mod hud;
 pub mod ideas;
 pub mod make;
 pub mod monkey;
+pub mod music;
 pub mod phone;
 mod random;
 pub mod report;

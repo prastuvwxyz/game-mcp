@@ -122,19 +122,21 @@ pub fn listed(paths: &[PathBuf]) -> Result<Vec<PathBuf>> {
     Ok(files)
 }
 
-/// One channel, 16 bit.
-pub fn wav(samples: &[f32]) -> Vec<u8> {
-    let long = samples.len() as u32 * 2;
+/// 16 bit. `channels`: one, or left and right, equally long.
+pub fn wav(channels: &[&[f32]]) -> Vec<u8> {
+    let count = channels.len() as u32;
+    let samples = channels.first().map_or(0, |it| it.len());
+    let long = samples as u32 * count * 2;
     let head = [
         &b"RIFF"[..],
         &(36 + long).to_le_bytes(),
         b"WAVEfmt ",
         &16_u32.to_le_bytes(),
         &1_u16.to_le_bytes(),
-        &1_u16.to_le_bytes(),
+        &(count as u16).to_le_bytes(),
         &RATE.to_le_bytes(),
-        &(RATE * 2).to_le_bytes(),
-        &2_u16.to_le_bytes(),
+        &(RATE * count * 2).to_le_bytes(),
+        &(count as u16 * 2).to_le_bytes(),
         &16_u16.to_le_bytes(),
         b"data",
         &long.to_le_bytes(),
@@ -142,8 +144,8 @@ pub fn wav(samples: &[f32]) -> Vec<u8> {
     .concat();
     head.into_iter()
         .chain(
-            samples
-                .iter()
+            (0..samples)
+                .flat_map(|i| channels.iter().map(move |it| it[i]))
                 .flat_map(|it| ((it.clamp(-1.0, 1.0) * 32767.0).round() as i16).to_le_bytes()),
         )
         .collect()
@@ -160,7 +162,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("a.wav");
         let samples = [0.0, 0.5, -0.5, 1.0];
-        fs::write(&file, wav(&samples)).unwrap();
+        fs::write(&file, wav(&[&samples])).unwrap();
         let again = read(&file).unwrap();
         assert_eq!(again.len(), samples.len());
         assert!(
@@ -192,7 +194,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("a.wav");
         // The same head, but for samples of 32 bits with a point.
-        let mut bytes = wav(&[0.0; 8]);
+        let mut bytes = wav(&[&[0.0; 8]]);
         bytes[20..22].copy_from_slice(&3_u16.to_le_bytes());
         bytes[28..32].copy_from_slice(&(RATE * 4).to_le_bytes());
         bytes[32..34].copy_from_slice(&4_u16.to_le_bytes());
