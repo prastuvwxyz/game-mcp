@@ -30,8 +30,13 @@ import { prove, answers } from './prove.js';
 import { Big, price, affordable } from './big.js';
 import { songClock, tempo, Judge, lateness, Ahead } from './beat.js';
 import { Input, BUTTONS } from './input.js';
-import { Pile, choose as chooseSounds, Sounds } from './sound.js';
-import { WEAPONS, MATERIALS, blow, strike } from './blows.js';
+import { Pile, choose as chooseSounds } from './piles.js';
+import { Sounds } from './sound.js';
+import { WEAPONS, MATERIALS, blow, strike, swings } from './blows.js';
+import { Mixer, ROOMS, clap, heard } from './mixer.js';
+import { GUNS, RELOAD, SPELLS, GROUNDS, WEAR, CREATURES, MENU, shoot, reload, spellAt, footstep, cry, menu } from './cues.js';
+import { measure, mix } from './meter.js';
+import { Ambience, PLACES } from './ambience.js';
 import { Predict, Others, changed, limit } from './net.js';
 
 const failures = [];
@@ -64,17 +69,24 @@ const length = path => path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x 
   same('a missing pile is left out', chooseSounds(blow('sword', 'flesh'), { slice: new Pile(2) }, { random: dice }).map(it => it.pile), ['slice']);
   // The files are what `game-mcp sound make` wrote.
   const files = await (await fetch('sounds/sounds.json')).json(), sounds = new Sounds(files, { folder: 'sounds/', random: dice });
-  await sounds.ready();
+  await sounds.ready(); const first = sounds.loaded.size; await sounds.rest;
+  same('one of each first', first >= Object.keys(files).length, true);
   const clip = await sounds.buffer('swish', 0), heard = clip.getChannelData(0), top = heard.reduce((best, it, i) => Math.abs(it) > Math.abs(heard[best]) ? i : best, 0);
   near('the blow is at 0.03 s', top / clip.sampleRate, 0.03, 0.01);
   same('all clips are there', sounds.buffers.size, Object.values(files).flat().length);
-  // Audio that is stuck, then one that runs: two sounds at once share the new one, and nothing is thrown.
   const contexts = [], node = () => new Proxy({}, { get: (_, key) => key === 'connect' ? it => it : key === 'start' ? () => started++ : key === 'stop' ? () => {} : { value: 0 }, set: () => true });
   let started = 0;
   const context = state => ({ state, currentTime: 5, destination: {}, resume: () => new Promise(() => {}), async close() { this.state = 'closed'; }, createDynamicsCompressor: node, createGain: node, createStereoPanner: node, createBufferSource: node });
+  // A game that has just begun: what is there is played now, what is not loads for the next time.
+  const slow = new Sounds(files, { folder: 'sounds/', random: dice, make: () => context('running') });
+  await slow.buffer('swish', 1); await null;
+  const nows = []; for (let i = 0; i < 6; i++) nows.push((await slow.play([{ pile: 'swish' }]))[0].clip);
+  same('nothing waits for a clip', nows, Array(6).fill(1));
+  // Audio that is stuck, then one that runs: two sounds at once share the new one, and nothing is thrown.
   const make = () => { const one = context(contexts.length ? 'running' : 'interrupted'); contexts.push(one); return one; };
   const stuck = new Sounds(files, { folder: 'sounds/', make, touched: () => true });
   await stuck.ready();
+  started = 0;
   const both = await Promise.all([stuck.play([{ pile: 'swish' }]), stuck.play([{ pile: 'thud' }])]);
   same('both are heard, on one new context', [both.map(it => it.length), started, contexts.map(it => it.state)], [[1, 1], 2, ['closed', 'running']]);
   const early = new Sounds(files, { folder: 'sounds/', make: () => context('suspended'), touched: () => false });
@@ -82,6 +94,85 @@ const length = path => path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x 
   const broken = new Sounds({ ...files, gone: ['gone.wav'] }, { folder: 'sounds/', make: () => context('running') });
   same('a missing file leaves the others', (await broken.play([{ pile: 'gone' }, { pile: 'thud' }])).map(it => it.pile), ['thud']);
   same('and is named', broken.trouble.startsWith('gone.wav'), true);
+}
+
+// the mixer, places and cues, with real audio that is worked out instead of played
+{
+  const ears = { x: 0, z: 0, angle: -Math.PI / 2 }, at = (x, z, more) => heard(ears, { x, z }, more);
+  same('right is right, left is left', [at(5, 0).pan > 0.8, at(-5, 0).pan < -0.8, Math.abs(at(0, -5).pan) < 1e-9], [true, true, true]);
+  same('it follows the ears', heard({ ...ears, angle: Math.PI / 2 }, { x: 5, z: 0 }).pan < -0.8, true);
+  same('near is whole, far is nothing', [at(1, 0).loud, at(40, 0).loud, at(90, 0).loud], [1, 0, 0]);
+  same('further is softer, duller, with more echo', [5, 10, 20, 35].map(it => at(it, 0)).every((it, i, all) => !i || it.loud < all[i - 1].loud && it.dull < all[i - 1].dull && it.echo > all[i - 1].echo), true);
+  same('a wall makes it dull', [at(5, 0, { walls: 1 }).dull <= 900, at(5, 0, { walls: 1 }).loud < 0.5 * at(5, 0).loud], [true, true]);
+  same('at the ears itself it is no trouble', Object.values(at(0, 0)).every(Number.isFinite), true);
+  const energy = (it, from, to) => it.slice(from * 8000, to * 8000).reduce((sum, one) => sum + one * one, 0);
+  for (const name in ROOMS) {
+    const [left, right] = clap(ROOMS[name], 8000, random(2));
+    same(`${name}: each ear its own, and it dies away`, [left.some((it, i) => it !== right[i]), left.every(Number.isFinite), energy(left, ROOMS[name].first + ROOMS[name].long * 0.7, 9) < 0.02 * energy(left, 0, 9)], [true, true, true]);
+  }
+  // A blade that turns a half circle of 1.2 m in 0.2 s, after it stood still.
+  const arc = (long, wait) => Array.from({ length: 60 }, (_, i) => { const t = Math.min(1, Math.max(0, (i / 60 - wait) / long)), turn = Math.PI * (t * t * (3 - 2 * t)); return { x: 1.2 * Math.cos(turn), y: 1, z: 1.2 * Math.sin(turn) }; });
+  const [quick, ...rest] = swings(arc(0.2, 0.3), 1 / 60), [slow] = swings(arc(0.5, 0.3), 1 / 60);
+  near('a swing is loudest where it is fastest', quick.at, 0.4, 0.02);
+  same('one swing is one, slow is softer and deeper', [rest.length, slow.force < quick.force, slow.size > quick.size, swings(arc(3, 0), 1 / 60).length], [0, true, true, 0]);
+  // Every cue asks for piles that a game can have.
+  const hushed = [], asked = [], fake = { quiet: name => hushed.push(name), play: (parts, how) => { asked.push({ parts, how }); return Promise.resolve([]); } };
+  for (const it in GUNS) shoot(fake, it, { shots: 2 });
+  near('a burst is on time', asked.filter(it => it.parts === GUNS.smg.shot)[1].how.wait - asked.filter(it => it.parts === GUNS.smg.shot)[0].how.wait, GUNS.smg.gap);
+  same('a quick hand is quicker', reload(fake, { faster: 2 }) < reload(fake), true);
+  spellAt(fake, 'fire', 'cast', { wait: 0.5 }); near('a cast is loudest when it leaves the hand', asked.at(-1).how.wait + 0.25, 0.5);
+  hushed.length = 0; spellAt(fake, 'fire', 'fly', { as: 'bolt 1' }); spellAt(fake, 'fire', 'hit', { as: 'bolt 1' }); same('the hit silences what flew', [asked.at(-2).how.as, hushed], ['bolt 1', ['bolt 1']]);
+  for (const it in SPELLS) for (const moment of ['cast', 'fly', 'hit']) spellAt(fake, it, moment);
+  for (const it in GROUNDS) { footstep(fake, it, { pace: 1, wear: 'armour' }); const run = asked.pop(); footstep(fake, it, { pace: 0 }); const sneak = asked.pop(); same(`${it}: a run is more than a sneak`, run.how.force > 2 * sneak.how.force && run.parts.length > sneak.parts.length, true); asked.push(run); }
+  for (const it in CREATURES) for (const does of ['idle', 'attack', 'hurt', 'death']) cry(fake, it, does);
+  for (const it in MENU) menu(fake, it);
+  same('every cue has parts with a name', asked.every(it => it.parts.every(one => typeof one.pile === 'string' && !one.pile.includes('undefined'))), true);
+
+  // Real nodes: what comes out of the mixer is measured.
+  const files = await (await fetch('sounds/sounds.json')).json(), out = async (does, seconds = 2) => {
+    const audio = new OfflineAudioContext(2, 44100 * seconds, 44100); Object.defineProperty(audio, 'state', { value: 'running' });
+    const mixer = new Mixer(), sounds = new Sounds(files, { folder: 'sounds/', mixer, make: () => audio, random: random(4) });
+    await sounds.ready(); await does(sounds, mixer);
+    const heardOf = await audio.startRendering(), sum = (channel, from = 0, to = seconds) => Math.sqrt(heardOf.getChannelData(channel).slice(from * 44100, to * 44100).reduce((all, it) => all + it * it, 0) / ((to - from) * 44100));
+    return { left: sum(0), right: sum(1), tail: sum(0, 0.7, 1.6), top: heardOf.getChannelData(0).reduce((most, it) => Math.max(most, Math.abs(it)), 0) };
+  };
+  const thud = where => sounds => sounds.play([{ pile: 'thud' }], { wait: 0.05, ...where });
+  const plain = await out(thud()), right = await out(thud({ pan: 0.9 })), cave = await out((sounds, mixer) => { sounds.audio = null; mixer.room = 'cave'; return thud()(sounds); });
+  same('it is heard, and not too loud', [plain.left > 0.001, plain.top <= 1.05], [true, true]);
+  same('pan reaches the right ear', right.right > 3 * right.left, true);
+  same('a cave answers', cave.tail > 8 * plain.tail, true);
+  const soft = await out(sounds => sounds.play([{ pile: 'thud' }], { fade: 5 }));
+  same('a short clip can fade too', soft.left > 0, true);
+  const cut = await out(async sounds => { await sounds.play([{ pile: 'thud' }], { as: 'one' }); sounds.quiet('other', 0.01); }), hush = await out(async sounds => { await sounds.play([{ pile: 'thud' }], { as: 'one' }); sounds.quiet('one', 0.01); });
+  same('only the named one is silenced', hush.left < 0.6 * cut.left, true);
+  // Asked to be quiet before it began, or while it still grows: silent, and it does not come back.
+  const never = await out(async sounds => { const one = sounds.play([{ pile: 'thud' }], { as: 'one' }); sounds.quiet('one', 0.01); same('what was about to begin does not', await one, []); });
+  const grows = await out(async sounds => { await sounds.play([{ pile: 'swish' }], { as: 'one', fade: 0.1 }); sounds.quiet('one', 0.01); });
+  same('silent is silent', [never.left < 1e-6, grows.left < 0.1 * hush.left + 1e-3], [true, true]);
+  // The meter finds what is out of order.
+  const thudAt = loud => sounds => sounds.play([{ pile: 'thud' }], { wait: 0.05, loud }), how = { folder: 'sounds/', mixer: () => new Mixer(), times: 3, seconds: 1 };
+  const [blowOf, stepOf, noneOf] = await mix(files, { blow: thudAt(0.3), step: thudAt(1), none: thudAt(0) }, how);
+  same('a step louder than a blow is told', [blowOf.wrong, stepOf.wrong, noneOf.wrong], [null, 'louder than blow', 'not heard']);
+  same('softer is softer', (await measure(files, thudAt(0.1), how)).loud < blowOf.loud - 5, true);
+  // After an interruption the clock begins again: music must not stay down.
+  { const mixer = new Mixer(); mixer.until = 500; mixer.build(new OfflineAudioContext(2, 100, 44100)); same('a new context forgets the speech of the old', mixer.until, 0); }
+  const off = await out((sounds, mixer) => { mixer.volumes.effects = 0; return thud()(sounds); }), menuOff = await out((sounds, mixer) => { mixer.volumes.menu = 0; return thud()(sounds); });
+  same('each volume is its own', [off.left < 1e-6, menuOff.left > 0.001], [true, true]);
+  const duck = async speaks => out(async (sounds, mixer) => { await sounds.wake(); if (speaks) mixer.speak(2); await sounds.play([{ pile: 'thud' }], { wait: 0.6, bus: 'music' }); });
+  same('music steps back for a voice', (await duck(true)).left < 0.6 * (await duck(false)).left, true);
+
+  // A place: a bed that goes on, things now and then, a fire that comes nearer.
+  const played = [], quiet = [], entered = [], levels = [];
+  const world = { play: (parts, how) => { played.push([parts[0].pile, how.bus]); return Promise.resolve([{ seconds: 6 }]); }, quiet: bus => quiet.push(bus), mixer: { enter: it => entered.push(it), spot: (_, it) => { levels.push(it.loud); return {}; } } };
+  const place = new Ambience(world, { spots: [{ name: 'fire', pile: 'fire', x: 10, z: 0, near: 1, far: 12 }], random: random(6) });
+  place.enter('forest'); place.enter('forest');
+  for (let i = 0; i < 60 * 30; i++) { place.update(1 / 60, { x: i / 180, z: 0 }); await null; }
+  const count = name => played.filter(it => it[0] === name).length;
+  same('the bed never stops, and birds come now and then', [count('forest') >= 6 && count('forest') <= 8, count('bird') >= 3 && count('bird') <= 10], [true, true]);
+  same('the fire grows as the ears come nearer', levels.at(-1) > levels[0] && count('fire') > 3, true);
+  place.enter('cave');
+  same('a new place, a new room', [entered, quiet.length], [['forest', 'cave'], 2]);
+  same('every place has a room', Object.values(PLACES).every(it => ROOMS[it.room]), true);
 }
 
 // input: keys and a gamepad that is held here
