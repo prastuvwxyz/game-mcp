@@ -2,7 +2,7 @@
 
 use std::{
     collections::BTreeMap,
-    sync::atomic::{AtomicU32, Ordering},
+    sync::atomic::{AtomicUsize, Ordering},
     thread,
 };
 
@@ -227,33 +227,49 @@ pub(super) fn play_all(
         (1..=MAX_SEEDS).contains(&seeds),
         "seeds must be 1 to {MAX_SEEDS}"
     );
-    let next = AtomicU32::new(0);
+    let games: Vec<_> = (0..seeds)
+        .map(|i| OpenOptions {
+            seed: options.seed.wrapping_add(i),
+            ..options.clone()
+        })
+        .map(|options| (options, actions.to_vec()))
+        .collect();
+    let reports = play_each(open, at_once, &games);
+    let seeds = games.iter().map(|(options, _)| options.seed);
+    let mut results: Vec<_> = seeds.zip(reports).collect();
+    results.sort_unstable_by_key(|(seed, _)| *seed);
+    Ok(results)
+}
+
+/// Plays them all, never more than `at_once` together. The reports are in the order of the games.
+pub(super) fn play_each(
+    open: impl Fn(&OpenOptions) -> Result<Box<dyn Game>> + Sync,
+    at_once: usize,
+    games: &[(OpenOptions, Vec<Action>)],
+) -> Vec<Result<Report>> {
+    let next = AtomicUsize::new(0);
     let work = || {
         let mut results = Vec::new();
         loop {
             let i = next.fetch_add(1, Ordering::Relaxed);
-            if i >= seeds {
+            let Some((options, actions)) = games.get(i) else {
                 return results;
-            }
-            let options = OpenOptions {
-                seed: options.seed.wrapping_add(i),
-                ..options.clone()
             };
-            let result = open(&options)
+            let result = open(options)
                 .and_then(|game| game.play(actions))
                 .map(|(report, _)| report);
-            results.push((options.seed, result));
+            results.push((i, result));
         }
     };
-    let mut results: Vec<(u32, Result<Report>)> = thread::scope(|scope| {
+    let mut results: Vec<(usize, Result<Report>)> = thread::scope(|scope| {
         let threads: Vec<_> = (0..at_once.max(1)).map(|_| scope.spawn(work)).collect();
         threads
             .into_iter()
             .flat_map(|thread| thread.join().expect("a sweep thread does not panic"))
             .collect()
     });
-    results.sort_unstable_by_key(|(seed, _)| *seed);
-    Ok(results)
+    results.sort_unstable_by_key(|(i, _)| *i);
+    results.into_iter().map(|(_, result)| result).collect()
 }
 
 fn summarise(results: &[(u32, Result<Report>)]) -> Sweep {

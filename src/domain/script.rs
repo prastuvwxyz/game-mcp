@@ -2,7 +2,10 @@
 
 use anyhow::{Context, Result, bail, ensure};
 
-use super::{expect::Expect, monkey::Hands};
+use super::{
+    expect::Expect,
+    monkey::{Habit, Hands},
+};
 
 /// Ten minutes of play at 60 steps a second. A bigger number is almost always a typo.
 pub const MAX_STEPS: u32 = 36_000;
@@ -88,6 +91,7 @@ pub enum Action {
     Monkey {
         hands: Hands,
         steps: u32,
+        habit: Habit,
     },
     /// The tab is hidden for this many real milliseconds, and the game stands still.
     Away(u32),
@@ -250,6 +254,7 @@ fn parse_action(word: &str, bot: Option<&str>) -> Result<Action> {
             Action::Monkey {
                 hands,
                 steps: steps(count).context("use monkey:keys:<steps>")?,
+                habit: Habit::Free,
             }
         }
         "watch" => match value {

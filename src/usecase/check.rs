@@ -1,15 +1,18 @@
 //! Finds by itself where a game breaks: no bot and no script needed.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    cmp::Reverse,
+    collections::{BTreeMap, BTreeSet},
+};
 
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use serde::Serialize;
 
-use super::sweep::play_all;
+use super::sweep::{MAX_SEEDS, play_each};
 use crate::{
     domain::{
         ideas::worn_out,
-        monkey::{Hands, Moment, Walked},
+        monkey::{Habit, Hands, Look, Moment, Walked},
         report::Report,
         script::{Action, MAX_STEPS},
     },
@@ -21,6 +24,10 @@ const COMPUTER: (u32, u32) = (1280, 720);
 const PHONE: (u32, u32) = (390, 844);
 /// Whoever does nothing plays so much longer, to see the end.
 const WAITS: u32 = 4;
+/// Fifteen seconds in which nothing helps are felt.
+const LONG_WAIT: u32 = 900;
+/// Less seen of a game says nothing about chance.
+const ENOUGH_LOOKS: usize = 20;
 /// What a won game calls its last scene.
 const WON: [&str; 4] = ["won", "win", "victory", "youwin"];
 /// And a lost one: right for whoever did nothing.
@@ -57,37 +64,41 @@ pub fn check(
     options: &OpenOptions,
     how: &Try,
 ) -> Result<Checked> {
+    ensure!(
+        (1..=MAX_SEEDS).contains(&how.seeds),
+        "seeds must be 1 to {MAX_SEEDS}"
+    );
+    let play = |walks: &[Walk]| {
+        let games: Vec<_> = walks.iter().map(|walk| walk.game(options)).collect();
+        play_each(&open, at_once, &games)
+    };
+    let long = MAX_STEPS.min(how.steps * WAITS);
+    let free = |hands, i, steps| Walk {
+        hands,
+        seed: options.seed.wrapping_add(i),
+        steps,
+        habit: Habit::Free,
+    };
+    let walks: Vec<Walk> = [Hands::Keys, Hands::Fingers]
+        .into_iter()
+        .flat_map(|hands| (0..how.seeds).map(move |i| free(hands, i, how.steps)))
+        .chain([free(Hands::Nobody, 0, long)])
+        .collect();
     let (mut runs, mut stuck) = (Vec::new(), Vec::new());
-    // Loops, not maps: a game that cannot be opened ends them.
-    for (hands, (width, height), seeds, steps) in [
-        (Hands::Keys, COMPUTER, how.seeds, how.steps),
-        (Hands::Fingers, PHONE, how.seeds, how.steps),
-        (Hands::Nobody, PHONE, 1, MAX_STEPS.min(how.steps * WAITS)),
-    ] {
-        let options = OpenOptions {
-            own_loop: true,
-            touch: hands != Hands::Keys,
-            width,
-            height,
-            ..options.clone()
-        };
-        let actions = [Action::Monkey { hands, steps }];
-        for (seed, report) in play_all(&open, at_once, &actions, &options, seeds)? {
-            // One that hangs is a finding, not the end of the check.
-            let mut report = match report {
-                Ok(report) => report,
-                Err(error) => {
-                    stuck.push((hands, seed, error));
-                    continue;
+    // A loop, not a map: it fills two lists.
+    for (walk, report) in walks.iter().zip(play(&walks)) {
+        // One that hangs is a finding, not the end of the check.
+        match report {
+            Ok(mut report) => {
+                if let Some(walked) = report.monkey.take() {
+                    runs.push(Run {
+                        seed: walk.seed,
+                        report,
+                        walked,
+                    });
                 }
-            };
-            if let Some(walked) = report.monkey.take() {
-                runs.push(Run {
-                    seed,
-                    report,
-                    walked,
-                });
             }
+            Err(error) => stuck.push((walk.hands, walk.seed, error)),
         }
     }
     if runs.is_empty()
@@ -96,6 +107,42 @@ pub fn check(
         return Err(error);
     }
     let mut checked = judge(&runs, how);
+    // The same presses at two times of the day, and again in the game after the end.
+    let mut again: Vec<Walk> = quickest(&runs)
+        .map(|run| {
+            // Time for two games and a bit; where nobody came to a second one, waiting longer is no use.
+            let second = run.walked.game(2).next();
+            let steps = second.map_or(how.steps, |look| (look.step * 5 / 2).min(long));
+            [0, 1].map(|i| Walk {
+                habit: Habit::SameEachGame(run.seed),
+                ..free(run.walked.hands, i, steps)
+            })
+        })
+        .into_iter()
+        .flatten()
+        .collect();
+    let starts = again.len();
+    // And the longest wait without what was pressed in it: is it the same without?
+    let wait = longest_wait(&runs);
+    again.extend(wait.map(|(run, from, to)| Walk {
+        hands: run.walked.hands,
+        seed: run.seed,
+        steps: to.step,
+        habit: Habit::RestsFrom(from.step),
+    }));
+    let mut walked: Vec<Option<Walked>> = play(&again)
+        .into_iter()
+        .map(|report| report.ok()?.monkey)
+        .collect();
+    let rested = walked.split_off(starts).pop().flatten();
+    if let [Some(one), Some(other)] = walked.as_slice() {
+        checked.notes.extend(chance(one, other));
+    }
+    if let (Some((run, from, to)), Some(rested)) = (wait, rested)
+        && rested.looks.last() == Some(to)
+    {
+        checked.notes.push(waited(run.walked.hands, from, to));
+    }
     checked
         .problems
         .extend(stuck.iter().map(|(hands, seed, error)| {
@@ -105,6 +152,67 @@ pub fn check(
             )
         }));
     Ok(checked)
+}
+
+/// One game for a monkey to play.
+struct Walk {
+    hands: Hands,
+    seed: u32,
+    steps: u32,
+    habit: Habit,
+}
+
+impl Walk {
+    fn game(&self, options: &OpenOptions) -> (OpenOptions, Vec<Action>) {
+        let (_, (width, height)) = called(self.hands);
+        let options = OpenOptions {
+            seed: self.seed,
+            own_loop: true,
+            // No picture is compared, and a 3D game drawn without a card takes minutes.
+            gpu: true,
+            touch: self.hands != Hands::Keys,
+            width,
+            height,
+            ..options.clone()
+        };
+        let monkey = Action::Monkey {
+            hands: self.hands,
+            steps: self.steps,
+            habit: self.habit,
+        };
+        (options, vec![monkey])
+    }
+}
+
+/// In a script, and on which screen.
+fn called(hands: Hands) -> (&'static str, (u32, u32)) {
+    match hands {
+        Hands::Keys => ("keys", COMPUTER),
+        Hands::Fingers => ("fingers", PHONE),
+        Hands::Nobody => ("nobody", PHONE),
+    }
+}
+
+fn longest_wait(runs: &[Run]) -> Option<(&Run, &Look, &Look)> {
+    let pressed = runs.iter().filter(|run| run.walked.hands != Hands::Nobody);
+    pressed
+        .filter_map(|run| {
+            let (from, to) = run.walked.longest_wait(LONG_WAIT)?;
+            Some((run, from, to))
+        })
+        .max_by_key(|(_, from, to)| to.step - from.step)
+}
+
+fn waited(hands: Hands, from: &Look, to: &Look) -> String {
+    let (who, other) = match hands {
+        Hands::Fingers => ("a finger", "Can it be played by finger at all?"),
+        _ => ("keys", "Can it be played with keys at all?"),
+    };
+    format!(
+        "{who} changed nothing in `{}` for {} seconds, time only ran on. {other} If there was nothing left to do, end it there or give a button to go on",
+        from.scene.as_deref().unwrap_or("the game"),
+        (to.step - from.step) / 60
+    )
 }
 
 fn judge(runs: &[Run], how: &Try) -> Checked {
@@ -130,7 +238,9 @@ fn judge(runs: &[Run], how: &Try) -> Checked {
     let of = |hands| scenes.get(&hands).unwrap_or(&empty);
     let (keys, fingers) = (of(Hands::Keys), of(Hands::Fingers));
     match (keys.len() > 1, fingers.len() > 1) {
-        (false, false) => problems.push(format!("neither keys nor fingers got past `{start}`")),
+        (false, false) => notes.push(format!(
+            "neither keys nor fingers left `{start}`: right for a game of one scene, else it cannot be started"
+        )),
         (true, false) => problems.push(format!(
             "a finger never got past `{start}`, keys did: it cannot be played on a phone"
         )),
@@ -157,6 +267,45 @@ fn judge(runs: &[Run], how: &Try) -> Checked {
         notes,
         scenes,
     }
+}
+
+/// Who was the first to begin a second game; if nobody did, who saw most.
+fn quickest(runs: &[Run]) -> Option<&Run> {
+    runs.iter().min_by_key(|run| {
+        let again = run.walked.game(2).next();
+        let began = again.map_or(u32::MAX, |look| look.step);
+        (began, Reverse(run.walked.scenes.len()))
+    })
+}
+
+/// Is it another game the next time? Both were played with the same presses, at another time of the day.
+fn chance(one: &Walked, other: &Walked) -> Option<String> {
+    let reads_same = |a: &Look, b: &Look| a.scene == b.scene && a.says == b.says;
+    // Little may be written on the screen, so the state counts too.
+    let same = |a: &Look, b: &Look| reads_same(a, b) && a.state == b.state;
+    if share(one.game(1), other.game(1), same) > 95 {
+        // Without chance in it, such as a puzzle, it is right that nothing changes.
+        return one.asked_seed.then(|| "every fresh start is the same game: with the same presses everything came again. Right for a world that is always the same; else, without a seed in the address, take one from the clock: `Number(params.get('seed') ?? Date.now())`".to_owned());
+    }
+    // Two games of one visit may differ in their state, such as a best score. So the words have to show the chance,
+    // and a job that ends a step later moves the looks after it.
+    let fresh = share(one.game(1), other.game(1), reads_same);
+    let again = share(one.game(1), one.game(2), reads_same);
+    let is_again = again > 85 && again >= fresh + 10;
+    is_again.then(|| "the game after the end is the first one again: with the same presses everything on the screen came again. Take a new seed for each game, such as `seed + 1`".to_owned())
+}
+
+/// How many in a hundred looks at one game are the `same` as those at the same time in the other.
+fn share<'a>(
+    one: impl Iterator<Item = &'a Look>,
+    other: impl Iterator<Item = &'a Look>,
+    same: impl Fn(&Look, &Look) -> bool,
+) -> usize {
+    let pairs: Vec<bool> = one.zip(other).map(|(a, b)| same(a, b)).collect();
+    if pairs.len() < ENOUGH_LOOKS {
+        return 0;
+    }
+    pairs.iter().filter(|it| **it).count() * 100 / pairs.len()
 }
 
 /// What everybody makes first, known by the words on the screen.
@@ -192,7 +341,7 @@ fn broken(runs: &[Run]) -> Vec<String> {
             .report
             .errors
             .iter()
-            .map(|it| (format!("{it}{stopped}"), broke.as_ref()));
+            .map(|it| (format!("{}{stopped}", without_port(it)), broke.as_ref()));
         let numbers = run
             .report
             .nonfinite
@@ -216,6 +365,16 @@ fn broken(runs: &[Run]) -> Vec<String> {
     found.into_iter().map(told).collect()
 }
 
+/// Each run has a port of its own, which would make one error many.
+fn without_port(error: &str) -> String {
+    const HERE: &str = "http://127.0.0.1:";
+    let Some((before, rest)) = error.split_once(HERE) else {
+        return error.to_owned();
+    };
+    let path = rest.trim_start_matches(|c: char| c.is_ascii_digit());
+    format!("{before}{}", without_port(path))
+}
+
 /// Where it was, and how to see it again.
 fn again(run: &Run, at: Option<&Moment>) -> String {
     let steps = at.map_or(run.walked.steps, |at| at.step).max(1);
@@ -228,11 +387,7 @@ fn again(run: &Run, at: Option<&Moment>) -> String {
 }
 
 fn command(hands: Hands, seed: u32, steps: u32) -> String {
-    let (word, (width, height)) = match hands {
-        Hands::Keys => ("keys", COMPUTER),
-        Hands::Fingers => ("fingers", PHONE),
-        Hands::Nobody => ("nobody", PHONE),
-    };
+    let (word, (width, height)) = called(hands);
     format!(
         "Again: game-mcp play <folder> --own-loop --seed {seed} --width {width} --height {height} monkey:{word}:{steps}"
     )
@@ -288,6 +443,8 @@ mod tests {
                 said: vec!["No ship was lost".to_owned()],
                 ended: true,
                 read: BTreeSet::new(),
+                asked_seed: false,
+                looks: Vec::new(),
             },
         }
     }
@@ -320,6 +477,63 @@ mod tests {
         ] {
             assert!(told.contains(part), "{part} is missing: {told}");
         }
+    }
+
+    #[test]
+    fn a_file_that_is_missing_in_every_run_is_one_problem() {
+        let missing = |port: &str| {
+            let error = format!("failed to load http://127.0.0.1:{port}/main.js");
+            run(Hands::Keys, &["title", "play"], Some(&error))
+        };
+        let checked = judged(&[missing("5001"), missing("5002")]);
+        let missing: Vec<_> = checked
+            .problems
+            .iter()
+            .filter(|it| it.contains("failed to load /main.js"))
+            .collect();
+        assert_eq!(missing.len(), 1, "{checked:?}");
+    }
+
+    /// Two games of 30 looks each; a shopper comes by `luck`.
+    fn walked(luck: [usize; 2], asked_seed: bool) -> Walked {
+        let look = |game: usize, i: usize| Look {
+            step: i as u32 * 30,
+            scene: Some("play".to_owned()),
+            words: "Shop".to_owned(),
+            says: format!("Shop {}", i * luck[game - 1]),
+            state: (i * luck[game - 1]) as u32,
+            game,
+        };
+        Walked {
+            asked_seed,
+            looks: (1..=2)
+                .flat_map(|game| (0..30).map(move |i| look(game, i)))
+                .collect(),
+            ..run(Hands::Keys, &["title", "play"], None).walked
+        }
+    }
+
+    #[test]
+    fn the_same_game_again_is_told_unless_there_is_no_chance_in_it() {
+        let told = |one: [usize; 2], other: [usize; 2], asked| {
+            chance(&walked(one, asked), &walked(other, asked)).unwrap_or_default()
+        };
+        assert!(told([1, 2], [1, 2], true).starts_with("every fresh start"));
+        assert_eq!(told([1, 1], [1, 1], false), "", "a puzzle");
+        assert!(told([1, 1], [2, 2], true).starts_with("the game after the end"));
+        assert_eq!(told([1, 2], [3, 4], true), "", "another game each time");
+    }
+
+    #[test]
+    fn a_long_time_in_which_only_the_clock_ran_is_found() {
+        let mut idle = walked([1, 1], true);
+        let (from, to) = idle.longest_wait(600).unwrap();
+        assert_eq!((from.step, to.step), (0, 870));
+        assert!(idle.longest_wait(900).is_none());
+        for look in &mut idle.looks {
+            look.state = 7;
+        }
+        assert!(idle.longest_wait(600).is_none(), "a card waits to be read");
     }
 
     #[test]

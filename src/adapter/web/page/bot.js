@@ -16,7 +16,7 @@ function botPress(keys) {
 }
 // A person who plays carelessly: sees what the bot sees 0.3 s later, and at one change in five goes on
 // with the old keys for half a second. The dice are its own, so the game's stay as they are.
-let late = [], did = [], slips = 0, luck = Math.imul(Number(new URLSearchParams(location.search).get('seed') ?? window.__gameMcpDrive ?? 1), 0x9e3779b1) >>> 0;
+let late = [], did = [], slips = 0, luck = Math.imul((seed ?? 1), 0x9e3779b1) >>> 0;
 const careless = bot => (...seen) => {
   late.push([bot(...seen) ?? []].flat());
   if (late.length <= 3) return did;
