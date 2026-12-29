@@ -488,7 +488,7 @@ fn there_is_no_page_before_the_game() {
             ..OpenOptions::default()
         };
         let game = WebGame::open(path(&folder), &options).unwrap();
-        assert_eq!(game.eval("return history.length").unwrap(), 1);
+        assert_eq!(game.eval("return history.length").unwrap(), "1");
     }
 }
 
