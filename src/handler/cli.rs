@@ -33,6 +33,7 @@ use crate::{
         },
         ideas::{self, Plan, Wish},
         make::Shot,
+        music::{idea, ideas as music_ideas, styles},
         report::Outcome,
         script::{self, Action},
         sound::Cut,
@@ -66,6 +67,34 @@ enum MusicCommand {
         recipe: PathBuf,
         /// The folder for the files.
         folder: PathBuf,
+    },
+    /// Directions for the music of a game, far apart, each with a recipe that already sounds. Take one and go on from it.
+    ///
+    /// Every third is from another world: the one nobody expects. The same seed gives the same.
+    Ideas {
+        /// What the game is about, such as "hide from a ghost in an old hotel".
+        #[arg(default_value = "")]
+        about: String,
+        /// Instead of the words: calm, cheerful, sad, dark, frightening, tense, heroic, fast, strange, elegant. Once for each.
+        #[arg(long = "feel")]
+        feels: Vec<String>,
+        /// 1 to 8.
+        #[arg(long, default_value_t = 3)]
+        many: usize,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        /// Where the recordings are, from the folder of the recipe on.
+        #[arg(long, default_value = "instruments")]
+        recordings: String,
+        /// Writes each recipe into this folder, ready for `music make`, instead of printing it.
+        #[arg(long)]
+        save: Option<PathBuf>,
+        /// Only this one: "dub", "war drums", ...
+        #[arg(long, conflicts_with_all = ["feels", "many"])]
+        style: Option<String>,
+        /// Only the names of all styles.
+        #[arg(long, conflicts_with_all = ["feels", "many", "style"])]
+        all: bool,
     },
 }
 
@@ -812,6 +841,53 @@ pub fn run() -> Result<ExitCode> {
             picture::save(&drawn, &file)?;
             let sheet = recipe.sheet(&drawn, file.display().to_string());
             println!("{}", serde_json::to_string_pretty(&sheet)?);
+        }
+        Command::Music(MusicCommand::Ideas {
+            about,
+            feels,
+            many,
+            seed,
+            recordings,
+            save,
+            style,
+            all,
+        }) => {
+            if all {
+                println!("{}", styles().collect::<Vec<_>>().join("\n"));
+                return Ok(ExitCode::SUCCESS);
+            }
+            let ideas = match style {
+                Some(style) => vec![idea(&style, &recordings, seed)?],
+                None => music_ideas(&about, &feels, many, &recordings, seed)?,
+            };
+            for it in ideas {
+                let odd = if it.is_odd {
+                    " (from another world: try it before you say no)"
+                } else {
+                    ""
+                };
+                println!("## {}{odd}\n{}\nNot: {}", it.name, it.about, it.avoid);
+                if !it.needs.is_empty() {
+                    let needs = it.needs.join(" ");
+                    println!(
+                        "Recordings, if you have none: sh instruments.sh {recordings} {needs}"
+                    );
+                }
+                match &save {
+                    Some(folder) => {
+                        let file = music::save_idea(&it, folder, &recordings)?;
+                        let (file, folder) = (file.display(), folder.display());
+                        println!(
+                            "Listen: game-mcp music make {file} {folder}/{}\n",
+                            it.file()
+                        );
+                    }
+                    None => println!("{}", it.start),
+                }
+            }
+            println!(
+                "Each is a whole recipe that `music make` plays as it is; `--save .` writes them as files. Take one, or two that you cross. Keep its players and its rhythm, change the tune until it is yours, and write the other parts of the game with `like`. Nobody can hear this for you: let a person choose between two. instruments.sh is `guide kit/music/instruments.sh`."
+            );
         }
         Command::Music(MusicCommand::Make { recipe, folder }) => {
             let made = music::make(&recipe, &folder)?;

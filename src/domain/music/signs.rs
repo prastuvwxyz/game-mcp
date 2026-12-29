@@ -7,6 +7,7 @@ use anyhow::Result;
 use super::{
     Song, Takes,
     song::{Event, Whole},
+    theory::{Chord, name},
 };
 
 /// One line for each, with what to do about it. To follow all of them does not make a song good: only a listener knows.
@@ -19,6 +20,12 @@ pub fn signs(song: &Song, takes: &BTreeMap<String, Takes>) -> Result<Vec<String>
     let mut found = of_the_song(song, &parts);
     for (name, part) in &parts {
         if let Some(text) = same_bars(song, part)? {
+            found.push(format!("part `{name}`: {text}"));
+        }
+        if let Some(text) = unused_chords(song, part)? {
+            found.push(format!("part `{name}`: {text}"));
+        }
+        if let Some(text) = again_so_soon(song, name, part) {
             found.push(format!("part `{name}`: {text}"));
         }
         for player in part.players() {
@@ -66,6 +73,8 @@ fn of_the_song(song: &Song, parts: &[(&str, Whole)]) -> Vec<String> {
         .filter_map(|it| song.part(it).ok())
         .map(|it| it.players().count())
         .collect::<Vec<_>>();
+    // Machines may be on the beat: that is their charm.
+    let has_people = song.players.len() > 2 && song.players.values().any(|it| it.from.is_some());
     [
         (all_same(&|a, b| players(a) == players(b)), "every part has the same players: let one wait, or leave"),
         (
@@ -73,16 +82,28 @@ fn of_the_song(song: &Song, parts: &[(&str, Whole)]) -> Vec<String> {
             "every part has the same chords: give one part others, or another order",
         ),
         (
-            song.players.len() > 2 && song.players.values().all(|it| it.late == 0.0),
+            !long.is_empty() && long.iter().all(|it| is_worn(song, it)),
+            "the chords that everybody takes: sevenths and ninths, a chord from outside, or another scale; `music ideas` has some",
+        ),
+        (
+            has_people && song.players.values().all(|it| it.late == 0.0),
             "everybody is on the beat: `late` 8 to 20 for a lazy bass or snare, -5 to -10 for one who pushes",
         ),
         (
-            song.players.len() > 2 && song.players.values().all(|it| it.loose == Some(0.0)),
+            has_people && song.players.values().all(|it| it.loose == Some(0.0)),
             "no hand misses by a millisecond: `loose` 3 to 8 for people, 0 for machines only",
         ),
         (
             sizes.len() > 2 && sizes.windows(2).all(|it| it[0] <= it[1]) && sizes.first() < sizes.last(),
             "`order` only grows: take players away before the best moment",
+        ),
+        (
+            song.players.len() > 2 && song.players.values().all(|it| (0.0..=1.0).contains(&it.loud)),
+            "everybody is equally loud: `loud` is in dB, 0 as it is and -6 half as loud. Bass -4, tune -6, chords -10, hi-hat -16",
+        ),
+        (
+            song.players.len() > 2 && song.players.values().all(|it| it.room == 0.0),
+            "nobody is in the room: `room` 0.1 to 0.5 for each player, more for who is far away",
         ),
         (song.players.values().all(|it| it.pan == 0.0) && song.players.len() > 3, "everybody stands in the middle: `pan` some to the sides"),
     ]
@@ -90,6 +111,24 @@ fn of_the_song(song: &Song, parts: &[(&str, Whole)]) -> Vec<String> {
     .filter(|it| it.0)
     .map(|it| it.1.to_owned())
     .collect()
+}
+
+/// Only plain chords, and only those of a thousand songs: I IV V vi, or i VI III VII.
+fn is_worn(song: &Song, part: &Whole) -> bool {
+    let Ok(chords) = song.chords(part) else {
+        return false;
+    };
+    let home = song.key().map_or(0, |it| it.root as i32);
+    let above = |it: &Chord| (it.root - home).rem_euclid(12);
+    let is_plain = |it: &Chord| matches!(it.tones[..], [0, 3 | 4, 7]);
+    let roots = chords
+        .iter()
+        .map(|it| above(&it.1))
+        .collect::<BTreeSet<_>>();
+    let all_in = |known: [i32; 4]| roots.iter().all(|it| known.contains(it));
+    roots.len() > 1
+        && chords.iter().all(|it| is_plain(&it.1))
+        && (all_in([0, 5, 7, 9]) || all_in([0, 3, 8, 10]))
 }
 
 /// Drums that all play the same bar over and over. One of them alone may: a hi-hat does.
@@ -124,6 +163,29 @@ fn same_bars(song: &Song, part: &Whole) -> Result<Option<String>> {
             part.bars
         )
     }))
+}
+
+/// Chords are written, but everybody plays notes of his own: they are not heard.
+fn unused_chords(song: &Song, part: &Whole) -> Result<Option<String>> {
+    let is_written = !song.chords(part)?.is_empty();
+    let is_heard = part.lines().any(|it| {
+        it.split([' ', '|', '+', '~'])
+            .any(|it| it.starts_with(|sign: char| sign == 'c' || sign.is_ascii_digit()))
+    });
+    Ok((is_written && !is_heard).then(|| {
+        "nobody plays its `chords`: give a player `c` for the whole chord, or `1 3 5` for its notes".to_owned()
+    }))
+}
+
+/// What comes back every ten seconds is a nuisance after two minutes.
+fn again_so_soon(song: &Song, name: &str, part: &Whole) -> Option<String> {
+    let long = |it: &Whole| song.seconds((it.bars * song.beats) as f32);
+    let next = song.parts[name].then.as_ref();
+    let next = next.and_then(|it| song.part(it).ok());
+    let all = long(part) + next.map_or(0.0, |it| long(&it));
+    (!part.once && all < 12.0).then(|| {
+        format!("comes back every {all:.0} seconds: 8 or 16 bars, and a second version with `then`")
+    })
 }
 
 /// A tune without a rest cannot be sung.
@@ -170,7 +232,8 @@ fn strange(song: &Song, part: &Whole, events: &[Event]) -> Result<Option<String>
     let places = strange
         .map(|it| {
             format!(
-                "{}.{}",
+                "{} at {}.{}",
+                it.pitch.map(name).unwrap_or_default(),
                 (it.at / song.beats as f32) as u32 + 1,
                 ((it.at % song.beats as f32 + 1.0) * 100.0).round() / 100.0
             )
@@ -184,8 +247,8 @@ fn strange(song: &Song, part: &Whole, events: &[Event]) -> Result<Option<String>
             .collect::<Vec<_>>()
             .join(", ");
         format!(
-            "{} notes are neither in the chord nor in the key, at bar.beat {shown}: meant so?",
-            places.len()
+            "neither in the chord nor in the key, by bar.beat: {shown}{}. Meant so?",
+            if places.len() > 6 { ", ..." } else { "" }
         )
     }))
 }
@@ -194,23 +257,33 @@ fn strange(song: &Song, part: &Whole, events: &[Event]) -> Result<Option<String>
 fn too_far(song: &Song, player: &str, takes: &Takes, events: &[Event]) -> Option<String> {
     let (low, high) = takes.reach()?;
     let notes = || events.iter().filter_map(|it| Some((it.pitch?, it.long)));
-    let far = notes()
-        .map(|it| (low - it.0).max(it.0 - high))
-        .fold(0.0, f32::max);
-    if far > 5.0 {
+    let far = |it: f32| (low - it).max(it - high);
+    let worst = notes().max_by(|a, b| far(a.0).total_cmp(&far(b.0)))?.0;
+    if far(worst) > 5.0 {
         return Some(format!(
-            "{far:.0} half tones beyond its recordings, and it will sound like a toy: move its `range`"
+            "{} is {:.0} half tones beyond its recordings, {} to {}, and will sound like a toy: a `range` that begins at {} or above and ends an octave or more higher, no `^` or `_`, or another instrument",
+            name(worst),
+            far(worst),
+            name(low),
+            name(high),
+            name(low)
         ));
     }
     if song.players[player].rings {
         return None;
     }
-    let short = notes().filter(|it| {
-        let lasts = takes.lasts(it.0);
-        lasts < 1.0 && song.seconds(it.1) > lasts * 1.8
-    });
-    let short = short.count();
-    (short > 0).then(|| format!("{short} notes are held longer than the recording rings: they are silent before they end"))
+    let short = notes()
+        .filter(|it| {
+            let lasts = takes.lasts(it.0);
+            lasts < 1.0 && song.seconds(it.1) > lasts * 1.8
+        })
+        .map(|it| name(it.0))
+        .collect::<BTreeSet<_>>();
+    // A pluck fades by itself; one or two that are held do no harm.
+    (short.len() > 2).then(|| {
+        let short = short.into_iter().collect::<Vec<_>>().join(", ");
+        format!("{short} are held longer than their recordings ring: shorter notes, or another instrument")
+    })
 }
 
 #[cfg(test)]
@@ -244,6 +317,21 @@ mod tests {
     }
 
     #[test]
+    fn what_a_beginner_forgets_is_told() {
+        let text = found(
+            r#""a": { "bars": 2, "chords": "C", "play": { "kick": "x...", "tune": "D5 . . ." } }"#,
+        );
+        for word in [
+            "`loud` is in dB",
+            "nobody is in the room",
+            "nobody plays its `chords`",
+            "every 5 seconds",
+        ] {
+            assert!(text.contains(word), "{word}: {text}");
+        }
+    }
+
+    #[test]
     fn a_tune_that_never_breathes_and_a_strange_note_are_told() {
         let text = found(
             r#""a": { "bars": 4, "chords": "C", "play": { "tune": "1 2 3 - | 5 - - 4 | 3 2 - 1 | 2 - - -" } }"#,
@@ -252,6 +340,6 @@ mod tests {
         let text = found(
             r#""a": { "bars": 4, "chords": "C", "play": { "tune": "1 2 3 . | F#5 - . ." } }"#,
         );
-        assert!(text.contains("at bar.beat 2.1, 4.1"), "{text}");
+        assert!(text.contains("F#5 at 2.1, F#5 at 4.1"), "{text}");
     }
 }
