@@ -299,7 +299,7 @@ impl Style {
                 detail: 0.0,
                 plates: 0.0,
                 shine: 0.9,
-                shadow: 0.55,
+                shadow: 0.0,
                 glow: 0.3,
                 saturation: 1.15,
                 away: 0.25,
