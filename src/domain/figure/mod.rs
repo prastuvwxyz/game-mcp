@@ -344,6 +344,21 @@ mod tests {
     }
 
     #[test]
+    fn a_recipe_with_its_own_build_keeps_it_in_a_style() {
+        let plain = figure();
+        let own = Recipe::read(&blocks(66).replacen('{', r#"{"own_build": true, "#, 1)).unwrap();
+        let look = Style::Cartoon.look();
+        let neck = |recipe: &Recipe| look.fit(recipe).joints.neck;
+        // A cartoon makes the legs of a plain recipe shorter, so its neck comes down.
+        assert!(
+            neck(&plain)[1] > plain.joints.neck[1] + 3.0,
+            "{:?}",
+            neck(&plain)
+        );
+        assert_eq!(neck(&own), own.joints.neck);
+    }
+
+    #[test]
     fn every_style_fits_its_frame_and_is_not_like_another() {
         let mut seen = Vec::new();
         for style in Style::value_variants() {

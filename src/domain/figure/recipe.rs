@@ -35,6 +35,8 @@ struct Written {
     joints: Option<Joints>,
     far_joints: Option<Limbs>,
     stance: Option<Stance>,
+    #[serde(default)]
+    own_build: bool,
     /// What a body wears that is there already; `parts` lie over it.
     #[serde(default)]
     pieces: Vec<Piece>,
@@ -62,6 +64,8 @@ pub struct Recipe {
     pub stance: Stance,
     /// Its parts are pictures: the arms sit in holes of the chest, so a turn of the chest does not shift them.
     pub pictures: bool,
+    /// It is drawn with the head and limbs of its style already: no style changes its build again.
+    pub own_build: bool,
     pub parts: Vec<Part>,
 }
 
@@ -114,6 +118,7 @@ impl Written {
             far_joints,
             stance: self.stance.unwrap_or_default(),
             pictures: false,
+            own_build: self.own_build,
             parts,
         };
         recipe.check()?;

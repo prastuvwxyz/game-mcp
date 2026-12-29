@@ -26,7 +26,7 @@ pub enum Style {
     Anime,
     /// Black shadows, hatching, a line that swells.
     Comic,
-    /// Round shapes, thick even line, one tone.
+    /// A large head, thick even line, two flat tones. Round where the recipe is round.
     Cartoon,
     /// Strokes of a brush, no line.
     Painted,
@@ -287,17 +287,16 @@ impl Style {
                     leg: [0.80, 0.62],
                     weapon: 0.9,
                 },
-                corners: Corners::Round,
                 line: 2.0,
                 inner: 0.8,
                 ink: Ink::Black,
                 first: 1,
-                steps: &[(-0.28, 2)],
+                steps: &[(-0.06, 2), (0.74, 3)],
                 even: 0.0,
                 detail: 0.0,
                 plates: 0.0,
                 shine: 0.9,
-                shadow: 0.0,
+                shadow: 0.55,
                 glow: 0.3,
                 saturation: 1.15,
                 engraved: 0.0,
@@ -519,7 +518,11 @@ impl Look {
     /// The recipe with the build of this style.
     pub fn fit(&self, recipe: &Recipe) -> Recipe {
         let old = &recipe.joints;
-        let body = self.build;
+        let body = if recipe.own_build {
+            AS_DRAWN
+        } else {
+            self.build
+        };
         // The middle of the body.
         let axis = match recipe.view {
             View::Side => old.waist[0],
