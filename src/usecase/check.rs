@@ -95,6 +95,9 @@ pub fn check(
         checked.notes.extend(check::chance(one, other));
     }
     checked.notes.extend(check::dead_ends(&ends, rested));
+    for run in &runs { eprintln!("RUN {:?} {:?}", run.walked.hands, run.walked.entries.iter().map(|e| (e.step, e.activity.clone())).collect::<Vec<_>>()); }
+    eprintln!("ACT {hands:?} {activities:?} stuck {stuck:?}");
+    for it in otherwise { eprintln!("WAY {:?}", it.as_ref().map(|w| (w.hands, w.steps, w.entries.iter().map(|e| (e.step, e.activity.clone(), e.state.to_string())).collect::<Vec<_>>()))); }
     let unlinked = check::unlinked(&activities, otherwise, TRIES as usize);
     checked.notes.extend(unlinked);
     let hung = |(hands, seed, error): &(Hands, u32, anyhow::Error)| {
