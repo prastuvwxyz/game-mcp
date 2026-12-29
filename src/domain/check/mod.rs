@@ -3,6 +3,7 @@
 mod again;
 mod choice;
 mod ends;
+mod links;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -11,6 +12,7 @@ use serde::Serialize;
 pub use self::{
     again::{chance, quickest},
     ends::{End, dead_ends, ends},
+    links::{activities, unlinked},
 };
 use super::{
     ending,
@@ -19,6 +21,10 @@ use super::{
     report::Report,
 };
 
+/// What games call the number that a player wants more of.
+const SCORES: [&str; 8] = [
+    "score", "coins", "money", "points", "gold", "cash", "profit", "stars",
+];
 /// Keys are pressed at a computer, fingers touch a phone.
 const COMPUTER: (u32, u32) = (1280, 720);
 const PHONE: (u32, u32) = (390, 844);
@@ -251,6 +257,7 @@ mod tests {
                 read: BTreeSet::new(),
                 asked_seed: false,
                 looks: Vec::new(),
+                entries: Vec::new(),
             },
         }
     }

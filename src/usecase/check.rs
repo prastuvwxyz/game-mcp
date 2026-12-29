@@ -5,7 +5,7 @@ use anyhow::{Result, ensure};
 use super::sweep::{MAX_SEEDS, play_each};
 use crate::{
     domain::{
-        check::{self, Checked, Run},
+        check::{self, Checked, End, Run},
         monkey::{Habit, Hands, Walked},
         script::{Action, MAX_STEPS},
     },
@@ -14,6 +14,8 @@ use crate::{
 
 /// Whoever does nothing plays so much longer, to see the end.
 const WAITS: u32 = 4;
+/// In how many games an activity is played another way.
+const TRIES: u32 = 2;
 /// How long and how often to try.
 #[derive(Debug, Clone)]
 pub struct Try {
@@ -72,43 +74,79 @@ pub fn check(
         return Err(error);
     }
     let mut checked = check::judge(&runs, how.win.as_deref());
-    // The same presses at two times of the day, and again in the game after the end.
-    let mut again: Vec<Planned> = check::quickest(&runs)
-        .map(|run| {
-            // Time for two games and a bit; where nobody came to a second one, waiting longer is no use.
-            let second = run.walked.game(2).next();
-            let steps = second.map_or(how.steps, |look| (look.step * 5 / 2).min(long));
-            [0, 1].map(|i| Planned {
-                habit: Habit::SameEachGame(run.seed),
-                ..free(run.walked.hands, i, steps)
-            })
-        })
-        .into_iter()
-        .flatten()
-        .collect();
-    let starts = again.len();
-    // And the end of each activity without what was pressed in it: is it the same without?
+    // Games that answer one question each. All in one go, so that no machine waits.
+    let repeated = repeated(&runs, how.steps, options.seed);
     let ends = check::ends(&runs);
-    again.extend(ends.iter().map(|end| Planned {
-        hands: end.run.walked.hands,
-        seed: end.run.seed,
-        steps: end.to.step,
-        habit: Habit::RestsFrom(end.from.step),
-    }));
-    let mut walked: Vec<Option<Walked>> = play(&again)
+    let (hands, activities) = check::activities(&runs).unwrap_or((Hands::Nobody, Vec::new()));
+    let otherwise = otherwise(hands, &activities, how.steps, options.seed);
+    let (repeats, rests) = (repeated.len(), ends.len());
+    let games: Vec<_> = repeated
+        .into_iter()
+        .chain(ends.iter().map(resting))
+        .chain(otherwise)
+        .collect();
+    let walked: Vec<Option<Walked>> = play(&games)
         .into_iter()
         .map(|report| report.ok()?.monkey)
         .collect();
-    let rested = walked.split_off(starts);
-    if let [Some(one), Some(other)] = walked.as_slice() {
+    let (repeated, walked) = walked.split_at(repeats);
+    let (rested, otherwise) = walked.split_at(rests);
+    if let [Some(one), Some(other)] = repeated {
         checked.notes.extend(check::chance(one, other));
     }
-    checked.notes.extend(check::dead_ends(&ends, &rested));
+    checked.notes.extend(check::dead_ends(&ends, rested));
+    let unlinked = check::unlinked(&activities, otherwise, TRIES as usize);
+    checked.notes.extend(unlinked);
     let hung = |(hands, seed, error): &(Hands, u32, anyhow::Error)| {
         check::hung(*hands, *seed, how.steps, &format!("{error:#}"))
     };
     checked.problems.extend(stuck.iter().map(hung));
     Ok(checked)
+}
+
+/// The same presses at two times of the day, and again in the game after the end.
+fn repeated(runs: &[Run], steps: u32, seed: u32) -> Vec<Planned> {
+    let Some(run) = check::quickest(runs) else {
+        return Vec::new();
+    };
+    // Time for two games and a bit; where nobody came to a second one, waiting longer is no use.
+    let second = run.walked.game(2).next();
+    let long = MAX_STEPS.min(steps * WAITS);
+    let steps = second.map_or(steps, |look| (look.step * 5 / 2).min(long));
+    let game = |i| Planned {
+        hands: run.walked.hands,
+        seed: seed.wrapping_add(i),
+        steps,
+        habit: Habit::SameEachGame(run.seed),
+    };
+    (0..2).map(game).collect()
+}
+
+/// The end of an activity without what was pressed in it.
+fn resting(end: &End) -> Planned {
+    Planned {
+        hands: end.run.walked.hands,
+        seed: end.run.seed,
+        steps: end.to.step,
+        habit: Habit::RestsFrom(end.from.step),
+    }
+}
+
+/// The game as usual, and then with each activity played another way.
+fn otherwise(hands: Hands, activities: &[String], steps: u32, seed: u32) -> Vec<Planned> {
+    if activities.is_empty() {
+        return Vec::new();
+    }
+    let ways = [None].into_iter().chain(activities.iter().map(Some));
+    ways.flat_map(|activity| {
+        (0..TRIES).map(move |i| Planned {
+            hands,
+            seed: seed.wrapping_add(i),
+            steps,
+            habit: Habit::OtherwiseIn(seed.wrapping_add(i), activity.cloned()),
+        })
+    })
+    .collect()
 }
 
 /// One game for a monkey to play.

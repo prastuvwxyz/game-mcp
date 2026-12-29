@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-use super::{Run, ends::activity};
-use crate::domain::monkey::{Look, button};
+use super::{Run, SCORES};
+use crate::domain::monkey::button;
 
 /// A word touched less often says nothing.
 const ENOUGH_TOUCHES: usize = 3;
@@ -16,10 +16,6 @@ const MORE: usize = 30;
 const LONGEST_NAME: usize = 20;
 /// More at once is a list, such as a shelf, and no choice between ways to play.
 const MOST: usize = 4;
-/// What games call the number that a player wants more of.
-const SCORES: [&str; 8] = [
-    "score", "coins", "money", "points", "gold", "cash", "profit", "stars",
-];
 
 /// How often a touch was followed by other words on the screen.
 #[derive(Default)]
@@ -47,10 +43,10 @@ pub fn choices(runs: &[Run]) -> Vec<String> {
     // A loop, not a map: it fills two lists.
     for pair in looks {
         let [before, after] = pair else { continue };
-        let place = activity(before);
+        let place = before.activity();
         // One that leaves the activity, such as `Done`, is no choice in it.
-        let stays = activity(after) == place;
-        let worked = stays && words(before) != words(after);
+        let stays = after.activity() == place;
+        let worked = stays && before.words() != after.words();
         match before.touched.as_deref().map(button) {
             Some(name) if is_name(name) => {
                 let known = buttons.entry(place).or_default();
@@ -74,11 +70,6 @@ pub fn choices(runs: &[Run]) -> Vec<String> {
                 .then(|| told(&place, &names, score))
         })
         .collect()
-}
-
-/// Without the numbers, as a clock changes them anyway.
-fn words(look: &Look) -> String {
-    look.says.chars().filter(|c| !c.is_ascii_digit()).collect()
 }
 
 /// The page chose these words and they go into a command, so only plain ones; and a button is short.
@@ -108,7 +99,7 @@ fn told(place: &str, names: &[&str], score: Option<&str>) -> String {
 #[cfg(test)]
 mod tests {
     use super::{super::tests::run, *};
-    use crate::domain::monkey::Hands;
+    use crate::domain::monkey::{Hands, Look};
 
     /// Each touch, and whether another guest came after it.
     fn touched(all: &[(&str, bool)]) -> Vec<String> {
