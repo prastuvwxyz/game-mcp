@@ -49,7 +49,7 @@ const FEELS: [(&str, &[&str]); 10] = [
     (
         "frightening",
         &[
-            "horror", "ghost", "haunt", "fear", "scar", "monster", "zombie", "hide", "horor",
+            "horror", "ghost", "haunt", "fear", "scary", "monster", "zombie", "hide", "horor",
             "hantu", "takut",
         ],
     ),
@@ -182,9 +182,18 @@ pub fn styles() -> impl Iterator<Item = &'static str> {
 /// What a game feels like, from the words about it.
 fn felt(about: &str) -> Vec<&'static str> {
     let about = about.to_lowercase();
+    let told = about
+        .split(|sign: char| !sign.is_alphanumeric())
+        .collect::<Vec<_>>();
+    // `fish` is in `fishing`, but there is no war in `warm` and no night in `knight`.
+    let is_told = |word: &str| {
+        told.iter()
+            .filter_map(|it| it.strip_prefix(word))
+            .any(|rest| word.len() > 3 || ["", "s"].contains(&rest))
+    };
     FEELS
         .iter()
-        .filter(|(_, words)| words.iter().any(|it| about.contains(it)))
+        .filter(|(_, words)| words.iter().any(|it| is_told(it)))
         .map(|it| it.0)
         .collect()
 }
@@ -478,6 +487,13 @@ mod tests {
                 [false, false, true]
             );
         }
+    }
+
+    #[test]
+    fn a_feeling_is_a_word_and_not_some_letters() {
+        assert_eq!(felt("a warm team of knights"), ["heroic"]);
+        assert_eq!(felt("Fishing, by night"), ["calm", "dark"]);
+        assert_eq!(felt("the wars"), ["heroic"]);
     }
 
     #[test]
