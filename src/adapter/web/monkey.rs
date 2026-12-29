@@ -25,7 +25,7 @@ impl WebGame {
             let Some((act, turn)) = walk.next(&seen) else {
                 return Ok(walk.end());
             };
-            self.act(&act, turn)?;
+            if let Err(e) = self.act(&act, turn) { eprintln!("ERR act {act:?} {turn} {e:?}"); return Err(e); }
         }
     }
 

@@ -87,7 +87,7 @@ pub fn check(
         .collect();
     let walked: Vec<Option<Walked>> = play(&games)
         .into_iter()
-        .map(|report| report.ok()?.monkey)
+        .map(|report| { if let Err(e) = &report { eprintln!("ERR {e:?}"); } report.ok()?.monkey })
         .collect();
     let (repeated, walked) = walked.split_at(repeats);
     let (rested, otherwise) = walked.split_at(rests);
