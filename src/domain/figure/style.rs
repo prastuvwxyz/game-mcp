@@ -173,6 +173,8 @@ pub struct Look {
     pub shadow: f32,
     pub glow: f32,
     pub saturation: f32,
+    /// How much darker the far arm and leg are, 0 to 1: in a cartoon a white glove stays white.
+    pub away: f32,
     pub texture: Texture,
     pub finish: Finish,
 }
@@ -199,6 +201,7 @@ const BASE: Look = Look {
     shadow: 1.0,
     glow: 1.0,
     saturation: 1.0,
+    away: 1.0,
     texture: Texture::None,
     finish: Finish::None,
 };
@@ -299,6 +302,7 @@ impl Style {
                 shadow: 0.55,
                 glow: 0.3,
                 saturation: 1.15,
+                away: 0.25,
                 engraved: 0.0,
                 cel: true,
                 ..BASE

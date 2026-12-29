@@ -536,7 +536,13 @@ impl Ramp {
             Colours::Black => ramp.black(),
         }
         if far && look.colours == Colours::Own {
-            let away = |tone: Tint| blend(times(tone, 0.72), [0.09, 0.09, 0.14], 0.20);
+            let away = |tone: Tint| {
+                blend(
+                    tone,
+                    blend(times(tone, 0.72), [0.09, 0.09, 0.14], 0.20),
+                    look.away,
+                )
+            };
             ramp.stops = ramp.stops.map(away);
             ramp.shine = away(ramp.shine);
         }
