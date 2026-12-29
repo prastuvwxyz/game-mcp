@@ -21,7 +21,8 @@ pub fn quickest(runs: &[Run]) -> Option<&Run> {
 pub fn chance(one: &Walked, other: &Walked) -> Option<String> {
     let reads_same = |a: &Look, b: &Look| a.scene == b.scene && a.says == b.says;
     // Little may be written on the screen, so the state counts too.
-    let same = |a: &Look, b: &Look| reads_same(a, b) && a.state == b.state;
+    let same =
+        |a: &Look, b: &Look| reads_same(a, b) && a.state == b.state && a.picture == b.picture;
     if share(one.game(1), other.game(1), same) > 95 {
         // Without chance in it, such as a puzzle, it is right that nothing changes.
         return one.asked_seed.then(|| "every fresh start is the same game: with the same presses everything came again. Right for a world that is always the same; else, without a seed in the address, take one from the clock: `Number(params.get('seed') ?? Date.now())`".to_owned());
@@ -58,6 +59,12 @@ mod tests {
         };
         assert!(told([1, 2], [1, 2], true).starts_with("every fresh start"));
         assert_eq!(told([1, 1], [1, 1], false), "", "a puzzle");
+        // Rocks that are drawn elsewhere, and neither in the state nor in words.
+        let (one, mut other) = (walked([1, 2], true), walked([1, 2], true));
+        for look in &mut other.looks {
+            look.picture = look.step + 1;
+        }
+        assert_eq!(chance(&one, &other), None);
         assert!(told([1, 1], [2, 2], true).starts_with("the game after the end"));
         assert_eq!(told([1, 2], [3, 4], true), "", "another game each time");
     }

@@ -3,7 +3,7 @@
 //! Small models wrote games whose own bots passed and which froze for a person. A monkey needs no bot: it presses
 //! keys, touches what is written on the screen, and is the same for the same seed.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -39,6 +39,7 @@ const START_TURN: u32 = 30;
 const MOST_SCENES: usize = 50;
 const MOST_WORDS: usize = 1000;
 const MOST_ENTRIES: usize = 200;
+const MOST_LINES: usize = 50;
 
 /// What a monkey does beside pressing at random.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -89,6 +90,11 @@ impl Choice {
     }
 }
 
+/// Without the numbers, as a clock changes them anyway.
+fn plain(says: &str) -> String {
+    clip(says).chars().filter(|c| !c.is_ascii_digit()).collect()
+}
+
 /// A number for a text, the same one every time.
 fn mark(text: &str) -> u32 {
     text.bytes().fold(0, |mark: u32, it| {
@@ -128,6 +134,10 @@ pub struct Seen {
     pub whole_state: String,
     /// Whether the game looked for a seed in its address: something in it is left to chance.
     pub asked_seed: bool,
+    /// Another one whenever anything is drawn in another place.
+    pub picture: u32,
+    /// Words that run off the side of the screen.
+    pub cut: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -296,6 +306,9 @@ pub struct Walked {
     pub looks: Vec<Look>,
     #[serde(skip)]
     pub entries: Vec<Entry>,
+    /// Words that ran off the side, without their numbers, and how often they were seen so.
+    #[serde(skip)]
+    pub cut: BTreeMap<String, u32>,
 }
 
 /// The begin of an activity, and what the game had in its state then.
@@ -319,6 +332,7 @@ pub struct Look {
     /// The words it touched then.
     pub touched: Option<String>,
     pub state: u32,
+    pub picture: u32,
     /// In which game, from 1; 0 is before the first.
     pub game: usize,
 }
@@ -336,9 +350,8 @@ impl Look {
         format!("{scene}: {}", self.heading)
     }
 
-    /// Without the numbers, as a clock changes them anyway.
     pub fn words(&self) -> String {
-        self.says.chars().filter(|c| !c.is_ascii_digit()).collect()
+        plain(&self.says)
     }
 }
 
@@ -484,6 +497,7 @@ impl Track {
                 asked_seed: false,
                 looks: Vec::new(),
                 entries: Vec::new(),
+                cut: BTreeMap::new(),
             },
             errors: 0,
             ran: false,
@@ -578,17 +592,25 @@ impl Track {
         self.walked.looks.push(Look {
             step: self.walked.steps,
             scene,
-            heading: seen
-                .said()
-                .first()
-                .map(|it| clip(it).chars().filter(|c| !c.is_ascii_digit()).collect())
-                .unwrap_or_default(),
+            heading: seen.said().first().map(|it| plain(it)).unwrap_or_default(),
             says,
             touched: None,
             state: seen.state,
+            picture: seen.picture,
             game: self.games,
         });
         self.enters(seen);
+        self.finds_cut(seen);
+    }
+
+    fn finds_cut(&mut self, seen: &Seen) {
+        let known = &mut self.walked.cut;
+        // A loop, not a map: it counts and stops at a limit.
+        for it in seen.cut.iter().map(|it| plain(it)) {
+            if known.len() < MOST_LINES || known.contains_key(&it) {
+                *known.entry(it).or_default() += 1;
+            }
+        }
     }
 
     fn enters(&mut self, seen: &Seen) {
@@ -636,6 +658,8 @@ mod tests {
             state: 0,
             whole_state: String::new(),
             asked_seed: false,
+            picture: 0,
+            cut: Vec::new(),
         }
     }
 

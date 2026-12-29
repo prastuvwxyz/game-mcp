@@ -550,7 +550,7 @@ fn till() -> TempDir {
          const loop = () => {
            pen.clearRect(0, 0, 390, 600);
            if (scene === 'title') pen.fillText('Start', 180, 300);
-           else { pen.fillText('Till', 180, 50); pen.fillText('Guest ' + 'abcdefghijklm'[guest], 180, 100); pen.fillText('Take (T)', 80, 300); pen.fillText('Refuse (R)', 280, 300); }
+           else { pen.fillText('Till', 180, 50); pen.fillText('Twelve guests pay with a coin, and some of the coins are false, so look at each of them before you take it into your hand.', 5, 400); pen.fillText('Guest ' + 'abcdefghijklm'[guest], 180, 100); pen.fillText('Take (T)', 80, 300); pen.fillText('Refuse (R)', 280, 300); }
            requestAnimationFrame(loop);
          };
          requestAnimationFrame(loop);"
@@ -578,6 +578,10 @@ fn a_check_names_the_buttons_between_which_a_player_chooses() {
             && checked.choices[0].contains("--choices \"Refuse,Take\" --score coins"),
         "{checked:?}"
     );
+    let is_cut =
+        |note: &String| note.contains("run off the side") && note.contains("Twelve guests");
+    assert!(checked.notes.iter().any(is_cut), "{checked:?}");
+    assert!(!checked.not_checked.is_empty());
 }
 
 #[test]
