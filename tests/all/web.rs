@@ -477,6 +477,21 @@ fn a_check_finds_the_same_game_again_and_a_long_wait() {
     );
 }
 
+/// Chrome on Linux goes back a page when a finger moves to the right.
+#[test]
+fn there_is_no_page_before_the_game() {
+    let folder =
+        page("window.game = { scene: 'play', state: {}, press() {}, hold() {}, step() {} };");
+    for own_loop in [false, true] {
+        let options = OpenOptions {
+            own_loop,
+            ..OpenOptions::default()
+        };
+        let game = WebGame::open(path(&folder), &options).unwrap();
+        assert_eq!(game.eval("return history.length").unwrap(), 1);
+    }
+}
+
 /// Ten seconds at the grill, ten at the till. `hands_on` is what the till gets from the grill.
 fn notes_of_two_activities(hands_on: &str) -> String {
     let folder = page(&format!(
