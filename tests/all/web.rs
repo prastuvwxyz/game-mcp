@@ -477,6 +477,71 @@ fn a_check_finds_the_same_game_again_and_a_long_wait() {
     );
 }
 
+/// Twelve guests pay with a coin, and taking it is always right.
+fn till() -> TempDir {
+    page(
+        "document.documentElement.append(Object.assign(document.createElement('canvas'), { width: 390, height: 600 }));
+         const pen = document.querySelector('canvas').getContext('2d');
+         let scene = 'title', guest = 0, coins = 0;
+         const pays = { take: 5, refuse: 1 };
+         const goes = which => { coins += pays[which]; if (++guest === 12) scene = 'over'; };
+         addEventListener('pointerdown', event => {
+           if (scene === 'title') scene = 'till';
+           else if (scene === 'till' && Math.abs(event.clientY - 300) < 30) goes(event.clientX < 195 ? 'take' : 'refuse');
+         });
+         window.game = { get scene() { return scene; }, get state() { return { coins, guest }; }, press() {}, hold() {}, step() {} };
+         const loop = () => {
+           pen.clearRect(0, 0, 390, 600);
+           if (scene === 'title') pen.fillText('Start', 180, 300);
+           else { pen.fillText('Till', 180, 50); pen.fillText('Guest ' + 'abcdefghijklm'[guest], 180, 100); pen.fillText('Take (T)', 80, 300); pen.fillText('Refuse (R)', 280, 300); }
+           requestAnimationFrame(loop);
+         };
+         requestAnimationFrame(loop);"
+    )
+}
+
+const TWELVE_GUESTS: game_mcp::usecase::check::Try = game_mcp::usecase::check::Try {
+    steps: 900,
+    seeds: 3,
+    win: None,
+};
+
+#[test]
+fn a_check_names_the_buttons_between_which_a_player_chooses() {
+    let folder = till();
+    let checked = game_mcp::usecase::check::check(
+        |options| Ok(Box::new(WebGame::open(path(&folder), options)?)),
+        4,
+        &OpenOptions::default(),
+        &TWELVE_GUESTS,
+    )
+    .unwrap();
+    assert!(
+        checked.choices.len() == 1
+            && checked.choices[0].contains("--choices \"Refuse,Take\" --score coins"),
+        "{checked:?}"
+    );
+}
+
+#[test]
+fn a_choice_with_one_answer_is_found_without_a_bot() {
+    let folder = till();
+    let compared = game_mcp::usecase::choices::compare_buttons(
+        |options| Ok(Box::new(WebGame::open(path(&folder), options)?)),
+        4,
+        &OpenOptions::default(),
+        &TWELVE_GUESTS,
+        &["Take", "Refuse"].map(str::to_owned),
+        "coins",
+    )
+    .unwrap();
+    assert!(
+        compared.findings.len() == 1
+            && compared.findings[0].starts_with("always Take, without looking"),
+        "{compared:?}"
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn chrome_and_the_server_end_when_game_mcp_is_killed() {

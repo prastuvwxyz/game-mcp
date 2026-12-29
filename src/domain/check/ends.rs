@@ -43,7 +43,7 @@ pub fn ends(runs: &[Run]) -> Vec<End<'_>> {
 }
 
 /// Often several activities share one scene, so its heading counts too.
-fn activity(look: &Look) -> String {
+pub(super) fn activity(look: &Look) -> String {
     format!(
         "{}: {}",
         look.scene.as_deref().unwrap_or_default(),

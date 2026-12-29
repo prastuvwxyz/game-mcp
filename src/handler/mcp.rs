@@ -409,12 +409,14 @@ impl GameServer {
                     seeds: params.seeds.unwrap_or(4),
                     win: params.win,
                 };
-                let checked = check::check(
-                    |options| engine::open(&params.target, options),
-                    engine::at_once(&params.target, &options),
-                    &options,
-                    &how,
-                )?;
+                let open = |options: &OpenOptions| engine::open(&params.target, options);
+                let at_once = engine::at_once(&params.target, &options);
+                if let (Some(buttons), Some(score)) = (params.choices, params.score) {
+                    let compared =
+                        choices::compare_buttons(open, at_once, &options, &how, &buttons, &score)?;
+                    return said(serde_json::to_string(&compared)?);
+                }
+                let checked = check::check(open, at_once, &options, &how)?;
                 return said(serde_json::to_string(&checked)?);
             }
             if let Some(choices) = params.choices {

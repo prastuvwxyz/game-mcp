@@ -178,6 +178,12 @@ enum Command {
         /// The scene of a won game, when it is not `won` or `victory`.
         #[arg(long)]
         win: Option<String>,
+        /// Compare these buttons instead: does it matter which one a player touches? "Take,Refuse"
+        #[arg(long, value_delimiter = ',', requires = "score")]
+        choices: Vec<String>,
+        /// The number in the state that a player wants more of, such as coins.
+        #[arg(long, requires = "choices")]
+        score: Option<String>,
     },
     /// Check a game as its game-mcp.toml says, and write a report with pictures. See `guide team`.
     ///
@@ -713,18 +719,24 @@ pub fn run() -> Result<ExitCode> {
             seconds,
             seeds,
             win,
+            choices,
+            score,
         } => {
             let options = OpenOptions::default();
-            let checked = check::check(
-                |options| engine::open(&target, options),
-                engine::at_once(&target, &options),
-                &options,
-                &Try {
-                    steps: seconds * 60,
-                    seeds,
-                    win,
-                },
-            )?;
+            let open = |options: &OpenOptions| engine::open(&target, options);
+            let at_once = engine::at_once(&target, &options);
+            let how = Try {
+                steps: seconds * 60,
+                seeds,
+                win,
+            };
+            if let Some(score) = score {
+                let compared =
+                    choices::compare_buttons(open, at_once, &options, &how, &choices, &score)?;
+                println!("{}", serde_json::to_string_pretty(&compared)?);
+                return Ok(clean(compared.findings.is_empty()));
+            }
+            let checked = check::check(open, at_once, &options, &how)?;
             println!("{}", serde_json::to_string_pretty(&checked)?);
             return Ok(clean(checked.problems.is_empty()));
         }

@@ -112,15 +112,15 @@ pub fn check(
 }
 
 /// One game for a monkey to play.
-struct Planned {
-    hands: Hands,
-    seed: u32,
-    steps: u32,
-    habit: Habit,
+pub(super) struct Planned {
+    pub hands: Hands,
+    pub seed: u32,
+    pub steps: u32,
+    pub habit: Habit,
 }
 
 impl Planned {
-    fn game(&self, options: &OpenOptions) -> (OpenOptions, Vec<Action>) {
+    pub fn game(&self, options: &OpenOptions) -> (OpenOptions, Vec<Action>) {
         let (_, (width, height)) = check::called(self.hands);
         let options = OpenOptions {
             seed: self.seed,
@@ -135,7 +135,7 @@ impl Planned {
         let monkey = Action::Monkey {
             hands: self.hands,
             steps: self.steps,
-            habit: self.habit,
+            habit: self.habit.clone(),
         };
         (options, vec![monkey])
     }

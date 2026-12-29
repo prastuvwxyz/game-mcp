@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use super::{
+    ending,
     random::Dice,
     report::{clip, clip_all},
 };
@@ -38,13 +39,55 @@ const MOST_SCENES: usize = 50;
 const MOST_WORDS: usize = 1000;
 
 /// What a monkey does beside pressing at random.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Habit {
     Free,
     /// From this step on it does nothing, to see whether what it did mattered.
     RestsFrom(u32),
     /// Presses drawn from this seed, the same ones again in each game, to see whether the games differ.
     SameEachGame(u32),
+    /// Touches some buttons whenever they are there and never the others, until the game is over.
+    Chooses(Choice),
+}
+
+/// Some of the buttons between which a player chooses, by the words on them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Choice {
+    pub takes: Vec<String>,
+    pub leaves: Vec<String>,
+    /// The scene of a won game, when it is not called so.
+    pub win: Option<String>,
+}
+
+impl Choice {
+    /// Half of its touches go to these buttons; the rest does the other work of the game.
+    fn next(&self, monkey: &mut Monkey, seen: &Seen) -> (Act, u32) {
+        let is = |spot: &Spot, name: &str| button(&spot.says).eq_ignore_ascii_case(name);
+        let is_taken = |spot: &Spot| self.takes.iter().any(|name| is(spot, name));
+        let takes: Vec<_> = seen.spots.iter().filter(|it| is_taken(it)).collect();
+        let is_left = |spot: &Spot| self.leaves.iter().any(|name| is(spot, name));
+        let is_asked = !takes.is_empty() || seen.spots.iter().any(is_left);
+        if !is_asked {
+            return monkey.next(seen);
+        }
+        if !takes.is_empty() && monkey.dice.below(2) == 0 {
+            let spot = takes[monkey.dice.below(takes.len())];
+            return (Act::Tap((spot.x, spot.y)), monkey.steps(4, 30));
+        }
+        // Only on something written: a touch anywhere could hit what it leaves.
+        let others: Vec<_> = seen.spots.iter().filter(|it| !is_left(it)).collect();
+        if others.is_empty() {
+            return (Act::Nothing, monkey.steps(4, 30));
+        }
+        let spot = others[monkey.dice.below(others.len())];
+        (Act::Tap((spot.x, spot.y)), monkey.steps(4, 30))
+    }
+}
+
+/// The name of a button without the key it tells: `Take (T)` is `Take`.
+pub fn button(says: &str) -> &str {
+    let line = says.lines().next().unwrap_or_default();
+    line.split('(').next().unwrap_or_default().trim()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -247,12 +290,20 @@ pub struct Look {
     /// The first words on the screen without their numbers: most often what it is about.
     pub heading: String,
     pub says: String,
+    /// The words it touched then.
+    pub touched: Option<String>,
     pub state: u32,
     /// In which game, from 1; 0 is before the first.
     pub game: usize,
 }
 
 impl Walked {
+    /// Whether it ever touched the button of this name.
+    pub fn has_touched(&self, name: &str) -> bool {
+        let touched = self.looks.iter().filter_map(|it| it.touched.as_deref());
+        touched.map(button).any(|it| it.eq_ignore_ascii_case(name))
+    }
+
     /// What there was to see in the first, second, … game.
     pub fn game(&self, number: usize) -> impl Iterator<Item = &Look> {
         self.looks.iter().filter(move |look| look.game == number)
@@ -313,24 +364,33 @@ impl Walk {
             return None;
         }
         let place = (self.track.games, self.track.is_at_start());
-        let (act, turn) = match self.habit {
+        let (act, turn) = match &self.habit {
             Habit::Free => self.monkey.next(seen),
             Habit::RestsFrom(from) => {
                 let (act, turn) = self.monkey.next(seen);
-                let rests = self.done >= from;
+                let rests = self.done >= *from;
                 (if rests { Act::Nothing } else { act }, turn)
             }
             Habit::SameEachGame(_) if place.0 > 2 => return None,
             Habit::SameEachGame(seed) => {
                 // Again from the first press, on coming to the start and on leaving it.
                 if place != self.place {
-                    self.monkey = Monkey::new(self.monkey.hands, seed);
+                    self.monkey = Monkey::new(self.monkey.hands, *seed);
                 }
                 let (act, turn) = self.monkey.next(seen);
                 // Each game is to begin at the same distance from the press that began it.
                 (act, if place.1 { START_TURN } else { turn })
             }
+            Habit::Chooses(choice) => {
+                let is_over = |scene| ending::is_end(scene, choice.win.as_deref());
+                // What it won is read at the end of the first game, before a new one begins.
+                if place.0 > 0 && (place.1 || seen.scene.as_deref().is_some_and(is_over)) {
+                    return None;
+                }
+                choice.next(&mut self.monkey, seen)
+            }
         };
+        self.track.touches(&act, seen);
         self.place = place;
         let turn = turn.min(self.steps - self.done);
         self.done += turn;
@@ -425,6 +485,14 @@ impl Track {
         true
     }
 
+    fn touches(&mut self, act: &Act, seen: &Seen) {
+        let Act::Tap((x, y)) = act else { return };
+        let spot = seen.spots.iter().find(|it| (it.x, it.y) == (*x, *y));
+        if let Some(look) = self.walked.looks.last_mut() {
+            look.touched = spot.map(|it| clip(&it.says));
+        }
+    }
+
     /// Whether the newest look was at the first scene.
     fn is_at_start(&self) -> bool {
         let looks = &self.walked.looks;
@@ -453,6 +521,7 @@ impl Track {
                 .map(|it| clip(it).chars().filter(|c| !c.is_ascii_digit()).collect())
                 .unwrap_or_default(),
             says,
+            touched: None,
             state: seen.state,
             game: self.games,
         });

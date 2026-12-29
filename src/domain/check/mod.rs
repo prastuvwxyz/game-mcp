@@ -1,6 +1,7 @@
 //! What is wrong with a game, told from what happened to somebody who does not know it.
 
 mod again;
+mod choice;
 mod ends;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -28,6 +29,9 @@ pub struct Checked {
     pub problems: Vec<String>,
     /// What a person has to judge.
     pub notes: Vec<String>,
+    /// Where the player chooses, and the command that tells whether it matters.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub choices: Vec<String>,
     /// The scenes each of them came to.
     pub scenes: BTreeMap<Hands, BTreeSet<String>>,
 }
@@ -56,6 +60,7 @@ pub fn judge(runs: &[Run], win: Option<&str>) -> Checked {
         return Checked {
             problems,
             notes,
+            choices: Vec::new(),
             scenes,
         };
     };
@@ -90,6 +95,7 @@ pub fn judge(runs: &[Run], win: Option<&str>) -> Checked {
     Checked {
         problems,
         notes,
+        choices: choice::choices(runs),
         scenes,
     }
 }
@@ -256,6 +262,7 @@ mod tests {
             scene: Some("play".to_owned()),
             heading: "Shop".to_owned(),
             says: format!("Shop {}", i * luck[game - 1]),
+            touched: None,
             state: (i * luck[game - 1]) as u32,
             game,
         };
