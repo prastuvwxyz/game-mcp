@@ -23,10 +23,15 @@ if (isOwn) {
   }
 }
 
-/** A number that is another one when anything in the state is. */
-function markOf(state) {
+/** The state as text; empty when it has a circle: then only words count. */
+function textOf(state) {
+  try { return JSON.stringify(state) ?? ''; } catch { return ''; }
+}
+
+/** A number that is another one when anything in the text is. */
+function markOf(text) {
   let mark = 0;
-  try { for (const letter of JSON.stringify(state) ?? '') mark = Math.imul(mark, 31) + letter.charCodeAt(0) >>> 0; } catch { /* a circle: then only words count */ }
+  for (const letter of text) mark = Math.imul(mark, 31) + letter.charCodeAt(0) >>> 0;
   return mark;
 }
 
@@ -40,14 +45,16 @@ function monkeySees() {
     const box = it.getBoundingClientRect();
     return { says: (it.innerText || it.value || '').slice(0, 80), x: box.left + box.width / 2, y: box.top + box.height / 2, area: box.width * box.height };
   }).filter(it => it.area > 0);
-  const scene = hasHook() ? window.game.scene ?? null : null;
+  const scene = hasHook() ? window.game.scene ?? null : null, state = textOf(hasHook() ? window.game.state : null);
   return {
     scene: scene === null || typeof scene === 'string' ? scene : JSON.stringify(scene),
     spots: [...drawn, ...buttons].filter(isInside).map(({ says, x, y }) => ({ says, x: Math.round(x), y: Math.round(y) })),
     width: innerWidth, height: innerHeight,
     asks: frames.size > 0 || timers.size > 0,
     errors: (window.__gameMcpErrors ?? []).length,
-    state: markOf(hasHook() ? window.game.state : null),
+    state: markOf(state),
+    // It is sent with every look, so not a very long one.
+    whole_state: state.length < 20_000 ? state : '',
     asked_seed: askedSeed,
   };
 }
