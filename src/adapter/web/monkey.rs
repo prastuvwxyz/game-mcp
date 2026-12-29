@@ -4,12 +4,9 @@ use anyhow::{Context, Result, ensure};
 use serde_json::from_str;
 
 use super::{WebGame, input::Touch, keys};
-use crate::domain::monkey::{Act, Habit, Hands, Monkey, Seen, Track, Walked};
+use crate::domain::monkey::{Act, Habit, Hands, Monkey, Seen, Walk, Walked};
 
 const FINGER: u32 = 1;
-
-/// Steps after each act in the first scene, when games are compared.
-const START_TURN: u32 = 30;
 
 impl WebGame {
     pub(super) fn monkey(&self, hands: Hands, steps: u32, habit: Habit) -> Result<Walked> {
@@ -20,38 +17,15 @@ impl WebGame {
         if hands == Hands::Fingers {
             self.touch_screen()?;
         }
-        let seed = match habit {
-            Habit::SameEachGame(seed) => seed,
-            _ => self.seed,
-        };
-        let (mut monkey, mut track) = (Monkey::new(hands, seed), Track::new(hands));
-        let mut place = (0, true);
-        let mut done = 0;
+        let mut walk = Walk::new(Monkey::new(hands, self.seed), habit, steps);
         // A loop, not a map: what it does next depends on what came of the last act.
         loop {
             let seen: Seen = from_str(&self.whole_text("JSON.stringify(__gameMcp.monkeySees())")?)
                 .context("the page told nothing a monkey can use")?;
-            if !track.sees(&seen, done) || done >= steps {
-                return Ok(track.end());
-            }
-            if matches!(habit, Habit::SameEachGame(_)) {
-                // Again from the first press, on coming to the start and on leaving it.
-                let now = (track.games(), track.is_at_start());
-                if now.0 > 2 {
-                    return Ok(track.end());
-                }
-                if now != place {
-                    monkey = Monkey::new(hands, seed);
-                    place = now;
-                }
-            }
-            let (act, turn) = monkey.next(&seen);
-            // Each game is to begin at the same distance from the press that began it.
-            let is_even = matches!(habit, Habit::SameEachGame(_)) && track.is_at_start();
-            let turn = if is_even { START_TURN } else { turn }.min(steps - done);
-            let rests = matches!(habit, Habit::RestsFrom(from) if done >= from);
-            self.act(if rests { &Act::Nothing } else { &act }, turn)?;
-            done += turn;
+            let Some((act, turn)) = walk.next(&seen) else {
+                return Ok(walk.end());
+            };
+            self.act(&act, turn)?;
         }
     }
 

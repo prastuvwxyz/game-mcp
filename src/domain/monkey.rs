@@ -32,6 +32,8 @@ const USUAL_KEYS: [&str; 13] = [
 const PATIENCE: u32 = 150;
 /// The same when only something unseen moved, such as a clock inside the game.
 const LONG_PATIENCE: u32 = 3600;
+/// Steps after each act in the first scene, when games are compared.
+const START_TURN: u32 = 30;
 const MOST_SCENES: usize = 50;
 const MOST_WORDS: usize = 1000;
 
@@ -276,8 +278,72 @@ pub struct Moment {
     pub scene: Option<String>,
 }
 
+/// A monkey with a habit, and what came of its acts so far.
+pub struct Walk {
+    monkey: Monkey,
+    habit: Habit,
+    track: Track,
+    done: u32,
+    /// How long it goes on.
+    steps: u32,
+    /// How many games had begun, and whether it was at the first scene.
+    place: (usize, bool),
+}
+
+impl Walk {
+    pub fn new(monkey: Monkey, habit: Habit, steps: u32) -> Self {
+        let hands = monkey.hands;
+        let monkey = match habit {
+            Habit::SameEachGame(seed) => Monkey::new(hands, seed),
+            _ => monkey,
+        };
+        Self {
+            monkey,
+            habit,
+            track: Track::new(hands),
+            done: 0,
+            steps,
+            place: (0, true),
+        }
+    }
+
+    /// What it does next and for how many steps; nothing at the end of the walk.
+    pub fn next(&mut self, seen: &Seen) -> Option<(Act, u32)> {
+        if !self.track.sees(seen, self.done) || self.done >= self.steps {
+            return None;
+        }
+        let place = (self.track.games, self.track.is_at_start());
+        let (act, turn) = match self.habit {
+            Habit::Free => self.monkey.next(seen),
+            Habit::RestsFrom(from) => {
+                let (act, turn) = self.monkey.next(seen);
+                let rests = self.done >= from;
+                (if rests { Act::Nothing } else { act }, turn)
+            }
+            Habit::SameEachGame(_) if place.0 > 2 => return None,
+            Habit::SameEachGame(seed) => {
+                // Again from the first press, on coming to the start and on leaving it.
+                if place != self.place {
+                    self.monkey = Monkey::new(self.monkey.hands, seed);
+                }
+                let (act, turn) = self.monkey.next(seen);
+                // Each game is to begin at the same distance from the press that began it.
+                (act, if place.1 { START_TURN } else { turn })
+            }
+        };
+        self.place = place;
+        let turn = turn.min(self.steps - self.done);
+        self.done += turn;
+        Some((act, turn))
+    }
+
+    pub fn end(self) -> Walked {
+        self.track.end()
+    }
+}
+
 /// Follows a walk while it goes on.
-pub struct Track {
+struct Track {
     walked: Walked,
     errors: usize,
     /// Whether the game ever ran, and since when it has not asked for a frame.
@@ -288,7 +354,7 @@ pub struct Track {
 }
 
 impl Track {
-    pub fn new(hands: Hands) -> Self {
+    fn new(hands: Hands) -> Self {
         Self {
             walked: Walked {
                 hands,
@@ -310,7 +376,7 @@ impl Track {
     }
 
     /// Whether to go on, after `steps` in all.
-    pub fn sees(&mut self, seen: &Seen, steps: u32) -> bool {
+    fn sees(&mut self, seen: &Seen, steps: u32) -> bool {
         /// So many looks in a row without a frame, with something pressed each time.
         const DEAD: u32 = 8;
         let here = || Moment {
@@ -359,12 +425,8 @@ impl Track {
         true
     }
 
-    pub fn games(&self) -> usize {
-        self.games
-    }
-
     /// Whether the newest look was at the first scene.
-    pub fn is_at_start(&self) -> bool {
+    fn is_at_start(&self) -> bool {
         let looks = &self.walked.looks;
         looks.last().map(|look| &look.scene) == looks.first().map(|look| &look.scene)
     }
@@ -396,7 +458,7 @@ impl Track {
         });
     }
 
-    pub fn end(self) -> Walked {
+    fn end(self) -> Walked {
         self.walked
     }
 }
@@ -514,5 +576,28 @@ mod tests {
             ..seen("menu", &[])
         };
         assert!((0..30).all(|i| track.sees(&quiet, i)));
+    }
+
+    #[test]
+    fn whoever_rests_presses_until_then_and_whoever_repeats_begins_each_game_alike() {
+        let acts = |habit: Habit, scenes: &[&str]| -> Vec<Act> {
+            let mut walk = Walk::new(Monkey::new(Hands::Fingers, 7), habit, 6000);
+            scenes
+                .iter()
+                .map_while(|scene| Some(walk.next(&seen(scene, &["Start", "Take"]))?.0))
+                .collect()
+        };
+        let (free, rests) = (
+            acts(Habit::Free, &["play"; 9]),
+            acts(Habit::RestsFrom(60), &["play"; 9]),
+        );
+        let pressed = rests.iter().take_while(|it| **it != Act::Nothing).count();
+        assert!((1..9).contains(&pressed) && rests[..pressed] == free[..pressed]);
+        assert!(rests[pressed..].iter().all(|it| *it == Act::Nothing));
+        // Two whole games, and at the third it is enough.
+        let game = ["title", "play", "play", "play", "over"];
+        let again = acts(Habit::SameEachGame(3), &game.repeat(3));
+        assert_eq!(again.len(), 11);
+        assert_eq!(again[..5], again[5..10]);
     }
 }
