@@ -106,6 +106,11 @@ pub fn judge(runs: &[Run], win: Option<&str>) -> Checked {
     }
 }
 
+/// A game that was played once more, to answer a question, and did not get to its end.
+pub fn failed(error: &str) -> String {
+    format!("played once more, the game failed: {error}")
+}
+
 /// A game that hung and had to be left.
 pub fn hung(hands: Hands, seed: u32, steps: u32, error: &str) -> String {
     format!(

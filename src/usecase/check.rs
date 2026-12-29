@@ -1,5 +1,7 @@
 //! Finds by itself where a game breaks: no bot and no script needed.
 
+use std::collections::BTreeSet;
+
 use anyhow::{Result, ensure};
 
 use super::sweep::{MAX_SEEDS, play_each};
@@ -85,10 +87,18 @@ pub fn check(
         .chain(ends.iter().map(resting))
         .chain(otherwise)
         .collect();
-    let walked: Vec<Option<Walked>> = play(&games)
-        .into_iter()
-        .map(|report| report.ok()?.monkey)
-        .collect();
+    let (mut walked, mut failed) = (Vec::new(), BTreeSet::new());
+    // A loop, not a map: it fills two lists.
+    for report in play(&games) {
+        match report {
+            Ok(report) => walked.push(report.monkey),
+            Err(error) => {
+                walked.push(None);
+                failed.insert(check::failed(&format!("{error:#}")));
+            }
+        }
+    }
+    checked.problems.extend(failed);
     let (repeated, walked) = walked.split_at(repeats);
     let (rested, otherwise) = walked.split_at(rests);
     if let [Some(one), Some(other)] = repeated {

@@ -70,12 +70,17 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(60 * 60);
 /// The smallest window, whatever the size of the page.
 const WINDOW: (u32, u32) = (800, 600);
 
+/// With both of the below.
+const ALWAYS: &[&str] = &[
+    "--hide-scrollbars",
+    // On Linux a finger that moves to the right goes back a page, and the game is gone.
+    "--overscroll-history-navigation=0",
+];
 /// Software WebGL draws the same picture on every machine.
 const SAME_PICTURE: &[&str] = &[
     "--use-gl=angle",
     "--use-angle=swiftshader-webgl",
     "--enable-unsafe-swiftshader",
-    "--hide-scrollbars",
 ];
 /// The graphics card of this machine. Without one Chrome draws in software, and the page can tell.
 const REAL_CARD: &[&str] = &[
@@ -84,7 +89,6 @@ const REAL_CARD: &[&str] = &[
     "--ignore-gpu-blocklist",
     "--enable-unsafe-webgpu",
     "--enable-unsafe-swiftshader",
-    "--hide-scrollbars",
 ];
 
 /// Chrome without the part for windows, when it is installed and nobody chose another with CHROME. The same
@@ -230,6 +234,7 @@ impl WebGame {
             enable_gpu: options.gpu,
             args: if options.gpu { REAL_CARD } else { SAME_PICTURE }
                 .iter()
+                .chain(ALWAYS)
                 .map(OsStr::new)
                 .collect(),
             ..LaunchOptions::default()
