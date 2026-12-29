@@ -8,7 +8,7 @@ use super::sweep::{MAX_SEEDS, play_each};
 use crate::{
     domain::{
         check::{self, Checked, End, Run},
-        monkey::{Habit, Hands, Walked},
+        monkey::{Habit, Hands},
         script::{Action, MAX_STEPS},
     },
     port::{Game, OpenOptions},
