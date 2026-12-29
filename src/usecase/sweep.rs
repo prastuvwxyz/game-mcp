@@ -227,18 +227,25 @@ pub(super) fn play_all(
         (1..=MAX_SEEDS).contains(&seeds),
         "seeds must be 1 to {MAX_SEEDS}"
     );
-    let games: Vec<_> = (0..seeds)
-        .map(|i| OpenOptions {
-            seed: options.seed.wrapping_add(i),
-            ..options.clone()
-        })
-        .map(|options| (options, actions.to_vec()))
-        .collect();
+    let games = with_seeds(options, actions, seeds);
     let reports = play_each(open, at_once, &games);
     let seeds = games.iter().map(|(options, _)| options.seed);
     let mut results: Vec<_> = seeds.zip(reports).collect();
     results.sort_unstable_by_key(|(seed, _)| *seed);
     Ok(results)
+}
+
+/// The same script once for each seed, from that of the options on.
+pub(super) fn with_seeds(
+    options: &OpenOptions,
+    actions: &[Action],
+    seeds: u32,
+) -> Vec<(OpenOptions, Vec<Action>)> {
+    let with = |i| OpenOptions {
+        seed: options.seed.wrapping_add(i),
+        ..options.clone()
+    };
+    (0..seeds).map(|i| (with(i), actions.to_vec())).collect()
 }
 
 /// Plays them all, never more than `at_once` together. The reports are in the order of the games.
