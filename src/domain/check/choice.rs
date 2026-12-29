@@ -73,8 +73,9 @@ pub fn choices(runs: &[Run]) -> Vec<String> {
 }
 
 /// The page chose these words and they go into a command, so only plain ones; and a button is short.
+/// One with a number, such as `pays 3`, is an item that is another one each time.
 fn is_name(name: &str) -> bool {
-    let is_plain = |c: char| c.is_alphanumeric() || c == ' ';
+    let is_plain = |c: char| c.is_alphabetic() || c == ' ';
     name.chars().any(char::is_alphabetic)
         && name.chars().all(is_plain)
         && name.chars().count() <= LONGEST_NAME
@@ -145,6 +146,7 @@ mod tests {
         let round = [
             ("Take", true),
             ("x\"; rm -rf .", true),
+            ("pays 3", true),
             ("$(id)", true),
             ("", false),
         ];
