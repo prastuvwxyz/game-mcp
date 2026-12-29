@@ -98,6 +98,26 @@ pub fn note(text: &str) -> Option<Pitch> {
     Some(((octave + 1) * 12 + tone) as f32)
 }
 
+const NAMES: [&str; 12] = [
+    "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B",
+];
+
+/// A chord or a key so many half tones higher: `Cm7/Bb` by 2 is `Dm7/C`. What has no letter stays: `|`, `%`.
+pub fn moved(text: &str, up: i32) -> String {
+    let parts = text.split('/').map(|it| match letter(it) {
+        Some((tone, rest)) => format!("{}{rest}", NAMES[(tone + up).rem_euclid(12) as usize]),
+        None => it.to_owned(),
+    });
+    parts.collect::<Vec<_>>().join("/")
+}
+
+/// `F#3` for 54.
+pub fn name(pitch: Pitch) -> String {
+    let whole = pitch.round() as i32;
+    let tone = NAMES[whole.rem_euclid(12) as usize];
+    format!("{tone}{}", whole.div_euclid(12) - 1)
+}
+
 pub fn hertz(pitch: Pitch) -> f32 {
     440.0 * ((pitch - 69.0) / 12.0).exp2()
 }
@@ -105,7 +125,7 @@ pub fn hertz(pitch: Pitch) -> f32 {
 /// Where the music is at home: `D dorian`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Key {
-    root: f32,
+    pub root: f32,
     scale: &'static [f32],
 }
 
@@ -251,7 +271,22 @@ mod tests {
         for wrong in ["", "H2", "C", "C44", "c4"] {
             assert_eq!(note(wrong), None, "{wrong}");
         }
+        for it in ["C4", "F#3", "Bb-1", "Eb5"] {
+            assert_eq!(name(note(it).unwrap()), it);
+        }
         assert!((hertz(57.0) - 220.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_chord_can_be_moved() {
+        for (from, up, to) in [
+            ("Cm7/Bb", 2, "Dm7/C"),
+            ("G7b9", 5, "C7b9"),
+            ("|", 3, "|"),
+            ("%", 3, "%"),
+        ] {
+            assert_eq!(moved(from, up), to);
+        }
     }
 
     #[test]

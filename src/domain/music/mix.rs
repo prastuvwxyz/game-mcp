@@ -280,7 +280,7 @@ pub fn mix(song: &Song, played: Vec<((String, String), Stereo)>) -> Result<Mixed
     let top = louds.values().copied().fold(-120.0, f32::max);
     for (name, part) in &mut parts {
         // Half of the difference stays: a quiet part must still be heard over the steps and the wind.
-        let level = song.level - (top - louds[name]) * 0.5;
+        let level = (song.level - (top - louds[name]) * 0.5 + song.parts[name].loud).min(-10.0);
         let even = 10.0_f32.powf((level - louds[name]) / 20.0);
         part.layers.values_mut().for_each(|it| it.scale(even));
         let gain = holds(&part.together());

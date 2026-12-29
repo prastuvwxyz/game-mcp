@@ -217,7 +217,10 @@ It reads .wav, .ogg, .mp3 and .flac. Real recordings give the body; wind, fire, 
 
 ```sh
 game-mcp music make kit/music/chip.json music/
+game-mcp music ideas "hide from a ghost in an old hotel" --save .
 ```
+
+`ideas` deals directions that are far apart, out of 26 styles, each as a recipe that already sounds; every third one is from another world. `kit/music/instruments.sh` fetches the free recordings they need.
 
 A recipe names the players, the chords and what each one plays, bar by bar. Out come layers that a game turns up and down while they play, for every part: menu, walk, fight, danger, boss. Real recordings of instruments give the body, and made waves the electronic ones. The same recipe always gives the same music. `kit/web/music.js` changes the part at the next bar, brings in one layer after the other with a combo, and lets a last blow fall on the beat. `make` also prints how loud each player is and what sounds like a machine. No model that makes music is needed. See `game-mcp guide music`.
 

@@ -95,6 +95,13 @@ pub fn read(file: &Path) -> Result<Vec<f32>> {
     Ok(to_our_rate(samples, rate))
 }
 
+/// By its ending.
+pub fn is_recording(file: &Path) -> bool {
+    file.extension()
+        .and_then(|kind| kind.to_str())
+        .is_some_and(|kind| KINDS.iter().any(|known| kind.eq_ignore_ascii_case(known)))
+}
+
 /// Every recording that is meant: a folder stands for the ones in it, sorted by name.
 pub fn listed(paths: &[PathBuf]) -> Result<Vec<PathBuf>> {
     let mut files = Vec::new();
@@ -109,11 +116,7 @@ pub fn listed(paths: &[PathBuf]) -> Result<Vec<PathBuf>> {
             .with_context(|| format!("could not read {}", path.display()))?
             .flatten()
             .map(|entry| entry.path())
-            .filter(|it| {
-                it.extension()
-                    .and_then(|kind| kind.to_str())
-                    .is_some_and(|kind| KINDS.iter().any(|known| kind.eq_ignore_ascii_case(known)))
-            })
+            .filter(|it| is_recording(it))
             .collect::<Vec<_>>();
         inside.sort();
         files.extend(inside);

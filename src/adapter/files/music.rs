@@ -1,13 +1,17 @@
 //! The music of a game.
 
-use std::{collections::BTreeMap, fs, path::Path};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 
 use super::{audio, shared, sound, write_own};
 use crate::domain::{
-    music::{Mixed, Song, Stereo, Takes, mix, signs},
+    music::{Idea, Mixed, Song, Stereo, Takes, mix, signs},
     sound::{Told, loud_to_the_ear, tell},
 };
 
@@ -16,6 +20,8 @@ const LIST: &str = "music.json";
 
 #[derive(Debug, Serialize)]
 pub struct Made {
+    /// What was written, and where.
+    pub wrote: String,
     pub parts: BTreeMap<String, Part>,
     pub findings: Vec<String>,
 }
@@ -69,7 +75,7 @@ pub fn make(recipe: &Path, folder: &Path) -> Result<Made> {
                 let files = files
                     .all()
                     .iter()
-                    .map(|it| sound::alike(it, folder_of))
+                    .map(|it| recordings(it, folder_of))
                     .collect::<Result<Vec<_>>>()?;
                 let files = files.into_iter().flatten().collect::<Vec<_>>();
                 Takes::new(shared(&files, |file| {
@@ -113,7 +119,17 @@ pub fn make(recipe: &Path, folder: &Path) -> Result<Made> {
         order: &song.order,
         parts: BTreeMap::new(),
     };
+    let files = parts.values().map(|it| it.layers.len()).sum::<usize>();
     let mut made = Made {
+        wrote: format!(
+            "{}: {files} layers, {LIST}{}",
+            folder.display(),
+            if whole.is_some() {
+                ", whole.wav"
+            } else {
+                "; no whole.wav, which needs `order`"
+            }
+        ),
         parts: BTreeMap::new(),
         findings: signs(&song, &takes)?,
     };
@@ -147,6 +163,35 @@ pub fn make(recipe: &Path, folder: &Path) -> Result<Made> {
     }
     write_own(folder, Path::new(LIST), &serde_json::to_vec(&list)?)?;
     Ok(made)
+}
+
+/// Writes the recipe of an idea. What stands there already may be somebody's song, and stays.
+pub fn save_idea(idea: &Idea, folder: &Path, recordings: &str) -> Result<PathBuf> {
+    let name = format!("{}.json", idea.file());
+    let file = folder.join(&name);
+    ensure!(
+        !file.exists(),
+        "{} is there already, and stays: choose another folder",
+        file.display()
+    );
+    let is_there = |it: &Path| it.join(recordings).is_dir();
+    ensure!(
+        idea.needs.is_empty() || is_there(folder) || !is_there(Path::new("")),
+        "a recipe finds only what is in its own folder: save it beside `{recordings}`, with `--save .`"
+    );
+    write_own(folder, Path::new(&name), idea.start.as_bytes())
+}
+
+/// A file, a name with a star, or a folder with all that is in it.
+fn recordings(name: &str, folder: &Path) -> Result<Vec<PathBuf>> {
+    let whole = name.trim_end_matches('/');
+    if name.contains('*') || !folder.join(whole).is_dir() {
+        return sound::alike(name, folder);
+    }
+    let mut files = sound::alike(&format!("{whole}/*"), folder)?;
+    files.retain(|it| audio::is_recording(it));
+    ensure!(!files.is_empty(), "no recordings in {name}");
+    Ok(files)
 }
 
 fn told(seconds: f32, all: &Stereo, mut players: BTreeMap<String, f32>) -> Part {

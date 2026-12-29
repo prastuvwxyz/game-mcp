@@ -8,6 +8,16 @@ use serde::Deserialize;
 use super::theory::{Chord, Key, Pitch, note};
 use crate::domain::sound::Files;
 
+/// Shown when a recipe cannot be read: whoever writes one sees at once what goes where.
+const EXAMPLE: &str = r#"{ "bpm": 96, "key": "D minor", "room": { "long": 1.5, "dark": 0.5 }, "order": ["walk", "fight"],
+  "players": {
+    "bass":  { "from": "cellos-pizz", "range": ["D2", "D4"], "loud": -4, "late": 8 },
+    "pad":   { "synth": { "wave": "saw", "voices": 5, "dark": 900 }, "range": ["D3", "D5"], "loud": -12, "room": 0.4 },
+    "drum":  { "from": "frame-drum/*.wav", "loud": -8, "rings": true, "pan": 0.2 } },
+  "layers": { "low": ["bass"], "chords": ["pad"], "drums": ["drum"] },
+  "parts": {
+    "walk":  { "bars": 8, "chords": "Dm | Bb | F | C", "play": { "bass": "1 . 5 . | 1 . 3 5", "pad": "c - - -", "drum": "x... ..g. | x... .xg." } },
+    "fight": { "like": "walk", "loud": 3, "play": { "drum": "X.xx X.x. | X.xx XxXx" } } } }"#;
 const MOST_BARS: u32 = 64;
 /// Of one part, and of the whole order: a recipe from a stranger must not fill the memory.
 const MOST_SECONDS: (f32, f32) = (300.0, 1200.0);
@@ -69,13 +79,14 @@ impl Default for Hall {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Player {
-    /// Recordings of the instrument, next to the recipe. The name of the note is read from each file: `Cello_A#2_v1.wav`.
+    /// Recordings of the instrument, next to the recipe: a folder, `cello/*.wav`, or a list. The name of the note is read
+    /// from each file: `Cello_A#2_v1.wav`.
     pub from: Option<Files>,
     /// Instead: a sound that is made.
     pub synth: Option<Synth>,
     /// The lowest and the highest note, `["E1", "G3"]`: where degrees and chords are placed.
     pub range: Option<[String; 2]>,
-    /// dB, next to the others.
+    /// dB, next to the others: 0 as it is, -6 half as loud, -12 a quarter.
     pub loud: f32,
     /// -1 left, 1 right.
     pub pan: f32,
@@ -218,6 +229,8 @@ pub struct Part {
     pub chords: Option<String>,
     /// What each one plays; null: nothing here.
     pub play: BTreeMap<String, Option<Line>>,
+    /// dB, next to the other parts: what is frightening may be softer.
+    pub loud: f32,
     /// It is heard once and then something else follows: a win, a bridge.
     pub once: bool,
     /// The part that follows it instead of itself, so that nobody hears the same twice in a row: `a` then `a2` then `a`.
@@ -229,6 +242,8 @@ pub struct Part {
 pub enum Line {
     /// See [`Song::events`].
     Notes(String),
+    /// Softer or louder in this part only, in dB: `"loud": -6`.
+    Softer { notes: String, loud: f32 },
     /// With a loudness that grows or falls over the part, in dB: `"loud": [-12, 0]`.
     Moving { notes: String, loud: [f32; 2] },
 }
@@ -237,6 +252,7 @@ impl Line {
     fn parts(&self) -> (&str, [f32; 2]) {
         match self {
             Self::Notes(notes) => (notes, [0.0; 2]),
+            Self::Softer { notes, loud } => (notes, [*loud; 2]),
             Self::Moving { notes, loud } => (notes, *loud),
         }
     }
@@ -270,7 +286,9 @@ pub struct Whole<'a> {
 
 impl Song {
     pub fn read(text: &str) -> Result<Self> {
-        let song: Self = serde_json::from_str(text)?;
+        let song: Self = serde_json::from_str(text).map_err(|error| {
+            anyhow::anyhow!("{error}\nA recipe looks like this; more in `guide music`:\n{EXAMPLE}")
+        })?;
         song.check()?;
         Ok(song)
     }
@@ -347,6 +365,7 @@ impl Song {
             );
         }
         for (name, part) in &self.parts {
+            within("loud", part.loud, -40.0, 12.0).with_context(|| format!("part `{name}`"))?;
             if let Some(then) = &part.then {
                 ensure!(
                     self.parts.contains_key(then),
@@ -643,6 +662,11 @@ impl Whole<'_> {
         self.play.keys().copied()
     }
 
+    /// What the players have in front of them.
+    pub fn lines(&self) -> impl Iterator<Item = &str> {
+        self.play.values().map(|it| it.parts().0)
+    }
+
     pub fn is_playing(&self, player: &str) -> bool {
         self.play.contains_key(player)
     }
@@ -928,6 +952,25 @@ mod tests {
         );
         let circle = r#"{ "bpm": 90, "key": "A minor", "players": {}, "parts": { "a": { "like": "b" }, "b": { "like": "a" } } }"#;
         assert!(format!("{:#}", Song::read(circle).unwrap_err()).contains("circle"));
+    }
+
+    #[test]
+    fn who_cannot_write_a_recipe_sees_one() {
+        assert_eq!(Song::read(EXAMPLE).unwrap().parts.len(), 2);
+        let error = Song::read(r#"{ "tempo": 90 }"#).unwrap_err().to_string();
+        assert!(
+            error.contains("tempo") && error.contains(EXAMPLE),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_line_and_a_part_have_a_loudness_of_their_own() {
+        let text = r#"{ "bpm": 90, "key": "C", "players": { "a": { "synth": {} } }, "parts": { "one": { "loud": -8,
+            "play": { "a": { "notes": "C4", "loud": -6 } } } } }"#;
+        let song = Song::read(text).unwrap();
+        let events = song.events(&song.part("one").unwrap(), "a").unwrap();
+        assert_eq!((events[0].loud, song.parts["one"].loud), (-6.0, -8.0));
     }
 
     #[test]
