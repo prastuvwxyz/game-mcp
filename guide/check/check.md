@@ -19,8 +19,11 @@ Then the quickest of them plays again with the same presses, at another time of 
 | every fresh start is the same game | take the seed from the clock when the address has none (guide: hook). Right for one fixed world or puzzle |
 | the game after the end is the first one again | a new seed for each game, such as `seed + 1` |
 | a finger, or keys, changed nothing in the last 15 seconds of an activity | it says which one. Nothing left to do: end it then. Else make it playable that way, and name the key on the screen |
+| words run off the side of the screen | break the line, or a smaller size; try it at 360 wide too |
 | the activities do not matter for each other | let one hand something on that the next has to work with: what is left over, burnt or broken, who was treated badly. A total of coins at the end is not enough |
 | the screen says "in the green band", "patience", "right change", "wipe" | what everybody makes first. Rebuild that part from one of the ways it gives; another wording is the same game |
+
+**A clean check says that the game runs, not that it is good.** `not_checked` asks what no check can tell, for each activity by its name. Answer each question from the rules in your code, and change what fails; then check again.
 
 `choices` names buttons between which the player chooses, with the command that compares them: `game-mcp check <folder> --choices "Take,Refuse" --score coins` (MCP: `sweep` with an empty script, `choices` and `score`). Somebody touches only one of them, ten games each, one to two minutes. It fails when all end alike, or when one is best without looking at anything. A thing that is free, such as looking at a coin before taking it, is always done: let it cost time or trust.
 

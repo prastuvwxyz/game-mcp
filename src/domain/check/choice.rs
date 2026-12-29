@@ -115,6 +115,7 @@ mod tests {
                 says,
                 touched: (!name.is_empty()).then(|| (*name).to_owned()),
                 state: 0,
+                picture: 0,
                 game: 1,
             }
         };
