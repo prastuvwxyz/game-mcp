@@ -131,6 +131,10 @@ fn an_agent_can_open_play_and_look() {
     assert_eq!(text(client.call("eval", json!({ "code": "1 + 1" }))), "2");
     assert!(text(client.call("guide", json!({}))).contains("online:"));
 
+    // Forgotten, it is not left aside: the answer would be to another question.
+    let choices = json!({ "target": arena, "script": "", "choices": ["Take", "Refuse"] });
+    assert!(text(client.call("sweep", choices)).contains("`score` is missing"));
+
     assert_ne!(client.call("close", json!({}))["isError"], true);
     assert_eq!(
         client.call("play", json!({ "script": "" }))["isError"],

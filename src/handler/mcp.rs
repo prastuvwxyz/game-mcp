@@ -5,7 +5,7 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use base64::{Engine, prelude::BASE64_STANDARD};
 use rmcp::{
     ErrorData, ServerHandler, ServiceExt,
@@ -403,6 +403,13 @@ impl GameServer {
                 ..default
             };
             *slot = None;
+            let compares = match (params.choices, params.score) {
+                (Some(choices), Some(score)) => Some((choices, score)),
+                (Some(_), None) => {
+                    bail!("`score` is missing: the number in the state that a player wants more of")
+                }
+                (None, _) => None,
+            };
             if actions.is_empty() {
                 let how = Try {
                     steps: 90 * 60,
@@ -411,7 +418,7 @@ impl GameServer {
                 };
                 let open = |options: &OpenOptions| engine::open(&params.target, options);
                 let at_once = engine::at_once(&params.target, &options);
-                if let (Some(buttons), Some(score)) = (params.choices, params.score) {
+                if let Some((buttons, score)) = compares {
                     let compared =
                         choices::compare_buttons(open, at_once, &options, &how, &buttons, &score)?;
                     return said(serde_json::to_string(&compared)?);
@@ -419,10 +426,7 @@ impl GameServer {
                 let checked = check::check(open, at_once, &options, &how)?;
                 return said(serde_json::to_string(&checked)?);
             }
-            if let Some(choices) = params.choices {
-                let score = params.score.context(
-                    "`score` is missing: the number in the state that a player wants more of",
-                )?;
+            if let Some((choices, score)) = compares {
                 let compared = choices::compare(
                     |options| engine::open(&params.target, options),
                     engine::at_once(&params.target, &options),
