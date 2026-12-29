@@ -323,8 +323,6 @@ impl WebGame {
         if let Some(error) = went.error_text {
             bail!("could not open {url}: {error}");
         }
-        // In Chrome on Linux a finger that moves to the right goes back a page: there must be none.
-        self.page.call(Page::ResetNavigationHistory(None))?;
         Ok(())
     }
 
@@ -446,13 +444,22 @@ impl WebGame {
             );
             // An error here is a page still navigating; the deadline decides.
             match state.as_ref().ok().and_then(Value::as_str) {
-                Some("hook") => return self.ensure_local().map(|()| true),
-                Some("none") => return self.ensure_local().map(|()| false),
+                Some(found @ ("hook" | "none")) => {
+                    self.ensure_local()?;
+                    self.forget_pages_before()?;
+                    return Ok(found == "hook");
+                }
                 _ => std::thread::sleep(Duration::from_millis(10)),
             }
         }
         // Still loading something, but perhaps already playable.
         self.ensure_local().map(|()| false)
+    }
+
+    /// In Chrome on Linux a finger that moves to the right goes back a page, and the game would be gone.
+    fn forget_pages_before(&self) -> Result<()> {
+        self.page.call(Page::ResetNavigationHistory(None))?;
+        Ok(())
     }
 
     fn evaluate(&self, expression: &str) -> Result<Value> {
