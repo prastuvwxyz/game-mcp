@@ -3,9 +3,10 @@
 //! Small models wrote games whose own bots passed and which froze for a person. A monkey needs no bot: it presses
 //! keys, touches what is written on the screen, and is the same for the same seed.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use super::{
     ending,
@@ -37,6 +38,8 @@ const LONG_PATIENCE: u32 = 3600;
 const START_TURN: u32 = 30;
 const MOST_SCENES: usize = 50;
 const MOST_WORDS: usize = 1000;
+const MOST_ENTRIES: usize = 200;
+const MOST_LINES: usize = 50;
 
 /// What a monkey does beside pressing at random.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -46,6 +49,9 @@ pub enum Habit {
     RestsFrom(u32),
     /// Presses drawn from this seed, the same ones again in each game, to see whether the games differ.
     SameEachGame(u32),
+    /// Presses drawn from this seed, the same ones again in each activity, but others in the one named here: does
+    /// that change what comes after it? Until the first game is over.
+    OtherwiseIn(u32, Option<String>),
     /// Touches some buttons whenever they are there and never the others, until the game is over.
     Chooses(Choice),
 }
@@ -84,6 +90,18 @@ impl Choice {
     }
 }
 
+/// Without the numbers, as a clock changes them anyway.
+fn plain(says: &str) -> String {
+    clip(says).chars().filter(|c| !c.is_ascii_digit()).collect()
+}
+
+/// A number for a text, the same one every time.
+fn mark(text: &str) -> u32 {
+    text.bytes().fold(0, |mark: u32, it| {
+        mark.wrapping_mul(31).wrapping_add(it.into())
+    })
+}
+
 /// The name of a button without the key it tells: `Take (T)` is `Take`.
 pub fn button(says: &str) -> &str {
     let line = says.lines().next().unwrap_or_default();
@@ -112,8 +130,14 @@ pub struct Seen {
     pub errors: usize,
     /// Another one whenever anything in the state is another.
     pub state: u32,
+    /// The state itself as JSON, empty when it is too long.
+    pub whole_state: String,
     /// Whether the game looked for a seed in its address: something in it is left to chance.
     pub asked_seed: bool,
+    /// Another one whenever anything is drawn in another place.
+    pub picture: u32,
+    /// Words that run off the side of the screen.
+    pub cut: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -280,6 +304,21 @@ pub struct Walked {
     pub asked_seed: bool,
     #[serde(skip)]
     pub looks: Vec<Look>,
+    #[serde(skip)]
+    pub entries: Vec<Entry>,
+    /// Words that ran off the side, without their numbers, and how often they were seen so.
+    #[serde(skip)]
+    pub cut: BTreeMap<String, u32>,
+}
+
+/// The begin of an activity, and what the game had in its state then.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Entry {
+    pub step: u32,
+    pub activity: String,
+    /// The words without their numbers.
+    pub words: String,
+    pub state: Value,
 }
 
 /// What there was to see at one moment.
@@ -293,8 +332,27 @@ pub struct Look {
     /// The words it touched then.
     pub touched: Option<String>,
     pub state: u32,
+    pub picture: u32,
     /// In which game, from 1; 0 is before the first.
     pub game: usize,
+}
+
+impl Look {
+    /// Whether the game was the same then and there, whatever was touched.
+    pub fn shows(&self, other: &Self) -> bool {
+        let of = |it: &Self| (it.step, it.state);
+        of(self) == of(other) && self.scene == other.scene && self.says == other.says
+    }
+
+    /// Often several activities share one scene, so its heading counts too.
+    pub fn activity(&self) -> String {
+        let scene = self.scene.as_deref().unwrap_or_default();
+        format!("{scene}: {}", self.heading)
+    }
+
+    pub fn words(&self) -> String {
+        plain(&self.says)
+    }
 }
 
 impl Walked {
@@ -381,6 +439,17 @@ impl Walk {
                 // Each game is to begin at the same distance from the press that began it.
                 (act, if place.1 { START_TURN } else { turn })
             }
+            Habit::OtherwiseIn(..) if place.0 > 1 => return None,
+            Habit::OtherwiseIn(seed, activity) => {
+                if let Some(entry) = self.track.new_entry() {
+                    let is_other = activity.as_ref() == Some(&entry.activity);
+                    let seed = seed.wrapping_add(mark(&entry.activity));
+                    // Any other seed will do.
+                    let seed = if is_other { !seed } else { seed };
+                    self.monkey = Monkey::new(self.monkey.hands, seed);
+                }
+                self.monkey.next(seen)
+            }
             Habit::Chooses(choice) => {
                 let is_over = |scene| ending::is_end(scene, choice.win.as_deref());
                 // What it won is read at the end of the first game, before a new one begins.
@@ -427,6 +496,8 @@ impl Track {
                 read: BTreeSet::new(),
                 asked_seed: false,
                 looks: Vec::new(),
+                entries: Vec::new(),
+                cut: BTreeMap::new(),
             },
             errors: 0,
             ran: false,
@@ -485,6 +556,12 @@ impl Track {
         true
     }
 
+    /// The activity that began with the newest look.
+    fn new_entry(&self) -> Option<&Entry> {
+        let entry = self.walked.entries.last()?;
+        (entry.step == self.walked.steps).then_some(entry)
+    }
+
     fn touches(&mut self, act: &Act, seen: &Seen) {
         let Act::Tap((x, y)) = act else { return };
         let spot = seen.spots.iter().find(|it| (it.x, it.y) == (*x, *y));
@@ -515,15 +592,44 @@ impl Track {
         self.walked.looks.push(Look {
             step: self.walked.steps,
             scene,
-            heading: seen
-                .said()
-                .first()
-                .map(|it| clip(it).chars().filter(|c| !c.is_ascii_digit()).collect())
-                .unwrap_or_default(),
+            heading: seen.said().first().map(|it| plain(it)).unwrap_or_default(),
             says,
             touched: None,
             state: seen.state,
+            picture: seen.picture,
             game: self.games,
+        });
+        self.enters(seen);
+        self.finds_cut(seen);
+    }
+
+    fn finds_cut(&mut self, seen: &Seen) {
+        let known = &mut self.walked.cut;
+        // A loop, not a map: it counts and stops at a limit.
+        for it in seen.cut.iter().map(|it| plain(it)) {
+            if known.len() < MOST_LINES || known.contains_key(&it) {
+                *known.entry(it).or_default() += 1;
+            }
+        }
+    }
+
+    fn enters(&mut self, seen: &Seen) {
+        let Some(look) = self.walked.looks.last() else {
+            return;
+        };
+        let activity = look.activity();
+        let known = self.walked.entries.last();
+        if known.is_some_and(|it| it.activity == activity)
+            || self.walked.entries.len() >= MOST_ENTRIES
+        {
+            return;
+        }
+        self.walked.entries.push(Entry {
+            step: look.step,
+            activity,
+            words: look.words(),
+            // Not told or cut off: then nothing is known of it.
+            state: serde_json::from_str(&seen.whole_state).unwrap_or_default(),
         });
     }
 
@@ -550,7 +656,10 @@ mod tests {
             asks: true,
             errors: 0,
             state: 0,
+            whole_state: String::new(),
             asked_seed: false,
+            picture: 0,
+            cut: Vec::new(),
         }
     }
 

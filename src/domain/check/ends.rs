@@ -3,7 +3,10 @@
 use std::collections::BTreeMap;
 
 use super::Run;
-use crate::domain::monkey::{Hands, Look, Walked};
+use crate::domain::{
+    ending,
+    monkey::{Hands, Look, Walked},
+};
 
 /// Fifteen seconds in which nothing helps are felt.
 const LONG_WAIT: u32 = 900;
@@ -27,13 +30,21 @@ pub fn ends(runs: &[Run]) -> Vec<End<'_>> {
             ends.map(move |(from, to)| End { run, from, to })
         })
         .collect();
+    // When the game is over there is nothing to do but to begin again.
+    let is_over = |end: &End| {
+        end.to
+            .scene
+            .as_deref()
+            .is_some_and(|it| ending::is_end(it, None))
+    };
+    all.retain(|end| !is_over(end));
     // Each is played again from the start, so the early ones are quick.
     all.sort_by_key(|end| end.to.step);
     let mut of: BTreeMap<(Hands, String), Vec<_>> = BTreeMap::new();
     // A loop, not a map: it fills several lists.
     for end in all {
         let known = of
-            .entry((end.run.walked.hands, activity(end.to)))
+            .entry((end.run.walked.hands, end.to.activity()))
             .or_default();
         if known.len() < TRIES {
             known.push(end);
@@ -42,23 +53,14 @@ pub fn ends(runs: &[Run]) -> Vec<End<'_>> {
     of.into_values().take(MOST_ENDS).flatten().collect()
 }
 
-/// Often several activities share one scene, so its heading counts too.
-pub(super) fn activity(look: &Look) -> String {
-    format!(
-        "{}: {}",
-        look.scene.as_deref().unwrap_or_default(),
-        look.heading
-    )
-}
-
 /// The activities whose end was the same without a press, each time it was tried. `rested` is what came of each end
 /// when nobody pressed in it.
 pub fn dead_ends(ends: &[End], rested: &[Option<Walked>]) -> Vec<String> {
     let mut of: BTreeMap<(Hands, String), (&Look, bool)> = BTreeMap::new();
     for (end, rested) in ends.iter().zip(rested) {
         let Some(rested) = rested else { continue };
-        let is_same = rested.looks.last() == Some(end.to);
-        let key = (end.run.walked.hands, activity(end.to));
+        let is_same = rested.looks.last().is_some_and(|it| it.shows(end.to));
+        let key = (end.run.walked.hands, end.to.activity());
         of.entry(key).or_insert((end.to, true)).1 &= is_same;
     }
     of.into_iter()
@@ -82,6 +84,8 @@ fn waited(hands: Hands, to: &Look) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::slice;
+
     use super::{
         super::tests::{run, walked},
         *,
@@ -93,6 +97,9 @@ mod tests {
             walked: walked([1, 1], true),
             ..run(Hands::Keys, &["title", "play"], None)
         };
+        // What was touched is no difference: whoever rests touches nothing.
+        let mut run = run;
+        run.walked.looks.last_mut().unwrap().touched = Some("Serve".to_owned());
         let (from, to) = run.walked.ends(600).next().unwrap();
         assert_eq!((from.step, to.step), (270, 870));
         let end = || End {
@@ -110,5 +117,22 @@ mod tests {
             both.len() == 1 && both[0].contains("keys changed nothing"),
             "{both:?}"
         );
+    }
+
+    #[test]
+    fn the_end_of_the_game_is_no_activity() {
+        let mut run = Run {
+            walked: walked([1, 1], true),
+            ..run(Hands::Keys, &["title", "over"], None)
+        };
+        assert_eq!(ends(slice::from_ref(&run)).len(), 0, "too short");
+        for look in &mut run.walked.looks {
+            look.step *= 2;
+        }
+        assert_eq!(ends(slice::from_ref(&run)).len(), 1);
+        for look in &mut run.walked.looks {
+            look.scene = Some("over".to_owned());
+        }
+        assert_eq!(ends(slice::from_ref(&run)).len(), 0);
     }
 }

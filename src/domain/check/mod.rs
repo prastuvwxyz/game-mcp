@@ -3,6 +3,8 @@
 mod again;
 mod choice;
 mod ends;
+mod links;
+mod words;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -11,6 +13,7 @@ use serde::Serialize;
 pub use self::{
     again::{chance, quickest},
     ends::{End, dead_ends, ends},
+    links::{activities, unlinked},
 };
 use super::{
     ending,
@@ -19,6 +22,10 @@ use super::{
     report::Report,
 };
 
+/// What games call the number that a player wants more of.
+const SCORES: [&str; 8] = [
+    "score", "coins", "money", "points", "gold", "cash", "profit", "stars",
+];
 /// Keys are pressed at a computer, fingers touch a phone.
 const COMPUTER: (u32, u32) = (1280, 720);
 const PHONE: (u32, u32) = (390, 844);
@@ -32,6 +39,8 @@ pub struct Checked {
     /// Where the player chooses, and the command that tells whether it matters.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub choices: Vec<String>,
+    /// What no check can tell. A clean one says that a game runs, not that it is good.
+    pub not_checked: Vec<String>,
     /// The scenes each of them came to.
     pub scenes: BTreeMap<Hands, BTreeSet<String>>,
 }
@@ -51,6 +60,7 @@ pub fn judge(runs: &[Run], win: Option<&str>) -> Checked {
         of_hands.extend(run.walked.scenes.iter().cloned());
     }
     let (mut problems, mut notes) = (broken(runs), worn(runs));
+    notes.extend(words::cut_off(runs));
     let start = runs.iter().find_map(|run| run.walked.scenes.first());
     let Some(start) = start else {
         notes.push(
@@ -61,6 +71,7 @@ pub fn judge(runs: &[Run], win: Option<&str>) -> Checked {
             problems,
             notes,
             choices: Vec::new(),
+            not_checked: not_checked(runs),
             scenes,
         };
     };
@@ -96,8 +107,31 @@ pub fn judge(runs: &[Run], win: Option<&str>) -> Checked {
         problems,
         notes,
         choices: choice::choices(runs),
+        not_checked: not_checked(runs),
         scenes,
     }
+}
+
+/// Questions with the names of the activities in them: in a trial general advice was left aside.
+fn not_checked(runs: &[Run]) -> Vec<String> {
+    let (_, activities) = links::activities(runs).unwrap_or((Hands::Fingers, Vec::new()));
+    let each = activities.iter().map(|it| {
+        format!(
+            "{it:?}: would two good players ever do different things here, and is the answer nowhere written on the screen? If not, it is work and no play: change it"
+        )
+    });
+    let all = [
+        "what does somebody miss who leaves an activity at once, or does nothing in it? If the end is as good, it is not worth playing",
+        "is the second day another one than the first, not only in its numbers? Play twice",
+        "can everything be seen? game-mcp play <folder> --touch --width 390 --height 844 press:Enter step:60 shot:first, then look at the picture; the same for each activity",
+        "does skill pay? Write a bot that plays well and compare it with doing nothing (guide: bot, balance)",
+    ];
+    each.chain(all.map(str::to_owned)).collect()
+}
+
+/// A game that was played once more, to answer a question, and did not get to its end.
+pub fn failed(error: &str) -> String {
+    format!("played once more, the game failed: {error}")
 }
 
 /// A game that hung and had to be left.
@@ -251,6 +285,8 @@ mod tests {
                 read: BTreeSet::new(),
                 asked_seed: false,
                 looks: Vec::new(),
+                entries: Vec::new(),
+                cut: BTreeMap::new(),
             },
         }
     }
@@ -264,6 +300,7 @@ mod tests {
             says: format!("Shop {}", i * luck[game - 1]),
             touched: None,
             state: (i * luck[game - 1]) as u32,
+            picture: 0,
             game,
         };
         Walked {
