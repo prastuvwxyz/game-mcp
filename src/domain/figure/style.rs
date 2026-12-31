@@ -26,7 +26,7 @@ pub enum Style {
     Anime,
     /// Black shadows, hatching, a line that swells.
     Comic,
-    /// A large head, thick even line, two flat tones. Round where the recipe is round.
+    /// A large head, thick even line, one tone. Round where the recipe is round.
     Cartoon,
     /// Strokes of a brush, no line.
     Painted,
@@ -294,7 +294,7 @@ impl Style {
                 inner: 0.8,
                 ink: Ink::Black,
                 first: 1,
-                steps: &[(-0.06, 2), (0.74, 3)],
+                steps: &[(-0.28, 2)],
                 even: 0.0,
                 detail: 0.0,
                 plates: 0.0,
