@@ -95,6 +95,7 @@ impl Skeleton {
             far_joints: far,
             stance: Stance::default(),
             pictures: true,
+            own_build: false,
             parts,
         };
         recipe.check()?;
