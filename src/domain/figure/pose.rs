@@ -1629,9 +1629,9 @@ pub fn blades(recipe: &Recipe, action: Move, count: u32) -> Vec<[Spot; 2]> {
     let Some([grip, tip]) = recipe.joints.weapon else {
         return Vec::new();
     };
-    // Only the feet decide how high it stands.
+    // The feet decide how high it stands, and the whole body when it rolls or falls; what hangs loosely never does.
     let mut bare = recipe.clone();
-    bare.parts.retain(|part| part.on == Bone::Foot);
+    bare.parts.retain(|part| part.cloth.is_none());
     poses(&bare, Some(action), count)
         .iter()
         .filter_map(|pose| pose.weapon)
@@ -1857,6 +1857,30 @@ fn grab(recipe: &Recipe, pose: &mut Pose, share: f32) {
     [arm[0], arm[1], arm[2]] = [upper, fore, hand];
 }
 
+/// Keeps the tip of the weapon out of the ground: it leans further to its side, and where it swings through below it
+/// comes towards us and looks shorter, so it never jumps from one side to the other.
+fn clear(joints: &Joints, pose: &mut Pose, floor: f32) {
+    let (Some([grip, tip]), Some(weapon)) = (joints.weapon, &mut pose.weapon) else {
+        return;
+    };
+    // One that is drawn with its point in the ground stays there.
+    let floor = floor.max(tip[1]);
+    let hand = weapon.apply(grip);
+    let to = weapon.apply(tip);
+    if to[1] <= floor {
+        return;
+    }
+    let long = distance(hand, to);
+    let room = (floor - hand[1]).max(0.0);
+    let leans = angle(hand, to);
+    let least = (room / long).min(1.0).acos().to_degrees();
+    let share = 1.0 - (1.0 - leans.abs() / least).powi(2);
+    let goal = least * share * leans.signum();
+    let looks = (room / (long * goal.to_radians().cos()).max(1e-3)).clamp(0.1, 1.0);
+    *weapon = Place::new(grip, hand, goal - angle(grip, tip))
+        .short([tip[0] - grip[0], tip[1] - grip[1]], looks);
+}
+
 fn stand(recipe: &Recipe, bend: &Bend) -> Pose {
     let joints = &recipe.joints;
     let leg = reach(joints);
@@ -2077,16 +2101,23 @@ impl Dance<'_> {
             // Around the belly.
             let belly = pose.pelvis.apply(mix(joints.hip, joints.waist, 0.7));
             pose.roll(belly, roll);
-            grab(
-                self.recipe,
-                pose,
-                self.table.at(&self.table.both_hands, self.time(n)),
-            );
         }
-        let lifts = self.lifts(&poses, leg);
+        let hold = |n: usize, pose: &mut Pose| {
+            let share = self.table.at(&self.table.both_hands, self.time(n));
+            grab(self.recipe, pose, share);
+        };
+        let mut held = poses.clone();
+        for (n, pose) in held.iter_mut().enumerate() {
+            hold(n, pose);
+        }
+        let lifts = self.lifts(&held, leg);
+        let ground = ground(self.recipe);
         for (n, (pose, lift)) in poses.iter_mut().zip(&lifts).enumerate() {
             let ahead = self.table.at(&self.table.ahead, self.time(n));
             pose.shift([ahead * leg, *lift]);
+            let floor = ground + leg * above(self.table.air, self.time(n));
+            clear(joints, pose, floor);
+            hold(n, pose);
             if self.table.stays {
                 self.lay(pose, self.time(n));
             }
