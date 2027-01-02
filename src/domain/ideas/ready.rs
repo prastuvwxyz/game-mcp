@@ -1,6 +1,6 @@
 //! Ways that play already: a file of `kit/` to copy, whose choice was measured.
 //!
-//! In six blind trials `check` made the games of a small model sounder and not more fun. What decides that is which
+//! In six pairs of games, judged blind, `check` made those of a small model sounder and not more fun. What decides that is which
 //! activity it builds, and it builds what is put into its plan.
 
 use super::{Way, name_number};

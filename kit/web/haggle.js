@@ -1,7 +1,7 @@
 // A part of a game that plays already: sell a few things to more guests than you have things, and each has heard what
 // the last one paid. Copy it, change words, numbers and picture, keep the choice. Guide: parts.
 //
-//   const it = haggle({ seed: 7, goods: 4 });            // goods: from the part before, such as what was repaired
+//   const it = haggle({ seed: 7, goods: 4 });            // goods, 3 to 6: from the part before, such as what was repaired
 //   step(it, { finger, held, pressed });                 // 60 times a second; finger: { x, y } or null; Sets of KeyboardEvent.code
 //   draw(it, pen);                                       // a 2D canvas, 390 wide and 700 high
 //   if (it.over) next(it.coins, it.angry);               // angry: guests who left in anger; let them come back later
@@ -16,7 +16,8 @@ const KEYS = { Enter: 'ask', Space: 'take', Escape: 'away', ArrowLeft: 'less', A
 const roll = it => { it.dice = it.dice * 48271 % 2147483647; return it.dice / 2147483647; };
 const between = (it, from, to) => from + Math.floor(roll(it) * (to - from + 1));
 
-export function haggle({ seed = 1, goods = 4, guests = 8, heard = 5 } = {}) {
+/** With fewer than twice as many guests as goods, nobody is worth sending away, and the choice is gone. */
+export function haggle({ seed = 1, goods = 4, guests = goods * 2, heard = 5 } = {}) {
   const it = { dice: Math.floor(Math.abs(seed)) % 2147483646 + 1, goods, coins: 0, heard, angry: 0, price: heard + 2, line: [], wait: 0, says: '', over: false, finger: true };
   for (let i = 0; i < 5; i++) roll(it);
   const coats = Object.keys(COATS);

@@ -17,19 +17,21 @@
 
 The plan of `ideas` may put one where its words do not fit at first sight. Bend it: checking in is `haggle.js` (who gets the last rooms, and for how much?), a night patrol is `sneak.js` from the other side.
 
+In Unity: the rules are about fifty lines without a picture; write them in C# as they stand, and draw your own.
+
 Never print the answer: no limit, no bar, no "it bursts soon".
 
 ## Put them in a game
 
-All have the same form, so `main.js` is short. Each is drawn 390 wide and 700 high.
+All have the same form, so `main.js` is short. They are modules: `<script type="module" src="main.js"></script>` is the only script of the page, and your own files use `import` and `export` too. Each is drawn 390 wide and 700 high.
 
 ```js
 import * as Dare from './dare.js';
 import * as Haggle from './haggle.js';
-const params = new URLSearchParams(location.search), seed = Number(params.get('seed') ?? Date.now());
+const params = new URLSearchParams(location.search), first = Number(params.get('seed') ?? Date.now());
 const pen = document.querySelector('canvas').getContext('2d');     // <canvas width="390" height="700">
 const held = new Set(), pressed = new Set();
-let finger = null, scene = 'title', part = null, kept = 0, coins = 0, wait = 0;
+let finger = null, scene = 'title', part = null, kept = 0, coins = 0, wait = 0, seed = first;
 
 const at = e => { const box = pen.canvas.getBoundingClientRect(); return { x: (e.clientX - box.left) * 390 / box.width, y: (e.clientY - box.top) * 700 / box.height }; };
 addEventListener('pointerdown', e => { finger = at(e); });
@@ -44,10 +46,11 @@ function update() {
   const input = { finger, held, pressed }, goes = !wait && (finger || pressed.has('Enter'));
   if (scene === 'title' && goes) go('dare', Dare.dare({ seed }));
   else if (scene === 'dare') { Dare.step(part, input); if (part.over) { kept = part.kept; go('between'); } }
-  else if (scene === 'between' && goes) go('haggle', Haggle.haggle({ seed, goods: Math.min(7, Math.ceil(kept / 12)) }));
+  else if (scene === 'between' && goes) go('haggle', Haggle.haggle({ seed, goods: Math.max(3, Math.min(6, Math.round(kept / 15))) }));
   else if (scene === 'haggle') { Haggle.step(part, input); if (part.over) { coins = part.coins; go('over'); } }
+  else if (scene === 'over' && goes) { seed++; go('title'); }              // another day, not the same one again
   pressed.clear();
 }
 ```
 
-`scene` and `state` for the hook: `{ ...part, kept, coins }`. Say between two parts what was won and what it does for the next one. With `kept` at 0 there is nothing to sell: give one thing anyway, or let that be a way to lose. The CSS: `canvas { touch-action: none; width: min(100vw, 56vh); }`.
+`scene` and `state` for the hook: `{ ...part, kept, coins }`. Say between two parts what was won and what it does for the next one. Sell 3 to 6 things: with more it takes too long, and with one there is nothing to weigh. The CSS: `canvas { touch-action: none; width: min(100vw, 56vh); }`.

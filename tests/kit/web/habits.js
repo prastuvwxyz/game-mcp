@@ -8,9 +8,9 @@ const mean = play => Math.round(Array.from({ length: GAMES }, (_, i) => play((i 
 
 const PRESS = ['Digit1', 'Digit2', 'Digit3'], TAKE = ['KeyQ', 'KeyW', 'KeyE'];
 
-function sells(habit) {
+function sells(habit, goods = 4) {
   return mean(seed => {
-    const it = haggle.haggle({ seed });
+    const it = haggle.haggle({ seed, goods });
     for (let i = 0; i < 20_000 && !it.over; i++) { if (!it.wait) habit(it, it.line[0]); haggle.step(it); }
     return it.coins;
   });
@@ -73,6 +73,11 @@ export const habits = () => ({
     nothing: sells(() => {}),
     fixed: { 'takes every offer': sells(it => haggle.act(it, 'take')), 'asks for the most each time': sells(it => asks(it, it.heard + 5)), 'asks for half more': sells((it, guest) => asks(it, Math.round(guest.bid * 1.5))) },
     clever: sells(reads),
+  },
+  'haggle with six': {
+    nothing: sells(() => {}, 6),
+    fixed: { 'takes every offer': sells(it => haggle.act(it, 'take'), 6), 'asks for half more': sells((it, guest) => asks(it, Math.round(guest.bid * 1.5)), 6) },
+    clever: sells(reads, 6),
   },
   dare: {
     nothing: dares(() => {}),

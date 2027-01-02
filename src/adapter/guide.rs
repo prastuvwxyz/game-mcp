@@ -270,7 +270,7 @@ pub fn save_plan(dealt: &[Dealt], folder: &Path) -> Result<String> {
         String::new()
     } else {
         format!(
-            "\n{}\nThese files are parts that play already. Read them and `game-mcp guide parts` (how to join them, with a main.js) before you write code, and build the game around them.",
+            "\n{}\nThese files are parts that play already. Read them and `game-mcp guide parts` (how to join them, with a main.js) before you write code, and build the game around them. They are ES modules, so write the others as modules too.",
             copied.join("\n")
         )
     };
