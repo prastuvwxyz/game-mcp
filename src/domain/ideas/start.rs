@@ -25,6 +25,7 @@ const PAGE: &str = r#"<!doctype html>
 
 const OWN: &str = r#"// Yours to write. What is here only shows a page, and a tap ends it.
 // The player: DOES.
+// `much` is 0 to 4, from the part before: the more, the easier this one has to be.
 // To decide: CHOICE.
 
 export function make({ seed = 1, much = 1 } = {}) {
@@ -96,7 +97,7 @@ fn main(title: &str, parts: &[(usize, &str, &Way)]) -> String {
         .map(|(number, name, way)| part(&module(*number, way), name, way))
         .collect();
     format!(
-        "import {{ play }} from './play.js';\n{imports}\n// The game runs as it is: play it once. Then make it yours, part by part: the words here, `draw` and `says` in each file.\nplay({{\n  title: {},\n  intro: 'Who are you here, and what is at stake today? One or two sentences.',\n  parts: [\n{list}  ],\n  // From the worst to the best.\n  ends: ['A day to forget.', 'It went as such days go.', 'They will talk of this day.'],\n}});\n",
+        "import {{ play }} from './play.js';\n{imports}\n// The game runs as it is: play it once. Then make it yours, part by part: the words here first, as no goat\n// belongs in a museum, then `draw` and `says` in each file.\nplay({{\n  title: {},\n  intro: 'Who are you here, and what is at stake today? One or two sentences.',\n  parts: [\n{list}  ],\n  // From the worst to the best.\n  ends: ['A day to forget.', 'It went as such days go.', 'They will talk of this day.'],\n}});\n",
         quoted(title)
     )
 }
@@ -106,7 +107,7 @@ fn part(module: &str, name: &str, way: &Way) -> String {
         Some(it) => (it.about, it.gets, it.make.to_owned(), it.won, it.full),
         None => (
             way.does,
-            "['Much', share => 1 + Math.round(4 * share)]",
+            "['Help from before', share => Math.round(4 * share)]",
             format!("(seed, much) => {module}.make({{ seed, much }})"),
             "it => it.kept",
             10,
@@ -114,7 +115,7 @@ fn part(module: &str, name: &str, way: &Way) -> String {
     };
     let (name, about) = (quoted(name), quoted(about));
     format!(
-        "    {{\n      name: {name},\n      about: {about},\n      rules: {module},\n      // What the part before it makes possible: name it so that the player sees why.\n      gets: {gets},\n      make: {make},\n      won: {won}, full: {full},\n    }},\n"
+        "    {{\n      name: {name},\n      about: {about},\n      rules: {module},\n      // What the part before it makes possible: name it so that the player sees why. More must help, never hinder.\n      gets: {gets},\n      make: {make},\n      won: {won}, full: {full},\n    }},\n"
     )
 }
 

@@ -21,7 +21,7 @@ Thousands of games by several kinds of players were counted: who pays attention 
 ## Make it yours
 
 1. **Words and picture.** Kettles, cows, balloons, engines: all are `dare.js`. A cook, a teacher, a cat: all are `sneak.js`. A border, an inn, a masked ball: `doubt.js`. A suitcase, an ark: `stow.js`. Plants in a drought, patients: `tend.js`. A wreck, an attic: `dark.js`. Rewrite `draw` and `says`; no grey circle stays. But keep the signs: the eyes, the shaking, the humming, the thin body, the ticking. Without them it is luck.
-2. **Join them.** `gets` in main.js says what the part before has made possible, and the player reads it: `['Rooms to let', share => 3 + Math.round(3 * share)]`, with `share` from 0 to 1. Give it the name of a thing in your story. More can be handed on: a thing with cracks, a watchman who was warned (`nerves` of `sneak.js`).
+2. **Join them.** `gets` in main.js says what the part before has made possible, and the player reads it: `['Rooms to let', share => 3 + Math.round(3 * share)]`, with `share` from 0 to 1. Give it the name of a thing in your story, and let more of it help: in a trial whoever did well in one part was punished in the next. More can be handed on: a thing with cracks, a watchman who was warned (`nerves` of `sneak.js`).
 3. **One rule of your own**, from the story: a guest who was sent away comes back, one beast wakes the others, the watchman can be fed.
 4. **Play with the numbers last**, and then compare habits again (guide: balance).
 
@@ -53,7 +53,7 @@ play({
 });
 ```
 
-`doubt.js` takes `places`, each with the same four signs; `dare.js` takes `names`.
+`doubt.js` takes `places`, each with the same four signs; `dare.js`, `tend.js` and `stow.js` take `names`. Change them all: a judge laughed at a goat, a cow and a hen that were fed in a museum.
 
 ## A part of your own
 

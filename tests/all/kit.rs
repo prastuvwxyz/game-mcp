@@ -83,3 +83,21 @@ fn a_game_made_from_ideas_runs_to_its_end_before_anybody_has_written_a_line() {
         parts.len()
     );
 }
+
+#[test]
+fn a_finger_that_stays_down_skips_no_page() {
+    let wish = Wish {
+        about: "a night in the woods".to_owned(),
+        parts: vec!["xylophone".to_owned(), "zylophone".to_owned()],
+        ..Wish::default()
+    };
+    let folder = tempfile::tempdir().unwrap();
+    guide::save_plan(&wish.about, &deal(&wish).unwrap(), folder.path()).unwrap();
+    let game = WebGame::open(folder.path().to_str().unwrap(), &crate::patient()).unwrap();
+    // The page before a part, and not the part: that one waits until the finger comes anew.
+    let script = "touch:1,195,300 step:120 expect:scene=before lift:1 step:2 \
+                  touch:1,195,300 step:120 expect:scene=xylophone lift:1 step:2 \
+                  touch:1,195,300 step:120 expect:scene=after lift:1 step:2 tap:195,300 step:2 expect:scene=before";
+    let (report, _) = game.play(&parse(script).unwrap()).unwrap();
+    assert_eq!((report.errors, report.failed), (vec![], vec![]));
+}

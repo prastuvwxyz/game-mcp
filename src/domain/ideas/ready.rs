@@ -157,7 +157,7 @@ static ALL: [Ready; 7] = [
         start: Start {
             about: "Drag each thing in and let go. Tap it to turn. Iron breaks glass under it, and not all will fit.",
             gets: "['Things to choose from', share => 15 + Math.round(6 * share)]",
-            make: r#"(seed, much) => stow.stow({ seed, things: much })"#,
+            make: r#"(seed, much) => stow.stow({ seed, things: much, names: ['wood', 'iron', 'glass'] })"#,
             won: "it => it.kept",
             full: 52,
         },

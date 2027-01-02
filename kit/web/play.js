@@ -13,7 +13,7 @@ const WIDE = 390, HIGH = 700, PAUSE = 30;                          // half a sec
 export function play({ title, intro, parts, ends, canvas = document.querySelector('canvas') }) {
   const params = new URLSearchParams(location.search), manual = params.has('manual');
   const pen = canvas.getContext('2d'), held = new Set(), pressed = new Set();
-  let seed = Number(params.get('seed') ?? Date.now()), scene = 'title', at = 0, it = null, shares = [], much = 0, wait = 0, finger = null, lifted = false;
+  let seed = Number(params.get('seed') ?? Date.now()), scene = 'title', at = 0, it = null, shares = [], much = 0, wait = 0, finger = null, lifted = false, isOld = false;
   // As many points as the screen has: nothing is blurred.
   const sharp = Math.min(3, window.devicePixelRatio || 1);
   canvas.width = WIDE * sharp; canvas.height = HIGH * sharp;
@@ -27,7 +27,8 @@ export function play({ title, intro, parts, ends, canvas = document.querySelecto
   addEventListener('keyup', e => hold(e.code, false));
   addEventListener('blur', () => { held.clear(); lifted = true; });
 
-  const go = name => { scene = name; wait = PAUSE; };
+  // A finger that is still down belongs to the page before: it does nothing here until it was lifted once.
+  const go = name => { scene = name; wait = PAUSE; isOld = Boolean(finger); };
   /** What the part before has made possible. The first one gets the middle. */
   const ready = () => { const [, number] = parts[at].gets ?? []; much = number ? number(at ? shares[at - 1] : 0.5) : 0; go('before'); };
   const next = {
@@ -39,12 +40,13 @@ export function play({ title, intro, parts, ends, canvas = document.querySelecto
 
   function step() {
     if (wait) wait--;
+    const touch = isOld ? null : finger;
     if (scene === 'play') {
-      parts[at].rules.step(it, { finger, held, pressed });
+      parts[at].rules.step(it, { finger: touch, held, pressed });
       if (it.over) { shares.push(Math.max(0, Math.min(1, parts[at].won(it) / parts[at].full))); go('after'); }
-    } else if (!wait && (finger || pressed.has('Enter') || pressed.has('Space'))) next[scene]();
+    } else if (!wait && (touch || pressed.has('Enter') || pressed.has('Space'))) next[scene]();
     pressed.clear();
-    if (lifted) { finger = null; lifted = false; }                 // only now: a quick tap is over before a step has seen it
+    if (lifted) { finger = null; lifted = false; isOld = false; }                 // only now: a quick tap is over before a step has seen it
   }
 
   const text = (says, x, y, size = 18, colour = '#eee') => { pen.fillStyle = colour; pen.font = `${size}px sans-serif`; pen.textAlign = 'center'; pen.fillText(says, x, y); };

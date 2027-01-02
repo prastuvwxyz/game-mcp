@@ -2,7 +2,7 @@
 // the glass under it. Copy it, change words, numbers and picture, keep the choice. A boat, a suitcase, a fridge, an ark,
 // a cart before the flood. Guide: parts.
 //
-//   const it = stow({ seed: 7, things: 18 });
+//   const it = stow({ seed: 7, things: 18, names: ['wood', 'iron', 'glass'] });   // plain, heavy, fragile
 //   step(it, { finger, held, pressed });     // 60 times a second; finger: { x, y } or null; Sets of KeyboardEvent.code
 //   draw(it, pen);                           // a 2D canvas, 390 wide and 700 high
 //   if (it.over) next(it.kept, it.inside);   // inside: what came along, with `kind` and `broken`: what can be used now
@@ -17,8 +17,8 @@ const LEAVE = [268, 130, 108, 76];
 const roll = it => { it.dice = it.dice * 48271 % 2147483647; return it.dice / 2147483647; };
 const pick = (it, list) => list[Math.floor(roll(it) * list.length)];
 
-export function stow({ seed = 1, things = 18 } = {}) {
-  const it = { dice: Math.floor(Math.abs(seed)) % 2147483646 + 1, kept: 0, line: [], inside: [], at: 2, says: 'Drag it over the hold and let go. Tap it to turn.', over: false, finger: true, grip: null };
+export function stow({ seed = 1, things = 18, names = ['wood', 'iron', 'glass'] } = {}) {
+  const it = { names, dice: Math.floor(Math.abs(seed)) % 2147483646 + 1, kept: 0, line: [], inside: [], at: 2, says: 'Drag it over the hold and let go. Tap it to turn.', over: false, finger: true, grip: null };
   for (let i = 0; i < 5; i++) roll(it);
   for (let i = 0; i < things; i++) {
     const [wide, high] = pick(it, SHAPES), kind = pick(it, ['wood', 'wood', 'iron', 'iron', 'glass']);
@@ -54,7 +54,7 @@ export function drop(it, x) {
   const broken = thing.kind === 'iron' ? under(it, thing, x, y).filter(other => other.kind === 'glass' && !other.broken) : [];
   for (const other of broken) { other.broken = true; it.kept -= other.worth; }
   it.inside.push(Object.assign(thing, { x, y })); it.kept += thing.worth;
-  it.says = broken.length ? 'The glass under it breaks!' : `${thing.worth} on board.`;
+  it.says = broken.length ? `The ${it.names[2]} under it breaks!` : `${thing.worth} on board.`;
   it.line.shift(); it.over = !it.line.length;
 }
 
@@ -98,7 +98,7 @@ export function draw(it, pen) {
   text(it.says, 195, 78, 16);
   box(LEFT - 6, TOP, WIDE * CELL + 12, HIGH * CELL + 6, '#3a3f49'); box(LEFT, TOP, WIDE * CELL, HIGH * CELL, '#1a1c21');
   for (const thing of it.inside) shown(thing, LEFT + thing.x * CELL, TOP + thing.y * CELL, CELL);
-  text('wood · iron breaks glass under it · glass', 195, 660, 14, '#9aa0ab');
+  text(`${it.names[1]} breaks ${it.names[2]} under it`, 195, 660, 14, '#9aa0ab');
   if (it.over) return;
   const [thing, ...next] = it.line, y = rests(it, thing, it.at);
   box(...LEAVE, '#4b505b'); text('Leave it', LEAVE[0] + 54, LEAVE[1] + 45);
