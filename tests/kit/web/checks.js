@@ -31,6 +31,7 @@ import { hitLight, LASTS } from './burst.js';
 import { swingOf, blowOf, REST } from './swing.js';
 import { resolver, roll, shuffle, draw as drawCards, worth } from './cards.js';
 import { Settings } from './settings.js';
+import { habits } from './habits.js';
 import * as gear from './gear.js';
 import * as packing from './pack.js';
 import * as rigging from './rig.js';
@@ -1115,6 +1116,14 @@ const threw = run => { try { run(); return null; } catch (error) { return error.
 }
 { // names and signs from another player are never HTML
   const evil = 'x)"><img src=x onerror="window.evil=1">', el = () => document.body.appendChild(document.createElement('div')), all = [el(), el(), el()]; widgets.effects()(all[0], [{ id: 'a', icon: evil, left: 1, of: 2 }]); widgets.team()(all[1], [{ id: 'b', icon: evil, name: evil, health: 1 }]); widgets.hotbar()(all[2], [{ id: 'c', icon: evil, key: evil }]); await new Promise(done => setTimeout(done, 30)); same('no HTML from a name', [all.map(it => it.querySelectorAll('img').length), window.evil], [[0, 0, 0], undefined]); all.forEach(it => it.remove());
+}
+
+{
+  // The parts that play already: whoever pays attention gets more than any habit, and nobody gets nothing.
+  for (const [part, { nothing, fixed, clever }] of Object.entries(habits())) {
+    same(`${part}: doing nothing gives nothing`, nothing, 0);
+    for (const [habit, got] of Object.entries(fixed)) same(`${part}: ${habit} gets ${got}, clever ${clever}`, clever > got * 1.2, true);
+  }
 }
 
 Object.assign(window.game, { scene: 'done', state: { checks, failures } });

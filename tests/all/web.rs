@@ -477,6 +477,132 @@ fn a_check_finds_the_same_game_again_and_a_long_wait() {
     );
 }
 
+/// Chrome on Linux goes back a page when a finger moves to the right.
+#[test]
+fn there_is_no_page_before_the_game() {
+    let folder =
+        page("window.game = { scene: 'play', state: {}, press() {}, hold() {}, step() {} };");
+    for own_loop in [false, true] {
+        let options = OpenOptions {
+            own_loop,
+            ..OpenOptions::default()
+        };
+        let game = WebGame::open(path(&folder), &options).unwrap();
+        assert_eq!(game.eval("return history.length").unwrap(), "1");
+    }
+}
+
+/// Ten seconds at the grill, ten at the till. `hands_on` is what the till gets from the grill.
+fn notes_of_two_activities(hands_on: &str) -> String {
+    let folder = page(&format!(
+        "document.documentElement.append(Object.assign(document.createElement('canvas'), {{ width: 390, height: 600 }}));
+         const pen = document.querySelector('canvas').getContext('2d');
+         let scene = 'title', time = 0, coins = 0, stock = 0, here = 0;
+         const goes = to => {{ if (to === 'till') stock = {hands_on}; scene = to; time = here = 0; }};
+         addEventListener('pointerdown', () => {{ if (scene === 'title') goes('grill'); else {{ here++; coins++; }} }});
+         addEventListener('keydown', () => dispatchEvent(new Event('pointerdown')));
+         window.game = {{ get scene() {{ return scene; }}, get state() {{ return {{ scene, time, coins, stock }}; }}, press() {{}}, hold() {{}}, step() {{}} }};
+         const loop = () => {{
+           if (scene !== 'title' && ++time === 600) goes({{ grill: 'till', till: 'over' }}[scene] ?? 'title');
+           pen.clearRect(0, 0, 390, 600); pen.fillText(scene === 'title' ? 'Start' : scene, 180, 300);
+           requestAnimationFrame(loop);
+         }};
+         requestAnimationFrame(loop);"
+    ));
+    let checked = game_mcp::usecase::check::check(
+        |options| Ok(Box::new(WebGame::open(path(&folder), options)?)),
+        4,
+        &OpenOptions::default(),
+        &game_mcp::usecase::check::Try {
+            steps: 1500,
+            seeds: 1,
+            win: None,
+        },
+    );
+    checked.unwrap().notes.join("\n")
+}
+
+#[test]
+fn activities_that_only_share_a_score_are_found() {
+    let alone = notes_of_two_activities("3");
+    assert!(alone.contains("do not matter for each other"), "{alone}");
+}
+
+#[test]
+fn an_activity_that_hands_something_on_is_left_alone() {
+    let linked = notes_of_two_activities("here");
+    assert!(!linked.contains("do not matter for each other"), "{linked}");
+}
+
+/// Twelve guests pay with a coin, and taking it is always right.
+fn till() -> TempDir {
+    page(
+        "document.documentElement.append(Object.assign(document.createElement('canvas'), { width: 390, height: 600 }));
+         const pen = document.querySelector('canvas').getContext('2d');
+         let scene = 'title', guest = 0, coins = 0;
+         const pays = { take: 5, refuse: 1 };
+         const goes = which => { coins += pays[which]; if (++guest === 12) scene = 'over'; };
+         addEventListener('pointerdown', event => {
+           if (scene === 'title') scene = 'till';
+           else if (scene === 'till' && Math.abs(event.clientY - 300) < 30) goes(event.clientX < 195 ? 'take' : 'refuse');
+         });
+         window.game = { get scene() { return scene; }, get state() { return { coins, guest }; }, press() {}, hold() {}, step() {} };
+         const loop = () => {
+           pen.clearRect(0, 0, 390, 600);
+           if (scene === 'title') pen.fillText('Start', 180, 300);
+           else { pen.fillText('Till', 180, 50); pen.fillText('Twelve guests pay with a coin, and some of the coins are false, so look at each of them before you take it into your hand.', 5, 400); pen.fillText('Guest ' + 'abcdefghijklm'[guest], 180, 100); pen.fillText('Take (T)', 80, 300); pen.fillText('Refuse (R)', 280, 300); }
+           requestAnimationFrame(loop);
+         };
+         requestAnimationFrame(loop);"
+    )
+}
+
+const TWELVE_GUESTS: game_mcp::usecase::check::Try = game_mcp::usecase::check::Try {
+    steps: 900,
+    seeds: 3,
+    win: None,
+};
+
+#[test]
+fn a_check_names_the_buttons_between_which_a_player_chooses() {
+    let folder = till();
+    let checked = game_mcp::usecase::check::check(
+        |options| Ok(Box::new(WebGame::open(path(&folder), options)?)),
+        4,
+        &OpenOptions::default(),
+        &TWELVE_GUESTS,
+    )
+    .unwrap();
+    assert!(
+        checked.choices.len() == 1
+            && checked.choices[0].contains("--choices \"Refuse,Take\" --score coins"),
+        "{checked:?}"
+    );
+    let is_cut =
+        |note: &String| note.contains("run off the side") && note.contains("Twelve guests");
+    assert!(checked.notes.iter().any(is_cut), "{checked:?}");
+    assert!(!checked.not_checked.is_empty());
+}
+
+#[test]
+fn a_choice_with_one_answer_is_found_without_a_bot() {
+    let folder = till();
+    let compared = game_mcp::usecase::choices::compare_buttons(
+        |options| Ok(Box::new(WebGame::open(path(&folder), options)?)),
+        4,
+        &OpenOptions::default(),
+        &TWELVE_GUESTS,
+        &["Take", "Refuse"].map(str::to_owned),
+        "coins",
+    )
+    .unwrap();
+    assert!(
+        compared.findings.len() == 1
+            && compared.findings[0].starts_with("always Take, without looking"),
+        "{compared:?}"
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn chrome_and_the_server_end_when_game_mcp_is_killed() {

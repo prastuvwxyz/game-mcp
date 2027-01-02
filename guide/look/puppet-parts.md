@@ -1,6 +1,6 @@
 # Puppet from parts: a drawn figure walks, jumps and strikes
 
-A sheet with the parts of a figure seen from the side, each alone on a plain background, becomes a figure with all 15 moves of **guide figure**. In a shell. Only pictures you may use. With one picture from the front it can only breathe: **guide puppet**.
+A sheet with the parts of a figure seen from the side, each alone on a plain background, becomes a figure with all 15 moves of **guide figure**. In a shell. Only pictures you may use. One picture of the whole figure from the side, cut by the tool: **guide puppet-side**. From the front it can only breathe: **guide puppet**.
 
 ```json
 {

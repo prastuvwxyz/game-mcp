@@ -40,7 +40,7 @@ const ALL: [Worn; 4] = [
         ],
         instead: [
             "several things at once on places of different heat, load or wind: choose what goes where and what to move first, with no moment to hit",
-            "push on for more, and lose it all when you go too far: no bar, only signs such as smoke, a creak or a shaking hand, and another limit each time",
+            "push on for more, and lose it all when you go too far: no bar, only signs such as smoke, a creak or a shaking hand, and another limit each time (plays already: kit/web/dare.js)",
             "one small supply for several needs: what gets more now is missing later",
         ],
     },
@@ -79,7 +79,7 @@ const ALL: [Worn; 4] = [
         ],
         together: &[],
         instead: [
-            "haggle: name a price, read the face, and know that the next guest has heard it",
+            "haggle: name a price, read the face, and know that the next guest has heard it (plays already: kit/web/haggle.js)",
             "some coins are false: compare weight, sound and edge, then take, refuse or pass them on",
             "guests ask to pay tomorrow: whom do you trust, and what do you do when one does not come?",
         ],

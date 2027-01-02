@@ -1,8 +1,10 @@
 //! The rules, without a browser, a file or an engine: what a script says, and what was found.
 
+pub mod check;
 pub mod compare;
 mod cores;
 pub mod effect;
+pub mod ending;
 pub mod expect;
 pub mod figure;
 pub mod hud;

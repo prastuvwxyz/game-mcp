@@ -82,6 +82,7 @@ game-mcp inspect examples/arena press:Enter step:60 --find hero  # one object in
 game-mcp check examples/arena                                   # where does it break? no script, no bot
 game-mcp measure examples/arena press:Enter --steps 300          # time, draw calls, leaks, findings
 game-mcp ideas "a small gym" --part "heavy bag" --part "work"   # ways to play that differ from each other
+game-mcp ideas "a farm" --part feeding --part selling --part mending --save my-game   # a plan, and parts that play already
 game-mcp ideas --part barbell --genre horror          # one activity, many games
 game-mcp play my-game --bot bot.js bot:7200 --seeds 20 --choices fair,greedy --score coins   # does the choice matter?
 game-mcp model keep my-game --thing hero --file hero.glb         # a thing that code makes at every start, as a light file
@@ -175,7 +176,7 @@ game-mcp puppet hero.json hero-live.png --live
 
 A hero or an enemy from a short recipe of shapes and materials, on a ready body with clothes, armour and weapons to choose and change, or all your own, standing, running or striking, as one .png with all frames, in 18 styles from `realistic` to `8-bit` (`--style`). Line, light, wear and motion come from the tool, so it looks the same whichever AI model writes the recipe, and no image generator is needed: `game-mcp guide figure`.
 
-`trace` and `puppet` start from a picture you have: from the front it breathes (`game-mcp guide puppet`), and from pictures of its parts, seen from the side, it has the same 15 moves (`game-mcp guide puppet-parts`).
+`trace` and `puppet` start from a picture you have: from the front it breathes (`game-mcp guide puppet`), and from the side it has the same 15 moves, out of one picture (`game-mcp guide puppet-side`) or a picture for each part (`game-mcp guide puppet-parts`).
 
 ### Make a HUD and the settings
 
@@ -221,7 +222,10 @@ It reads .wav, .ogg, .mp3 and .flac. Real recordings give the body; wind, fire, 
 
 ```sh
 game-mcp music make kit/music/chip.json music/
+game-mcp music ideas "hide from a ghost in an old hotel" --save .
 ```
+
+`ideas` deals directions that are far apart, out of 26 styles, each as a recipe that already sounds; every third one is from another world. `kit/music/instruments.sh` fetches the free recordings they need.
 
 A recipe names the players, the chords and what each one plays, bar by bar. Out come layers that a game turns up and down while they play, for every part: menu, walk, fight, danger, boss. Real recordings of instruments give the body, and made waves the electronic ones. The same recipe always gives the same music. `kit/web/music.js` changes the part at the next bar, brings in one layer after the other with a combo, and lets a last blow fall on the beat. `make` also prints how loud each player is and what sounds like a machine. No model that makes music is needed. See `game-mcp guide music`.
 

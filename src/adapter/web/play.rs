@@ -102,7 +102,7 @@ impl WebGame {
                     steps,
                     habit,
                 } => {
-                    checks.monkey = Some(self.monkey(*hands, *steps, *habit)?);
+                    checks.monkey = Some(self.monkey(*hands, *steps, habit.clone())?);
                 }
                 Action::Tap(x, y) => self.tap((*x, *y))?,
                 Action::Click(words) => {

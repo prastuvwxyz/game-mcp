@@ -5,6 +5,7 @@ use std::{fs, io::Write, path::Path};
 use anyhow::{Context, Result};
 
 use crate::domain::hud::plan::Kind;
+use crate::domain::ideas::{self, Dealt};
 
 /// A page of `guide/`: its group, its name, and what it is about.
 macro_rules! page {
@@ -25,13 +26,17 @@ macro_rules! code {
 }
 
 #[rustfmt::skip]
-const TOPICS: [(&str, &str, &str); 185] = [
+const TOPICS: [(&str, &str, &str); 192] = [
     page!("start", "workflow", "from idea to a tested game, step by step"),
     page!("start", "hook", "the window.game / GameHook contract, with code"),
     page!("check", "tape", "record a person playing, and play it again as a test"),
     page!("check", "team", "one command that checks a game, compares pictures and writes a report, also in CI"),
     page!("start", "code", "how to lay out the code: folders, layers, names, tests, saves; three.js and Unity"),
     page!("start", "ideas", "one activity as many games, in any genre; different ways for the parts of a game; is a plan one game in many pictures?"),
+    page!("start", "parts", "three activities that play already, to copy into a game: haggle, dare, sneak; how to join them and make them yours"),
+    code!("kit/web/haggle.js", "code: a part that plays: sell to guests who have heard the last price, and read their eyes"),
+    code!("kit/web/dare.js", "code: a part that plays: push three things on, each with its own temper, before one bursts"),
+    code!("kit/web/sneak.js", "code: a part that plays: fetch things behind the back of somebody who turns around"),
     page!("start", "genres", "what to build first and what to test: action, platformer, RPG, MMO, puzzle, racing, strategy..."),
     page!("rules", "puzzle", "levels that can be solved, proof of it, making levels, undo and hints"),
     code!("kit/web/prove.js", "code: the shortest way through a puzzle, or proof that there is none; is there exactly one answer?"),
@@ -55,6 +60,7 @@ const TOPICS: [(&str, &str, &str); 185] = [
     page!("rules", "music", "a set of music for a game: screens, fight, danger, horror, boss; the recipe, levels without ears, music that answers the player"),
     code!("kit/web/music.js", "code: another part at the next bar, layers that follow a combo, dull with little health, a blow on the beat; needs sound.js"),
     code!("kit/music/chip.json", "recipe: calm, fight and boss without any recording, for `game-mcp music make`"),
+    code!("kit/music/instruments.sh", "script: free recordings (CC0) of 63 instruments, only those you name, for `game-mcp music`"),
     code!("kit/music/kingdom.json", "recipe: menu, walk, fight and win for a castle or an inn, on free recordings"),
     page!("release", "online", "multiplayer: who decides, which APIs, messages, tests with several players, load"),
     page!("look", "2d", "sprites, pixels, layers, cameras"),
@@ -65,6 +71,7 @@ const TOPICS: [(&str, &str, &str); 185] = [
     page!("look", "character", "a 3D or 2D character made of parts: body, hair, armour, weapons; order, rules, code"),
     page!("look", "figure", "a 2D hero or enemy, no image generator: a ready body, clothes, armour and weapons to choose, 15 moves, 18 styles"),
     page!("look", "figure-parts", "what you draw yourself on a 2D figure: a part of its own, another body, a view from the front"),
+    page!("look", "cartoon", "a figure as a cartoon: it is drawn anew, not filtered; how tall, what glows, limbs, light, eyes, and what goes wrong"),
     code!("kit/web/puppet.js", "code: a figure of `game-mcp puppet --live`, bent anew for every picture of the screen"),
     code!("kit/web/blade.js", "code: fire or water that follows the blade of such a figure, drawn as in anime"),
     code!("kit/web/swing.js", "code: the way of that blade in a blow, needed by blade.js"),
@@ -75,6 +82,7 @@ const TOPICS: [(&str, &str, &str); 185] = [
     code!("kit/web/painter.js", "code: flat colours with hard edges by WebGL, needed by blade.js and burst.js"),
     page!("look", "puppet", "a picture you have stands and breathes: cut into parts with joints"),
     page!("look", "puppet-parts", "pictures of the parts of a figure from the side: walks, runs, jumps and strikes, 15 moves, as smooth as the screen"),
+    page!("look", "puppet-side", "one picture of a figure from the side, cut into parts: the same 15 moves, and what is hidden drawn below"),
     page!("look", "trace", "a picture you have becomes shapes, sharp at any size, without its background"),
     page!("look", "make", "a weapon, item, prop, tree or simple monster from a short recipe, with clips; no Blender"),
     page!("look", "effect", "hit, dust, slash, lightning, flame, burst: draw one as a sheet of frames, show it; the trail of a blade"),
@@ -355,9 +363,59 @@ pub fn copy(topic: &str, folder: &Path) -> Result<String> {
     Ok(format!("copied to {}", path.display()))
 }
 
+/// Puts the plan of these ideas in a folder, and beside it the code it is made from: what is there gets used, while
+/// what has to be fetched is written anew.
+pub fn save_plan(dealt: &[Dealt], folder: &Path) -> Result<String> {
+    fs::create_dir_all(folder)?;
+    let plan = folder.join("plan.json");
+    fs::File::create_new(&plan)
+        .with_context(|| format!("could not create {}", plan.display()))?
+        .write_all(ideas::plan(dealt).as_bytes())?;
+    let copied = ideas::copies(dealt)
+        .map(|file| copy(file, folder))
+        .collect::<Result<Vec<_>>>()?;
+    let code = if copied.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "\n{}\nThese files are parts that play already. Read them and `game-mcp guide parts` (how to join them, with a main.js) before you write code, and build the game around them. They are ES modules, so write the others as modules too.",
+            copied.join("\n")
+        )
+    };
+    Ok(format!(
+        "Saved: {}. Edit it there: fill in `gives`, bend `does`, and keep the lines with `copy`.{code}",
+        plan.display()
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_plan_is_saved_once_with_the_code_it_names() {
+        let folder = tempfile::tempdir().unwrap();
+        let wish = ideas::Wish {
+            parts: ["check in", "carry luggage", "night patrol"]
+                .map(str::to_owned)
+                .to_vec(),
+            ..ideas::Wish::default()
+        };
+        let dealt = ideas::deal(&wish).unwrap();
+        save_plan(&dealt, folder.path()).unwrap();
+        let text = fs::read_to_string(folder.path().join("plan.json")).unwrap();
+        let plan = ideas::Plan::read(&text).unwrap();
+        let named: Vec<_> = plan.parts.iter().filter(|it| !it.copy.is_empty()).collect();
+        assert_eq!(named.len(), 2);
+        for part in named {
+            let name = part.copy.rsplit('/').next().unwrap();
+            assert!(folder.path().join(name).exists(), "{name}");
+        }
+        assert!(
+            save_plan(&dealt, folder.path()).is_err(),
+            "never overwrites"
+        );
+    }
 
     #[test]
     fn code_is_copied_once_and_only_code() {

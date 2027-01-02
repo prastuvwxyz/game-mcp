@@ -19,7 +19,7 @@ Never weaken a limit to make the check pass. Change the game, or say why the lim
 
 ## Does the choice matter?
 
-Let the bot read the word `CHOICE`, and play each choice with the same seeds:
+For buttons no bot is needed: `game-mcp check . --choices "Take,Refuse" --score coins` (guide: check). For a way to play, let the bot read the word `CHOICE`, and play each choice with the same seeds:
 
 ```js
 const price = CHOICE === 'greedy' ? 90 : CHOICE === 'fair' ? 50 : guess(state.customer);

@@ -9,7 +9,6 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail, ensure};
-use tempfile::NamedTempFile;
 
 pub mod audio;
 pub(crate) mod credits;
@@ -82,6 +81,14 @@ fn shared<A: Sync, B: Send>(all: &[A], one: impl Fn(&A) -> Result<B> + Sync) -> 
     .map(|parts| parts.into_iter().flatten().collect())
 }
 
+/// Others may read it, as any file: a web server runs as somebody else.
+fn readable<'a, 'b>() -> tempfile::Builder<'a, 'b> {
+    let mut new = tempfile::Builder::new();
+    #[cfg(unix)]
+    new.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o666));
+    new
+}
+
 /// Writes a file of ours, `inside` the game's folder, and makes the folders to it. A link on the way, or in
 /// the place of the file, is not followed: a game from a stranger must not write elsewhere.
 pub(crate) fn write_own(game: &Path, inside: &Path, bytes: &[u8]) -> Result<PathBuf> {
@@ -102,7 +109,7 @@ pub(crate) fn write_own(game: &Path, inside: &Path, bytes: &[u8]) -> Result<Path
     fs::create_dir_all(&folder).with_context(about)?;
     let file = folder.join(inside.file_name().with_context(about)?);
     // Renaming replaces a link; writing would follow it.
-    let mut new = NamedTempFile::new_in(&folder).with_context(about)?;
+    let mut new = readable().tempfile_in(&folder).with_context(about)?;
     new.write_all(bytes).with_context(about)?;
     new.persist(&file).with_context(about)?;
     Ok(file)

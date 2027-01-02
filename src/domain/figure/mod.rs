@@ -322,6 +322,48 @@ mod tests {
     }
 
     #[test]
+    fn a_long_weapon_stays_out_of_the_ground_and_never_jumps() {
+        let armed = blocks(66).replace(
+            r#""ankle": [50, 90]"#,
+            r#""ankle": [50, 90], "weapon": [[50, 54], [106, 76]]"#,
+        );
+        let long = 56.0_f32.hypot(22.0);
+        let mut bad = Vec::new();
+        for manner in ["heavy", "light"] {
+            for hold in ["blade", "spear", "heavy", "staff"] {
+                let way = format!(r#"{{"manner": "{manner}", "hold": "{hold}", "#);
+                let recipe = Recipe::read(&armed.replacen('{', &way, 1)).unwrap();
+                for action in Move::all() {
+                    let count = 300;
+                    let tips: Vec<Spot> = pose::blades(&recipe, action, count)
+                        .into_iter()
+                        .map(|[_, tip]| tip)
+                        .collect();
+                    let air = action.air(&recipe);
+                    for (n, tip) in tips.iter().enumerate() {
+                        let room = 35.0 * pose::above(air, n as f32 / (count - 1) as f32);
+                        if tip[1] > 100.0 + room + 0.1 {
+                            bad.push(format!("{manner} {hold} {action:?} {n}: {}", tip[1]));
+                        }
+                    }
+                    for (n, two) in tips.windows(2).enumerate() {
+                        let step = (two[1][0] - two[0][0]).hypot(two[1][1] - two[0][1]);
+                        if step > long * 0.2 {
+                            bad.push(format!("{manner} {hold} {action:?} {n}: jumps {step}"));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            bad.is_empty(),
+            "{}: {:#?}",
+            bad.len(),
+            &bad[..bad.len().min(20)]
+        );
+    }
+
+    #[test]
     fn no_frame_touches_the_next() {
         let (drawn, sheet) = draw(
             &figure(),
@@ -341,6 +383,21 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_recipe_with_its_own_build_keeps_it_in_a_style() {
+        let plain = figure();
+        let own = Recipe::read(&blocks(66).replacen('{', r#"{"own_build": true, "#, 1)).unwrap();
+        let look = Style::Cartoon.look();
+        let neck = |recipe: &Recipe| look.fit(recipe).joints.neck;
+        // A cartoon makes the legs of a plain recipe shorter, so its neck comes down.
+        assert!(
+            neck(&plain)[1] > plain.joints.neck[1] + 3.0,
+            "{:?}",
+            neck(&plain)
+        );
+        assert_eq!(neck(&own), own.joints.neck);
     }
 
     #[test]

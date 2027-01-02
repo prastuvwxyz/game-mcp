@@ -33,6 +33,7 @@ use crate::{
         },
         ideas::{self, Plan, Wish},
         make::Shot,
+        music::{idea, ideas as music_ideas, styles},
         report::Outcome,
         script::{self, Action},
         sound::Cut,
@@ -66,6 +67,34 @@ enum MusicCommand {
         recipe: PathBuf,
         /// The folder for the files.
         folder: PathBuf,
+    },
+    /// Directions for the music of a game, far apart, each with a recipe that already sounds. Take one and go on from it.
+    ///
+    /// Every third is from another world: the one nobody expects. The same seed gives the same.
+    Ideas {
+        /// What the game is about, such as "hide from a ghost in an old hotel".
+        #[arg(default_value = "")]
+        about: String,
+        /// Instead of the words: calm, cheerful, sad, dark, frightening, tense, heroic, fast, strange, elegant. Once for each.
+        #[arg(long = "feel")]
+        feels: Vec<String>,
+        /// 1 to 8.
+        #[arg(long, default_value_t = 3)]
+        many: usize,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        /// Where the recordings are, from the folder of the recipe on.
+        #[arg(long, default_value = "instruments")]
+        recordings: String,
+        /// Writes each recipe into this folder, ready for `music make`, instead of printing it.
+        #[arg(long)]
+        save: Option<PathBuf>,
+        /// Only this one: "dub", "war drums", ...
+        #[arg(long, conflicts_with_all = ["feels", "many"])]
+        style: Option<String>,
+        /// Only the names of all styles.
+        #[arg(long, conflicts_with_all = ["feels", "many", "style"])]
+        all: bool,
     },
 }
 
@@ -149,6 +178,12 @@ enum Command {
         /// The scene of a won game, when it is not `won` or `victory`.
         #[arg(long)]
         win: Option<String>,
+        /// Compare these buttons instead: does it matter which one a player touches? "Take,Refuse"
+        #[arg(long, value_delimiter = ',', requires = "score")]
+        choices: Vec<String>,
+        /// The number in the state that a player wants more of, such as coins.
+        #[arg(long, requires = "choices")]
+        score: Option<String>,
     },
     /// Check a game as its game-mcp.toml says, and write a report with pictures. See `guide team`.
     ///
@@ -388,11 +423,14 @@ enum Command {
         many: Option<usize>,
         #[arg(long, default_value_t = 1)]
         seed: u64,
+        /// Writes the plan into this folder as plan.json, and beside it the files of the kit that it is made from.
+        #[arg(long)]
+        save: Option<PathBuf>,
         /// Instead: a plan (JSON) to look at. Exits 3 when its parts are too much alike.
-        #[arg(long, conflicts_with_all = ["about", "parts", "avoid"])]
+        #[arg(long, conflicts_with_all = ["about", "parts", "avoid", "save"])]
         check: Option<PathBuf>,
         /// Instead: every way, activity and genre there is.
-        #[arg(long, conflicts_with_all = ["about", "parts", "avoid", "check"])]
+        #[arg(long, conflicts_with_all = ["about", "parts", "avoid", "check", "save"])]
         all: bool,
     },
     /// What lies over a game and the menus around it: elements and their places, settings, screens, and a look.
@@ -684,18 +722,24 @@ pub fn run() -> Result<ExitCode> {
             seconds,
             seeds,
             win,
+            choices,
+            score,
         } => {
             let options = OpenOptions::default();
-            let checked = check::check(
-                |options| engine::open(&target, options),
-                engine::at_once(&target, &options),
-                &options,
-                &Try {
-                    steps: seconds * 60,
-                    seeds,
-                    win,
-                },
-            )?;
+            let open = |options: &OpenOptions| engine::open(&target, options);
+            let at_once = engine::at_once(&target, &options);
+            let how = Try {
+                steps: seconds * 60,
+                seeds,
+                win,
+            };
+            if let Some(score) = score {
+                let compared =
+                    choices::compare_buttons(open, at_once, &options, &how, &choices, &score)?;
+                println!("{}", serde_json::to_string_pretty(&compared)?);
+                return Ok(clean(compared.findings.is_empty()));
+            }
+            let checked = check::check(open, at_once, &options, &how)?;
             println!("{}", serde_json::to_string_pretty(&checked)?);
             return Ok(clean(checked.problems.is_empty()));
         }
@@ -812,6 +856,53 @@ pub fn run() -> Result<ExitCode> {
             picture::save(&drawn, &file)?;
             let sheet = recipe.sheet(&drawn, file.display().to_string());
             println!("{}", serde_json::to_string_pretty(&sheet)?);
+        }
+        Command::Music(MusicCommand::Ideas {
+            about,
+            feels,
+            many,
+            seed,
+            recordings,
+            save,
+            style,
+            all,
+        }) => {
+            if all {
+                println!("{}", styles().collect::<Vec<_>>().join("\n"));
+                return Ok(ExitCode::SUCCESS);
+            }
+            let ideas = match style {
+                Some(style) => vec![idea(&style, &recordings, seed)?],
+                None => music_ideas(&about, &feels, many, &recordings, seed)?,
+            };
+            for it in ideas {
+                let odd = if it.is_odd {
+                    " (from another world: try it before you say no)"
+                } else {
+                    ""
+                };
+                println!("## {}{odd}\n{}\nNot: {}", it.name, it.about, it.avoid);
+                if !it.needs.is_empty() {
+                    let needs = it.needs.join(" ");
+                    println!(
+                        "Recordings, if you have none: sh instruments.sh {recordings} {needs}"
+                    );
+                }
+                match &save {
+                    Some(folder) => {
+                        let file = music::save_idea(&it, folder, &recordings)?;
+                        let (file, folder) = (file.display(), folder.display());
+                        println!(
+                            "Listen: game-mcp music make {file} {folder}/{}\n",
+                            it.file()
+                        );
+                    }
+                    None => println!("{}", it.start),
+                }
+            }
+            println!(
+                "Each is a whole recipe that `music make` plays as it is; `--save .` writes them as files. Take one, or two that you cross. Keep its players and its rhythm, change the tune until it is yours, and write the other parts of the game with `like`. Nobody can hear this for you: let a person choose between two. instruments.sh is `guide kit/music/instruments.sh`."
+            );
         }
         Command::Music(MusicCommand::Make { recipe, folder }) => {
             let made = music::make(&recipe, &folder)?;
@@ -1045,6 +1136,7 @@ pub fn run() -> Result<ExitCode> {
             together,
             many,
             seed,
+            save,
             check: None,
             all: false,
         } => {
@@ -1058,6 +1150,9 @@ pub fn run() -> Result<ExitCode> {
                 seed,
             };
             println!("{}", ideas::page(&wish)?);
+            if let Some(folder) = save {
+                println!("\n{}", guide::save_plan(&ideas::deal(&wish)?, &folder)?);
+            }
         }
         Command::Hud {
             check: Some(file), ..

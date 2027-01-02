@@ -28,6 +28,30 @@ fn make(
 }
 
 #[test]
+fn the_cartoon_knight_of_the_examples_is_whole_in_every_move() {
+    let folder = tempfile::tempdir().unwrap();
+    let recipe = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/figure/knight-cartoon.json");
+    for action in [None, Some(Move::Run), Some(Move::Attack), Some(Move::Die)] {
+        let file = folder.path().join("cartoon.png");
+        let sheet = make(
+            &recipe,
+            &file,
+            action,
+            Style::Cartoon,
+            96,
+            None,
+            Trail::None,
+        )
+        .unwrap();
+        assert!(
+            sheet.findings.is_empty(),
+            "{action:?}: {:?}",
+            sheet.findings
+        );
+    }
+}
+
+#[test]
 fn the_knight_of_the_examples_is_whole_and_moves() {
     let folder = tempfile::tempdir().unwrap();
     let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/figure");

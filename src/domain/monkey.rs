@@ -3,11 +3,13 @@
 //! Small models wrote games whose own bots passed and which froze for a person. A monkey needs no bot: it presses
 //! keys, touches what is written on the screen, and is the same for the same seed.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use super::{
+    ending,
     random::Dice,
     report::{clip, clip_all},
 };
@@ -32,17 +34,78 @@ const USUAL_KEYS: [&str; 13] = [
 const PATIENCE: u32 = 150;
 /// The same when only something unseen moved, such as a clock inside the game.
 const LONG_PATIENCE: u32 = 3600;
+/// Steps after each act in the first scene, when games are compared.
+const START_TURN: u32 = 30;
 const MOST_SCENES: usize = 50;
 const MOST_WORDS: usize = 1000;
+const MOST_ENTRIES: usize = 200;
+const MOST_LINES: usize = 50;
 
 /// What a monkey does beside pressing at random.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Habit {
     Free,
     /// From this step on it does nothing, to see whether what it did mattered.
     RestsFrom(u32),
     /// Presses drawn from this seed, the same ones again in each game, to see whether the games differ.
     SameEachGame(u32),
+    /// Presses drawn from this seed, the same ones again in each activity, but others in the one named here: does
+    /// that change what comes after it? Until the first game is over.
+    OtherwiseIn(u32, Option<String>),
+    /// Touches some buttons whenever they are there and never the others, until the game is over.
+    Chooses(Choice),
+}
+
+/// Some of the buttons between which a player chooses, by the words on them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Choice {
+    pub takes: Vec<String>,
+    pub leaves: Vec<String>,
+    /// The scene of a won game, when it is not called so.
+    pub win: Option<String>,
+}
+
+impl Choice {
+    /// Half of its touches go to these buttons; the rest does the other work of the game.
+    fn next(&self, monkey: &mut Monkey, seen: &Seen) -> (Act, u32) {
+        let is = |spot: &Spot, name: &str| button(&spot.says).eq_ignore_ascii_case(name);
+        let is_taken = |spot: &Spot| self.takes.iter().any(|name| is(spot, name));
+        let takes: Vec<_> = seen.spots.iter().filter(|it| is_taken(it)).collect();
+        let is_left = |spot: &Spot| self.leaves.iter().any(|name| is(spot, name));
+        let is_asked = !takes.is_empty() || seen.spots.iter().any(is_left);
+        if !is_asked {
+            return monkey.next(seen);
+        }
+        if !takes.is_empty() && monkey.dice.below(2) == 0 {
+            let spot = takes[monkey.dice.below(takes.len())];
+            return (Act::Tap((spot.x, spot.y)), monkey.steps(4, 30));
+        }
+        // Only on something written: a touch anywhere could hit what it leaves.
+        let others: Vec<_> = seen.spots.iter().filter(|it| !is_left(it)).collect();
+        if others.is_empty() {
+            return (Act::Nothing, monkey.steps(4, 30));
+        }
+        let spot = others[monkey.dice.below(others.len())];
+        (Act::Tap((spot.x, spot.y)), monkey.steps(4, 30))
+    }
+}
+
+/// Without the numbers, as a clock changes them anyway.
+fn plain(says: &str) -> String {
+    clip(says).chars().filter(|c| !c.is_ascii_digit()).collect()
+}
+
+/// A number for a text, the same one every time.
+fn mark(text: &str) -> u32 {
+    text.bytes().fold(0, |mark: u32, it| {
+        mark.wrapping_mul(31).wrapping_add(it.into())
+    })
+}
+
+/// The name of a button without the key it tells: `Take (T)` is `Take`.
+pub fn button(says: &str) -> &str {
+    let line = says.lines().next().unwrap_or_default();
+    line.split('(').next().unwrap_or_default().trim()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -67,8 +130,14 @@ pub struct Seen {
     pub errors: usize,
     /// Another one whenever anything in the state is another.
     pub state: u32,
+    /// The state itself as JSON, empty when it is too long.
+    pub whole_state: String,
     /// Whether the game looked for a seed in its address: something in it is left to chance.
     pub asked_seed: bool,
+    /// Another one whenever anything is drawn in another place.
+    pub picture: u32,
+    /// Words that run off the side of the screen.
+    pub cut: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -235,6 +304,21 @@ pub struct Walked {
     pub asked_seed: bool,
     #[serde(skip)]
     pub looks: Vec<Look>,
+    #[serde(skip)]
+    pub entries: Vec<Entry>,
+    /// Words that ran off the side, without their numbers, and how often they were seen so.
+    #[serde(skip)]
+    pub cut: BTreeMap<String, u32>,
+}
+
+/// The begin of an activity, and what the game had in its state then.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Entry {
+    pub step: u32,
+    pub activity: String,
+    /// The words without their numbers.
+    pub words: String,
+    pub state: Value,
 }
 
 /// What there was to see at one moment.
@@ -245,12 +329,39 @@ pub struct Look {
     /// The first words on the screen without their numbers: most often what it is about.
     pub heading: String,
     pub says: String,
+    /// The words it touched then.
+    pub touched: Option<String>,
     pub state: u32,
+    pub picture: u32,
     /// In which game, from 1; 0 is before the first.
     pub game: usize,
 }
 
+impl Look {
+    /// Whether the game was the same then and there, whatever was touched.
+    pub fn shows(&self, other: &Self) -> bool {
+        let of = |it: &Self| (it.step, it.state);
+        of(self) == of(other) && self.scene == other.scene && self.says == other.says
+    }
+
+    /// Often several activities share one scene, so its heading counts too.
+    pub fn activity(&self) -> String {
+        let scene = self.scene.as_deref().unwrap_or_default();
+        format!("{scene}: {}", self.heading)
+    }
+
+    pub fn words(&self) -> String {
+        plain(&self.says)
+    }
+}
+
 impl Walked {
+    /// Whether it ever touched the button of this name.
+    pub fn has_touched(&self, name: &str) -> bool {
+        let touched = self.looks.iter().filter_map(|it| it.touched.as_deref());
+        touched.map(button).any(|it| it.eq_ignore_ascii_case(name))
+    }
+
     /// What there was to see in the first, second, … game.
     pub fn game(&self, number: usize) -> impl Iterator<Item = &Look> {
         self.looks.iter().filter(move |look| look.game == number)
@@ -276,8 +387,92 @@ pub struct Moment {
     pub scene: Option<String>,
 }
 
+/// A monkey with a habit, and what came of its acts so far.
+pub struct Walk {
+    monkey: Monkey,
+    habit: Habit,
+    track: Track,
+    done: u32,
+    /// How long it goes on.
+    steps: u32,
+    /// How many games had begun, and whether it was at the first scene.
+    place: (usize, bool),
+}
+
+impl Walk {
+    pub fn new(monkey: Monkey, habit: Habit, steps: u32) -> Self {
+        let hands = monkey.hands;
+        let monkey = match habit {
+            Habit::SameEachGame(seed) => Monkey::new(hands, seed),
+            _ => monkey,
+        };
+        Self {
+            monkey,
+            habit,
+            track: Track::new(hands),
+            done: 0,
+            steps,
+            place: (0, true),
+        }
+    }
+
+    /// What it does next and for how many steps; nothing at the end of the walk.
+    pub fn next(&mut self, seen: &Seen) -> Option<(Act, u32)> {
+        if !self.track.sees(seen, self.done) || self.done >= self.steps {
+            return None;
+        }
+        let place = (self.track.games, self.track.is_at_start());
+        let (act, turn) = match &self.habit {
+            Habit::Free => self.monkey.next(seen),
+            Habit::RestsFrom(from) => {
+                let (act, turn) = self.monkey.next(seen);
+                let rests = self.done >= *from;
+                (if rests { Act::Nothing } else { act }, turn)
+            }
+            Habit::SameEachGame(_) if place.0 > 2 => return None,
+            Habit::SameEachGame(seed) => {
+                // Again from the first press, on coming to the start and on leaving it.
+                if place != self.place {
+                    self.monkey = Monkey::new(self.monkey.hands, *seed);
+                }
+                let (act, turn) = self.monkey.next(seen);
+                // Each game is to begin at the same distance from the press that began it.
+                (act, if place.1 { START_TURN } else { turn })
+            }
+            Habit::OtherwiseIn(..) if place.0 > 1 => return None,
+            Habit::OtherwiseIn(seed, activity) => {
+                if let Some(entry) = self.track.new_entry() {
+                    let is_other = activity.as_ref() == Some(&entry.activity);
+                    let seed = seed.wrapping_add(mark(&entry.activity));
+                    // Any other seed will do.
+                    let seed = if is_other { !seed } else { seed };
+                    self.monkey = Monkey::new(self.monkey.hands, seed);
+                }
+                self.monkey.next(seen)
+            }
+            Habit::Chooses(choice) => {
+                let is_over = |scene| ending::is_end(scene, choice.win.as_deref());
+                // What it won is read at the end of the first game, before a new one begins.
+                if place.0 > 0 && (place.1 || seen.scene.as_deref().is_some_and(is_over)) {
+                    return None;
+                }
+                choice.next(&mut self.monkey, seen)
+            }
+        };
+        self.track.touches(&act, seen);
+        self.place = place;
+        let turn = turn.min(self.steps - self.done);
+        self.done += turn;
+        Some((act, turn))
+    }
+
+    pub fn end(self) -> Walked {
+        self.track.end()
+    }
+}
+
 /// Follows a walk while it goes on.
-pub struct Track {
+struct Track {
     walked: Walked,
     errors: usize,
     /// Whether the game ever ran, and since when it has not asked for a frame.
@@ -288,7 +483,7 @@ pub struct Track {
 }
 
 impl Track {
-    pub fn new(hands: Hands) -> Self {
+    fn new(hands: Hands) -> Self {
         Self {
             walked: Walked {
                 hands,
@@ -301,6 +496,8 @@ impl Track {
                 read: BTreeSet::new(),
                 asked_seed: false,
                 looks: Vec::new(),
+                entries: Vec::new(),
+                cut: BTreeMap::new(),
             },
             errors: 0,
             ran: false,
@@ -310,7 +507,7 @@ impl Track {
     }
 
     /// Whether to go on, after `steps` in all.
-    pub fn sees(&mut self, seen: &Seen, steps: u32) -> bool {
+    fn sees(&mut self, seen: &Seen, steps: u32) -> bool {
         /// So many looks in a row without a frame, with something pressed each time.
         const DEAD: u32 = 8;
         let here = || Moment {
@@ -359,12 +556,22 @@ impl Track {
         true
     }
 
-    pub fn games(&self) -> usize {
-        self.games
+    /// The activity that began with the newest look.
+    fn new_entry(&self) -> Option<&Entry> {
+        let entry = self.walked.entries.last()?;
+        (entry.step == self.walked.steps).then_some(entry)
+    }
+
+    fn touches(&mut self, act: &Act, seen: &Seen) {
+        let Act::Tap((x, y)) = act else { return };
+        let spot = seen.spots.iter().find(|it| (it.x, it.y) == (*x, *y));
+        if let Some(look) = self.walked.looks.last_mut() {
+            look.touched = spot.map(|it| clip(&it.says));
+        }
     }
 
     /// Whether the newest look was at the first scene.
-    pub fn is_at_start(&self) -> bool {
+    fn is_at_start(&self) -> bool {
         let looks = &self.walked.looks;
         looks.last().map(|look| &look.scene) == looks.first().map(|look| &look.scene)
     }
@@ -385,18 +592,48 @@ impl Track {
         self.walked.looks.push(Look {
             step: self.walked.steps,
             scene,
-            heading: seen
-                .said()
-                .first()
-                .map(|it| clip(it).chars().filter(|c| !c.is_ascii_digit()).collect())
-                .unwrap_or_default(),
+            heading: seen.said().first().map(|it| plain(it)).unwrap_or_default(),
             says,
+            touched: None,
             state: seen.state,
+            picture: seen.picture,
             game: self.games,
+        });
+        self.enters(seen);
+        self.finds_cut(seen);
+    }
+
+    fn finds_cut(&mut self, seen: &Seen) {
+        let known = &mut self.walked.cut;
+        // A loop, not a map: it counts and stops at a limit.
+        for it in seen.cut.iter().map(|it| plain(it)) {
+            if known.len() < MOST_LINES || known.contains_key(&it) {
+                *known.entry(it).or_default() += 1;
+            }
+        }
+    }
+
+    fn enters(&mut self, seen: &Seen) {
+        let Some(look) = self.walked.looks.last() else {
+            return;
+        };
+        let activity = look.activity();
+        let known = self.walked.entries.last();
+        if known.is_some_and(|it| it.activity == activity)
+            || self.walked.entries.len() >= MOST_ENTRIES
+        {
+            return;
+        }
+        self.walked.entries.push(Entry {
+            step: look.step,
+            activity,
+            words: look.words(),
+            // Not told or cut off: then nothing is known of it.
+            state: serde_json::from_str(&seen.whole_state).unwrap_or_default(),
         });
     }
 
-    pub fn end(self) -> Walked {
+    fn end(self) -> Walked {
         self.walked
     }
 }
@@ -419,7 +656,10 @@ mod tests {
             asks: true,
             errors: 0,
             state: 0,
+            whole_state: String::new(),
             asked_seed: false,
+            picture: 0,
+            cut: Vec::new(),
         }
     }
 
@@ -514,5 +754,28 @@ mod tests {
             ..seen("menu", &[])
         };
         assert!((0..30).all(|i| track.sees(&quiet, i)));
+    }
+
+    #[test]
+    fn whoever_rests_presses_until_then_and_whoever_repeats_begins_each_game_alike() {
+        let acts = |habit: Habit, scenes: &[&str]| -> Vec<Act> {
+            let mut walk = Walk::new(Monkey::new(Hands::Fingers, 7), habit, 6000);
+            scenes
+                .iter()
+                .map_while(|scene| Some(walk.next(&seen(scene, &["Start", "Take"]))?.0))
+                .collect()
+        };
+        let (free, rests) = (
+            acts(Habit::Free, &["play"; 9]),
+            acts(Habit::RestsFrom(60), &["play"; 9]),
+        );
+        let pressed = rests.iter().take_while(|it| **it != Act::Nothing).count();
+        assert!((1..9).contains(&pressed) && rests[..pressed] == free[..pressed]);
+        assert!(rests[pressed..].iter().all(|it| *it == Act::Nothing));
+        // Two whole games, and at the third it is enough.
+        let game = ["title", "play", "play", "play", "over"];
+        let again = acts(Habit::SameEachGame(3), &game.repeat(3));
+        assert_eq!(again.len(), 11);
+        assert_eq!(again[..5], again[5..10]);
     }
 }

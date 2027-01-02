@@ -1,5 +1,6 @@
 //! Makes music for a game: players, chords and patterns in, layers out that can be turned up and down while it plays.
 
+mod ideas;
 mod mix;
 mod signs;
 mod song;
@@ -7,6 +8,7 @@ mod synth;
 mod takes;
 mod theory;
 
+pub use ideas::{Idea, feels, idea, ideas, styles};
 pub use mix::{Mixed, Played, mix};
 pub use signs::signs;
 pub use song::{Player, Song};
