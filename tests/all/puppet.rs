@@ -194,6 +194,35 @@ fn a_figure_from_pictures_of_its_parts_has_all_moves() {
         .map(|now| lowest(now))
         .fold(0.0, f32::max);
     assert!(cape < ground + 1.5, "{cape} {ground}");
+    // A narrow lining held at the same places moves as the cape does.
+    let lined = text.replacen(
+        r#"{"name": "cape""#,
+        r#"{"name": "lining", "on": "chest", "picture": {"file": "bar.png"}, "pins": [[30, 20], [30, 120]], "wide": 0.3,
+            "cloth": true, "at": [[90, 60], [70, 150]]}, {"name": "cape""#,
+        1,
+    );
+    fs::write(place("lined.json"), lined).unwrap();
+    live(&place("lined.json"), &place("two.png"), 120).unwrap();
+    let two: serde_json::Value =
+        serde_json::from_slice(&fs::read(place("two.json")).unwrap()).unwrap();
+    let middle = |part: usize, moment: usize| {
+        let way = &two["parts"][part]["ways"][number("thrust")][moment];
+        let way: Vec<f32> = serde_json::from_value(way.clone()).unwrap();
+        let last =
+            &way[way.len() - 2 * (two["parts"][part]["net"][0].as_u64().unwrap() as usize + 1)..];
+        [0, 1].map(|k| last.iter().skip(k).step_by(2).sum::<f32>() / (last.len() / 2) as f32)
+    };
+    let moments = two["parts"][0]["ways"][number("thrust")]
+        .as_array()
+        .unwrap()
+        .len();
+    for moment in 0..moments {
+        let ([ax, ay], [bx, by]) = (middle(0, moment), middle(1, moment));
+        assert!(
+            (ax - bx).hypot(ay - by) < 15.0,
+            "{moment}: {ax} {ay}, {bx} {by}"
+        );
+    }
     // The blade goes a long way in a blow, and is told to the game.
     let tips: Vec<f32> = ways("sword", "attack").iter().map(|now| now[5]).collect();
     let span = tips

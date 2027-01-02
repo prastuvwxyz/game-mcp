@@ -106,10 +106,10 @@ pub(super) fn cut(grid: &Grid, labels: &[u32], layers: &[Layer]) -> Vec<Vec<Shap
         }
     };
     let starts: Vec<Start> = (0..thin.len()).map(start).collect();
-    splinters(grid, labels, &mut owners);
-    lines_forward(grid, labels, &mut owners, |label| {
-        starts[label as usize] == Start::Never
-    });
+    let line = |label: u32| starts[label as usize] == Start::Never;
+    splinters(grid, labels, &mut owners, line);
+    lines_forward(grid, labels, &mut owners, line);
+    crumbs(grid, labels, &mut owners);
     let border = border(grid, labels);
     // How near the nearest part so far is to each place.
     let mut near = vec![u16::MAX; labels.len()];
@@ -147,6 +147,11 @@ pub(super) fn cut(grid: &Grid, labels: &[u32], layers: &[Layer]) -> Vec<Vec<Shap
         .collect()
 }
 
+/// Whether two parts are the same, or the two sides of a round joint.
+fn one(parts: &[Layer], a: usize, b: usize) -> bool {
+    a == b || parts[a].meets(&parts[b])
+}
+
 /// The part of each place. An area that lies almost whole in one part goes there whole: so the cut follows the lines.
 fn owners(grid: &Grid, labels: &[u32], parts: &[Layer]) -> Vec<u8> {
     let rest = parts
@@ -165,32 +170,47 @@ fn owners(grid: &Grid, labels: &[u32], parts: &[Layer]) -> Vec<u8> {
             shares.entry(*label).or_insert_with(|| vec![0; parts.len()])[*owner as usize] += 1;
         }
     }
+    // Both sides of a round joint are cut there, whatever is drawn across it: against all others they are one.
     let whole: HashMap<u32, u8> = shares
         .into_iter()
         .filter_map(|(label, shares)| {
             let all: u32 = shares.iter().sum();
-            let (owner, most) = shares.iter().enumerate().max_by_key(|(_, share)| **share)?;
-            // Both sides of a round joint are cut there, whatever is drawn across it.
-            let joined = |n: usize| n != owner && parts[n].meets(&parts[owner]);
-            if (0..parts.len()).any(|n| shares[n] > 0 && joined(n)) {
-                return None;
-            }
+            let (owner, _) = shares.iter().enumerate().max_by_key(|(_, share)| **share)?;
+            let most: u32 = (0..parts.len())
+                .filter(|n| one(parts, *n, owner))
+                .map(|n| shares[n])
+                .sum();
             (most * 5 >= all * 4).then_some((label, owner as u8))
         })
         .collect();
-    for (label, owner) in labels.iter().zip(&mut owners) {
-        if let Some(whole) = whole.get(label) {
-            *owner = *whole;
+    // What the others lose goes to the side of the joint that is nearest in the same area.
+    let given = |n: usize| {
+        let whole = whole.get(&labels[n]).map(|whole| *whole as usize);
+        whole.filter(|whole| !one(parts, owners[n] as usize, *whole))
+    };
+    let mut lost: Vec<bool> = (0..labels.len()).map(|n| given(n).is_some()).collect();
+    let mut next: VecDeque<usize> = (0..labels.len())
+        .filter(|n| !lost[*n] && whole.contains_key(&labels[*n]))
+        .collect();
+    while let Some(n) = next.pop_front() {
+        for near in grid.around(n).into_iter().flatten() {
+            if lost[near] && labels[near] == labels[n] {
+                lost[near] = false;
+                owners[near] = owners[n];
+                next.push_back(near);
+            }
         }
     }
     owners
 }
 
 /// What two outlines leave between them, or cut off, goes to the part it touches most: else a gap opens there.
-fn splinters(grid: &Grid, labels: &[u32], owners: &mut [u8]) {
+/// Lines do not hold a splinter: it lies between the line and the outline that was drawn a little too wide.
+fn splinters(grid: &Grid, labels: &[u32], owners: &mut [u8], line: impl Fn(u32) -> bool) {
+    let free = |n: usize| labels[n] != NONE && !line(labels[n]);
     let mut seen = vec![false; labels.len()];
     for start in 0..labels.len() {
-        if labels[start] == NONE || seen[start] {
+        if !free(start) || seen[start] {
             continue;
         }
         seen[start] = true;
@@ -200,13 +220,13 @@ fn splinters(grid: &Grid, labels: &[u32], owners: &mut [u8]) {
         while done < piece.len() {
             for near in grid.around(piece[done]) {
                 match near {
-                    Some(near) if labels[near] != NONE && owners[near] == own => {
+                    Some(near) if free(near) && owners[near] == own => {
                         if !seen[near] {
                             seen[near] = true;
                             piece.push(near);
                         }
                     }
-                    Some(near) if labels[near] != NONE => {
+                    Some(near) if free(near) => {
                         around += 1;
                         touches[owners[near] as usize] += 1;
                     }
@@ -255,7 +275,55 @@ fn lines_forward(grid: &Grid, labels: &[u32], owners: &mut [u8], line: impl Fn(u
         last = next.into_iter().map(|(near, _)| near).collect();
     }
     for (owner, reached) in owners.iter_mut().zip(reached) {
-        *owner = (*owner).max(reached.saturating_sub(1));
+        // A line that only the part behind reaches ends at the one in front: it is no thorn on its edge.
+        if reached > 0 {
+            *owner = reached - 1;
+        }
+    }
+}
+
+/// What is cut off from the rest of its part, and hardly to be seen, goes with the part it touches: else it floats.
+fn crumbs(grid: &Grid, labels: &[u32], owners: &mut [u8]) {
+    const LARGE: usize = 10 * 10 * FINE * FINE;
+    let mut seen = vec![false; labels.len()];
+    let mut found: Vec<(Vec<usize>, u8)> = Vec::new();
+    let mut largest = [0_usize; 256];
+    for start in 0..labels.len() {
+        if labels[start] == NONE || seen[start] {
+            continue;
+        }
+        seen[start] = true;
+        let own = owners[start];
+        let (mut piece, mut done) = (vec![start], 0);
+        let mut touches = [0_usize; 256];
+        while done < piece.len() {
+            for near in grid.around(piece[done]).into_iter().flatten() {
+                if labels[near] == NONE {
+                    continue;
+                }
+                if owners[near] != own {
+                    touches[owners[near] as usize] += 1;
+                } else if !seen[near] {
+                    seen[near] = true;
+                    piece.push(near);
+                }
+            }
+            done += 1;
+        }
+        let largest = &mut largest[own as usize];
+        *largest = piece.len().max(*largest);
+        let most = (0..256).max_by_key(|part| touches[*part]).unwrap_or(0);
+        if piece.len() < LARGE && touches[most] > 0 {
+            found.push((piece, most as u8));
+        }
+    }
+    for (piece, to) in found {
+        // A part may be as small as that.
+        if piece.len() < largest[owners[piece[0]] as usize] {
+            for n in piece {
+                owners[n] = to;
+            }
+        }
     }
 }
 
@@ -387,11 +455,14 @@ mod tests {
 
     /// A red arm of 20 by 100 pixels in the middle of a grey body of 60 by 120.
     fn read() -> (Grid, Vec<u32>) {
-        let of = |x: u32, y: u32| match (x, y) {
+        read_of(|x, y| match (x, y) {
             (40..60, 30..130) => [180, 40, 30, 255],
             (20..80, 20..140) => [110, 110, 130, 255],
             _ => [0, 0, 0, 0],
-        };
+        })
+    }
+
+    fn read_of(of: impl Fn(u32, u32) -> [u8; 4]) -> (Grid, Vec<u32>) {
         let picture = Drawn {
             width: 100,
             height: 160,
@@ -439,6 +510,35 @@ mod tests {
         assert!(low[0] > 38.5 && high[0] < 61.5, "{low:?} {high:?}");
         let [low, high] = bounds(places(&cut[2]));
         assert!((low[1] - 30.0).abs() < 1.5 && (high[1] - 94.0).abs() < 1.5);
+    }
+
+    #[test]
+    fn an_outline_drawn_too_wide_takes_neither_lines_nor_splinters_of_what_is_behind() {
+        // An arm with a dark line around it, before a body with a dark line across it.
+        let of = |x: u32, y: u32| match (x, y) {
+            (44..56, 34..126) => [180, 40, 30, 255],
+            (40..60, 30..130) => [8, 8, 8, 255],
+            (20..80, 78..82) => [8, 8, 8, 255],
+            (20..80, 20..78) => [110, 110, 130, 255],
+            (20..80, 82..140) => [190, 190, 120, 255],
+            _ => [0, 0, 0, 0],
+        };
+        let (grid, labels) = read_of(of);
+        let wide = block([34.0, 25.0, 66.0, 135.0]);
+        let arm = Layer {
+            areas: Some(&wide),
+            // Without a part that shares it, a joint changes nothing but that hidden places are not filled in.
+            round: &[[50.0, 80.0, 1.0]],
+            ..Layer::default()
+        };
+        let body = Layer {
+            areas: Some(&[]),
+            ..Layer::default()
+        };
+        let cut = cut(&grid, &labels, &[body, arm]);
+        let [low, high] = bounds(places(&cut[1]));
+        assert!(low[0] > 38.0 && high[0] < 62.0, "{low:?} {high:?}");
+        assert!(low[1] > 28.0 && high[1] < 132.0, "{low:?} {high:?}");
     }
 
     #[test]

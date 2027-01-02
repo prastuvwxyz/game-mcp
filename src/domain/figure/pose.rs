@@ -2429,8 +2429,11 @@ impl Dance<'_> {
         } else {
             (table.wind[0] / (table.wind[0] + table.weight)).min(0.9)
         };
-        // A wide cloth folds on itself when it bends as easily as a ribbon.
-        let wide = part
+        // A wide cloth folds on itself when it bends as easily as a ribbon. A skirt and its lining, held at the same
+        // place, are one cloth, or they part: the one in front decides.
+        let same = |other: &&Part| other.on == part.on && other.cloth == part.cloth;
+        let front = self.recipe.parts.iter().rfind(same).unwrap_or(part);
+        let wide = front
             .shapes
             .iter()
             .flat_map(|shape| &shape.points)
