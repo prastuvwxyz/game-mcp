@@ -31,6 +31,7 @@ import { hitLight, LASTS } from './burst.js';
 import { swingOf, blowOf, REST } from './swing.js';
 import { resolver, roll, shuffle, draw as drawCards, worth } from './cards.js';
 import { Settings } from './settings.js';
+import { habits } from './habits.js';
 import * as gear from './gear.js';
 import { prove, answers } from './prove.js';
 import { Big, price, affordable } from './big.js';
@@ -1060,6 +1061,14 @@ const threw = run => { try { run(); return null; } catch (error) { return error.
   same('first the one before it', gear.learn(tree, hero, 'b', 9), 'needs'); same('learned', [gear.learn(tree, hero, 'a', 9), hero.points, hero.learned.a], [null, 1, 1]); same('too few points', gear.learn(tree, hero, 'b', 9), 'points'); same('not yet', gear.learn(tree, hero, 'c', 4), 'level');
   gear.learn(tree, hero, 'a', 9); same('no more than there is', gear.learn(tree, hero, 'a', 9), 'full'); gear.forget(tree, hero); same('all points come back', [hero.points, hero.learned], [2, {}]);
   same('a save is plain data', JSON.parse(JSON.stringify(hero)), hero);
+}
+
+{
+  // The parts that play already: whoever pays attention gets more than any habit, and nobody gets nothing.
+  for (const [part, { nothing, fixed, clever }] of Object.entries(habits())) {
+    same(`${part}: doing nothing gives nothing`, nothing, 0);
+    for (const [habit, got] of Object.entries(fixed)) same(`${part}: ${habit} gets ${got}, clever ${clever}`, clever > got * 1.2, true);
+  }
 }
 
 Object.assign(window.game, { scene: 'done', state: { checks, failures } });

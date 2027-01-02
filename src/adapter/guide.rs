@@ -23,13 +23,17 @@ macro_rules! code {
 }
 
 #[rustfmt::skip]
-const TOPICS: [(&str, &str, &str); 147] = [
+const TOPICS: [(&str, &str, &str); 151] = [
     page!("start", "workflow", "from idea to a tested game, step by step"),
     page!("start", "hook", "the window.game / GameHook contract, with code"),
     page!("check", "tape", "record a person playing, and play it again as a test"),
     page!("check", "team", "one command that checks a game, compares pictures and writes a report, also in CI"),
     page!("start", "code", "how to lay out the code: folders, layers, names, tests, saves; three.js and Unity"),
     page!("start", "ideas", "one activity as many games, in any genre; different ways for the parts of a game; is a plan one game in many pictures?"),
+    page!("start", "parts", "three activities that play already, to copy into a game: haggle, dare, sneak; how to join them and make them yours"),
+    code!("kit/web/haggle.js", "code: a part that plays: sell to guests who have heard the last price, and read their eyes"),
+    code!("kit/web/dare.js", "code: a part that plays: push three things on, each with its own temper, before one bursts"),
+    code!("kit/web/sneak.js", "code: a part that plays: fetch things behind the back of somebody who turns around"),
     page!("start", "genres", "what to build first and what to test: action, platformer, RPG, MMO, puzzle, racing, strategy..."),
     page!("rules", "puzzle", "levels that can be solved, proof of it, making levels, undo and hints"),
     code!("kit/web/prove.js", "code: the shortest way through a puzzle, or proof that there is none; is there exactly one answer?"),

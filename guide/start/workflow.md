@@ -9,7 +9,7 @@ Do one step at a time. A step is done when it was played and looked at, not when
 
    It ends with a plan. Save that as plan.json, bend it to the story, and build what it says. Do not build what came to your mind first: it is what everybody makes. In a trial small models made these again and again, and judges mostly gave them 1 or 2 of 5 for surprise: **tap when the marker is in the green band, serve the queue before its patience ends, give the right change, hold a button until it is full, wipe it clean.**
 
-   Fill in for each part **what it gives to the next one** (what was repaired is what can be trained on). A part that gives nothing is a minigame beside the game. Check the plan with `game-mcp ideas --check plan.json` (guide: ideas).
+   Fill in for each part **what it gives to the next one** (what was repaired is what can be trained on). A part that gives nothing is a minigame beside the game. Check the plan with `game-mcp ideas --check plan.json` (guide: ideas). A part with `copy` in it plays already: take that file, do not write it anew (guide: parts).
 3. **Grey box.** Plain boxes, one level, no art. Keep the rules (speed, damage, score) in plain functions with a fixed step and a seeded random; drawing only reads them. That makes every later step testable. Where the files go: guide code.
 4. **Hook.** Add it now (guide: hook). Without one, game-mcp still sees text and named objects, so give objects names.
 5. **Play it.** `open`, then `play` with `press:Enter step:60 shot:start` (in a shell: `game-mcp play <folder> press:Enter step:60 shot:start`). A finger that holds: `touch:1,195,700 step:60 lift:1`; `tap` is only a short one. Look at the picture. Check errors and nonfinite.
