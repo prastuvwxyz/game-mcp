@@ -423,11 +423,14 @@ enum Command {
         many: Option<usize>,
         #[arg(long, default_value_t = 1)]
         seed: u64,
+        /// Writes the plan into this folder as plan.json, and beside it the files of the kit that it is made from.
+        #[arg(long)]
+        save: Option<PathBuf>,
         /// Instead: a plan (JSON) to look at. Exits 3 when its parts are too much alike.
-        #[arg(long, conflicts_with_all = ["about", "parts", "avoid"])]
+        #[arg(long, conflicts_with_all = ["about", "parts", "avoid", "save"])]
         check: Option<PathBuf>,
         /// Instead: every way, activity and genre there is.
-        #[arg(long, conflicts_with_all = ["about", "parts", "avoid", "check"])]
+        #[arg(long, conflicts_with_all = ["about", "parts", "avoid", "check", "save"])]
         all: bool,
     },
     /// What lies over a game and the menus around it: elements and their places, settings, screens, and a look.
@@ -1133,6 +1136,7 @@ pub fn run() -> Result<ExitCode> {
             together,
             many,
             seed,
+            save,
             check: None,
             all: false,
         } => {
@@ -1146,6 +1150,9 @@ pub fn run() -> Result<ExitCode> {
                 seed,
             };
             println!("{}", ideas::page(&wish)?);
+            if let Some(folder) = save {
+                println!("\n{}", guide::save_plan(&ideas::deal(&wish)?, &folder)?);
+            }
         }
         Command::Hud {
             check: Some(file), ..

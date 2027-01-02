@@ -82,6 +82,7 @@ game-mcp inspect examples/arena press:Enter step:60 --find hero  # one object in
 game-mcp check examples/arena                                   # where does it break? no script, no bot
 game-mcp measure examples/arena press:Enter --steps 300          # time, draw calls, leaks, findings
 game-mcp ideas "a small gym" --part "heavy bag" --part "work"   # ways to play that differ from each other
+game-mcp ideas "a farm" --part feeding --part selling --part mending --save my-game   # a plan, and parts that play already
 game-mcp ideas --part barbell --genre horror          # one activity, many games
 game-mcp play my-game --bot bot.js bot:7200 --seeds 20 --choices fair,greedy --score coins   # does the choice matter?
 game-mcp model keep my-game --thing hero --file hero.glb         # a thing that code makes at every start, as a light file
