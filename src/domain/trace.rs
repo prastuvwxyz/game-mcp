@@ -11,6 +11,7 @@ use serde::Serialize;
 use super::{cores::each, effect::Drawn};
 
 pub mod cutout;
+mod layers;
 pub mod puppet;
 pub mod show;
 
@@ -42,6 +43,23 @@ struct Shape {
     /// Its edge, and the edges of its holes.
     edges: Vec<Vec<Spot>>,
     fill: Fill,
+}
+
+impl Shape {
+    /// One colour inside of one outline.
+    fn plain(line: Vec<Spot>, colour: Tint) -> Self {
+        let middle = line.first().copied().unwrap_or_default();
+        Self {
+            edges: vec![line],
+            fill: Fill {
+                middle,
+                colour,
+                change: [[0.0; 2]; 3],
+                ends: [middle, [middle[0], middle[1] + 1.0]],
+                range: [colour; 2],
+            },
+        }
+    }
 }
 
 /// A colour that changes evenly from one place to another.
