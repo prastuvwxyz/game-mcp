@@ -326,6 +326,22 @@ fn one_picture_from_the_side_is_cut_and_has_all_moves() {
         ),
         (r#""of": "shin""#, r#""of": "fin""#, "no piece fin"),
         (
+            "[100, 180], \"points\"",
+            "[2, 2], \"points\"",
+            "not on the figure",
+        ),
+        (
+            "[100, 180], \"points\"",
+            "[-900, 180], \"points\"",
+            "not on the figure",
+        ),
+        ("[[98, 104, 12]]", "[[98, 104, -12]]", "how far"),
+        (
+            "[[[78, 5], [122, 5], [122, 50], [78, 50]]]",
+            "[[[78, 5], [122, 5]]]",
+            "at least 3 places",
+        ),
+        (
             r#""of": "shin""#,
             r#""of": "far foot""#,
             "no piece far foot",

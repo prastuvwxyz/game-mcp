@@ -44,12 +44,20 @@ impl Layer<'_> {
 }
 
 impl Under {
+    fn place(&self, grid: &Grid) -> Option<usize> {
+        let [x, y] = self.like.map(|n| n * FINE as f32);
+        let inside = (0.0..grid.wide as f32).contains(&x) && (0.0..grid.tall as f32).contains(&y);
+        inside.then(|| y as usize * grid.wide + x as usize)
+    }
+
+    /// Whether there is a colour at the place it shall be like.
+    pub fn is_seen(&self, grid: &Grid, labels: &[u32]) -> bool {
+        self.place(grid).is_some_and(|place| labels[place] != NONE)
+    }
+
     fn shapes(&self, grid: &Grid, labels: &[u32], fills: &HashMap<u32, (Fill, u32)>) -> Vec<Shape> {
-        let [x, y] = self.like.map(|n| (n.max(0.0) * FINE as f32) as usize);
-        let place = y.min(grid.tall - 1) * grid.wide + x.min(grid.wide - 1);
-        let colour = fills
-            .get(&labels[place])
-            .map_or(INK, |(fill, _)| fill.at(self.like));
+        let own = self.place(grid).and_then(|place| fills.get(&labels[place]));
+        let colour = own.map_or(INK, |(fill, _)| fill.at(self.like));
         let line = outline(&self.points);
         let mut all = Vec::with_capacity(2);
         if self.line > 0.0 {

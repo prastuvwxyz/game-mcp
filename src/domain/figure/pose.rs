@@ -1873,8 +1873,9 @@ fn clear(joints: &Joints, pose: &mut Pose, floor: f32) {
     let long = distance(hand, to);
     let room = (floor - hand[1]).max(0.0);
     let leans = angle(hand, to);
-    let least = (room / long).min(1.0).acos().to_degrees();
-    let share = 1.0 - (1.0 - leans.abs() / least).powi(2);
+    // Never 0: the tip may be under the ground by less than a number can tell.
+    let least = (room / long).min(1.0).acos().to_degrees().max(0.01);
+    let share = 1.0 - (1.0 - leans.abs() / least).clamp(0.0, 1.0).powi(2);
     let goal = least * share * leans.signum();
     let looks = (room / (long * goal.to_radians().cos()).max(1e-3)).clamp(0.1, 1.0);
     *weapon = Place::new(grip, hand, goal - angle(grip, tip))

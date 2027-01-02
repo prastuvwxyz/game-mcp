@@ -289,6 +289,20 @@ impl Piece {
             self.area.as_ref().is_none_or(|area| area.len() > 2),
             "an area has at least 3 places"
         );
+        ensure!(
+            self.areas.iter().flatten().all(|area| area.len() > 2),
+            "areas: each outline has at least 3 places"
+        );
+        ensure!(
+            self.round.is_empty() || self.areas.is_some(),
+            "round is for a piece with areas"
+        );
+        ensure!(
+            self.round
+                .iter()
+                .all(|[.., far]| (1.0..=2000.0).contains(far)),
+            "round is [x, y, how far], and how far is 1 to 2000"
+        );
         Ok(())
     }
 
@@ -375,6 +389,16 @@ pub fn cutout(recipe: &Recipe, pictures: &BTreeMap<String, Drawn>) -> Result<Fig
     let whole = match &recipe.picture {
         Some(picture) => {
             let (grid, labels) = read(picture)?;
+            for piece in &recipe.pieces {
+                for under in &piece.under {
+                    ensure!(
+                        under.is_seen(&grid, &labels),
+                        "piece {}: like {:?} is not on the figure: give a place that has the colour",
+                        piece.name,
+                        under.like
+                    );
+                }
+            }
             let layers: Vec<Layer> = recipe.pieces.iter().map(Piece::layer).collect();
             layers::cut(&grid, &labels, &layers)
         }
