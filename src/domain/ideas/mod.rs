@@ -8,6 +8,7 @@
 //! somewhere else.
 
 mod genre;
+mod ready;
 mod worn;
 
 use std::{
@@ -65,6 +66,8 @@ pub struct Way {
     pub does: &'static str,
     pub choice: &'static str,
     pub seen_in: &'static str,
+    /// A file of `kit/` that plays so already.
+    pub copy: &'static str,
 }
 
 impl fmt::Display for Way {
@@ -80,6 +83,9 @@ impl fmt::Display for Way {
             self.does,
             self.choice.trim_end_matches('.')
         )?;
+        if !self.copy.is_empty() {
+            return write!(f, " (plays already, copy {})", self.copy);
+        }
         if self.seen_in.is_empty() {
             return Ok(());
         }
@@ -121,6 +127,7 @@ fn way(line: &'static str) -> Option<Way> {
         does,
         choice,
         seen_in,
+        copy: "",
     })
 }
 
@@ -172,6 +179,7 @@ fn played(name: &'static str, line: &'static str) -> Option<Way> {
         does,
         choice,
         seen_in: if seen_in == "-" { "" } else { seen_in },
+        copy: "",
     })
 }
 
@@ -279,8 +287,9 @@ fn told(dealt: &[Dealt], genre: Option<&Genre>) -> String {
     let all: Vec<_> = dealt.iter().map(ToString::to_string).collect();
     let next = if dealt.len() > 1 && !dealt[0].part.is_empty() {
         format!(
-            "Your plan, the first way of each part. Save it as plan.json before you write any code:\n\n{}\n\nBend each `does` to your story, but keep what it asks and what the hands do. Fill in `gives`: what this part makes that the next one uses. You may take another way from above, not one that came to your mind first. Then `game-mcp ideas --check plan.json`, and build what the plan says (guide: ideas).",
-            plan(dealt)
+            "Your plan, the first way of each part. Save it as plan.json before you write any code:\n\n{}\n\nBend each `does` to your story, but keep what it asks and what the hands do. Fill in `gives`: what this part makes that the next one uses. You may take another way from above, not one that came to your mind first. Then `game-mcp ideas --check plan.json`, and build what the plan says (guide: ideas).{}",
+            plan(dealt),
+            to_copy(dealt)
         )
     } else {
         "Bend one of each to fit the story, in one sentence: what do the hands do, what is there to decide? Then compare the plan, and build one until it is fun (guide: ideas). Another seed gives others.".to_owned()
@@ -292,21 +301,52 @@ fn told(dealt: &[Dealt], genre: Option<&Genre>) -> String {
     )
 }
 
+/// What plays already: how to take it, and what of it is not in the plan.
+fn to_copy(dealt: &[Dealt]) -> String {
+    let is_planned = |way: &Way| dealt.iter().any(|it| it.ways[0].copy == way.copy);
+    let others: Vec<_> = ready::all()
+        .filter(|way| !is_planned(way))
+        .map(|way| format!("\n- {}: {}", way.copy, way.does))
+        .collect();
+    let others = if others.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "\n\nAlso ready to copy, when one fits a part better:{}",
+            others.join("")
+        )
+    };
+    format!(
+        "\n\nA part with `copy` plays already, and its choice was measured. Take it with `game-mcp guide <file> --copy-to <game folder>`, give it your own words, picture and numbers, and do not write it anew (guide: parts).{others}"
+    )
+}
+
+/// The files of `kit/` that the plan is made from.
+pub fn copies(dealt: &[Dealt]) -> impl Iterator<Item = &'static str> {
+    let first = dealt.iter().filter_map(|it| it.ways.first());
+    first.map(|way| way.copy).filter(|copy| !copy.is_empty())
+}
+
 /// The first way of each part, as `Plan` reads it.
-fn plan(dealt: &[Dealt]) -> String {
+pub fn plan(dealt: &[Dealt]) -> String {
     let part = |it: &Dealt| {
         let way = it.ways.first()?;
         let text = |text: &str| serde_json::Value::from(text).to_string();
         Some(format!(
             r#"  {{"name": {}, "asks": "{}", "hands": "{}",
    "does": {},
-   "choice": {},
+   "choice": {},{}
    "gives": ""}}"#,
             text(&it.part),
             way.asks,
             way.hands,
             text(way.does),
-            text(way.choice)
+            text(way.choice),
+            if way.copy.is_empty() {
+                String::new()
+            } else {
+                format!("\n   \"copy\": \"{}\",", way.copy)
+            }
         ))
     };
     let parts: Vec<_> = dealt.iter().filter_map(part).collect();
@@ -345,16 +385,27 @@ pub fn deal(wish: &Wish) -> Result<Vec<Dealt>> {
         .filter(|way| (way.size == "game") == is_whole || (!is_whole && way.size == "loop"))
         .filter(is_wanted)
         .collect();
-    let mut hands: Vec<(Vec<Way>, Vec<Way>)> = parts
+    let activities: Vec<_> = parts.iter().map(|part| activity_of(part)).collect();
+    let names: Vec<_> = activities.iter().map(|it| it.map(|it| it.name)).collect();
+    let ready = if is_whole {
+        vec![None; parts.len()]
+    } else {
+        ready::share_out(&names, wish.seed, is_wanted)
+    };
+    // Known from the start, so that no part before them gets the same.
+    let mut promised: Vec<Way> = ready.iter().copied().flatten().collect();
+    let mut hands: Vec<(Vec<Way>, Vec<Way>)> = activities
         .iter()
-        .map(|part| {
-            let played = activity_of(part).map_or_else(Vec::new, |it| it.ways.clone());
-            (played.into_iter().filter(is_wanted).collect(), Vec::new())
+        .zip(ready)
+        .map(|(activity, ready)| {
+            let played = activity.map_or_else(Vec::new, |it| it.ways.clone());
+            let played = played.into_iter().filter(is_wanted);
+            (ready.into_iter().chain(played).collect(), Vec::new())
         })
         .collect();
     // A loop, not a map: each choice depends on what is dealt already.
     for _ in 0..many {
-        let mut dealt: Vec<Way> = Vec::new();
+        let mut dealt = std::mem::take(&mut promised);
         for (played, own) in &mut hands {
             let cost = |way: &Way| {
                 let asked = genre.is_none_or(|it| it.asks.iter().any(|word| word == way.asks));
@@ -363,7 +414,13 @@ pub fn deal(wish: &Wish) -> Result<Vec<Dealt>> {
                 let other = 8 * u32::from(!way.is_activity)
                     + 10 * u32::from(!asked)
                     + 6 * u32::from(way.is_worn_out);
-                (alike + other, mix(wish.seed ^ mix(name_number(way.does))))
+                // One that plays already comes before all others.
+                let is_new = way.copy.is_empty();
+                (
+                    is_new,
+                    alike + other,
+                    mix(wish.seed ^ mix(name_number(way.does))),
+                )
             };
             let best = |from: &[Way]| {
                 let all = from.iter().enumerate();
@@ -379,7 +436,9 @@ pub fn deal(wish: &Wish) -> Result<Vec<Dealt>> {
                     "there are not so many ways: ask for fewer with `many`, for fewer parts, or avoid less"
                 ),
             };
-            dealt.push(way);
+            if way.copy.is_empty() {
+                dealt.push(way);
+            }
             own.push(way);
         }
     }
@@ -490,6 +549,9 @@ pub struct Planned {
     /// What it makes that the next part uses.
     #[serde(default)]
     pub gives: String,
+    /// The file of `kit/` it is made from.
+    #[serde(default)]
+    pub copy: String,
 }
 
 impl Plan {
@@ -567,6 +629,7 @@ impl Plan {
                 )
             }));
         }
+        findings.extend(self.played_already());
         // The last one gives the result.
         let before_last = self.parts.iter().take(all - 1);
         let alone: Vec<_> = before_last
@@ -580,6 +643,22 @@ impl Plan {
             ));
         }
         findings
+    }
+
+    /// Where a part is made anew that could be copied. Whoever copies one knows of them, and may write the rest.
+    fn played_already(&self) -> Option<String> {
+        let is_game = self.parts.len() >= ready::SEVERAL;
+        if !is_game || self.parts.iter().any(|it| !it.copy.is_empty()) {
+            return None;
+        }
+        self.parts.iter().find_map(|part| {
+            let way = ready::of(activity_of(&part.name)?.name)?;
+            // One that asks the same may well be as good.
+            (way.asks != part.asks).then(|| format!(
+                "{}: this plays already, and its choice was measured: {} ({}). Put \"copy\": \"{}\" in this part and bend that file to the story (guide: parts)",
+                part.name, way.copy, way.does, way.copy
+            ))
+        })
     }
 }
 
@@ -864,7 +943,7 @@ mod tests {
         )
         .unwrap()
         .findings();
-        assert_eq!(same.len(), 1 + 1 + 1 + 4 + 1, "{same:#?}");
+        assert_eq!(same.len(), 1 + 1 + 1 + 4 + 1 + 1, "{same:#?}");
         assert!(same[0].starts_with("bag, rope are one game in 2 pictures"));
         let good = Plan::read(
             r#"{"parts": [
