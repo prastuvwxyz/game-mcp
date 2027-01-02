@@ -5,7 +5,10 @@ use std::{fs, path::Path, process::Command};
 
 use game_mcp::{
     adapter::web::WebGame,
-    domain::{report::Report, script::parse},
+    domain::{
+        report::Report,
+        script::{parse, parse_with_bot},
+    },
     port::{Game, OpenOptions},
 };
 use serde_json::{Value, json};
@@ -290,7 +293,7 @@ fn all_looks_lie_beside_each_other() {
     let page = fs::read_to_string(folder.path().join("index.html")).unwrap();
     assert!(page.matches("<iframe").count() >= 30);
     // One that suits the genre comes first.
-    let first = page.split("<iframe src='").nth(1).unwrap();
+    let first = page.split("<iframe data-src='").nth(1).unwrap();
     assert!(first.starts_with("asphalt/"), "{}", &first[..40]);
     assert!(folder.path().join("neon/font-licence.txt").is_file());
 }
@@ -515,4 +518,107 @@ fn a_background_that_moves_is_no_mistake_and_goes_on_after_the_look() {
     assert!(report.is_clean(), "{:?}", report.failed);
     let goes = "(async () => { const was = window.seen; for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); return was !== window.seen; })()";
     assert_eq!(game.eval(goes).unwrap(), "true");
+}
+
+/// Games with a world and screens of their own, that must be read on a phone held both ways; the bots below play on a
+/// wide screen. One test for each, because pictures in 3D take long without a graphics card.
+fn reads_well(genre: &str, look: &str, is_upright: bool, walk: &str) {
+    let (screen, width, height) = if is_upright {
+        ("phone", 390, 844)
+    } else {
+        ("sideways", 844, 390)
+    };
+    let folder = made(&[
+        genre,
+        "--screen",
+        screen,
+        "--look",
+        look,
+        "--language",
+        "id",
+    ]);
+    let report = play(&opened(&folder, width, height), walk);
+    assert!(report.is_clean(), "{:?} {:?}", report.failed, report.errors);
+}
+
+const FEAR: &str = "step:90 hud layout press:KeyI step:1 press:ArrowRight press:Enter step:1 wait:200 hud layout press:KeyE step:1 wait:200 hud layout press:Escape step:1 press:KeyE step:2 wait:200 hud layout";
+const CRIME: &str = "step:90 hud layout press:KeyI step:1 wait:200 hud layout press:Enter step:1 wait:200 hud layout press:Escape step:1 press:ArrowDown step:1 press:Enter step:1 wait:200 hud layout";
+const WAR: &str = "step:90 hud layout press:KeyI step:1 wait:200 hud layout press:KeyE step:1 wait:900 hud layout press:KeyE step:1 wait:900 hud layout";
+
+#[test]
+fn a_game_of_fear_can_be_read_upright() {
+    reads_well("horror", "ash", true, FEAR);
+}
+
+#[test]
+fn a_game_of_fear_can_be_read_sideways() {
+    reads_well("horror", "ash", false, FEAR);
+}
+
+#[test]
+fn a_game_of_crime_can_be_read_upright() {
+    reads_well("gta", "neon", true, CRIME);
+}
+
+#[test]
+fn a_game_of_crime_can_be_read_sideways() {
+    reads_well("gta", "neon", false, CRIME);
+}
+
+#[test]
+fn a_game_of_war_can_be_read_upright() {
+    reads_well("rf online", "tactical", true, WAR);
+}
+
+#[test]
+fn a_game_of_war_can_be_read_sideways() {
+    reads_well("rf online", "tactical", false, WAR);
+}
+
+fn played(genre: &str, script: &str, bot: &str) -> Report {
+    let folder = made(&[genre]);
+    let game = opened(&folder, 1280, 720);
+    let script = parse_with_bot(script, Some(bot)).unwrap();
+    game.play(&script).unwrap().0
+}
+
+#[test]
+fn the_house_has_a_way_out() {
+    let report = played(
+        "horror",
+        "step:20 bot:9000",
+        include_str!("../kit/bots/fright.js"),
+    );
+    assert_eq!(
+        (&report.state["end"], report.errors.len()),
+        (&"out".into(), 0),
+        "{}",
+        report.state
+    );
+}
+
+#[test]
+fn a_parcel_can_be_brought_in_time() {
+    let script = "step:20 press:KeyI step:1 press:Enter step:1 press:ArrowDown step:1 press:Enter step:1 press:Escape step:1 press:Escape step:1 bot:3600";
+    let report = played(
+        "open world crime",
+        script,
+        include_str!("../kit/bots/joyride.js"),
+    );
+    assert!(
+        report.state["money"].as_u64().unwrap() >= 1600,
+        "{}",
+        report.state
+    );
+}
+
+#[test]
+fn a_hero_or_a_place_is_refused_where_there_is_no_bag() {
+    let folder = TempDir::new().unwrap();
+    let said = Command::new(env!("CARGO_BIN_EXE_game-mcp"))
+        .args(["hud", "horror", "--place", "camp", "--folder"])
+        .arg(folder.path())
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&said.stderr).contains("a game with a bag"));
 }

@@ -1,6 +1,6 @@
 # A deep game: bag, skills, quests, shop
 
-`game-mcp hud "action rpg" --folder hud` writes all of this as a small game that can be played: town, monsters, loot, a friend, a giant. Same for `looter` and `mmorpg`. Any `--look`. Copy the files, keep your own data.
+`game-mcp hud "action rpg" --folder hud` writes all of this as a small game that can be played: town, monsters, loot, a friend, a giant. Same for `looter` and `mmorpg`. Any `--look`. Copy the files, keep your own data. Fear, crime and war have other menus: guide worlds.
 
 | File | Has |
 |---|---|

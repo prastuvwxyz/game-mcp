@@ -59,7 +59,7 @@ export class Screens {
     this.root.dataset.page = tab.id;
     this.root.replaceChildren(...(this.place ? [this.canvas ??= make('canvas')] : []), make('div', { className: 'head' }, make('h2', { textContent: tab.name }), tabs, make('div', { className: 'purse' }, ...this.purse().map(([icon, many]) => make('span', { icon }, many.toLocaleString()))), make('button', { className: 'shut', about: this.words.close, onclick: () => this.shut() }, '✕')), page, this.say_);
     tab.draw(page, this);
-    this.root.querySelectorAll('[data-rolls]').forEach((it, i) => { it.scrollTop = rolled[i] ?? 0; });
+    this.root.querySelectorAll('[data-rolls]').forEach((it, i) => { it.scrollTop = rolled[i] ?? 0; }); this.paint?.();
     const stops = this.#stops(), last = this.#keys[this.at], was = last && stops.find(it => it.dataset.key === last);
     (was ?? stops.find(it => it.closest('[data-rolls]')) ?? stops.find(it => it.dataset.key) ?? stops[0])?.focus({ preventScroll: !was });
   }

@@ -8,6 +8,8 @@
  *     const modes = new Modes(hud, { fight: ['boss', 'skill-1'], town: ['money'] });  modes.step(dt, 'town');
  */
 const put = (parent, className) => Object.assign(parent.appendChild(document.createElement('div')), { className });
+/** Built, never written as HTML: names and signs may come from a server or another player. */
+const signed = (icon, ...tags) => { const el = document.createElement('div'), i = el.appendChild(document.createElement('i')); if (/^[\w-]+$/.test(icon)) i.style.backgroundImage = `var(--icon-${icon})`; for (const tag of tags) el.append(document.createElement(tag)); return el; };
 const same = (parent, list, fresh) => { // one box for each id, in this order, made once
   const own = parent.boxes ??= new Map(), wanted = new Set(list.map(it => it.id));
   for (const [id, el] of own) if (!wanted.has(id)) { el.remove(); own.delete(id); }
@@ -21,7 +23,7 @@ const set = (el, name, value) => { if (el.style.getPropertyValue(name) !== value
 export const effects = (most = 6) => (el, all) => {
   const box = host(el); box.className = 'effects';
   const list = [...all].sort((a, b) => !!b.bad - !!a.bad || (b.weight ?? 0) - (a.weight ?? 0) || (a.left ?? 1e9) - (b.left ?? 1e9)), shown = list.slice(0, most), more = list.length - shown.length;
-  const own = same(box, shown, it => { const el = document.createElement('div'); el.innerHTML = `<i style="background-image:var(--icon-${it.icon})"></i><b></b>`; el.className = it.bad ? 'bad' : 'good'; el.title = it.name ?? it.id; return el; });
+  const own = same(box, shown, it => { const el = signed(it.icon, 'b'); el.className = it.bad ? 'bad' : 'good'; el.title = it.name ?? it.id; return el; });
   for (const it of shown) { const el = own.get(it.id), text = it.count > 1 ? it.count : it.of && it.left < 10 ? Math.ceil(it.left) : ''; set(el, '--left', (it.of ? it.left / it.of : 1).toFixed(2)); if (el.lastChild.textContent !== `${text}`) el.lastChild.textContent = text; el.classList.toggle('ends', it.left < 3); }
   box.dataset.more = more > 0 ? `+${more}` : '';
 };
@@ -29,14 +31,14 @@ export const effects = (most = 6) => (el, all) => {
 /** Who is hurt stands out by itself; who is down gets a sign, not only a grey bar. */
 export const team = () => (el, all) => {
   const box = host(el); box.className = 'team';
-  const own = same(box, all, it => { const el = document.createElement('div'); el.innerHTML = `<i style="background-image:var(--icon-${it.icon})"></i><span></span><u></u>`; el.querySelector('span').textContent = it.name ?? it.id; return el; });
+  const own = same(box, all, it => { const el = signed(it.icon, 'span', 'u'); el.querySelector('span').textContent = it.name ?? it.id; return el; });
   for (const it of all) { const el = own.get(it.id); set(el, '--health', it.health.toFixed(2)); el.classList.toggle('hurt', it.health > 0 && it.health < 0.35); el.classList.toggle('down', it.health <= 0); }
 };
 
 /** The skills on a computer: the key on each, a shade while it waits, and another one when only the mana is missing. */
 export const hotbar = () => (el, all) => {
   const box = host(el); box.className = 'hotbar';
-  const own = same(box, all, it => { const el = document.createElement('div'); el.innerHTML = `<i style="background-image:var(--icon-${it.icon})"></i><kbd></kbd>`; el.lastChild.textContent = it.key; return el; });
+  const own = same(box, all, it => { const el = signed(it.icon, 'kbd'); el.lastChild.textContent = it.key; return el; });
   for (const it of all) { const el = own.get(it.id); set(el, '--wait', (it.wait ?? 0).toFixed(2)); el.classList.toggle('dry', !!it.isDry); }
 };
 

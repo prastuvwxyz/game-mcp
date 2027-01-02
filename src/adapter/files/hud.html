@@ -14,6 +14,7 @@ body { margin: 0; background: #000; overflow: hidden; touch-action: none } canva
 import { Alive } from './alive.js';
 import { Hud } from './hud.js';
 import { Settings } from './settings.js';
+import { loop } from './loop.js';
 import { SettingsMenu } from './menu.js';
 import { Stick } from './stick.js';
 
@@ -118,6 +119,6 @@ const game = window.game = {
 game.step(1);
 if (!new URLSearchParams(location.search).has('manual')) {
   addEventListener('keydown', e => { if (e.code === 'Escape' && game.scene === 'play') game.press(e.code); });
-  requestAnimationFrame(function loop() { game.step(1); requestAnimationFrame(loop); });
+  loop(steps => game.step(steps));
 }
 </script>

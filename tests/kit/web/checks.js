@@ -33,6 +33,18 @@ import { resolver, roll, shuffle, draw as drawCards, worth } from './cards.js';
 import { Settings } from './settings.js';
 import { habits } from './habits.js';
 import * as gear from './gear.js';
+import * as packing from './pack.js';
+import * as rigging from './rig.js';
+import * as trade from './exchange.js';
+import { Heat } from './heat.js';
+import { Screens } from './screens.js';
+import { due } from './loop.js';
+import { Mouse } from './mouse.js';
+import { Wheel, slice as sliceOf } from './wheel.js';
+import { War } from './war.js';
+import { sectors } from './sectors.js';
+import { way as wayInCity } from './ways.js';
+import * as widgets from './widgets.js';
 import { prove, answers } from './prove.js';
 import { Big, price, affordable } from './big.js';
 import { songClock, tempo, Judge, lateness, Ahead } from './beat.js';
@@ -1061,6 +1073,49 @@ const threw = run => { try { run(); return null; } catch (error) { return error.
   same('first the one before it', gear.learn(tree, hero, 'b', 9), 'needs'); same('learned', [gear.learn(tree, hero, 'a', 9), hero.points, hero.learned.a], [null, 1, 1]); same('too few points', gear.learn(tree, hero, 'b', 9), 'points'); same('not yet', gear.learn(tree, hero, 'c', 4), 'level');
   gear.learn(tree, hero, 'a', 9); same('no more than there is', gear.learn(tree, hero, 'a', 9), 'full'); gear.forget(tree, hero); same('all points come back', [hero.points, hero.learned], [2, {}]);
   same('a save is plain data', JSON.parse(JSON.stringify(hero)), hero);
+}
+
+{
+  const own = { wide: 4, high: 2, items: [] }, gun = { id: 'g', kind: 'gun', size: [3, 1] }, long = { id: 'l', kind: 'pipe', size: [2, 1] };
+  same('it lies where there is room', [packing.add(own, gun), own.items[0].x, own.items[0].y], [null, 0, 0]); packing.add(own, { id: 'b', kind: 'box', size: [2, 1] }); same('no room left for two', packing.add(own, { ...long, size: [2, 2] }), 'full');
+  same('nothing on top of another', [packing.move(own, 'b', 0, 0), packing.move(own, 'b', 9, 0), packing.move(own, 'b', 2, 1)], ['taken', 'taken', null]);
+  const tall = { wide: 2, high: 3, items: [{ id: 'a', kind: 'x', size: [1, 3], x: 0, y: 0 }] }; same('it is turned to fit', [packing.add(tall, { id: 'c', kind: 'y', size: [3, 1] }), tall.items[1].turned], [null, true]);
+  const pile = { wide: 1, high: 2, items: [] }; packing.add(pile, { id: 'p', kind: 'shell', size: [1, 1], most: 6, count: 4 }); same('all of it or nothing', [packing.add(pile, { id: 'q', kind: 'shell', size: [1, 1], most: 6, count: 5 }), packing.count(pile, 'shell'), packing.add(pile, { id: 'r', kind: 'shell', size: [1, 1], most: 6, count: 5 }), packing.count(pile, 'shell')], [null, 9, 'full', 9]);
+  same('spent from the smallest pile', [packing.spend(pile, 'shell', 4), packing.count(pile, 'shell'), packing.spend(pile, 'shell', 99)], [4, 5, 5]);
+  const mix = { wide: 2, high: 1, items: [] }; packing.add(mix, { id: '1', kind: 'herb', size: [1, 1] }); packing.add(mix, { id: '2', kind: 'oil', size: [1, 1] }); const big = [{ of: ['oil', 'herb'], gives: { kind: 'kit', size: [3, 1] } }]; same('too large: nothing has happened', [packing.combine(mix, '1', '2', big), mix.items.length, packing.combine(mix, '1', '1', big)], ['full', 2, 'useless']); big[0].gives.size = [2, 1]; same('two become one', [packing.combine(mix, '1', '2', big), mix.items.map(it => it.kind)], [null, ['kit']]);
+}
+{
+  const heat = new Heat(); heat.crime(1); same('one star', heat.stars, 1); heat.crime(1); heat.crime(0.3); same('the same blow counts once', heat.stars, 1); for (let i = 0; i < 60; i++) heat.step(1 / 60, true); heat.crime(3.6); same('and then more', heat.stars, 3); for (let i = 0; i < 600; i++) heat.step(1 / 60, true); same('seen, it stays', [heat.stars, heat.isHidden], [3, false]); for (let i = 0; i < 60 * 16; i++) heat.step(1 / 60, false); same('out of sight it ends', heat.stars, 0);
+  same('up, right, down, left', [[0, -1], [1, 0], [0, 1], [-1, 0]].map(it => sliceOf(...it, 4)), [0, 1, 2, 3]);
+  const grid = { pitch: 60, blocks: 6 }; same('straight on in the same street', wayInCity(grid, { x: 240, z: 120 }, { x: 240, z: 93 }), [[240, 120], [240, 93]]); same('no way back and forth', wayInCity(grid, { x: 124, z: 214 }, { x: 240, z: 93 }), [[120, 214], [120, 180], [240, 180], [240, 93]]);
+}
+{
+  const legs = { id: 'l', slot: 'legs', weight: 0, power: 10, carry: 30, stats: { speed: 9 } }, core = { id: 'c', slot: 'core', weight: 10, power: -40, stats: { armour: 5 } }, arm = (id, weight, power, damage) => ({ id, slot: 'arm', weight, power, stats: { damage } }), own = { legs, core, left: arm('a', 5, 5, 3), right: arm('b', 5, 5, 3) };
+  same('it says why not', [rigging.refuse(own, 'left', arm('h', 16, 1, 9)), rigging.refuse(own, 'left', arm('p', 1, 26, 9)), rigging.refuse(own, 'head', arm('x', 1, 1, 1)), rigging.refuse(own, 'left', arm('o', 15, 25, 9))], ['weight', 'power', 'slot', null]); same('and leaves it as it was', [rigging.fit(own, 'left', arm('h', 16, 1, 9)), own.left.id], ['weight', 'a']); same('what changes, the most first', rigging.changes(own, 'left', arm('o', 15, 25, 9))[0], { stat: 'damage', now: 6, then: 12, by: 6 });
+  const market = { offers: [{ kind: 'ore', count: 2, price: 12 }, { kind: 'ore', count: 3, price: 10 }], past: { ore: [10] } }, purse = { money: 60, goods: {} }; same('the cheapest first', trade.quote(market.offers, 'ore', 4), 42); same('bought', [trade.buy(market, purse, 'ore', 4), purse.money, purse.goods.ore, market.offers.length], [null, 18, 4, 1]); same('no more than there is, or than I have', [trade.buy(market, purse, 'ore', 2), trade.offer(market, purse, 'ore', 5, 1)], ['few', 'few']); same('the fee goes at once', [trade.offer(market, purse, 'ore', 4, 50), purse.money, purse.goods.ore], [null, 8, 0]);
+  const land = sectors({ rings: 1, owner: (q, r) => (r > 0 ? 'iron' : 'wild') }); same('seven places, two are ours', [land.list.length, land.list.filter(it => it.owner === 'iron').length, land.next(land.by.get('0,0')).length, land.isFront(land.by.get('0,0')), land.isFront(land.by.get('1,-1'))], [7, 2, 6, true, false]);
+  const fight = () => { const war = new War({ places: [{ id: 'A', x: 0, z: 0 }], bases: { iron: [0, 60], light: [-60, -30], wild: [60, -30] }, each: 8, lasts: 60 }), seen = { shot: 0, fell: 0, taken: 0, won: 0 }; for (let i = 0; i < 60 * 61; i++) for (const it of war.step(1 / 60)) for (const k in seen) if (it[k]) seen[k]++; return [war, seen]; }, [war, seen] = fight(); same('they shoot, fall, take the place, and it ends once', [seen.shot > 50, seen.fell > 5, seen.taken > 0, seen.won, war.men.every(it => Number.isFinite(it.x + it.z + it.turn))], [true, true, true, 1, true]); same('the same dice, the same war', fight()[0].score, war.score);
+}
+{
+  const mix = { wide: 4, high: 1, items: [] }, mixes = [{ of: ['oil', 'herb'], gives: { kind: 'kit', size: [1, 1] } }]; packing.add(mix, { id: 'a', kind: 'oil', size: [1, 1], most: 3, count: 2 }); packing.add(mix, { id: 'b', kind: 'herb', size: [1, 1], most: 3, count: 2 }); packing.combine(mix, 'a', 'b', mixes); packing.combine(mix, 'a', 'b', mixes); same('no name twice', new Set(mix.items.map(it => it.id)).size, 2);
+  const market = { offers: [{ kind: 'ore', count: 5, price: 9 }], past: { ore: [9] } }, purse = { money: 100, goods: { ore: 10 } }; same('nothing from nothing', [trade.offer(market, purse, 'ore', -5, 100), trade.offer(market, purse, 'ore', 2, -1), trade.offer(market, purse, 'ore', 0.5, 10), trade.buy(market, purse, 'ore', 0), trade.buy(market, purse, 'ore', -3), purse.money, purse.goods.ore], ['few', 'few', 'few', 'few', 'few', 100, 10]);
+  trade.offer(market, purse, 'ore', 10, 8); same('nobody buys his own', trade.quote(market.offers, 'ore', 5), 45); const mine = market.offers.find(it => it.isMine); trade.takeBack(market, purse, mine); trade.takeBack(market, purse, mine); same('back once, without the fee', [purse.goods.ore, purse.money, market.offers.length], [10, 96, 1]); trade.offer(market, purse, 'ore', 10, 8); const again = market.offers.find(it => it.isMine); trade.sold(market, purse, again); trade.sold(market, purse, again); same('paid once', [purse.money, purse.goods.ore], [172, 0]);
+  const heat = new Heat(); heat.crime(0.45); heat.crime(4.5); same('the worst counts', heat.stars, 3);
+  const steps = hz => { const count = due(); let sum = 0; for (let i = 1; i <= hz * 2; i++) sum += count(i * 1000 / hz); return sum; }; same('the same speed on every screen', [30, 60, 90, 120, 144].map(hz => Math.abs(steps(hz) - 120) <= 2), Array(5).fill(true)); const count = due(); count(0); same('after a pause it goes on', count(60000), 4);
+}
+{ // the mouse: a menu lets it go, the first Escape opens the menu. A browser without a window keeps no mouse, so it is played here
+  const canvas = document.createElement('canvas'), turned = []; let inside = null, scene = 'play', lost = 0; const tell = it => { inside = it; document.dispatchEvent(new Event('pointerlockchange')); };
+  Object.defineProperty(document, 'pointerLockElement', { get: () => inside, configurable: true }); document.exitPointerLock = () => tell(null); canvas.requestPointerLock = () => tell(canvas); const push = () => document.dispatchEvent(new MouseEvent('mousemove', { movementX: 3 }));
+  const mouse = new Mouse(canvas, { move: dx => turned.push(dx), isPlaying: () => scene === 'play', lost: () => { lost++; scene = 'menu'; } }); push(); mouse.keep(); push(); scene = 'menu'; mouse.free(); push(); same('a menu lets it go', [turned.length, inside, lost], [1, null, 0]); scene = 'play'; mouse.again(); same('and back after it', inside === canvas, true); tell(null); same('Escape opens the menu once', [lost, scene], [1, 'menu']);
+  delete document.pointerLockElement; delete document.exitPointerLock;
+  const chosen = [], wheel = new Wheel(document.body, { items: () => ['a', 'b', 'c', 'd'].map(id => ({ id, name: id })), choose: id => chosen.push(id) }); wheel.root.style.cssText = 'position:fixed;left:0;top:0;width:200px;height:200px'; const up = (x, y) => { wheel.open(); wheel.root.dispatchEvent(new PointerEvent('pointerup', { clientX: x, clientY: y })); }; up(100, 100); up(100, 700); same('beside the ring nothing is chosen', [chosen, wheel.isOpen], [[], false]); up(170, 100); same('on it, that one', chosen, ['b']); wheel.root.remove();
+}
+{ // what a place lays on its things lies there at once, and a slow machine is not late
+  const page = it => { it.append(Object.assign(document.createElement('button'), { className: 'mark', textContent: 'x' })); }, seen = [], place = { views: { a: [0, 0], b: [1, 0] }, paint: (pen, w, h, [at]) => { seen.push(at); document.querySelectorAll('.mark').forEach(it => { it.style.left = '7px'; }); } };
+  const screens = new Screens(document.body, { place, tabs: [{ id: 'a', name: 'A', icon: 'bag', draw: page }, { id: 'b', name: 'B', icon: 'bag', draw: page }] }); screens.open('a'); screens.show('b'); same('on its way', screens.root.hasAttribute('data-walks'), true); same('laid at once', document.querySelector('.mark').style.left, '7px'); const until = performance.now() + 900; while (performance.now() < until); screens.draw(); same('one slow picture later the camera is there', [seen.at(-1) > 0.99, screens.root.hasAttribute('data-walks')], [true, false]); screens.shut(); screens.remove();
+}
+{ // names and signs from another player are never HTML
+  const evil = 'x)"><img src=x onerror="window.evil=1">', el = () => document.body.appendChild(document.createElement('div')), all = [el(), el(), el()]; widgets.effects()(all[0], [{ id: 'a', icon: evil, left: 1, of: 2 }]); widgets.team()(all[1], [{ id: 'b', icon: evil, name: evil, health: 1 }]); widgets.hotbar()(all[2], [{ id: 'c', icon: evil, key: evil }]); await new Promise(done => setTimeout(done, 30)); same('no HTML from a name', [all.map(it => it.querySelectorAll('img').length), window.evil], [[0, 0, 0], undefined]); all.forEach(it => it.remove());
 }
 
 {
