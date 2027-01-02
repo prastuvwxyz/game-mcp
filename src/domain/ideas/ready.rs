@@ -8,7 +8,7 @@ use crate::domain::random::mix;
 
 /// So many parts make a game, and so many of them play already.
 pub const SEVERAL: usize = 3;
-const LEAST: usize = 2;
+const LEAST: usize = 3;
 
 /// A file of `kit/web/` and the activities it can be.
 struct Ready {
@@ -38,7 +38,7 @@ const fn part(
     }
 }
 
-static ALL: [Ready; 3] = [
+static ALL: [Ready; 7] = [
     Ready {
         way: part(
             "kit/web/haggle.js",
@@ -83,6 +83,56 @@ static ALL: [Ready; 3] = [
             "searching a place",
             "hunting/tracking",
         ],
+    },
+    Ready {
+        way: part(
+            "kit/web/doubt.js",
+            "logic",
+            "pick",
+            "hears where people say they come from, compares it with what can be seen of them, and some of them lie",
+            "believe, send away, or spend one of few questions; and the rich ones have most to give and to take",
+        ),
+        plays: &["questioning a suspect", "talking/persuading"],
+    },
+    Ready {
+        way: part(
+            "kit/web/stow.js",
+            "space",
+            "drag",
+            "packs things of many shapes into a small hold, where they fall down and iron breaks the glass under it",
+            "what stays behind, and the good place now or kept for something better that comes next",
+        ),
+        plays: &[
+            "packing/moving house",
+            "sorting/warehouse work",
+            "delivering",
+        ],
+    },
+    Ready {
+        way: part(
+            "kit/web/tend.js",
+            "care",
+            "place",
+            "has too little food and warmth for three creatures each evening, and sees from their bodies what they lack",
+            "the one that is asked for tonight, the one for tomorrow, or the one that will not last",
+        ),
+        plays: &[
+            "caring for an animal",
+            "farming/gardening",
+            "healing/surgery",
+            "teaching/training",
+            "rescuing people/fire fighting",
+        ],
+    },
+    Ready {
+        way: part(
+            "kit/web/dark.js",
+            "search",
+            "hold",
+            "hears things tick somewhere in the dark, and lights a lamp that burns down",
+            "listen once more or spend the light now; the small thing that ticks often or the large one",
+        ),
+        plays: &["searching a place", "mining/digging", "hunting/tracking"],
     },
 ];
 
@@ -161,13 +211,29 @@ mod tests {
             let copy = format!("\"copy\": \"kit/web/{file}.js\"");
             assert_eq!(plan.matches(&copy).count(), 1, "{plan}");
         }
-        assert!(!plan.contains("sneak.js\""));
+        assert_eq!(plan.matches("\"copy\"").count(), LEAST, "{plan}");
         assert!(page.contains("Also ready to copy"), "{page}");
-        assert!(page.contains("kit/web/sneak.js: fetches"));
     }
 
     #[test]
-    fn a_game_of_several_parts_has_two_also_where_no_word_fits() {
+    fn two_games_do_not_get_the_same_ones() {
+        let of = |about: &str| {
+            let wish = Wish {
+                about: about.to_owned(),
+                parts: ["a", "b", "c", "d"].map(|it| format!("{it}xylo")).to_vec(),
+                ..Wish::default()
+            };
+            copies(&deal(&wish).unwrap()).collect::<BTreeSet<_>>()
+        };
+        let games = ["a hotel", "a farm", "a train", "a circus", "a lighthouse"].map(of);
+        assert!(
+            games.iter().collect::<BTreeSet<_>>().len() >= 4,
+            "{games:?}"
+        );
+    }
+
+    #[test]
+    fn a_game_of_several_parts_has_some_also_where_no_word_fits() {
         for seed in 0..40 {
             let wish = Wish {
                 parts: [
@@ -183,7 +249,7 @@ mod tests {
             };
             let dealt = deal(&wish).unwrap();
             let ready = dealt.iter().filter(|it| !it.ways[0].copy.is_empty());
-            assert_eq!(ready.count(), 2, "seed {seed}");
+            assert_eq!(ready.count(), LEAST, "seed {seed}");
         }
     }
 
@@ -197,7 +263,7 @@ mod tests {
                 )
             };
             let parts = [
-                part("harvesting-crops", "search", "pick", ""),
+                part("swimming", "search", "pick", ""),
                 part("selling-at-dock", "trade", "tap", copy),
                 part("repairing-fence", "craft", "drag", ""),
             ];

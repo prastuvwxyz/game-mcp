@@ -390,7 +390,9 @@ pub fn deal(wish: &Wish) -> Result<Vec<Dealt>> {
     let ready = if is_whole {
         vec![None; parts.len()]
     } else {
-        ready::share_out(&names, wish.seed, is_wanted)
+        // The story counts too, as few think of another seed.
+        let seed = wish.seed ^ name_number(&wish.about);
+        ready::share_out(&names, seed, is_wanted)
     };
     // Known from the start, so that no part before them gets the same.
     let mut promised: Vec<Way> = ready.iter().copied().flatten().collect();

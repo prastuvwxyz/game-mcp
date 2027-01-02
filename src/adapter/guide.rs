@@ -25,17 +25,21 @@ macro_rules! code {
 }
 
 #[rustfmt::skip]
-const TOPICS: [(&str, &str, &str); 152] = [
+const TOPICS: [(&str, &str, &str); 156] = [
     page!("start", "workflow", "from idea to a tested game, step by step"),
     page!("start", "hook", "the window.game / GameHook contract, with code"),
     page!("check", "tape", "record a person playing, and play it again as a test"),
     page!("check", "team", "one command that checks a game, compares pictures and writes a report, also in CI"),
     page!("start", "code", "how to lay out the code: folders, layers, names, tests, saves; three.js and Unity"),
     page!("start", "ideas", "one activity as many games, in any genre; different ways for the parts of a game; is a plan one game in many pictures?"),
-    page!("start", "parts", "three activities that play already, to copy into a game: haggle, dare, sneak; how to join them and make them yours"),
+    page!("start", "parts", "activities that play already, to copy into a game: haggle, dare, sneak, doubt, stow, tend, dark; how to join them and make them yours"),
     code!("kit/web/haggle.js", "code: a part that plays: sell to guests who have heard the last price, and read their eyes"),
     code!("kit/web/dare.js", "code: a part that plays: push three things on, each with its own temper, before one bursts"),
     code!("kit/web/sneak.js", "code: a part that plays: fetch things behind the back of somebody who turns around"),
+    code!("kit/web/doubt.js", "code: a part that plays: who lies about where they come from? Signs that may deceive, and few questions"),
+    code!("kit/web/stow.js", "code: a part that plays: pack what falls into a small hold, and leave the rest behind"),
+    code!("kit/web/tend.js", "code: a part that plays: three creatures, and each evening too little for all"),
+    code!("kit/web/dark.js", "code: a part that plays: find what ticks in the dark, with a lamp that burns down"),
     page!("start", "genres", "what to build first and what to test: action, platformer, RPG, MMO, puzzle, racing, strategy..."),
     page!("rules", "puzzle", "levels that can be solved, proof of it, making levels, undo and hints"),
     code!("kit/web/prove.js", "code: the shortest way through a puzzle, or proof that there is none; is there exactly one answer?"),
@@ -299,7 +303,7 @@ mod tests {
         let text = fs::read_to_string(folder.path().join("plan.json")).unwrap();
         let plan = ideas::Plan::read(&text).unwrap();
         let named: Vec<_> = plan.parts.iter().filter(|it| !it.copy.is_empty()).collect();
-        assert_eq!(named.len(), 2);
+        assert_eq!(named.len(), 3);
         for part in named {
             let name = part.copy.rsplit('/').next().unwrap();
             assert!(folder.path().join(name).exists(), "{name}");

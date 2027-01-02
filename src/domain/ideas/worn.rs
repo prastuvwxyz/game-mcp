@@ -62,7 +62,7 @@ const ALL: [Worn; 4] = [
         together: &[],
         instead: [
             "guests hint at what they want and do not say it: read them, offer something, and remember who liked what",
-            "fewer portions than guests: choose who gets one, and each of them comes back later with a favour or a grudge",
+            "fewer portions than guests: choose who gets one, and each of them comes back later with a favour or a grudge (close to it, and plays already: kit/web/tend.js)",
             "no queue: set out the table before they come, then watch who stops, who walks on, and rearrange it",
         ],
     },
