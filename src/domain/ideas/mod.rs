@@ -9,6 +9,7 @@
 
 mod genre;
 mod ready;
+mod start;
 mod worn;
 
 use std::{
@@ -22,6 +23,7 @@ use serde::Deserialize;
 
 use super::random::mix;
 pub use genre::{Genre, genre, genres};
+pub use start::files;
 pub use worn::worn_out;
 
 const WAYS: &str = include_str!("ways.txt");

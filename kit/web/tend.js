@@ -1,28 +1,28 @@
 // A part of a game that plays already: three creatures, and every evening too little for all. Whoever is well gives,
 // and each night somebody asks for what one of them gives; whoever is neglected falls ill, and then goes. Copy it, change words, numbers and picture,
-// keep the choice. Beasts in a hard winter, plants in a drought, patients, guests, children. Guide: parts.
+// keep the choice. Beasts in winter, plants in a drought, patients, children. Guide: parts.
 //
-//   const it = tend({ seed: 7, evenings: 7 });
+//   const it = tend({ seed: 7, evenings: 7, names: ['Goat', 'Cow', 'Hen'], gives: ['bowl', 'blanket'] });
 //   step(it, { finger, held, pressed });     // 60 times a second; finger: { x, y } or null; Sets of KeyboardEvent.code
 //   draw(it, pen);                           // a 2D canvas, 390 wide and 700 high
 //   if (it.over) next(it.kept, it.beasts);   // beasts: who is `gone`, and how close the others are: they can help later
 //
 // The choice: who gets it tonight. The one that is asked for now, the one for tomorrow, or the one that will not last;
-// frost comes, and they warm each other, so whoever is lost is missed.
+// they warm each other, so whoever is lost is missed.
 
 const X = [70, 195, 320], HOUSE = 300;
-const GIVES = { bowl: [30, 560, 150, 84], blanket: [210, 560, 150, 84] };
+const GIVES = { bowl: [30, 560, 150, 84], blanket: [210, 560, 150, 84] }, SLEEP = [255, 500, 105, 44];
 const KEYS = { Digit1: ['bowl', 0], Digit2: ['bowl', 1], Digit3: ['bowl', 2], KeyQ: ['blanket', 0], KeyW: ['blanket', 1], KeyE: ['blanket', 2] };
 const MOST = 5;                                                   // so hungry or cold is ill
 
 const roll = it => { it.dice = it.dice * 48271 % 2147483647; return it.dice / 2147483647; };
 
-export function tend({ seed = 1, evenings = 7, things = 4 } = {}) {
-  const it = { dice: Math.floor(Math.abs(seed)) % 2147483646 + 1, evening: 1, evenings, each: things, left: things, kept: 0, frost: [], wanted: [], beasts: [], wait: 0, says: 'Drag a bowl or a blanket to one of them.', over: false, finger: true, grip: null };
+export function tend({ seed = 1, evenings = 7, things = 4, names = ['Goat', 'Cow', 'Hen'], gives = ['bowl', 'blanket'] } = {}) {
+  const it = { labels: { bowl: gives[0], blanket: gives[1] }, dice: Math.floor(Math.abs(seed)) % 2147483646 + 1, evening: 1, evenings, each: things, left: things, kept: 0, frost: [], wanted: [], beasts: [], wait: 0, says: `Take ${gives[0]} or ${gives[1]}, then one of them.`, over: false, finger: true, grip: null };
   for (let i = 0; i < 5; i++) roll(it);
   for (let i = 0; i <= evenings + 1; i++) { it.frost.push(roll(it) < 0.35); it.wanted.push(Math.floor(roll(it) * 3)); }
-  const kinds = [{ name: 'Goat', eats: 1, feels: 1, gives: 2 }, { name: 'Cow', eats: 2, feels: 1, gives: 3 }, { name: 'Hen', eats: 1, feels: 2, gives: 3 }];
-  while (kinds.length) it.beasts.push({ ...kinds.splice(Math.floor(roll(it) * kinds.length), 1)[0], hunger: 2, cold: 2, nights: 0, ill: false, gone: false });
+  const kinds = [{ name: names[0], eats: 1, feels: 1, gives: 2 }, { name: names[1], eats: 2, feels: 1, gives: 3 }, { name: names[2], eats: 1, feels: 2, gives: 3 }];
+  while (kinds.length) it.beasts.push({ ...kinds.splice(Math.floor(roll(it) * kinds.length), 1)[0], hunger: 2, cold: 2, ill: false, gone: false });
   return it;
 }
 
@@ -32,7 +32,7 @@ export function give(it, what, i) {
   const need = what === 'bowl' ? 'hunger' : 'cold';
   if (!beast[need]) { it.says = `${beast.name} does not want it.`; return; }
   beast[need] = Math.max(0, beast[need] - 2); it.left--;
-  it.says = `${beast.name}: ${what}.`;
+  it.says = `${beast.name}: ${it.labels[what]}.`;
   if (!it.left) it.wait = 45;
 }
 
@@ -42,7 +42,7 @@ export const isWell = beast => !beast.gone && beast.hunger <= 1 && beast.cold <=
 function night(it) {
   const told = [];
   for (const beast of it.beasts.filter(other => !other.gone)) {
-    if (isWell(beast)) { beast.nights++; beast.ill = false; const got = beast.gives * (it.beasts[it.wanted[it.evening]] === beast ? 6 : 1); it.kept += got; told.push(`${beast.name} gives ${got}`); } else beast.nights = 0;
+    if (isWell(beast)) { beast.ill = false; const got = beast.gives * (it.beasts[it.wanted[it.evening]] === beast ? 6 : 1); it.kept += got; told.push(`${beast.name} gives ${got}`); }
     // They warm each other: an empty place makes it colder for the rest.
     beast.hunger += beast.eats; beast.cold += beast.feels + Number(it.frost[it.evening]) + it.beasts.filter(other => other.gone).length;
     if (Math.max(beast.hunger, beast.cold) <= MOST) continue;
@@ -60,11 +60,15 @@ export function step(it, { finger = null, pressed = new Set() } = {}) {
   if (it.over) return;
   if (it.wait && !--it.wait) night(it);
   for (const code of pressed) if (KEYS[code]) give(it, ...KEYS[code]);
-  if (pressed.has('Enter') && !it.wait) it.wait = 20;                  // keep the rest: it is lost
+  if (pressed.has('Enter') && !it.wait) it.wait = 20;
   // A finger that is still down from the part before does not count.
-  if (finger && !it.finger) it.grip = Object.keys(GIVES).find(name => inside(finger, GIVES[name])) ?? null;
+  if (finger && !it.finger) {
+    it.grip = Object.keys(GIVES).find(name => inside(finger, GIVES[name])) ?? it.grip;
+    if (inside(finger, SLEEP) && !it.wait) it.wait = 20;
+  }
+  // Dragged there, or one touched after the other.
+  if (!finger && it.finger && it.grip && it.at.y < SLEEP[1]) give(it, it.grip, X.findIndex(x => Math.abs(x - it.at.x) < 62));
   if (finger) it.at = finger;
-  if (!finger && it.grip) { if (it.at.y < 530) give(it, it.grip, X.findIndex(x => Math.abs(x - it.at.x) < 62)); it.grip = null; }
   it.finger = Boolean(finger);
   it.time = (it.time ?? 0) + 1;
 }
@@ -80,7 +84,7 @@ export function draw(it, pen) {
   it.beasts.forEach((beast, i) => {
     box(X[i] - 58, HOUSE - 130, 116, 220, '#2f343d');
     if (beast.gone) { text('gone', X[i], HOUSE, 17, '#8a8f99'); return; }
-    // No bars: it gets thin and its mouth opens when hungry, it trembles and turns blue when cold.
+    // No bars: thin and open-mouthed when hungry, trembling and blue when cold.
     const x = X[i] + Math.sin(it.time * 1.3 + i) * Math.max(0, beast.cold - 1) * 1.1, wide = 42 - beast.hunger * 5;
     pen.beginPath(); pen.ellipse(x, HOUSE + 20, wide, 34, 0, 0, 7); pen.fillStyle = beast.ill ? '#7d8a6a' : ['#c9a27e', '#c2a48a', '#b3a59a', '#9aa5b0', '#86a3c0', '#74a0cf'][beast.cold]; pen.fill();
     disc(x, HOUSE - 34, 24, '#d8c3a5'); disc(x - 8, HOUSE - 38, 3, '#222'); disc(x + 8, HOUSE - 38, 3, '#222');
@@ -89,7 +93,7 @@ export function draw(it, pen) {
     if (it.wanted[it.evening] === i) text('★ tonight', X[i], HOUSE - 104, 17, '#e0b64a');
     else if (it.wanted[it.evening + 1] === i && it.evening < it.evenings) text('tomorrow', X[i], HOUSE - 104, 14, '#9a8a5a');
   });
-  text(`${it.left} left to give tonight`, 195, 530, 18);
-  for (const [name, place] of Object.entries(GIVES)) { box(...place, it.wait ? '#4b505b' : '#dcdcdc'); text(name, place[0] + 75, place[1] + 48, 20, '#1d1f24'); }
-  if (it.grip) { disc(it.at.x, it.at.y, 26, it.grip === 'bowl' ? '#d9c36a' : '#9fb4d9'); }
+  text(`${it.left} left to give tonight`, 130, 528); box(...SLEEP, '#4b505b'); text('Sleep', SLEEP[0] + 52, 528);
+  for (const [name, place] of Object.entries(GIVES)) { box(...place, it.wait ? '#4b505b' : it.grip === name ? '#d9c36a' : '#dcdcdc'); text(it.labels[name], place[0] + 75, place[1] + 48, 20, '#1d1f24'); }
+  if (it.grip && it.finger) disc(it.at.x, it.at.y, 26, '#d9c36a');
 }

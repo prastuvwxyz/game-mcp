@@ -14,22 +14,23 @@ const PLACES = {
   hills: { coat: 'dusty', shoes: 'muddy', bag: 'basket', hands: 'stained' },
   town: { coat: 'dry', shoes: 'clean', bag: 'case', hands: 'soft' },
 };
-const SIGNS = ['coat', 'shoes', 'bag', 'hands'];
 const FITS = 0.6;                                                 // so often a sign tells where somebody was
 const BUTTONS = { in: [14, 612, 114, 70], ask: [138, 612, 114, 70], away: [262, 612, 114, 70] };
 const KEYS = { Enter: 'in', Space: 'ask', Escape: 'away', Digit1: 'in', Digit2: 'ask', Digit3: 'away' };
 
 const roll = it => { it.dice = it.dice * 48271 % 2147483647; return it.dice / 2147483647; };
 const pick = (it, list) => list[Math.floor(roll(it) * list.length)];
-const other = (it, name) => pick(it, Object.keys(PLACES).filter(place => place !== name));
+const other = (it, name) => pick(it, Object.keys(it.places).filter(place => place !== name));
 
-export function doubt({ seed = 1, people = 9, questions = 9 } = {}) {
-  const it = { dice: Math.floor(Math.abs(seed)) % 2147483646 + 1, kept: 0, hurt: 0, fooled: 0, questions, line: [], wait: 0, says: '', over: false, finger: true };
+/** `places`: your own, each with the same four signs. */
+export function doubt({ seed = 1, people = 9, questions = 9, places = PLACES } = {}) {
+  const it = { places, dice: Math.floor(Math.abs(seed)) % 2147483646 + 1, kept: 0, hurt: 0, fooled: 0, questions, line: [], wait: 0, says: '', over: false, finger: true };
   for (let i = 0; i < 5; i++) roll(it);
+  const marks = Object.keys(Object.values(places)[0]);
   for (let i = 0; i < people; i++) {
-    const from = pick(it, Object.keys(PLACES)), lies = roll(it) < 0.45;
-    const signs = Object.fromEntries(SIGNS.map(sign => [sign, PLACES[roll(it) < FITS ? from : other(it, from)][sign]]));
-    it.line.push({ claims: lies ? other(it, from) : from, lies, worth: pick(it, [1, 2, 3, 6, 9]), signs, seen: [pick(it, SIGNS)] });
+    const from = pick(it, Object.keys(places)), lies = roll(it) < 0.45;
+    const signs = Object.fromEntries(marks.map(sign => [sign, places[roll(it) < FITS ? from : other(it, from)][sign]]));
+    it.line.push({ claims: lies ? other(it, from) : from, lies, worth: pick(it, [1, 2, 3, 6, 9]), signs, seen: [pick(it, marks)] });
   }
   greet(it);
   return it;
@@ -43,7 +44,7 @@ export function act(it, what) {
   const who = it.line[0];
   if (it.over || it.wait) return;
   if (what === 'ask') {
-    const hidden = SIGNS.filter(sign => !who.seen.includes(sign));
+    const hidden = Object.keys(who.signs).filter(sign => !who.seen.includes(sign));
     if (!it.questions || !hidden.length) { it.says = it.questions ? 'There is no more to see.' : 'No more questions today.'; return; }
     it.questions--; who.seen.push(pick(it, hidden)); it.says = `"Look then: my ${who.seen.at(-1)}."`;
     return;
@@ -73,11 +74,11 @@ export function draw(it, pen) {
   box(0, 0, 390, 700, '#23262d');
   text(`Kept ${it.kept}`, 60, 32); text(`Questions ${it.questions}`, 195, 32); text(`Waiting ${Math.max(0, it.line.length - 1)}`, 325, 32);
   // What is known of each place, for all to see. That it does not always fit is what makes it hard.
-  Object.entries(PLACES).forEach(([name, signs], row) => {
+  Object.entries(it.places).forEach(([name, signs], row) => {
     const y = 72 + row * 30;
     box(10, y - 20, 370, 27, who?.claims === name ? '#4a5160' : '#2c3038');
     text(name, 18, y, 15, '#d9c36a', 'left');
-    SIGNS.forEach((sign, i) => text(signs[sign], 130 + i * 68, y, 14));
+    Object.values(signs).forEach((sign, i) => text(sign, 130 + i * 68, y, 14));
   });
   if (!who) { text(it.says, 195, 400, 19); return; }
   box(125, 270, 140, 190, '#64788a');
@@ -85,7 +86,7 @@ export function draw(it, pen) {
   for (const x of [180, 210]) { pen.beginPath(); pen.arc(x, 224, 4, 0, 7); pen.fillStyle = '#222'; pen.fill(); }
   // The purse: how much there is to win and to lose.
   for (let i = 0; i < who.worth; i++) { pen.beginPath(); pen.arc(300 + i % 3 * 24, 300 + Math.floor(i / 3) * 24, 9, 0, 7); pen.fillStyle = '#d9c36a'; pen.fill(); }
-  SIGNS.forEach((sign, i) => {
+  Object.keys(who.signs).forEach((sign, i) => {
     const isSeen = who.seen.includes(sign);
     box(14, 226 + i * 58, 100, 48, isSeen ? '#dcdcdc' : '#363b45');
     text(sign, 64, 244 + i * 58, 13, isSeen ? '#555' : '#8a8f99'); text(isSeen ? who.signs[sign] : '?', 64, 265 + i * 58, 17, isSeen ? '#111' : '#8a8f99');

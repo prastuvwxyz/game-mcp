@@ -25,7 +25,7 @@ macro_rules! code {
 }
 
 #[rustfmt::skip]
-const TOPICS: [(&str, &str, &str); 156] = [
+const TOPICS: [(&str, &str, &str); 157] = [
     page!("start", "workflow", "from idea to a tested game, step by step"),
     page!("start", "hook", "the window.game / GameHook contract, with code"),
     page!("check", "tape", "record a person playing, and play it again as a test"),
@@ -33,6 +33,7 @@ const TOPICS: [(&str, &str, &str); 156] = [
     page!("start", "code", "how to lay out the code: folders, layers, names, tests, saves; three.js and Unity"),
     page!("start", "ideas", "one activity as many games, in any genre; different ways for the parts of a game; is a plan one game in many pictures?"),
     page!("start", "parts", "activities that play already, to copy into a game: haggle, dare, sneak, doubt, stow, tend, dark; how to join them and make them yours"),
+    code!("kit/web/play.js", "code: the frame of a small game: title, parts that give something to each other, end, finger, keys, clock and hook"),
     code!("kit/web/haggle.js", "code: a part that plays: sell to guests who have heard the last price, and read their eyes"),
     code!("kit/web/dare.js", "code: a part that plays: push three things on, each with its own temper, before one bursts"),
     code!("kit/web/sneak.js", "code: a part that plays: fetch things behind the back of somebody who turns around"),
@@ -260,28 +261,40 @@ pub fn copy(topic: &str, folder: &Path) -> Result<String> {
     Ok(format!("copied to {}", path.display()))
 }
 
-/// Puts the plan of these ideas in a folder, and beside it the code it is made from: what is there gets used, while
-/// what has to be fetched is written anew.
-pub fn save_plan(dealt: &[Dealt], folder: &Path) -> Result<String> {
+/// Puts a game in a folder that is made from these ideas and runs already, with its plan. What is there gets changed,
+/// while loose pieces were thrown out. Never overwrites.
+pub fn save_plan(about: &str, dealt: &[Dealt], folder: &Path) -> Result<String> {
     fs::create_dir_all(folder)?;
-    let plan = folder.join("plan.json");
-    fs::File::create_new(&plan)
-        .with_context(|| format!("could not create {}", plan.display()))?
-        .write_all(ideas::plan(dealt).as_bytes())?;
-    let copied = ideas::copies(dealt)
-        .map(|file| copy(file, folder))
-        .collect::<Result<Vec<_>>>()?;
-    let code = if copied.is_empty() {
-        String::new()
-    } else {
-        format!(
-            "\n{}\nThese files are parts that play already. Read them and `game-mcp guide parts` (how to join them, with a main.js) before you write code, and build the game around them. They are ES modules, so write the others as modules too.",
-            copied.join("\n")
-        )
-    };
+    let plan = ("plan.json".to_owned(), ideas::plan(dealt));
+    let own = ideas::files(about, dealt);
+    for (name, text) in [plan].iter().chain(&own) {
+        let path = folder.join(name);
+        fs::File::create_new(&path)
+            .with_context(|| format!("could not create {}", path.display()))?
+            .write_all(text.as_bytes())?;
+    }
+    for file in ideas::copies(dealt).chain(["kit/web/play.js"]) {
+        copy(file, folder)?;
+    }
+    let (place, empty) = (
+        folder.display(),
+        own.iter()
+            .filter(|(name, _)| name.starts_with("own"))
+            .map(|(name, _)| name.as_str()),
+    );
     Ok(format!(
-        "Saved: {}. Edit it there: fill in `gives`, bend `does`, and keep the lines with `copy`.{code}",
-        plan.display()
+        "Saved in {place}: a game that runs from title to end. Try it now: game-mcp play {place} press:Enter step:60 shot:first\n\
+         - main.js: the list of its parts, what each gives to the next, and the words of the story. Begin there.\n\
+         - {}: parts that play already. Keep their rules, and rewrite `draw` and the words.\n\
+         - still empty, for you to write: {}\n\
+         - play.js: title, pauses, end, finger and keys, clock and hook. Leave it as it is.\n\
+         - plan.json: fill in `gives`, bend `does`, keep the lines with `copy`.\n\
+         Change this game, do not begin another (guide: parts).",
+        ideas::copies(dealt)
+            .map(|file| file.trim_start_matches("kit/web/"))
+            .collect::<Vec<_>>()
+            .join(", "),
+        empty.collect::<Vec<_>>().join(", "),
     ))
 }
 
@@ -299,7 +312,7 @@ mod tests {
             ..ideas::Wish::default()
         };
         let dealt = ideas::deal(&wish).unwrap();
-        save_plan(&dealt, folder.path()).unwrap();
+        save_plan("an inn", &dealt, folder.path()).unwrap();
         let text = fs::read_to_string(folder.path().join("plan.json")).unwrap();
         let plan = ideas::Plan::read(&text).unwrap();
         let named: Vec<_> = plan.parts.iter().filter(|it| !it.copy.is_empty()).collect();
@@ -309,7 +322,7 @@ mod tests {
             assert!(folder.path().join(name).exists(), "{name}");
         }
         assert!(
-            save_plan(&dealt, folder.path()).is_err(),
+            save_plan("an inn", &dealt, folder.path()).is_err(),
             "never overwrites"
         );
     }

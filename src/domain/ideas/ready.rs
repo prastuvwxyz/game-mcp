@@ -14,6 +14,21 @@ const LEAST: usize = 3;
 struct Ready {
     way: Way,
     plays: &'static [&'static str],
+    start: Start,
+}
+
+/// How it stands in the `main.js` of a new game, as lines of JavaScript.
+#[derive(Debug, Clone, Copy)]
+pub struct Start {
+    /// What the player reads before it begins.
+    pub about: &'static str,
+    /// What the part before it makes possible, from a share of 0 to 1.
+    pub gets: &'static str,
+    /// With the words of the story spelled out, as whoever reads goats in a file thinks it is only for goats.
+    pub make: &'static str,
+    pub won: &'static str,
+    /// What a good player gets.
+    pub full: u32,
 }
 
 const fn part(
@@ -48,6 +63,13 @@ static ALL: [Ready; 7] = [
             "take the offer, ask for more, or send this one away because a richer one stands behind",
         ),
         plays: &["selling/haggling", "talking/persuading"],
+        start: Start {
+            about: "Name a price. The eyes tell how close it was, and the next one has heard what was paid.",
+            gets: "['Things to sell', share => 3 + Math.round(3 * share)]",
+            make: r#"(seed, much) => haggle.haggle({ seed, goods: much })"#,
+            won: "it => it.coins",
+            full: 45,
+        },
     },
     Ready {
         way: part(
@@ -68,6 +90,13 @@ static ALL: [Ready; 7] = [
             "casting spells",
             "mining/digging",
         ],
+        start: Start {
+            about: "Hold one of them to push it on. Each shakes in its own way before it bursts: take it in time.",
+            gets: "['Seconds', share => 32 + Math.round(16 * share)]",
+            make: r#"(seed, much) => dare.dare({ seed, seconds: much, names: ['Ada', 'Bo', 'Cleo'] })"#,
+            won: "it => it.kept",
+            full: 90,
+        },
     },
     Ready {
         way: part(
@@ -83,6 +112,13 @@ static ALL: [Ready; 7] = [
             "searching a place",
             "hunting/tracking",
         ],
+        start: Start {
+            about: "Lead with your finger: near is slow and quiet, far is fast and loud. Stand still while he looks.",
+            gets: "['Seconds', share => 38 + Math.round(14 * share)]",
+            make: r#"(seed, much) => sneak.sneak({ seed, seconds: much })"#,
+            won: "it => it.kept",
+            full: 18,
+        },
     },
     Ready {
         way: part(
@@ -93,6 +129,17 @@ static ALL: [Ready; 7] = [
             "believe, send away, or spend one of few questions; and the rich ones have most to give and to take",
         ),
         plays: &["questioning a suspect", "talking/persuading"],
+        start: Start {
+            about: "Some of them lie about where they come from. Compare what you see, and ask when it matters.",
+            gets: "['Questions', share => 6 + Math.round(6 * share)]",
+            make: r#"(seed, much) => doubt.doubt({ seed, questions: much, places: {
+        harbour: { coat: 'wet', shoes: 'sandy', bag: 'net', hands: 'rough' },
+        hills: { coat: 'dusty', shoes: 'muddy', bag: 'basket', hands: 'stained' },
+        town: { coat: 'dry', shoes: 'clean', bag: 'case', hands: 'soft' },
+      } })"#,
+            won: "it => it.kept",
+            full: 14,
+        },
     },
     Ready {
         way: part(
@@ -107,6 +154,13 @@ static ALL: [Ready; 7] = [
             "sorting/warehouse work",
             "delivering",
         ],
+        start: Start {
+            about: "Drag each thing in and let go. Tap it to turn. Iron breaks glass under it, and not all will fit.",
+            gets: "['Things to choose from', share => 15 + Math.round(6 * share)]",
+            make: r#"(seed, much) => stow.stow({ seed, things: much })"#,
+            won: "it => it.kept",
+            full: 52,
+        },
     },
     Ready {
         way: part(
@@ -123,6 +177,13 @@ static ALL: [Ready; 7] = [
             "teaching/training",
             "rescuing people/fire fighting",
         ],
+        start: Start {
+            about: "Too little for all. Look who is thin and who trembles, and who is asked for tonight.",
+            gets: "['Evenings', share => 5 + Math.round(2 * share)]",
+            make: r#"(seed, much) => tend.tend({ seed, evenings: much, names: ['Goat', 'Cow', 'Hen'], gives: ['bowl', 'blanket'] })"#,
+            won: "it => it.kept",
+            full: 120,
+        },
     },
     Ready {
         way: part(
@@ -133,11 +194,25 @@ static ALL: [Ready; 7] = [
             "listen once more or spend the light now; the small thing that ticks often or the large one",
         ),
         plays: &["searching a place", "mining/digging", "hunting/tracking"],
+        start: Start {
+            about: "Rings show where something ticks, but not well. Hold a place to light it: the lamp burns down.",
+            gets: "['Seconds of light', share => 4 + Math.round(2 * share)]",
+            make: r#"(seed, much) => dark.dark({ seed, oil: much })"#,
+            won: "it => it.kept",
+            full: 15,
+        },
     },
 ];
 
 pub fn all() -> impl Iterator<Item = &'static Way> {
     ALL.iter().map(|it| &it.way)
+}
+
+/// How the file `copy` stands in a new game.
+pub fn start(copy: &str) -> Option<&'static Start> {
+    ALL.iter()
+        .find(|it| it.way.copy == copy)
+        .map(|it| &it.start)
 }
 
 /// The one that can be this activity.
@@ -194,7 +269,7 @@ mod tests {
 
     #[test]
     fn each_can_be_an_activity_that_is_known_and_is_not_worn_out() {
-        for Ready { way, plays } in &ALL {
+        for Ready { way, plays, .. } in &ALL {
             known(way.asks).and(known(way.hands)).unwrap();
             assert!(!is_worn_out(way.asks, way.hands, way.does, way.choice));
             for name in *plays {

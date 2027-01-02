@@ -423,8 +423,8 @@ enum Command {
         many: Option<usize>,
         #[arg(long, default_value_t = 1)]
         seed: u64,
-        /// Writes the plan into this folder as plan.json, and beside it the files of the kit that it is made from.
-        #[arg(long)]
+        /// Writes a game into this folder that runs already, made from the plan, and the plan. Never overwrites.
+        #[arg(long, requires = "parts")]
         save: Option<PathBuf>,
         /// Instead: a plan (JSON) to look at. Exits 3 when its parts are too much alike.
         #[arg(long, conflicts_with_all = ["about", "parts", "avoid", "save"])]
@@ -1151,7 +1151,10 @@ pub fn run() -> Result<ExitCode> {
             };
             println!("{}", ideas::page(&wish)?);
             if let Some(folder) = save {
-                println!("\n{}", guide::save_plan(&ideas::deal(&wish)?, &folder)?);
+                println!(
+                    "\n{}",
+                    guide::save_plan(&wish.about, &ideas::deal(&wish)?, &folder)?
+                );
             }
         }
         Command::Hud {
