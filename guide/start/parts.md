@@ -15,6 +15,8 @@
 3. **One rule of your own**, from the story: a guest who was sent away comes back, one beast wakes the others, the watchman can be fed.
 4. **Play with the numbers last**, and then compare habits again (guide: balance).
 
+The plan of `ideas` may put one where its words do not fit at first sight. Bend it: checking in is `haggle.js` (who gets the last rooms, and for how much?), a night patrol is `sneak.js` from the other side.
+
 Never print the answer: no limit, no bar, no "it bursts soon".
 
 ## Put them in a game

@@ -4,6 +4,8 @@ use std::{fs, io::Write, path::Path};
 
 use anyhow::{Context, Result};
 
+use crate::domain::ideas::{self, Dealt};
+
 /// A page of `guide/`: its group, its name, and what it is about.
 macro_rules! page {
     ($group:literal, $name:literal, $about:literal) => {
@@ -253,9 +255,59 @@ pub fn copy(topic: &str, folder: &Path) -> Result<String> {
     Ok(format!("copied to {}", path.display()))
 }
 
+/// Puts the plan of these ideas in a folder, and beside it the code it is made from: what is there gets used, while
+/// what has to be fetched is written anew.
+pub fn save_plan(dealt: &[Dealt], folder: &Path) -> Result<String> {
+    fs::create_dir_all(folder)?;
+    let plan = folder.join("plan.json");
+    fs::File::create_new(&plan)
+        .with_context(|| format!("could not create {}", plan.display()))?
+        .write_all(ideas::plan(dealt).as_bytes())?;
+    let copied = ideas::copies(dealt)
+        .map(|file| copy(file, folder))
+        .collect::<Result<Vec<_>>>()?;
+    let code = if copied.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "\n{}\nThese files are parts that play already. Read them and `game-mcp guide parts` (how to join them, with a main.js) before you write code, and build the game around them.",
+            copied.join("\n")
+        )
+    };
+    Ok(format!(
+        "Saved: {}. Edit it there: fill in `gives`, bend `does`, and keep the lines with `copy`.{code}",
+        plan.display()
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_plan_is_saved_once_with_the_code_it_names() {
+        let folder = tempfile::tempdir().unwrap();
+        let wish = ideas::Wish {
+            parts: ["check in", "carry luggage", "night patrol"]
+                .map(str::to_owned)
+                .to_vec(),
+            ..ideas::Wish::default()
+        };
+        let dealt = ideas::deal(&wish).unwrap();
+        save_plan(&dealt, folder.path()).unwrap();
+        let text = fs::read_to_string(folder.path().join("plan.json")).unwrap();
+        let plan = ideas::Plan::read(&text).unwrap();
+        let named: Vec<_> = plan.parts.iter().filter(|it| !it.copy.is_empty()).collect();
+        assert_eq!(named.len(), 2);
+        for part in named {
+            let name = part.copy.rsplit('/').next().unwrap();
+            assert!(folder.path().join(name).exists(), "{name}");
+        }
+        assert!(
+            save_plan(&dealt, folder.path()).is_err(),
+            "never overwrites"
+        );
+    }
 
     #[test]
     fn code_is_copied_once_and_only_code() {
