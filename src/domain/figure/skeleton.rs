@@ -4,13 +4,13 @@ use anyhow::Result;
 
 use super::{
     Move, Recipe, Spot,
-    outline::distance,
+    outline::{Outline, distance},
     paint::Way,
     pose::{self, Place, Pose},
-    recipe::{Dot, Material, Part, Shape, Stance, Stuff, View},
+    recipe::{Material, Part, Shape, Stance, Stuff, View},
 };
 
-pub(crate) use super::recipe::{Bone, Hold, Joints, Limbs, Manner, Side};
+pub(crate) use super::recipe::{Bone, Dot, Hold, Joints, Limbs, Manner, Side};
 
 /// A picture on a bone, as far as its movement knows it.
 pub(crate) struct Thing {
@@ -176,4 +176,9 @@ pub(crate) fn ends(bone: Bone, limbs: &Limbs, weapon: Option<[Spot; 2]>) -> Opti
         Bone::Pelvis | Bone::Chest | Bone::Head | Bone::Hand | Bone::Foot => return None,
     };
     (distance(ends[0], ends[1]) > 1e-3).then_some(ends)
+}
+
+/// A closed curve through points, as many straight pieces.
+pub(crate) fn outline(points: &[Dot]) -> Vec<Spot> {
+    Outline::of(points).line
 }

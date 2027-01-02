@@ -230,3 +230,91 @@ fn a_figure_from_pictures_of_its_parts_has_all_moves() {
         assert!(format!("{wrong:#}").contains(says), "{wrong:#}");
     }
 }
+
+#[test]
+fn one_picture_from_the_side_is_cut_and_has_all_moves() {
+    let folder = tempfile::tempdir().unwrap();
+    let place = |name: &str| folder.path().join(name);
+    // An arm before the chest, a leg, and a head, on green.
+    let of = |x: u32, y: u32| match (x, y) {
+        (86..110, 56..150) => [170, 60, 50, 255],
+        (80..120, 10..50) => [200, 160, 120, 255],
+        (70..130, 50..150) => [120, 120, 140, 255],
+        (82..118, 150..220) => [60, 70, 150, 255],
+        (86..114, 220..285) => [70, 110, 160, 255],
+        (86..140, 285..310) => [120, 90, 60, 255],
+        _ => [60, 170, 90, 255],
+    };
+    let drawn = Drawn {
+        width: 200,
+        height: 330,
+        pixels: (0..200 * 330).flat_map(|n| of(n % 200, n / 200)).collect(),
+    };
+    picture::save(&drawn, &place("side.png")).unwrap();
+    let text = r#"{"picture": {"file": "side.png"},
+        "drawn": {"neck": [100, 50], "shoulder": [98, 66], "elbow": [98, 104], "wrist": [98, 138], "waist": [100, 120],
+            "hip": [100, 150], "knee": [100, 220], "ankle": [100, 288]},
+        "joints": {"neck": [100, 50], "shoulder": [98, 66], "elbow": [98, 104], "wrist": [98, 138], "waist": [100, 120],
+            "hip": [100, 150], "knee": [94, 220], "ankle": [84, 287]},
+        "far_joints": {"shoulder": [106, 66], "elbow": [106, 104], "wrist": [106, 138], "hip": [104, 150], "knee": [112, 220], "ankle": [118, 287]},
+        "pieces": [
+            {"name": "far foot", "on": "foot", "of": "foot", "side": "far"},
+            {"name": "far shin", "on": "shin", "of": "shin", "side": "far", "light": 0.7},
+            {"name": "far thigh", "on": "thigh", "of": "thigh", "side": "far"},
+            {"name": "foot", "on": "foot", "areas": [[[80, 285], [145, 285], [145, 315], [80, 315]]]},
+            {"name": "shin", "on": "shin", "areas": [[[80, 220], [120, 220], [120, 285], [80, 285]]]},
+            {"name": "thigh", "on": "thigh", "areas": [[[78, 150], [122, 150], [122, 220], [78, 220]]],
+             "under": [{"like": [100, 180], "points": [[100, 120], [118, 150], [100, 180], [82, 150]], "line": 2}]},
+            {"name": "chest", "on": "chest", "areas": []},
+            {"name": "head", "on": "head", "areas": [[[78, 5], [122, 5], [122, 50], [78, 50]]]},
+            {"name": "forearm", "on": "forearm", "areas": [[[86, 104], [110, 104], [110, 150], [86, 150]]], "round": [[98, 104, 12]]},
+            {"name": "upper arm", "on": "upper_arm", "areas": [[[86, 56], [110, 56], [110, 104], [86, 104]]], "round": [[98, 104, 12]]}]}"#;
+    fs::write(place("recipe.json"), text).unwrap();
+    let told = live(&place("recipe.json"), &place("live.png"), 300).unwrap();
+    assert_eq!(told.moves.len(), 15);
+    assert_eq!(told.parts.len(), 10);
+    // The legs stand apart, as `joints` says: 34 of 300 pixels from ankle to ankle.
+    let data: serde_json::Value =
+        serde_json::from_slice(&fs::read(place("live.json")).unwrap()).unwrap();
+    let left = |part: &str| {
+        let parts = data["parts"].as_array().unwrap();
+        let own = parts.iter().find(|own| own["name"] == part).unwrap();
+        own["ways"][0][0][0].as_f64().unwrap() / 10.0
+    };
+    let apart = left("far foot") - left("foot");
+    assert!((apart - 34.0).abs() < 3.0, "{apart}");
+
+    for (from, to, says) in [
+        (
+            r#"{"picture": {"file": "side.png"},"#,
+            "{",
+            "the one \"picture\"",
+        ),
+        (
+            r#""areas": []"#,
+            r#""areas": [[[0, 0], [9, 0], [9, 9]]]"#,
+            "takes what the others leave",
+        ),
+        (r#""of": "shin""#, r#""of": "fin""#, "no piece fin"),
+        (
+            r#""of": "shin""#,
+            r#""of": "far foot""#,
+            "no piece far foot",
+        ),
+        (
+            r#""of": "shin""#,
+            r#""of": "shin", "areas": []"#,
+            "one of them",
+        ),
+        (
+            "[78, 5], [122, 5], [122, 50], [78, 50]",
+            "[1, 1], [9, 1], [9, 9]",
+            "piece head",
+        ),
+    ] {
+        assert!(text.contains(from), "{from}");
+        fs::write(place("wrong.json"), text.replacen(from, to, 1)).unwrap();
+        let wrong = live(&place("wrong.json"), &place("a.png"), 120).unwrap_err();
+        assert!(format!("{wrong:#}").contains(says), "{says}: {wrong:#}");
+    }
+}

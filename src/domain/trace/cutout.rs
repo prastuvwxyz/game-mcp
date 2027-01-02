@@ -7,7 +7,9 @@ use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 
 use super::{
-    Fill, Shape, Spot, areas, fills, long,
+    Fill, Shape, Spot, areas, fills,
+    layers::{self, Layer, Under},
+    long,
     puppet::Picture,
     shapes,
     show::{Act, Leaf, Net, Show, bounds, places},
@@ -31,6 +33,10 @@ pub struct Recipe {
     hold: Hold,
     joints: Joints,
     far_joints: Option<Limbs>,
+    /// One picture of the whole figure from the side, for pieces with `areas`.
+    picture: Option<Picture>,
+    /// The joints in that picture, when it stands another way in `joints`.
+    drawn: Option<Joints>,
     /// From the back to the front.
     pieces: Vec<Piece>,
 }
@@ -39,13 +45,25 @@ pub struct Recipe {
 #[serde(deny_unknown_fields)]
 struct Piece {
     name: String,
-    picture: Picture,
+    /// A picture of its own.
+    picture: Option<Picture>,
+    /// Outlines around it in the one picture, roughly: the cut follows the lines. With none it takes what is left.
+    areas: Option<Vec<Vec<Spot>>>,
+    /// What is hidden behind the pieces in front.
+    #[serde(default)]
+    under: Vec<Under>,
+    /// Joints that bend: a place, and how far around it this piece and the other one with this joint both go.
+    #[serde(default)]
+    round: Vec<[f32; 3]>,
+    /// The same as another piece: a far leg.
+    of: Option<String>,
     /// The bone it moves with.
     on: Bone,
     #[serde(default = "near")]
     side: Side,
     /// Two places of the picture, counted from the corner of its crop: they come to `at`.
-    pins: [Spot; 2],
+    /// A piece of the one picture needs none.
+    pins: Option<[Spot; 2]>,
     /// Two places of the figure. Without it the two joints of an arm, a leg or the weapon.
     at: Option<[Spot; 2]>,
     /// Its width, 1 as it is drawn; less than 0 mirrors it.
@@ -98,38 +116,147 @@ impl Recipe {
             (1..=60).contains(&recipe.pieces.len()),
             "a figure has 1 to 60 pieces"
         );
-        for piece in &recipe.pieces {
-            piece
-                .check()
-                .with_context(|| format!("piece {}", piece.name))?;
+        for (n, piece) in recipe.pieces.iter().enumerate() {
+            let about = || format!("piece {}", piece.name);
+            piece.check().with_context(about)?;
+            recipe.source(n).with_context(about)?;
+            ensure!(
+                !piece.is_cut() || recipe.picture.is_some(),
+                "piece {}: give the one \"picture\" of the whole figure beside \"joints\"",
+                piece.name
+            );
         }
+        let rest = recipe
+            .pieces
+            .iter()
+            .filter(|piece| piece.areas.as_ref().is_some_and(Vec::is_empty));
+        ensure!(
+            rest.count() == usize::from(recipe.picture.is_some()),
+            "one piece of the picture has \"areas\": []: it takes what the others leave"
+        );
         Ok(recipe)
     }
 
     /// The files it needs, beside the recipe.
     pub fn files(&self) -> impl Iterator<Item = &str> {
-        self.pieces.iter().map(|piece| piece.picture.file.as_str())
+        let own = self
+            .pieces
+            .iter()
+            .filter_map(|piece| piece.picture.as_ref());
+        own.chain(&self.picture)
+            .map(|picture| picture.file.as_str())
+    }
+
+    /// The piece whose picture a piece shows: itself, or the one it is the same as.
+    fn source(&self, n: usize) -> Result<usize> {
+        let Some(name) = &self.pieces[n].of else {
+            return Ok(n);
+        };
+        let other = self.pieces.iter().position(|piece| piece.name == *name);
+        other
+            .filter(|other| self.pieces[*other].of.is_none())
+            .with_context(|| format!("of: no piece {name} with a picture"))
+    }
+
+    /// Where a piece of the one picture lies: two places there, and the same two of the figure.
+    fn laid(&self, piece: &Piece, source: &Piece) -> Result<([Spot; 2], [Spot; 2])> {
+        let drawn = self.drawn.unwrap_or(self.joints);
+        let limbs = self.limbs(piece.side);
+        let at = piece
+            .at
+            .or_else(|| ends(piece.on, &limbs, self.joints.weapon));
+        if source.picture.is_some() {
+            let pins = piece.pins.or(source.pins);
+            return Ok((
+                pins.context("say where it lies: \"pins\": [[x, y], [x, y]]")?,
+                at.context("say where its pins come to: \"at\": [[x, y], [x, y]]")?,
+            ));
+        }
+        // A far arm that is seen in the picture has its own joints there.
+        let own = if piece.of.is_none() && self.drawn.is_none() {
+            limbs
+        } else {
+            near_limbs(&drawn)
+        };
+        let pins = piece.pins.or(source.pins);
+        if let (None, Some(pins), Some(at)) = (pins, ends(piece.on, &own, drawn.weapon), at) {
+            return Ok((pins, at));
+        }
+        let [from, to] = [
+            anchor(piece.on, &drawn, &own),
+            anchor(piece.on, &self.joints, &limbs),
+        ];
+        let up = long(drawn.hip, drawn.waist).max(1.0);
+        let pins = pins.unwrap_or([from, [from[0], from[1] - up]]);
+        let moved = pins.map(|at| [at[0] + to[0] - from[0], at[1] + to[1] - from[1]]);
+        Ok((pins, piece.at.unwrap_or(moved)))
     }
 
     fn limbs(&self, side: Side) -> Limbs {
-        let near = &self.joints;
         match (side, self.far_joints) {
             (Side::Far, Some(far)) => far,
-            _ => Limbs {
-                shoulder: near.shoulder,
-                elbow: near.elbow,
-                wrist: near.wrist,
-                hip: near.hip,
-                knee: near.knee,
-                ankle: near.ankle,
-            },
+            _ => near_limbs(&self.joints),
         }
     }
 }
 
+const fn near_limbs(near: &Joints) -> Limbs {
+    Limbs {
+        shoulder: near.shoulder,
+        elbow: near.elbow,
+        wrist: near.wrist,
+        hip: near.hip,
+        knee: near.knee,
+        ankle: near.ankle,
+    }
+}
+
+/// The joint a bone hangs on.
+const fn anchor(bone: Bone, joints: &Joints, limbs: &Limbs) -> Spot {
+    match bone {
+        Bone::Pelvis => joints.hip,
+        Bone::Chest => joints.waist,
+        Bone::Head => joints.neck,
+        Bone::UpperArm => limbs.shoulder,
+        Bone::Forearm => limbs.elbow,
+        Bone::Hand => limbs.wrist,
+        Bone::Thigh => limbs.hip,
+        Bone::Shin => limbs.knee,
+        Bone::Foot => limbs.ankle,
+        Bone::Weapon => match joints.weapon {
+            Some([grip, _]) => grip,
+            None => limbs.wrist,
+        },
+    }
+}
+
 impl Piece {
+    fn layer(&self) -> Layer<'_> {
+        Layer {
+            areas: self.areas.as_deref(),
+            under: &self.under,
+            round: &self.round,
+        }
+    }
+
     fn check(&self) -> Result<()> {
-        let places = self.pins.iter().chain(self.at.iter().flatten());
+        let places = self.pins.iter().flatten().chain(self.at.iter().flatten());
+        let of = [self.picture.is_some(), self.of.is_some(), self.is_cut()];
+        ensure!(
+            of.iter().filter(|of| **of).count() == 1,
+            "it has a picture of its own, or areas of the one picture, or is the same as another: one of them"
+        );
+        let hidden = self.under.iter().flat_map(|under| &under.points);
+        ensure!(
+            hidden
+                .clone()
+                .all(|dot| dot.at.iter().all(|n| n.abs() <= 10_000.0))
+                && self
+                    .under
+                    .iter()
+                    .all(|under| under.points.len() > 2 && (0.0..=100.0).contains(&under.line)),
+            "under: an outline has at least 3 places, and a line is 0 to 100 wide"
+        );
         ensure!(
             places
                 .chain(self.area.iter().flatten())
@@ -138,7 +265,7 @@ impl Piece {
             "a place is too far away"
         );
         ensure!(
-            long(self.pins[0], self.pins[1]) > 1.0,
+            self.pins.is_none_or(|[a, b]| long(a, b) > 1.0),
             "pins are two different places of the picture"
         );
         ensure!(self.side != Side::Both, "side is near or far");
@@ -165,9 +292,13 @@ impl Piece {
         Ok(())
     }
 
+    /// Whether it comes out of the one picture.
+    fn is_cut(&self) -> bool {
+        self.areas.is_some() || !self.under.is_empty()
+    }
+
     /// Its shapes in the size of the figure, from the first pin; and how they lie on it.
-    fn put(&self, traced: Vec<Shape>, at: [Spot; 2]) -> (Vec<Shape>, Lie) {
-        let [a, b] = self.pins;
+    fn put(&self, traced: Vec<Shape>, [a, b]: [Spot; 2], at: [Spot; 2]) -> (Vec<Shape>, Lie) {
         let way = [(b[0] - a[0]) * self.wide, b[1] - a[1]];
         let goal = [at[1][0] - at[0][0], at[1][1] - at[0][1]];
         let size = goal[0].hypot(goal[1]) / way[0].hypot(way[1]);
@@ -235,12 +366,31 @@ pub struct Figure {
 
 /// Puts the figure together. `pictures` are the files of the recipe, by name.
 pub fn cutout(recipe: &Recipe, pictures: &BTreeMap<String, Drawn>) -> Result<Figure> {
+    let read = |picture: &Picture| {
+        let drawn = pictures
+            .get(&picture.file)
+            .with_context(|| format!("{} was not read", picture.file))?;
+        areas(drawn, &picture.wish())
+    };
+    let whole = match &recipe.picture {
+        Some(picture) => {
+            let (grid, labels) = read(picture)?;
+            let layers: Vec<Layer> = recipe.pieces.iter().map(Piece::layer).collect();
+            layers::cut(&grid, &labels, &layers)
+        }
+        None => vec![Vec::new(); recipe.pieces.len()],
+    };
     let traced = each(recipe.pieces.len(), |n| {
-        let piece = &recipe.pieces[n];
-        let picture = pictures
-            .get(&piece.picture.file)
-            .with_context(|| format!("{} was not read", piece.picture.file))?;
-        let (grid, mut labels) = areas(picture, &piece.picture.wish())?;
+        let piece = &recipe.pieces[recipe.source(n)?];
+        let Some(picture) = &piece.picture else {
+            let shapes = whole[recipe.source(n)?].clone();
+            ensure!(
+                !shapes.is_empty(),
+                "nothing of the picture is in its areas, or pieces before it take all"
+            );
+            return Ok(shapes);
+        };
+        let (grid, mut labels) = read(picture)?;
         if let Some(area) = &piece.area {
             grid.keep_inside(&mut labels, area);
         }
@@ -253,22 +403,18 @@ pub fn cutout(recipe: &Recipe, pictures: &BTreeMap<String, Drawn>) -> Result<Fig
     for (n, (piece, traced)) in recipe.pieces.iter().zip(traced).enumerate() {
         let about = || format!("piece {}", piece.name);
         let traced = traced.with_context(about)?;
-        let limbs = recipe.limbs(piece.side);
-        let at = piece
-            .at
-            .or_else(|| ends(piece.on, &limbs, recipe.joints.weapon))
-            .with_context(about)
-            .context("say where its pins come to: \"at\": [[x, y], [x, y]]")?;
+        let source = &recipe.pieces[recipe.source(n)?];
+        let (pins, at) = recipe.laid(piece, source).with_context(about)?;
         ensure!(
             long(at[0], at[1]) > 1e-3,
             "piece {}: both places of `at` are the same",
             piece.name
         );
-        let (shapes, lie) = piece.put(traced, at);
+        let (shapes, lie) = piece.put(traced, pins, at);
         if piece.on == Bone::Weapon {
             let size = long(at[0], at[1]);
             let way = {
-                let [a, b] = piece.pins;
+                let [a, b] = pins;
                 let way = [(b[0] - a[0]) * piece.wide, b[1] - a[1]];
                 let whole = way[0].hypot(way[1]);
                 way.map(|n| n / whole * size)
